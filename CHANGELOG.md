@@ -1,0 +1,45 @@
+## [0.1.0] - 29-11-2026
+
+### Hub
+**Added**
+- A self-hosted hub keeps the Minecraft servers of a group of friends on a private ZeroTier network. Whoever wants to play hosts the server on their own PC with the latest world, synced back to the hub while they play.
+- A linear history of versions for each server: restore of a version or of one file, ZIP export, diff, deletion, and retention that keeps the last versions, those of the last hours and one a day.
+- A content-addressed store shared by every server. Large files are cut into chunks by content, so a save uploads only what changed, gzip-compressed.
+- A lock with heartbeat: one host at a time, «not responding» after 90 seconds, takeover by an admin with two confirmations.
+- Play sessions and statistics, and a test of the host's port from the hub.
+- Identity from the ZeroTier network through ZTNET, with no passwords: bootstrap admins in `MINESYNC_ADMINS`, roles from the Admin area. Host, CSRF and security-header checks.
+- Settings changed live from the Admin area, with values per server.
+- A built-in DNS, optional: `zerotier.<server>.<zone>` answers with the address of whoever hosts now, with an SRV record for the game port.
+- A Telegram bot, optional: notifications, `/status` and a topic per server.
+- An event log with Server-Sent Events, which the web UI and the apps follow live.
+- Serves the web UI, the desktop downloads and the signed updates of the apps.
+
+### Web UI
+**Added**
+- Overview of the servers and of the activity, a page per server (overview, players, mods, history, administration), downloads, and the Admin area: general, members, history and disk, sessions, protection, exclusions, Telegram, statistics and system.
+- English and Italian, light and dark theme, the same pixel design as the app.
+
+### Desktop app
+**Added**
+- Windows, macOS and Linux, in English and Italian, light and dark theme, three interface sizes.
+- Play: the app takes the lock, downloads the latest world, starts the server through a guard, saves without stopping the game, uploads in the background with a bandwidth limit, restarts after a crash, stops with no players and saves on close.
+- Local changes are protected: a stale world is backed up before it is replaced.
+- History and restore, notifications, tray icon, start with the computer.
+- Windows installer per user, macOS dmg, Linux AppImage. The app updates itself from the hub, signed, and goes back to the previous version if the new one does not start. The packages are not code-signed yet.
+
+### Modpacks
+**Added**
+- `minesync-pack.json` in the server folder describes the mods, so every change of mods is a version on the hub.
+- Server mods from Modrinth, with dependencies, updates, side, pins and changes of Minecraft version or loader, checked before anything is touched.
+- A new server from scratch, from a `.mrpack` or a Modrinth modpack, or from a folder on the PC.
+- The player pack: `.mrpack` export, import into Prism Launcher, a profile for the official launcher (vanilla, Fabric, Quilt), `.mrpack` and mods ZIP from the hub.
+
+### CLI
+**Added**
+- `minesync` with `login`, `spaces`, `link`, `status`, `pull`, `push`, `verify` and `play`.
+
+### Docker
+**Added**
+- `ghcr.io/ales-drnz/minesync-hub` for amd64 and arm64: `latest`, `X.Y` and `X.Y.Z` from a `vX.Y.Z` tag. Distroless, read-only, as user 65532.
+- A Compose example with ZeroTier and ZTNET, and Linux binaries of the hub for a NAS without Docker.
+- The release workflow signs the update manifests and `SHA256SUMS` and publishes the image and the GitHub release.
