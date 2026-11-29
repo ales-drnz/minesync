@@ -4,7 +4,7 @@ import 'dart:io';
 import 'disk.dart';
 
 /// Versione dell'hub (allineata a VERSION del repository).
-const String hubVersion = '0.1.0';
+const String hubVersion = '0.1.1';
 
 final class HubConfig {
   HubConfig({

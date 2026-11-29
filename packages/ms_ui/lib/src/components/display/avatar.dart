@@ -77,15 +77,24 @@ class MsAvatarFace {
     var h = 0x811c9dc5;
     for (final u in s.codeUnits) {
       h ^= u;
-      h = (h * 0x01000193) & 0xffffffff;
+      h = _mul32(h, 0x01000193);
     }
     return h;
   }
 
   static int _mix(int x) {
-    x = ((x ^ (x >> 16)) * 0x45d9f3b) & 0xffffffff;
-    x = ((x ^ (x >> 16)) * 0x45d9f3b) & 0xffffffff;
+    x = _mul32(x ^ (x >> 16), 0x45d9f3b);
+    x = _mul32(x ^ (x >> 16), 0x45d9f3b);
     return x ^ (x >> 16);
+  }
+
+  /// Prodotto modulo 2^32 uguale nella VM e nel web: in JavaScript un
+  /// prodotto oltre 2^53 perde le cifre basse, quindi si moltiplica per
+  /// metà da 16 bit (ogni prodotto parziale resta sotto 2^49).
+  static int _mul32(int a, int b) {
+    final lo = (a & 0xffff) * b;
+    final hi = (((a >> 16) & 0xffff) * b) & 0xffff;
+    return (lo + hi * 0x10000) & 0xffffffff;
   }
 }
 

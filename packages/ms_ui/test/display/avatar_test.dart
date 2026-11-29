@@ -26,6 +26,17 @@ void main() {
     expect(MsAvatarFace.of('alice').cells, isNot(MsAvatarFace.of('bob').cells));
   });
 
+  test('stessi colori nella VM e nel web compilato in JavaScript', () {
+    // valori fissati: l'hash usa solo prodotti sotto 2^53, così il web (JS)
+    // e l'app danno lo stesso volto alla stessa persona (prima nel web i
+    // prodotti perdevano cifre e i volti erano diversi da quelli dell'app)
+    const want = {'alice': (7, 6), 'bob': (4, 7), 'carol': (2, 0), 'dave': (7, 0)};
+    for (final MapEntry(key: n, value: (p, s)) in want.entries) {
+      final f = MsAvatarFace.of(n);
+      expect((f.primary, f.secondary), (p, s), reason: n);
+    }
+  });
+
   testWidgets('avatar e pila (pixel puri)', (t) async {
     await displayGoldens(
       t,

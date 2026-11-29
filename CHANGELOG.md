@@ -1,3 +1,18 @@
+## [0.1.1] - 29-11-2026
+
+### Web UI
+**Fixed**
+- The play and hosting rankings of a server's statistics show in browsers that run the JavaScript build. They were two grey error boxes: a 64-bit shift is 0 there.
+- An avatar has the same face in the web UI and in the app. In the JavaScript build the hash lost digits and gave another face.
+- The free-space rule in GiB reads the right threshold from 4 GiB up in the JavaScript build.
+
+### Hub
+**Fixed**
+- A data folder the hub's user cannot write stops the hub with one message: the folder, the user and the `chown` command. It printed a stack trace at every restart of the container.
+
+### Tests and CI
+- The arithmetic shared with the web UI also runs compiled to JavaScript, under Node, in `tools/check.sh`.
+
 ## [0.1.0] - 29-11-2026
 
 ### Hub

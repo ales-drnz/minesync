@@ -636,7 +636,9 @@ class _Ranking extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.s;
-    final top = entries.isEmpty ? 1 : entries.first.ms.clamp(1, 1 << 62);
+    // niente `1 << 62` come tetto: nel web compilato in JavaScript gli
+    // spostamenti sono a 32 bit, darebbe 0 e clamp(1, 0) lancerebbe
+    final top = entries.isEmpty || entries.first.ms < 1 ? 1 : entries.first.ms;
     return MsStack(
       gap: 12,
       crossAxisAlignment: CrossAxisAlignment.start,

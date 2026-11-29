@@ -5,6 +5,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minesync_hub_web/src/l10n/l10n.dart';
+import 'package:minesync_hub_web/src/pages/server/overview_tab.dart' show RankRow;
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
 
@@ -33,6 +34,38 @@ void main() {
       fakePlatform(s).downloads.single.toString(),
       'http://192.0.2.1/api/v1/spaces/survival/generations/41/zip',
     );
+  });
+
+  testWidgets('statistiche con le prime sessioni brevi: classifiche visibili', (t) async {
+    // come su un hub appena installato: due sessioni di pochi minuti (una in
+    // corso) e una voce a zero; prima nel web il tetto `1 << 62` valeva 0 e
+    // le due classifiche diventavano riquadri d'errore grigi
+    final s = serverState(
+      setup: (api) => api.spaceStats['survival'] = SpaceStats(
+        kept: 40,
+        sessions: [
+          SessionRecord(memberId: bob.id, name: 'bob', start: at(16, 46)),
+          SessionRecord(
+            memberId: bob.id,
+            name: 'bob',
+            start: at(16, 30),
+            end: at(16, 34),
+            ended: SessionEnd.released,
+          ),
+        ],
+        play: const [
+          RankEntry(name: 'bob', ms: 4 * 60000),
+          RankEntry(name: 'carol', ms: 0),
+        ],
+        hosting: [RankEntry(name: 'bob', ms: 4 * 60000, memberId: bob.id)],
+      ),
+    );
+    await pumpHub(t, s, location: '/server/survival', size: _tall);
+    await settle(t);
+    expect(t.takeException(), isNull);
+    expect(find.byType(ErrorWidget), findsNothing);
+    expect(find.byType(RankRow), findsNWidgets(3));
+    expect(msText('4 min'), findsWidgets);
   });
 
   testWidgets('in gioco: giocatori, indirizzo fisso e IP diretto da copiare, porta', (t) async {

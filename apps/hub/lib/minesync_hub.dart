@@ -6,6 +6,7 @@ library;
 export 'src/blobs.dart' show BlobStore;
 export 'src/clock.dart';
 export 'src/config.dart';
+export 'src/data_dir_check.dart';
 export 'src/downloads.dart'
     show Downloads, dlArchOf, dlNameOk, dlOsOf, dlVersionOf, parseSha256Sums;
 export 'src/disk.dart' show DiskProbe, DiskUsage, defaultMinFree, parseBytes, systemDiskProbe;

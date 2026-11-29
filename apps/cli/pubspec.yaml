@@ -1,7 +1,7 @@
 name: minesync_cli
 description: "The minesync command line."
 publish_to: none
-version: 0.1.0
+version: 0.1.1
 resolution: workspace
 
 environment:

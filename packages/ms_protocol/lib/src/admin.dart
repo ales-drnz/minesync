@@ -6,6 +6,10 @@ import 'exclusions.dart';
 import 'json.dart';
 import 'models.dart';
 
+/// Byte in un GiB, scritto come prodotto: `1 << 30` va bene anche nel web,
+/// ma `n << 30` no (spostamenti a 32 bit in JavaScript).
+const gibBytes = 1024 * 1024 * 1024;
+
 /// Sezioni di `GET /settings`, nell'ordine dell'area Admin.
 const List<String> settingsSections = [
   'general',
@@ -108,7 +112,9 @@ final class DiskSettings {
 
   /// Soglia in byte per un disco di [total] byte.
   int thresholdFor(int total) {
-    final a = minFreeGiB << 30;
+    // moltiplicazione, non `<< 30`: nel web compilato in JavaScript gli
+    // spostamenti sono a 32 bit e da 4 GiB in su darebbero un numero sbagliato
+    final a = minFreeGiB * gibBytes;
     final b = total <= 0 ? 0 : total ~/ 100 * minFreePercent;
     return a > b ? a : b;
   }

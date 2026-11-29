@@ -492,7 +492,8 @@ class _MinFreeRow extends StatelessWidget {
     if (disk != null) {
       final rule = DiskSettings(minFreeGiB: gib, minFreePercent: pct);
       final bytes = rule.thresholdFor(disk.total);
-      final byGib = (gib << 30) >= disk.total ~/ 100 * pct;
+      // moltiplicazione, non `<< 30`: in JavaScript lo spostamento è a 32 bit
+      final byGib = gib * gibBytes >= disk.total ~/ 100 * pct;
       today = a.todayWorth(
         s.fmt.size(bytes),
         byGib ? a.ruleGiB(gib) : a.rulePercent(pct, s.fmt.size(disk.total)),

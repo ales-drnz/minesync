@@ -34,3 +34,10 @@ for pubspec in packages/*/pubspec.yaml apps/*/pubspec.yaml; do
 		(cd "$dir" && dart test)
 	fi
 done
+
+# Il web gira anche compilato in JavaScript, dove gli spostamenti di bit sono
+# a 32 bit e i prodotti oltre 2^53 perdono cifre: questi test si ripetono lì.
+if command -v node >/dev/null; then
+	echo "== packages/ms_protocol (JavaScript)"
+	(cd packages/ms_protocol && dart test -p node test/web_arith_test.dart)
+fi

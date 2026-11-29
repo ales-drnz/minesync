@@ -409,7 +409,7 @@ void main() {
 
     test('GET /hub: nome, versione, API, ora, disco, me', () async {
       final h = HubInfo.fromJson((await t.get('/hub')).json);
-      expect(h.version, '0.1.0');
+      expect(h.version, hubVersion);
       expect(h.version, File('../../VERSION').readAsStringSync().trim());
       expect(h.api, 1);
       expect(h.time, t.clock.wallMs());

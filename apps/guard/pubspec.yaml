@@ -1,7 +1,7 @@
 name: minesync_guard
 description: "Supervises the Minecraft server process so it never outlives MineSync."
 publish_to: none
-version: 0.1.0
+version: 0.1.1
 resolution: workspace
 
 environment:

@@ -23,6 +23,13 @@ Future<void> main(List<String> args) async {
     stderr.writeln('uso: hub [healthcheck]');
     exit(64);
   }
+  // cartella dei dati non scrivibile: un messaggio chiaro e uscita con 78
+  // (EX_CONFIG), non uno stack trace a ogni riavvio del container
+  final problem = dataDirProblem(config.dataDir);
+  if (problem != null) {
+    stderr.writeln(problem);
+    exit(78);
+  }
   final hub = await Hub.start(config);
   final extras = await _startExtras(hub);
   final stop = Completer<ProcessSignal>();
