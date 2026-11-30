@@ -8,6 +8,8 @@ import 'dart:typed_data';
 
 import 'package:ms_protocol/ms_protocol.dart';
 
+import 'windows_retry.dart';
+
 /// L'hub non risponde (rete, DNS, connessione rifiutata, timeout).
 final class HubUnreachable implements Exception {
   const HubUnreachable(this.cause);
@@ -30,7 +32,7 @@ final class HubClient {
     Uri base, {
     HttpClient? http,
     this.idleTimeout = const Duration(seconds: 30),
-    this.userAgent = 'minesync/0.1.1',
+    this.userAgent = 'minesync/0.1.2',
   }) : base = base.replace(path: base.path.endsWith('/') ? base.path : '${base.path}/'),
        _http = http ?? (HttpClient()..connectionTimeout = const Duration(seconds: 10));
 
@@ -282,7 +284,7 @@ final class HubClient {
       if (total != null && got != total) {
         throw HubUnreachable('ZIP incompleto: $got di $total byte');
       }
-      await part.rename(path);
+      await renameRetrying(part, path);
       done = true;
       return got;
     } on FileSystemException {

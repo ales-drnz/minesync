@@ -9,6 +9,7 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart' as crypto;
+import 'package:ms_core/ms_core.dart' show renameRetrying;
 import 'package:ms_minecraft/ms_minecraft.dart'
     show BytesSource, ZipArchive, readModMeta, satisfiesVersion;
 import 'package:ms_protocol/ms_protocol.dart' show Loader, checkPath;
@@ -105,7 +106,7 @@ Future<void> writeFileAtomic(String path, List<int> bytes) async {
   await Directory(p.dirname(path)).create(recursive: true);
   final tmp = File('$path.minesyncpart');
   await tmp.writeAsBytes(bytes, flush: true);
-  await tmp.rename(path);
+  await renameRetrying(tmp, path);
 }
 
 /// I byte scaricati non sono quelli attesi.
@@ -306,7 +307,7 @@ final class Downloader {
       await part.delete().catchError((Object _) => part);
       throw HashMismatch(url.toString(), bad, got1);
     }
-    await part.rename(dest);
+    await renameRetrying(part, dest);
     return LocalFile(path: dest, size: n, sha1: got1, sha512: got512);
   }
 
@@ -453,12 +454,12 @@ Future<ApplyResult> applyInstallPlan(
     for (final m in plan.moves) {
       final to = insideRoot(root, m.to);
       await Directory(p.dirname(to)).create(recursive: true);
-      await File(insideRoot(root, m.from)).rename(to);
+      await renameRetrying(File(insideRoot(root, m.from)), to);
     }
     for (final (f, rel) in ready) {
       final to = insideRoot(root, rel);
       await Directory(p.dirname(to)).create(recursive: true);
-      await f.rename(to);
+      await renameRetrying(f, to);
     }
     if (writePack) await writePackFile(root, plan.pack);
   } finally {

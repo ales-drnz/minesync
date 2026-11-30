@@ -13,6 +13,8 @@ import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 
+import 'windows_retry.dart';
+
 typedef _OpenC = Int32 Function(Pointer<Utf8>, Int32, VarArgs<(Int32,)>);
 typedef _OpenD = int Function(Pointer<Utf8>, int, int);
 typedef _FdC = Int32 Function(Int32);
@@ -84,7 +86,7 @@ void writeAtomicSync(String path, List<int> bytes) {
   }
   raf.closeSync();
   try {
-    File(tmp).renameSync(path);
+    renameRetryingSync(File(tmp), path);
   } catch (_) {
     _deleteQuietlySync(tmp);
     rethrow;
@@ -96,7 +98,7 @@ void writeAtomicSync(String path, List<int> bytes) {
 /// durevole la rinomina.
 Future<void> commitTemp(String tmp, String path) async {
   try {
-    await File(tmp).rename(path);
+    await renameRetrying(File(tmp), path);
   } catch (_) {
     await _deleteQuietly(tmp);
     rethrow;

@@ -1,7 +1,7 @@
 name: ms_modpack
 description: "MineSync modpacks: pack file, Modrinth API v2, .mrpack, resolver and server installers."
 publish_to: none
-version: 0.1.1
+version: 0.1.2
 resolution: workspace
 
 environment:
@@ -11,6 +11,8 @@ dependencies:
   # archive: MIT, già nel workspace (lettura e scrittura dei .mrpack, puro Dart)
   archive: ^4.7.1
   crypto: ^3.0.8
+  # rinomine che riprovano su Windows (antivirus che tiene aperto un file appena scritto)
+  ms_core: ^0.1.0
   # solo per lib/io.dart (EULA, Java richiesto): la libreria dei modelli non lo importa
   ms_minecraft: ^0.1.0
   ms_protocol: ^0.1.0

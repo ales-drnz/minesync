@@ -13,6 +13,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:minesync_launcher/update.dart';
+import 'package:ms_core/ms_core.dart' show renameRetrying;
 
 import '../platform/platform.dart';
 
@@ -126,5 +127,5 @@ Future<void> markHealthy(Map<String, String> env) async {
   await f.parent.create(recursive: true);
   final tmp = File('$path.tmp');
   await tmp.writeAsString(v, flush: true);
-  await tmp.rename(path);
+  await renameRetrying(tmp, path);
 }

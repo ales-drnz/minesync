@@ -1,3 +1,9 @@
+## [0.1.2] - 30-11-2026
+
+### Desktop app
+**Fixed**
+- On Windows, a file just written that Windows Defender or the search indexer holds open for a moment no longer stops Gioca with «Accesso negato». Renaming it is retried for about 3 seconds: when the world is downloaded, when mods are installed, when a new server is created and when the app updates itself.
+
 ## [0.1.1] - 29-11-2026
 
 ### Web UI

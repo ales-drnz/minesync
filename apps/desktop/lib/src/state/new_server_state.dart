@@ -8,6 +8,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:ms_core/ms_core.dart' show retryOnWindowsLock;
 import 'package:ms_minecraft/ms_minecraft.dart';
 import 'package:ms_modpack/io.dart';
 import 'package:ms_modpack/ms_modpack.dart';
@@ -583,7 +584,7 @@ final class NewServerController extends ChangeNotifier {
       case NsTask.files:
         if (!Directory(tmp).existsSync()) {
           await _copyDir(Directory(folderPath.trim()), Directory('$tmp.part'));
-          await Directory('$tmp.part').rename(tmp);
+          await retryOnWindowsLock(() => Directory('$tmp.part').rename(tmp));
         }
         if (profile == Profile.minecraft) await acceptEula(tmp);
       case NsTask.hub:
@@ -594,7 +595,7 @@ final class NewServerController extends ChangeNotifier {
             throw FileSystemException('esiste già', dest);
           }
           await Directory(p.dirname(dest)).create(recursive: true);
-          await Directory(tmp).rename(dest);
+          await retryOnWindowsLock(() => Directory(tmp).rename(dest));
         }
         folder = dest;
         await app.spaceState(sp.id).linkTo(dest);

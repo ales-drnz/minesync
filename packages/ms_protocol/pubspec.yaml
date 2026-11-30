@@ -1,7 +1,7 @@
 name: ms_protocol
 description: "MineSync API models, error codes and versioned schema."
 publish_to: none
-version: 0.1.1
+version: 0.1.2
 resolution: workspace
 
 environment:
