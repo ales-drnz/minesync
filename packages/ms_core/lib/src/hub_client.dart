@@ -32,7 +32,7 @@ final class HubClient {
     Uri base, {
     HttpClient? http,
     this.idleTimeout = const Duration(seconds: 30),
-    this.userAgent = 'minesync/0.1.2',
+    this.userAgent = 'minesync/0.1.3',
   }) : base = base.replace(path: base.path.endsWith('/') ? base.path : '${base.path}/'),
        _http = http ?? (HttpClient()..connectionTimeout = const Duration(seconds: 10));
 

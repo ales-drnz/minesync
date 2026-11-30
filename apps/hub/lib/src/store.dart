@@ -1548,6 +1548,10 @@ final class HubStore {
   }
 
   /// Sessioni aperte (test e diagnostica).
+  /// Hash di blob tenuti in memoria da tutte le sessioni di push (test e
+  /// diagnostica): solo quelle aperte devono pesare.
+  int get pushHashesInMemory => _pushes.values.fold(0, (n, p) => n + p.sizes.length);
+
   int get openPushes => _pushes.values.where((p) => p.status == PushStatus.open).length;
 
   /// Inizia un push. Controlli in ordine: lo spazio esiste, percorsi validi
@@ -1659,14 +1663,18 @@ final class HubStore {
     int contentLength = -1,
   }) async {
     final p = _push(who, pushId);
+    if (p.status == PushStatus.committed) {
+      // già nella generazione: niente da fare. Le dimensioni non si tengono
+      // più dopo il commit: il corpo si scarta con il tetto di un blocco
+      await _drain(
+        body,
+        contentLength >= 0 && contentLength <= chunkMax ? contentLength : chunkMax,
+      );
+      return false;
+    }
     final size = p.sizes[hash];
     if (size == null) {
       throw ApiError(ErrorCode.badRequest, 'blob $hash is not part of push $pushId');
-    }
-    if (p.status == PushStatus.committed) {
-      // già nella generazione: niente da fare
-      await _drain(body, size);
-      return false;
     }
     if (contentLength > size) {
       throw ApiError(
@@ -1791,7 +1799,8 @@ final class HubStore {
     p
       ..status = PushStatus.committed
       ..result = s
-      ..manifest = null;
+      ..manifest = null
+      ..sizes = const {};
     await writeJsonAtomic('$pushesDir/${p.id}.json', p.toJson(), mode: 0x180);
   }
 

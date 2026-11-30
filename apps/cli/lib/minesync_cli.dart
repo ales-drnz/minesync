@@ -13,7 +13,7 @@ import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_session/ms_session.dart';
 
 /// Versione della CLI.
-const String cliVersion = '0.1.2';
+const String cliVersion = '0.1.3';
 
 /// Errore con messaggio già tradotto, codice di uscita 1.
 final class _Fail implements Exception {

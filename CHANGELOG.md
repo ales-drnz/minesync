@@ -1,3 +1,13 @@
+## [0.1.3] - 30-11-2026
+
+### Hub
+**Fixed**
+- The hub no longer runs out of memory during a long session. Each save kept the size of every block of the world for three hours: with a world of 8 GB and an autosave every 5 minutes, after a few dozen saves the old versions, the world, the players and the mods could no longer be read («Errore interno») and the cleanup failed at every save. A session now keeps them only until its commit.
+
+### Docker
+**Changed**
+- The image gives the Dart heap 256 MB, from 128, for the head and a version read from disk at the same time with a world of several GB. `DART_VM_OPTIONS` in the compose file changes it.
+
 ## [0.1.2] - 30-11-2026
 
 ### Desktop app

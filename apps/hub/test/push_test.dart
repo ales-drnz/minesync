@@ -481,6 +481,27 @@ void main() {
   });
 
   group('PUSH', () {
+    test('dopo il commit la sessione non tiene in memoria gli hash del mondo', () async {
+      // una sessione committata resta per ore (commit ripetuti): con le
+      // dimensioni di tutti i blocchi del mondo dentro, qualche decina di
+      // salvataggi esauriva la memoria dell'hub (128 MB nell'immagine)
+      final c1 = noise(300 << 10, 7);
+      final m = Manifest({'big.bin': FileEntry(size: c1.length, h: hashOf(c1))});
+      final (id, _) = await begin(m);
+      expect(t.store.pushHashesInMemory, 1);
+      await t.req('PUT', '/pushes/$id/blobs/${hashOf(c1)}', raw: c1);
+      expect((await t.req('POST', '/pushes/$id/commit')).status, 200);
+      expect(t.store.pushHashesInMemory, 0);
+      // un blocco che arriva dopo il commit si scarta, come prima
+      final late = await t.req('PUT', '/pushes/$id/blobs/${hashOf(c1)}', raw: c1);
+      expect(late.status, lessThan(300), reason: '$late');
+      for (var i = 0; i < 5; i++) {
+        final f = {for (var k = 0; k < 40; k++) 'world/f$k.dat': bytes('salvataggio $i file $k')};
+        expect((await t.push(space, f)).status, 200);
+      }
+      expect(t.store.pushHashesInMemory, 0);
+    });
+
     test('B-PUSH-01 B-PUSH-07 begin, upload, commit; il commit non contiene il manifest', () async {
       final r = await t.push(space, {'a': bytes('x')});
       expect(r.status, 200);

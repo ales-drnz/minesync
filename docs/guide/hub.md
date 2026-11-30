@@ -76,8 +76,9 @@ Invalid values stop the hub with exit code 2 and a message. Variables are
 read at start and shown read-only in Admin › System; everything else is set
 live from the Admin area.
 
-The image also sets `DART_VM_OPTIONS=--old_gen_heap_size=128` (a 128 MB cap
-on the Dart old heap, which keeps memory flat during large uploads).
+The image also sets `DART_VM_OPTIONS=--old_gen_heap_size=256` (a 256 MB cap
+on the Dart old heap, which keeps memory flat during large uploads). To give
+the hub more room, set `DART_VM_OPTIONS` in the compose file.
 
 ## Volumes and ports
 

@@ -283,8 +283,11 @@ final class PushSession {
   /// Il manifest proposto; null dopo il commit (sta nella generazione).
   Manifest? manifest;
 
-  /// Dimensione dichiarata di ogni blob del manifest.
-  final Map<String, int> sizes;
+  /// Dimensione dichiarata di ogni blob del manifest; vuota dopo il commit.
+  /// Ha una voce per ogni blocco del mondo (ventimila per un mondo da 8 GB)
+  /// e una sessione committata resta in memoria per ore: tenerla piena
+  /// esauriva la memoria dell'hub dopo qualche decina di salvataggi.
+  Map<String, int> sizes;
   PushStatus status;
   GenerationSummary? result;
 

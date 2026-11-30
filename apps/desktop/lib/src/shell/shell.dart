@@ -56,7 +56,7 @@ class Shell extends StatelessWidget {
           MsTitlebar(
             os: os ?? hostTitlebarOs,
             title: s.appName,
-            version: '0.1.2',
+            version: '0.1.3',
             logo: const MsLogo(size: 16),
             minimizeLabel: s.minimize,
             maximizeLabel: s.maximize,

@@ -142,8 +142,10 @@ ENV MINESYNC_DATA=/data \
 # Tetto dell'heap Dart (old space, MB): dart:io legge dal socket fino a ~4-6
 # MiB per evento e quei pezzi stanno nell'old space finché il mark-sweep non
 # passa; senza tetto il picco di RSS segue il throughput (misurato). Col
-# tetto il GC scatta prima.
-ENV DART_VM_OPTIONS=--old_gen_heap_size=128
+# tetto il GC scatta prima. 256 e non 128: con un mondo da 8 GB la testa e
+# una generazione letta dal disco (GC, metadati) stanno insieme in memoria e
+# 128 lasciava poco margine.
+ENV DART_VM_OPTIONS=--old_gen_heap_size=256
 # Nessuna shell: è l'hub stesso a interrogarsi (GET / su MINESYNC_ADDR).
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --start-interval=2s --retries=3 \
     CMD ["/app/hub", "healthcheck"]
