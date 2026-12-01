@@ -62,11 +62,22 @@ abstract final class HubRoutes {
 /// navigatore non scambia mai due route, così al cambio di sezione non resta
 /// per un frame la pagina vecchia disegnata sopra quella nuova (le pagine
 /// sono trasparenti sullo sfondo della shell). Il contenuto riparte da zero
-/// per ogni URL, come prima.
+/// quando cambia la famiglia della pagina ([pageFamily]).
 Page<void> _page(GoRouterState s, Widget child) => NoTransitionPage<void>(
   key: const ValueKey('hub-page'),
-  child: KeyedSubtree(key: ValueKey(s.uri.path), child: child),
+  child: KeyedSubtree(key: ValueKey(pageFamily(s.uri)), child: child),
 );
+
+/// La «famiglia» di una pagina: Admin, un server, il Download… Cambiare
+/// sezione dell'Admin o scheda di un server aggiorna la stessa pagina invece
+/// di ricrearla: ricrearla ricaricava i dati e la testa dell'Admin cambiava
+/// altezza a ogni clic.
+String pageFamily(Uri u) {
+  final seg = u.pathSegments.where((s) => s.isNotEmpty).toList();
+  if (seg.isEmpty) return '/';
+  if (seg[0] == 'server' && seg.length > 1) return '/server/${seg[1]}';
+  return '/${seg[0]}';
+}
 
 /// Il router della web UI; [initialLocation] serve ai test.
 GoRouter buildRouter({String? initialLocation}) => GoRouter(

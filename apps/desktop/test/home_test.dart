@@ -178,6 +178,29 @@ HubInfo roomyHub({bool admin = true}) {
 void main() {
   setUpAll(loadFonts);
 
+  testWidgets('pre-scarico nella barra laterale: solo mentre scarica, via al 100%', (t) async {
+    final s = homeState();
+    await pumpApp(t, s);
+    await t.pump();
+    final box = msTextContaining('Pre-scarico');
+    expect(box, findsOneWidget, reason: 'al 63% si vede');
+    for (final (phase, done, total) in [('scan', 0, 0), ('download', 100, 100), ('start', 0, 0)]) {
+      s
+          .spaceState('creativo')
+          .debugSet(
+            transfer: Transfer(
+              op: SpaceOp.pull,
+              phase: phase,
+              done: done,
+              total: total,
+              background: true,
+            ),
+          );
+      await t.pump();
+      expect(box, findsNothing, reason: '$phase $done/$total: niente 0% né 100% fermo');
+    }
+  });
+
   testWidgets('card per stato del lock e azioni', (t) async {
     final s = homeState();
     await pumpApp(t, s);

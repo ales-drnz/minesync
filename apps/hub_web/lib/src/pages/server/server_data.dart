@@ -144,17 +144,23 @@ class CopyValue extends StatelessWidget {
   final String copyLabel;
   final bool strong;
 
+  // come nell'app («Come entrare»): il valore nel suo riquadro scuro e
+  // «Copia» fuori, a destra, quadrato e alto uguale (44)
   @override
   Widget build(BuildContext context) => MsRow(
     gap: 8,
     children: [
-      MsText.mono(value, weight: strong ? 700 : null),
-      MsButton(
-        label: context.s.common.copy,
-        size: MsButtonSize.sm,
-        icon: const MsIcon(MsIcons.copy),
-        semanticLabel: copyLabel,
-        onPressed: () => copyText(context, value),
+      MsSlot(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+        child: MsText.mono(value, weight: strong ? 700 : null),
+      ),
+      MsTooltip(
+        message: context.s.common.copy,
+        child: MsButton.icon(
+          icon: const MsIcon(MsIcons.copy),
+          semanticLabel: copyLabel,
+          onPressed: () => copyText(context, value),
+        ),
       ),
     ],
   );

@@ -208,32 +208,40 @@ class _Head extends StatelessWidget {
     final lead = ch == null
         ? a.leadHot
         : '${a.leadHot} ${a.lastChange(ch.by, s.fmt.when(app.localTime(ch.at), app.now()))}';
-    return Wrap(
-      spacing: g.d(16),
-      runSpacing: g.d(16),
-      crossAxisAlignment: WrapCrossAlignment.end,
+    final text = MsStack(
+      gap: 4,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: g.d(720)),
-          child: MsStack(
-            gap: 4,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              MsEyebrow(a.eyebrow(app.hub?.name ?? 'MineSync')),
-              if (narrow(context)) MsText.h2(a.title) else MsText.h1(a.title),
-              MsText(lead, tone: MsTextTone.secondary),
-            ],
-          ),
-        ),
-        SizedBox(
-          width: g.d(320),
-          child: MsTextInput(
-            controller: search,
-            placeholder: a.searchPlaceholder,
-            semanticLabel: a.searchLabel,
-          ),
-        ),
+        MsEyebrow(a.eyebrow(app.hub?.name ?? 'MineSync')),
+        if (narrow(context)) MsText.h2(a.title) else MsText.h1(a.title),
+        MsText(lead, tone: MsTextTone.secondary),
       ],
+    );
+    final field = MsTextInput(
+      controller: search,
+      placeholder: a.searchPlaceholder,
+      semanticLabel: a.searchLabel,
+    );
+    // il testo prende lo spazio che c'è, la ricerca sta tutta a destra,
+    // allineata al bordo dei riquadri sotto; stretta, una sotto l'altro
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (box.maxWidth < g.d(720)) {
+          return MsStack(
+            gap: 16,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [text, field],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(child: text),
+            SizedBox(width: g.d(24)),
+            SizedBox(width: g.d(320), child: field),
+          ],
+        );
+      },
     );
   }
 }

@@ -30,18 +30,6 @@ abstract final class DownloadStrings {
   String get integrity;
   String get integrityHide;
   String get copyHash;
-  String get requirements;
-  String get zeroTier;
-  String get zeroTierOk;
-  String get zeroTierText;
-  String get java;
-  List<String> get javaVersions;
-  String get javaText;
-  String get diskSpace;
-  String diskText(String list);
-  String get diskNone;
-  String get updatesTitle;
-  String get updatesText;
   String get phoneTitle;
   String get phoneText;
   String get noneTitle;
@@ -107,37 +95,6 @@ final class _It implements DownloadStrings {
   String get integrityHide => 'Nascondi SHA-256';
   @override
   String get copyHash => 'Copia SHA-256';
-  @override
-  String get requirements => 'Requisiti';
-  @override
-  String get zeroTier => 'ZeroTier';
-  @override
-  String get zeroTierOk => 'Connesso';
-  @override
-  String get zeroTierText =>
-      'Necessario su ogni PC che gioca: è la rete privata che collega giocatori e hub. '
-      'L\'accesso si basa sulla rete, senza password.';
-  @override
-  String get java => 'Java';
-  @override
-  List<String> get javaVersions => const ['8', '17', '21', '25'];
-  @override
-  String get javaText =>
-      'Solo per chi ospita. Minecraft 26.x richiede Java 25, dalla 1.20.5 Java 21, dalla 1.17 '
-      'Java 17, le versioni precedenti Java 8. L\'app rileva i Java installati, indica quale '
-      'serve a ogni server e, se manca, dove scaricarlo.';
-  @override
-  String get diskSpace => 'Spazio su disco';
-  @override
-  String diskText(String list) => 'Pari alla dimensione del mondo: $list.';
-  @override
-  String get diskNone => 'Pari alla dimensione del mondo, indicata nella pagina del server.';
-  @override
-  String get updatesTitle => 'Aggiornamenti automatici dall\'hub';
-  @override
-  String get updatesText =>
-      'Il download serve una sola volta. Le nuove versioni arrivano firmate da questo hub e si '
-      'installano al riavvio, mai durante una partita.';
   @override
   String get phoneTitle => 'Da telefono';
   @override
@@ -212,37 +169,6 @@ final class _En implements DownloadStrings {
   String get integrityHide => 'Hide SHA-256';
   @override
   String get copyHash => 'Copy SHA-256';
-  @override
-  String get requirements => 'Requirements';
-  @override
-  String get zeroTier => 'ZeroTier';
-  @override
-  String get zeroTierOk => 'Connected';
-  @override
-  String get zeroTierText =>
-      'Required on every PC that plays: it is the private network that links players and the '
-      'hub. Access is based on the network, with no passwords.';
-  @override
-  String get java => 'Java';
-  @override
-  List<String> get javaVersions => const ['8', '17', '21', '25'];
-  @override
-  String get javaText =>
-      'Only for hosts. Minecraft 26.x requires Java 25, 1.20.5 and later Java 21, 1.17 and later '
-      'Java 17, older versions Java 8. The app detects the installed Java versions, shows which '
-      'one each server needs and, if missing, where to download it.';
-  @override
-  String get diskSpace => 'Disk space';
-  @override
-  String diskText(String list) => 'The size of the world: $list.';
-  @override
-  String get diskNone => 'The size of the world, shown on the server page.';
-  @override
-  String get updatesTitle => 'Automatic updates from the hub';
-  @override
-  String get updatesText =>
-      'Download once. New versions come signed from this hub and install on restart, never '
-      'during a game.';
   @override
   String get phoneTitle => 'On a phone';
   @override

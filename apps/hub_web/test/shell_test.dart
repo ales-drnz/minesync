@@ -51,9 +51,17 @@ void main() {
     expect(find.byType(AdminPage), findsOneWidget);
     expect(documentTitle(t), 'Amministrazione (Homelab)');
     // si naviga per URL (il tasto indietro del browser cambia l'URL)
+    // cambiare sezione aggiorna la stessa pagina: niente dati ricaricati e
+    // niente testa che cambia altezza a ogni clic
+    final area = find.byWidgetPredicate((w) => '${w.runtimeType}' == '_AdminArea');
+    final page = t.state(area);
     routerOf(t).go(HubRoutes.adminSection(AdminSection.telegram));
     await settle(t);
     expect(documentTitle(t), 'Telegram (Homelab)');
+    expect(t.state(area), same(page));
+    // la ricerca tutta a destra, sul bordo dei riquadri sotto
+    final searchRight = t.getRect(find.byType(MsTextInput).first).right;
+    expect(searchRight, moreOrLessEquals(t.getRect(find.byType(MsCard).last).right, epsilon: 1));
     routerOf(t).go(HubRoutes.admin);
     await settle(t);
     expect(documentTitle(t), 'Amministrazione (Homelab)');

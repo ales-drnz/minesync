@@ -92,6 +92,28 @@ void main() {
     );
   });
 
+  testWidgets('livello: «#9999» sta intero nella colonna da 72 delle versioni', (t) async {
+    // le app mettono il numero della versione in una colonna larga 72: a 56
+    // «#140» diventava «#1…»
+    for (final dpr in const [1.0, 1.5, 2.0]) {
+      t.view.devicePixelRatio = dpr;
+      late double column;
+      await t.pumpWidget(
+        host(
+          Builder(
+            builder: (context) {
+              column = PixelScope.of(context).d(72);
+              // larghezza naturale, senza vincoli: quella che serve al numero
+              return const UnconstrainedBox(child: MsLevel('#9999'));
+            },
+          ),
+        ),
+      );
+      expect(t.getSize(find.byType(MsLevel)).width, lessThanOrEqualTo(column), reason: 'dpr $dpr');
+    }
+    t.view.resetDevicePixelRatio();
+  });
+
   testWidgets('animazioni ridotte: niente lampeggio', (t) async {
     await t.pumpWidget(
       host(

@@ -1,3 +1,22 @@
+## [0.1.5] - 01-12-2026
+
+### Desktop app
+**Added**
+- At startup the app looks for an update as soon as it reaches the hub and, when one is ready, asks in a dialog in the middle of the window. «Non ora» leaves only the notice at the top and holds until a newer version comes out; «Controlla ora» in the settings shows the dialog again. Never during a session.
+
+**Fixed**
+- The prefetch box in the sidebar shows only while it downloads and goes away at 100%, as the bar of the server page does. It dropped back to 0% first.
+- The version numbers in the history are whole from #100 up: «#140» read «#1…».
+
+### Web UI
+**Changed**
+- Each address to join a game sits in its own field with a square copy button beside it, as in the app.
+- The header of the Admin area keeps its height when the section changes, and the search sits on the right, on the edge of the boxes below. Changing section or tab updates the page instead of loading it again.
+- The Download page ends with the files for every platform: the requirements and the two notes below them are gone.
+
+**Fixed**
+- The version numbers in the history are whole from #100 up.
+
 ## [0.1.4] - 01-12-2026
 
 ### Desktop app

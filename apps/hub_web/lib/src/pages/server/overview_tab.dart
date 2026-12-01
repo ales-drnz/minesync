@@ -302,34 +302,33 @@ class _LockPanelState extends State<LockPanel> {
               ], kind: MsTextKind.small),
             ],
           ),
+        // ogni indirizzo nel suo riquadro con «Copia» accanto, come nell'app:
+        // niente riquadro grande attorno
         if (!push && (sp.dnsName != null || ip != null))
-          MsSlot(
-            child: MsStack(
-              gap: 12,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                MsText.label(v.joinOn, tone: MsTextTone.secondary),
-                if (sp.dnsName != null)
-                  MsStack(
-                    gap: 4,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      MsText.small(v.fixedAddress, tone: MsTextTone.secondary),
-                      CopyValue(value: sp.dnsName!, copyLabel: v.copyFixed, strong: true),
-                    ],
-                  ),
-                if (sp.dnsName != null && ip != null) const MsDivider(),
-                if (ip != null)
-                  MsStack(
-                    gap: 4,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      MsText.small(v.directIp, tone: MsTextTone.secondary),
-                      CopyValue(value: '$ip:$port', copyLabel: v.copyDirect),
-                    ],
-                  ),
-              ],
-            ),
+          MsStack(
+            gap: 12,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              MsText.label(v.joinOn, tone: MsTextTone.secondary),
+              if (sp.dnsName != null)
+                MsStack(
+                  gap: 4,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    MsText.small(v.fixedAddress, tone: MsTextTone.secondary),
+                    CopyValue(value: sp.dnsName!, copyLabel: v.copyFixed, strong: true),
+                  ],
+                ),
+              if (ip != null)
+                MsStack(
+                  gap: 4,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    MsText.small(v.directIp, tone: MsTextTone.secondary),
+                    CopyValue(value: '$ip:$port', copyLabel: v.copyDirect),
+                  ],
+                ),
+            ],
           ),
         // pillola e pulsante compatti (24): la riga è alta come il testo
         if (!push && check != null)

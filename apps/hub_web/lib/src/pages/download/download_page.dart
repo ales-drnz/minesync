@@ -111,7 +111,6 @@ class _Listing extends StatelessWidget {
               art: const MsIcon(MsIcons.download, size: 32),
             ),
           ),
-          const _Requirements(),
         ],
       );
     }
@@ -128,23 +127,6 @@ class _Listing extends StatelessWidget {
             MsText.label(s.allPlatforms, tone: MsTextTone.secondary),
             AutoGrid(children: [for (final f in files) _FileCard(file: f)]),
             if (files.any((f) => f.sha256 != null)) _Integrity(files: files),
-          ],
-        ),
-        Columns(
-          minWidth: 380,
-          children: [
-            (1, const _Requirements()),
-            (
-              1,
-              MsStack(
-                gap: 16,
-                children: [
-                  if (listing.updates.isNotEmpty)
-                    MsAlert(tone: MsAlertTone.ok, title: s.updatesTitle, text: s.updatesText),
-                  if (client != null) phone,
-                ],
-              ),
-            ),
           ],
         ),
       ],
@@ -396,65 +378,6 @@ class _IntegrityState extends State<_Integrity> {
                     ),
                   ],
                 ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Requirements extends StatelessWidget {
-  const _Requirements();
-
-  @override
-  Widget build(BuildContext context) {
-    final app = HubStateScope.of(context);
-    final s = context.s.download;
-    final f = context.s.fmt;
-    final sizes = [
-      for (final sp in app.spaces)
-        if (sp.head != null) '${sp.name} ${f.size(sp.head!.stats.size)}',
-    ];
-    final g = PixelScope.of(context);
-    // righe con icona centrata su titolo e testo, separate da un divisore:
-    // 16 sopra e sotto, niente verso il bordo del pannello
-    final rows = [
-      MsIconRow(
-        icon: const MsIcon(MsIcons.signal),
-        tone: MsTextTone.ok,
-        title: s.zeroTier,
-        titleTrail: [if (app.online) MsPill(s.zeroTierOk, tone: MsStatusTone.ok)],
-        description: s.zeroTierText,
-      ),
-      MsIconRow(
-        icon: const MsIcon(MsIcons.java),
-        tone: MsTextTone.warn,
-        title: s.java,
-        titleTrail: [MsMeta(s.javaVersions)],
-        description: s.javaText,
-      ),
-      MsIconRow(
-        icon: const MsIcon(MsIcons.disk),
-        tone: MsTextTone.info,
-        title: s.diskSpace,
-        description: sizes.isEmpty ? s.diskNone : s.diskText(sizes.join(', ')),
-      ),
-    ];
-    return MsPanel(
-      title: s.requirements,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var i = 0; i < rows.length; i++) ...[
-            if (i > 0) const MsDivider(),
-            Padding(
-              padding: EdgeInsets.only(
-                top: i == 0 ? 0 : g.d(16),
-                bottom: i == rows.length - 1 ? 0 : g.d(16),
-              ),
-              child: rows[i],
-            ),
-          ],
         ],
       ),
     );

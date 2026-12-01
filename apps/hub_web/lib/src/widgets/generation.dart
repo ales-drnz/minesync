@@ -13,7 +13,7 @@ MsLevelTone levelTone(GenerationKind kind) => switch (kind) {
   GenerationKind.restore => MsLevelTone.warn,
 };
 
-/// Numero di una versione in una colonna larga 56: i titoli restano
+/// Numero di una versione in una colonna larga 72 (ci sta «#9999»): i titoli restano
 /// allineati anche con #10 e oltre.
 class GenLevel extends StatelessWidget {
   const GenLevel({super.key, required this.text, required this.kind, this.semanticLabel});
@@ -24,7 +24,7 @@ class GenLevel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    width: PixelScope.of(context).d(56),
+    width: PixelScope.of(context).d(72),
     child: Align(
       alignment: Alignment.centerLeft,
       child: MsLevel(text, tone: levelTone(kind), semanticLabel: semanticLabel),

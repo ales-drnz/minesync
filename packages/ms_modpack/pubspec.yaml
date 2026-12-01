@@ -1,7 +1,7 @@
 name: ms_modpack
 description: "MineSync modpacks: pack file, Modrinth API v2, .mrpack, resolver and server installers."
 publish_to: none
-version: 0.1.4
+version: 0.1.5
 resolution: workspace
 
 environment:

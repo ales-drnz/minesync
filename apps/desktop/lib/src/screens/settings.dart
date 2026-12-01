@@ -546,7 +546,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             MsButton(
               label: t.checkNow,
               size: MsButtonSize.sm,
-              onPressed: app.config.hub == null ? null : () => up.check(Uri.parse(app.config.hub!)),
+              // cercato a mano: se c'è una versione il dialogo si apre anche se
+              // era stata rimandata
+              onPressed: app.config.hub == null
+                  ? null
+                  : () async {
+                      await up.check(Uri.parse(app.config.hub!));
+                      app.requestUpdatePrompt(explicit: true);
+                    },
             ),
           ],
         ),

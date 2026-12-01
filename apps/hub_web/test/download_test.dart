@@ -73,10 +73,13 @@ void main() {
     expect(msText('Da telefono'), findsOneWidget);
   });
 
-  testWidgets('requisiti: Java 25 per Minecraft 26.x (come ms_minecraft requiredJava)', (t) async {
+  testWidgets('niente requisiti né riquadri in fondo: solo download e primi passi', (t) async {
     await pumpHub(t, testState(), location: '/dl', size: const Size(1280, 2400));
     await t.pump();
-    expect(msTextContaining('Minecraft 26.x richiede Java 25'), findsOneWidget);
+    for (final gone in ['Requisiti', 'Aggiornamenti automatici dall\'hub', 'Da telefono']) {
+      expect(msTextContaining(gone), findsNothing, reason: gone);
+    }
+    expect(msTextContaining('Primi passi'), findsOneWidget);
   });
 
   testWidgets('nessun file: stato vuoto diverso per admin e membri', (t) async {

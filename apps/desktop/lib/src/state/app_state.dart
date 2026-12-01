@@ -102,7 +102,7 @@ final class AppDeps {
     this.env = const {},
     this.session = const SessionEnv(),
     this.modpack,
-  }) : makeClient = client ?? ((u) => HubClient(u, userAgent: 'minesync/0.1.4'));
+  }) : makeClient = client ?? ((u) => HubClient(u, userAgent: 'minesync/0.1.5'));
 
   final String configDir;
   final PlatformServices platform;
@@ -247,6 +247,34 @@ final class AppState extends ChangeNotifier {
     config.lang = l?.name;
     await _save();
   }
+
+  // --- dialogo di aggiornamento ---------------------------------------------
+
+  int _updatePromptSeq = 0;
+  bool _updatePromptExplicit = false;
+
+  /// Richieste di mostrare il dialogo di aggiornamento: una all'avvio, dopo
+  /// il primo controllo, e una a ogni «Controlla ora» nelle impostazioni.
+  int get updatePromptSeq => _updatePromptSeq;
+
+  /// L'ultima richiesta viene da «Controlla ora»: il dialogo si mostra anche
+  /// per una versione rimandata.
+  bool get updatePromptExplicit => _updatePromptExplicit;
+
+  void requestUpdatePrompt({required bool explicit}) {
+    _updatePromptSeq++;
+    _updatePromptExplicit = explicit;
+    _notify();
+  }
+
+  /// Versione per cui si è scelto «Più tardi»: all'avvio il dialogo non
+  /// torna finché non esce una versione ancora più nuova.
+  String? get updateLater => config.prefs['updateLater'] as String?;
+
+  /// Il dialogo per [version]: sempre se chiesto a mano, all'avvio solo per
+  /// una versione non rimandata.
+  bool shouldPromptUpdate(String version, {required bool explicit}) =>
+      explicit || updateLater != version;
 
   /// Imposta una preferenza locale qualunque e la salva.
   Future<void> setPref(String key, Object? value) async {

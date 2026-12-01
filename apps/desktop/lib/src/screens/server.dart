@@ -592,9 +592,10 @@ class GenerationRow extends StatelessWidget {
       // accanto a «Attuale»
       selected: selected,
       onTap: onTap,
-      // colonna fissa: i numeri restano allineati anche con #10 e oltre
+      // colonna fissa: i numeri restano allineati anche con #10 e oltre;
+      // 72 perché ci stia «#9999» (a 56 «#140» diventava «#1…»)
       lead: SizedBox(
-        width: PixelScope.of(context).d(56),
+        width: PixelScope.of(context).d(72),
         child: Align(
           alignment: Alignment.centerLeft,
           child: MsLevel('#${gen.n}', tone: tone),

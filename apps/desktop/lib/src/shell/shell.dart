@@ -56,7 +56,7 @@ class Shell extends StatelessWidget {
           MsTitlebar(
             os: os ?? hostTitlebarOs,
             title: s.appName,
-            version: '0.1.4',
+            version: '0.1.5',
             logo: const MsLogo(size: 16),
             minimizeLabel: s.minimize,
             maximizeLabel: s.maximize,
@@ -64,6 +64,7 @@ class Shell extends StatelessWidget {
             crumbs: _crumbs(context, route),
             end: [
               if (!firstRun) _UpdateChip(platform: platform),
+              if (!firstRun) _UpdatePrompt(app: app, platform: platform),
               if (!firstRun) _ConnectionChip(app: app),
             ],
             onMinimize: platform.window.minimize,
@@ -142,6 +143,62 @@ class _UpdateChip extends StatelessWidget {
       );
     },
   );
+}
+
+/// Il dialogo al centro per un aggiornamento pronto: all'avvio (se la
+/// versione non è stata rimandata) e dopo «Controlla ora» nelle
+/// impostazioni. «Più tardi» lascia solo la notifica in alto e vale finché
+/// non esce una versione ancora più nuova. Mai durante una sessione.
+class _UpdatePrompt extends StatefulWidget {
+  const _UpdatePrompt({required this.app, required this.platform});
+  final AppState app;
+  final PlatformServices platform;
+
+  @override
+  State<_UpdatePrompt> createState() => _UpdatePromptState();
+}
+
+class _UpdatePromptState extends State<_UpdatePrompt> {
+  int _seen = 0;
+  bool _open = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.app.addListener(_check);
+    // la richiesta dell'avvio può arrivare prima che la shell esista
+    WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+  }
+
+  @override
+  void dispose() {
+    widget.app.removeListener(_check);
+    super.dispose();
+  }
+
+  Future<void> _check() async {
+    final app = widget.app;
+    if (!mounted || _open || app.updatePromptSeq == _seen) return;
+    _seen = app.updatePromptSeq;
+    final explicit = app.updatePromptExplicit;
+    final v = widget.platform.updates.ready;
+    if (v == null || app.hosting || !app.shouldPromptUpdate(v, explicit: explicit)) return;
+    _open = true;
+    try {
+      if (await showUpdateReady(context, version: v)) {
+        await widget.platform.updates.restart();
+      } else {
+        // la preferenza vale subito; il file si scrive dopo, senza tenere
+        // chiuso il dialogo per il prossimo «Controlla ora»
+        unawaited(app.setPref('updateLater', v));
+      }
+    } finally {
+      _open = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
 class _ConnectionChip extends StatelessWidget {
@@ -254,7 +311,15 @@ class _Prefetch extends StatelessWidget {
     return ListenableBuilder(
       listenable: ss,
       builder: (context, _) {
-        final frac = ss.transfer?.fraction ?? 0;
+        final t = ss.transfer;
+        // solo mentre scarica davvero: nella scansione iniziale e nella
+        // chiusura dopo l'ultimo byte la frazione non c'è e il riquadro
+        // mostrava 0% prima di sparire; arrivato al 100% sparisce subito,
+        // come la barra nella pagina del server
+        if (t == null || t.phase != 'download' || t.total <= 0 || t.done >= t.total) {
+          return const SizedBox.shrink();
+        }
+        final frac = t.fraction ?? 0;
         final name = app.space(space)?.name ?? space;
         return MsSlot(
           padding: const EdgeInsets.all(12),

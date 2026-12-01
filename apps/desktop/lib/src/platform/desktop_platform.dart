@@ -19,7 +19,6 @@ import 'single_instance.dart';
 import 'tray_status.dart';
 
 /// Primo controllo degli aggiornamenti dopo l'avvio, poi a intervalli.
-const updateFirstCheck = Duration(seconds: 30);
 const updateEvery = Duration(hours: 6);
 
 final class DesktopPlatform {
@@ -109,6 +108,9 @@ final class DesktopPlatform {
   TrayStatus? _trayStatus;
   StreamSubscription<void>? _showSub;
   Timer? _updateTimer;
+  // il primo controllo degli aggiornamenti aspetta l'hub: si toglie da
+  // [AppState] appena parte (o alla chiusura)
+  (AppState, VoidCallback)? _startupListener;
 
   /// Collega i servizi allo stato: finestra con le dimensioni salvate,
   /// contenuto dell'icona, richieste "mostrati" dalle altre istanze,
@@ -147,10 +149,25 @@ final class DesktopPlatform {
         }
       }
 
-      _updateTimer = Timer(updateFirstCheck, () {
-        tick();
-        _updateTimer = Timer.periodic(updateEvery, (_) => tick());
-      });
+      // all'avvio si controlla appena c'è l'hub, poi ogni [updateEvery]; il
+      // primo controllo chiede il dialogo al centro (se la versione non è
+      // stata rimandata)
+      void startup() {
+        final hub = state.config.hub;
+        if (hub == null || state.connection != Connection.online) return;
+        state.removeListener(startup);
+        _startupListener = null;
+        unawaited(
+          updates
+              .check(Uri.parse(hub))
+              .then((_) => state.requestUpdatePrompt(explicit: false), onError: (Object _) {}),
+        );
+      }
+
+      _startupListener = (state, startup);
+      state.addListener(startup);
+      startup();
+      _updateTimer = Timer.periodic(updateEvery, (_) => tick());
     }
   }
 
@@ -180,6 +197,8 @@ final class DesktopPlatform {
 
   Future<void> dispose() async {
     _updateTimer?.cancel();
+    if (_startupListener case (final st, final l)) st.removeListener(l);
+    _startupListener = null;
     _trayStatus?.dispose();
     await _showSub?.cancel();
     try {

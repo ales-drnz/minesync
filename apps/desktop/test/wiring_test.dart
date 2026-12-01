@@ -2,6 +2,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show Size;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:minesync_desktop/src/dialogs/app_dialogs.dart' show UpdateReadyDialog;
 import 'package:minesync_desktop/src/platform/platform.dart';
 import 'package:ms_ui/ms_ui.dart';
 
@@ -69,6 +70,50 @@ void main() {
     for (var i = 0; i < 10; i++) {
       await t.pump(const Duration(milliseconds: 100));
     }
+    expect(u.restarts, 1);
+  });
+
+  testWidgets('dialogo all\'avvio; «Non ora» vale fino alla versione dopo', (t) async {
+    final u = _Updates()..ready = '0.1.5';
+    final w = _Window();
+    final s = testState();
+    await pumpApp(t, s, platform: _platform(u, w));
+    Future<void> settle() async {
+      for (var i = 0; i < 10; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    final dialog = find.byType(UpdateReadyDialog);
+    // primo controllo dell'avvio: dialogo al centro
+    s.requestUpdatePrompt(explicit: false);
+    await settle();
+    expect(dialog, findsOneWidget);
+    await t.tap(find.bySemanticsLabel('Non ora').first);
+    await settle();
+    expect(dialog, findsNothing);
+    expect(s.updateLater, '0.1.5');
+    // resta la notifica in alto
+    expect(find.bySemanticsLabel(RegExp('Riavvia per 0.1.5')), findsWidgets);
+    // un altro avvio con la stessa versione: niente dialogo
+    s.requestUpdatePrompt(explicit: false);
+    await settle();
+    expect(dialog, findsNothing);
+    // «Controlla ora» nelle impostazioni: il dialogo torna
+    s.requestUpdatePrompt(explicit: true);
+    await settle();
+    expect(dialog, findsOneWidget);
+    await t.tap(find.bySemanticsLabel('Non ora').first);
+    await settle();
+    // esce una versione ancora più nuova: all'avvio il dialogo torna
+    u
+      ..ready = '0.1.6'
+      ..notifyListeners();
+    s.requestUpdatePrompt(explicit: false);
+    await settle();
+    expect(dialog, findsOneWidget);
+    await t.tap(find.bySemanticsLabel('Riavvia ora').first);
+    await settle();
     expect(u.restarts, 1);
   });
 
