@@ -151,6 +151,42 @@ void main() {
       expect(t, hasLength(3));
     });
 
+    test('aperto solo a server pronto: il download non conta', () async {
+      final r = BotRig();
+      addTearDown(r.close);
+      // Gioca premuto: lock preso, l'host scarica gli aggiornamenti per 40 minuti
+      r.world.play('survival', 'alice', ready: false);
+      await r.after(const Duration(minutes: 40));
+      expect(await r.texts(), isEmpty, reason: 'né aperto né «non salva»');
+      r.world.setReady('survival', true);
+      var t = await r.texts();
+      expect(t, hasLength(1));
+      expect(t[0], contains('è aperto'));
+      // il conto dei 30 minuti parte da qui
+      await r.after(const Duration(minutes: 29));
+      expect(await r.texts(), hasLength(1));
+      // riavvio dopo un crash: l'attesa riparte
+      r.world.setReady('survival', false);
+      await r.after(const Duration(minutes: 10));
+      r.world.setReady('survival', true);
+      await r.after(const Duration(minutes: 29));
+      expect(await r.texts(), hasLength(1));
+      await r.after(const Duration(minutes: 2));
+      t = await r.texts();
+      expect(t, hasLength(2));
+      expect(t[1], contains('non salva sull\'hub'));
+    });
+
+    test('un lock rilasciato prima che il server sia pronto non dà messaggi', () async {
+      final r = BotRig();
+      addTearDown(r.close);
+      r.world.play('survival', 'alice', ready: false);
+      await r.after(const Duration(minutes: 5));
+      r.world.release('survival');
+      await r.after(const Duration(minutes: 5));
+      expect(await r.texts(), isEmpty);
+    });
+
     test('B-TG-06 ad avvisi spenti niente e la sessione non si marca', () async {
       final r = BotRig(config: tgConfig(notify: const TelegramNotify(alerts: false)));
       addTearDown(r.close);

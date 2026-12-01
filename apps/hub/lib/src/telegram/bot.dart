@@ -310,6 +310,10 @@ final class TelegramBot {
   /// sorveglianza periodica.
   void _opened(SpaceSummary sp, LockHolder lk) {
     if (lk.info.action != 'play') return; // push manuale: mai annunciato (B-TG-09)
+    // aperto solo quando l'host dice che il server è pronto: prima scarica
+    // gli aggiornamenti (anche mezz'ora su una connessione lenta) e nessuno
+    // può ancora entrare; la sorveglianza lo apre al primo giro dopo
+    if (!_ready(lk)) return;
     final id = sp.id;
     _names[id] = sp.name;
     final nowMono = clock.monoMs(), nowWall = clock.wallMs();
@@ -425,15 +429,25 @@ final class TelegramBot {
     }
   }
 
+  /// Server pronto secondo l'host; un client che non lo dice conta come
+  /// pronto.
+  static bool _ready(LockHolder lk) => lk.info.ready ?? true;
+
   /// Un avviso per sessione se un server vivo non salva da tanto (B-TG-06).
+  /// Il tempo conta solo a server pronto: mentre l'host riavvia il server
+  /// (dopo un crash) l'attesa riparte.
   void _watchdog(Map<String, SpaceSummary> snap) {
     final now = clock.monoMs();
     final limit = _cfg.pushWarnMinutes * 60000;
     for (final e in _open.entries) {
       final s = e.value;
-      if (s.warned || now - s.lastPush < limit) continue;
       final sp = snap[e.key];
       final lk = sp?.lock;
+      if (lk != null && !_ready(lk)) {
+        s.lastPush = now;
+        continue;
+      }
+      if (s.warned || now - s.lastPush < limit) continue;
       if (sp == null || lk == null || lk.stale) continue;
       // ad avvisi spenti la sessione non si marca: riaccesi, l'avviso arriva
       if (_queue(

@@ -138,6 +138,47 @@ void main() {
     );
   });
 
+  testWidgets('download degli aggiornamenti: percentuale, byte, velocità, file, golden', (t) async {
+    final s = sampleSession(
+      phase: SessionPhase.syncing,
+      setup: (s) => s.debugSet(
+        download: const UploadInfo(
+          done: 1300 << 20,
+          total: 7400 << 20,
+          bytesPerSecond: 900 << 10,
+          files: 2140,
+          totalFiles: 7911,
+        ),
+      ),
+    );
+    await expectAppGolden(
+      t,
+      'session_downloading',
+      sessionAppState(s),
+      size: const Size(1280, 1500),
+      dprs: const [1.0],
+    );
+    expect(
+      find.byWidgetPredicate((w) => w is MsPill && w.label == 'Aggiornamento 18%'),
+      findsOneWidget,
+    );
+    expect(msTextContaining('file 2140 di 7911'), findsOneWidget);
+    // 6 GB a 900 KiB/s: in ore e minuti, non in secondi
+    expect(msText(RegExp(r'^circa \d+ h \d+ min$')), findsOneWidget);
+  });
+
+  test('il download si segue dal motore e sparisce fuori da «Aggiornamento»', () {
+    final s = sampleSession(phase: SessionPhase.syncing);
+    s.debugProgress(
+      const SyncProgress('download', done: 10 << 20, total: 40 << 20, files: 3, totalFiles: 9),
+    );
+    expect(s.download?.fraction, closeTo(0.25, 0.001));
+    expect((s.download?.files, s.download?.totalFiles), (3, 9));
+    s.debugSet(phase: SessionPhase.starting);
+    s.debugProgress(const SyncProgress('scan'));
+    expect(s.download, isNull, reason: 'fuori dalla fase di aggiornamento');
+  });
+
   testWidgets('lock perso: server fermato, golden', (t) async {
     final s = sampleSession(
       phase: SessionPhase.ended,

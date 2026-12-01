@@ -813,7 +813,14 @@ class _StatusPanel extends StatelessWidget {
     final look = _look();
     final pct = ((s.upload?.fraction ?? 0) * 100).round();
     final (tone, pill, head, sub) = switch (look) {
-      _Look.syncing => (MsStatusTone.info, t.pillSyncing, t.headSyncing(s.name), t.subSyncing),
+      _Look.syncing => (
+        MsStatusTone.info,
+        s.download == null
+            ? t.pillSyncing
+            : t.pillSyncingPercent((s.download!.fraction * 100).round()),
+        t.headSyncing(s.name),
+        t.subSyncing,
+      ),
       _Look.conflict => (MsStatusTone.warn, t.pillSyncing, t.headConflict, t.subConflict),
       _Look.starting => (MsStatusTone.info, t.pillStarting, t.headStarting(s.name), t.subStarting),
       _Look.playing => (MsStatusTone.ok, t.pillRunning, t.headRunning(s.name), t.subRunning),
@@ -909,6 +916,10 @@ class _StatusPanel extends StatelessWidget {
                 ),
                 MsText(head, kind: MsTextKind.h2),
                 if (sub.isNotEmpty) MsText(sub, tone: MsTextTone.secondary),
+                // download degli aggiornamenti: come il caricamento, con
+                // byte, velocità, tempo che manca e file
+                if (look == _Look.syncing && s.download != null)
+                  _DownloadProgress(info: s.download!),
               ],
             ),
           ),
@@ -1107,6 +1118,39 @@ class _PortCheckRowState extends State<_PortCheckRow> {
         ),
         if (c.state == PortState.blocked)
           MsText.small(t.portBlockedHint(port), tone: MsTextTone.secondary),
+      ],
+    );
+  }
+}
+
+/// Barra del download degli aggiornamenti nella fase «Aggiornamento».
+class _DownloadProgress extends StatelessWidget {
+  const _DownloadProgress({required this.info});
+  final UploadInfo info;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.s.session;
+    final c = context.s.common;
+    final left = info.secondsLeft;
+    return MsStack(
+      gap: 4,
+      children: [
+        MsProgress(value: info.fraction, semanticLabel: t.downloadProgress),
+        MsProgressMeta(
+          start: MsText.small(
+            [
+              t.uploadMeta(
+                c.sizeBytes(info.done),
+                c.sizeBytes(info.total),
+                c.sizeBytes(info.bytesPerSecond),
+              ),
+              if (info.totalFiles > 0) t.downloadFiles(info.files, info.totalFiles),
+            ].join(' · '),
+            tabular: true,
+          ),
+          end: left == null ? null : MsText.small(t.secondsLeft(left)),
+        ),
       ],
     );
   }

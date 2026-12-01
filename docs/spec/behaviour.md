@@ -255,12 +255,12 @@ Concrete values (TTLs, limits, error codes) are part of the rule unless a rule s
 
 ## TG — Telegram notifications and settings
 
-- **B-TG-01** `[hub-extra]` — A play lock produces an "open" message (space, host, DNS name `zerotier.<space>.<zone>`, private-network address); its release produces a "closed" message.
+- **B-TG-01** `[hub-extra]` — A play lock produces an "open" message (space, host, DNS name `zerotier.<space>.<zone>`, private-network address) once the host reports the server ready (`info.ready`; a client that does not send it counts as ready); its release produces a "closed" message. A lock released before the server was ever ready (a download that failed or was cancelled) produces no message.
 - **B-TG-02** `[hub-extra]` — A lock that goes stale without release produces exactly one "closed — not responding" message.
 - **B-TG-03** `[hub-extra]` — On hub restart, locks already held are adopted silently (no re-announcement) but tracked, so their close is still announced.
 - **B-TG-04** `[hub-extra]` — The open message: every line starts with an emoji; the host's LAN address is never shown; the default port 25565 is implied, a non-default port is shown as `address:port`; with no published address there is no address line (3 lines).
 - **B-TG-05** `[hub-extra]` — `/status` lists open spaces with host, players (`a, b`) and DNS name, and closed spaces as closed.
-- **B-TG-06** `[hub-extra]` — Push watchdog: a live session without a push for `pushWarnAfter` (30 min) triggers one warning; the next push re-arms it. With alerts disabled nothing is sent and the session is not marked, so re-enabling alerts sends the warning.
+- **B-TG-06** `[hub-extra]` — Push watchdog: a live session without a push for `pushWarnAfter` (30 min) triggers one warning; the next push re-arms it. Time counts only while the server is ready: while the host restarts it the wait starts over. With alerts disabled nothing is sent and the session is not marked, so re-enabling alerts sends the warning.
 - **B-TG-07** `[hub-extra]` — The bot is active only with enabled + token + chat id.
 - **B-TG-08** `[hub-extra]` — Durations render as `""` under a minute, `5m`, `1h 30m`, `3h 0m`.
 - **B-TG-09** `[hub-extra]` — A lock with `action=push` (manual push) is never announced as open/closed, even with a host, and `/status` shows the space closed.

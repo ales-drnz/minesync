@@ -91,6 +91,11 @@ abstract final class SessionStrings {
   String uploadMeta(String done, String total, String speed);
   String secondsLeft(int s);
   String get uploadProgress;
+
+  /// Pillola della fase «Aggiornamento» mentre scarica, con la percentuale.
+  String pillSyncingPercent(int percent);
+  String get downloadProgress;
+  String downloadFiles(int done, int total);
   String get lagTitle;
   String lagText(double seconds);
 
@@ -320,9 +325,15 @@ final class _It implements SessionStrings {
   @override
   String uploadMeta(String done, String total, String speed) => '$done di $total, $speed/s';
   @override
-  String secondsLeft(int s) => 'circa $s s';
+  String secondsLeft(int s) => 'circa ${_left(s, 'h')}';
   @override
   String get uploadProgress => 'Caricamento sull\'hub';
+  @override
+  String pillSyncingPercent(int percent) => 'Aggiornamento $percent%';
+  @override
+  String get downloadProgress => 'Download degli aggiornamenti dall\'hub';
+  @override
+  String downloadFiles(int done, int total) => 'file $done di $total';
   @override
   String get lagTitle => 'Server sovraccarico';
   @override
@@ -665,9 +676,15 @@ final class _En implements SessionStrings {
   @override
   String uploadMeta(String done, String total, String speed) => '$done of $total, $speed/s';
   @override
-  String secondsLeft(int s) => 'about $s s';
+  String secondsLeft(int s) => 'about ${_left(s, 'h')}';
   @override
   String get uploadProgress => 'Uploading to the hub';
+  @override
+  String pillSyncingPercent(int percent) => 'Updating $percent%';
+  @override
+  String get downloadProgress => 'Downloading updates from the hub';
+  @override
+  String downloadFiles(int done, int total) => 'file $done of $total';
   @override
   String get lagTitle => 'Server overloaded';
   @override
@@ -888,4 +905,13 @@ String _starting(String word, String withJava, List<Object?> a, String Function(
     if (a.length > 1 && a[1] != null) '$withJava ${a[1]}',
     if (extra.isNotEmpty) '(${extra.join(', ')})',
   ].join(' ');
+}
+
+/// Tempo che manca: secondi sotto il minuto, poi minuti, poi ore e minuti
+/// (su una connessione lenta «circa 5400 s» non si legge).
+String _left(int s, String h) {
+  if (s < 60) return '$s s';
+  if (s < 3600) return '${(s / 60).ceil()} min';
+  final m = (s % 3600) ~/ 60;
+  return m == 0 ? '${s ~/ 3600} $h' : '${s ~/ 3600} $h $m min';
 }

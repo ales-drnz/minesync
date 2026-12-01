@@ -102,7 +102,7 @@ final class AppDeps {
     this.env = const {},
     this.session = const SessionEnv(),
     this.modpack,
-  }) : makeClient = client ?? ((u) => HubClient(u, userAgent: 'minesync/0.1.3'));
+  }) : makeClient = client ?? ((u) => HubClient(u, userAgent: 'minesync/0.1.4'));
 
   final String configDir;
   final PlatformServices platform;

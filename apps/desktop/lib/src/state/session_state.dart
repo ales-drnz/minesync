@@ -17,7 +17,7 @@ import 'package:ms_session/ms_session.dart';
 export 'package:ms_session/ms_session.dart' show SaveRequest, SessionConfig;
 
 /// Versione del client, scritta nel lock.
-const String appVersion = '0.1.3';
+const String appVersion = '0.1.4';
 
 /// Avvia il processo del server per un comando già costruito.
 typedef ProcessStarter = Future<ServerProcess> Function(LaunchCommand cmd);
@@ -242,11 +242,23 @@ final class SavedInfo {
 
 /// Caricamento in corso (byte).
 @immutable
+/// Avanzamento di un trasferimento con l'hub: il caricamento dei
+/// salvataggi o il download degli aggiornamenti prima dell'avvio.
 final class UploadInfo {
-  const UploadInfo({required this.done, required this.total, required this.bytesPerSecond});
+  const UploadInfo({
+    required this.done,
+    required this.total,
+    required this.bytesPerSecond,
+    this.files = 0,
+    this.totalFiles = 0,
+  });
   final int done;
   final int total;
   final int bytesPerSecond;
+
+  /// File completati e da scrivere (solo per il download).
+  final int files;
+  final int totalFiles;
   double get fraction => total == 0 ? 0 : (done / total).clamp(0, 1);
 
   /// Secondi che mancano, null se non si sa.
@@ -474,6 +486,12 @@ final class SessionController extends ChangeNotifier {
   UploadInfo? _upload;
   UploadInfo? get upload => _upload;
   DateTime? _uploadStart;
+
+  /// Download degli aggiornamenti dall'hub prima dell'avvio (fase
+  /// «Aggiornamento»); null quando non scarica niente.
+  UploadInfo? _download;
+  UploadInfo? get download => _download;
+  DateTime? _downloadStart;
   int? _measured;
 
   /// Velocità di caricamento misurata senza limite (byte/s).
@@ -918,7 +936,19 @@ final class SessionController extends ChangeNotifier {
   }
 
   void _onProgress(SyncProgress p) {
-    if (p.phase == 'upload' && p.total > 0) {
+    if (p.phase == 'download' && p.total > 0) {
+      final now = _now();
+      _downloadStart ??= now;
+      final secs = now.difference(_downloadStart!).inMilliseconds / 1000;
+      _download = UploadInfo(
+        done: p.done,
+        total: p.total,
+        bytesPerSecond: secs <= 0 ? 0 : (p.done / secs).round(),
+        files: p.files,
+        totalFiles: p.totalFiles,
+      );
+      _notify();
+    } else if (p.phase == 'upload' && p.total > 0) {
       final now = _now();
       _uploadStart ??= now;
       final secs = now.difference(_uploadStart!).inMilliseconds / 1000;
@@ -954,6 +984,11 @@ final class SessionController extends ChangeNotifier {
     if (_phase == p) return;
     _phase = p;
     if (p == SessionPhase.running) _crash = null;
+    // il download degli aggiornamenti vale solo per la fase «Aggiornamento»
+    if (p != SessionPhase.syncing) {
+      _download = null;
+      _downloadStart = null;
+    }
     _notify();
   }
 
@@ -965,6 +1000,10 @@ final class SessionController extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
+  /// Per i test: un avanzamento come lo manda il motore di sincronizzazione.
+  @visibleForTesting
+  void debugProgress(SyncProgress p) => _onProgress(p);
+
   /// Per le anteprime e i test delle schermate: imposta lo stato a mano.
   @visibleForTesting
   void debugSet({
@@ -975,6 +1014,7 @@ final class SessionController extends ChangeNotifier {
     List<ConsoleEntry>? console,
     SavedInfo? saved,
     UploadInfo? upload,
+    UploadInfo? download,
     LaunchInfo? launch,
     List<String>? addresses,
     Set<String>? alerts,
@@ -987,7 +1027,10 @@ final class SessionController extends ChangeNotifier {
     CrashInfo? crash,
     SessionPrompt? prompt,
   }) {
-    if (phase != null) _phase = phase;
+    if (phase != null) {
+      _phase = phase;
+      if (phase != SessionPhase.syncing) _download = null;
+    }
     if (startedAt != null) _startedAt = startedAt;
     if (runningSince != null) _runningSince = runningSince;
     if (players != null) {
@@ -1003,6 +1046,7 @@ final class SessionController extends ChangeNotifier {
     }
     if (saved != null) _saved = saved;
     _upload = upload ?? _upload;
+    _download = download ?? _download;
     if (launch != null) _launch = launch;
     if (addresses != null) _addresses = addresses;
     if (alerts != null) _alerts.addAll(alerts);

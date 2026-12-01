@@ -535,10 +535,13 @@ final class SpaceState extends ChangeNotifier {
       _cancel = null;
       done.complete();
       _running = null;
+      // subito: la nuova scansione della cartella (migliaia di file) dura
+      // qualche secondo e intanto la barra laterale restava al 100%
+      _notify();
       if (!_disposed) {
         _scan = await app.localProbe.scan(f).catchError((Object _) => _scan);
+        _notify();
       }
-      _notify();
     }
   }
 

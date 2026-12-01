@@ -169,6 +169,7 @@ final class FakeWorld {
     int? port,
     List<String> players = const [],
     String action = 'play',
+    bool? ready,
     bool event = true,
   }) {
     _setLock(
@@ -186,11 +187,38 @@ final class FakeWorld {
           players: players,
           port: port,
           lan: '198.51.100.77',
+          ready: ready,
         ),
         ip: ip,
       ),
     );
     if (event) emit(EventType.lock, space: id);
+  }
+
+  /// Il server dell'host è pronto (heartbeat con `ready`).
+  void setReady(String id, bool ready) {
+    final l = lockOf(id)!;
+    final i = l.info;
+    _setLock(
+      id,
+      LockHolder(
+        memberId: l.memberId,
+        name: l.name,
+        since: l.since,
+        lastBeat: l.lastBeat,
+        stale: l.stale,
+        info: LockInfo(
+          client: i.client,
+          action: i.action,
+          players: i.players,
+          port: i.port,
+          lan: i.lan,
+          ready: ready,
+        ),
+        ip: l.ip,
+      ),
+    );
+    emit(EventType.lock, space: id);
   }
 
   void setStale(String id, bool stale) {

@@ -1,3 +1,17 @@
+## [0.1.4] - 01-12-2026
+
+### Desktop app
+**Added**
+- While Gioca downloads the updates of the world, the card shows the progress as it does for uploads: the percentage in the pill, the bytes, the speed, the files and the time left. On a slow connection the time left reads in minutes and hours, not in seconds.
+
+**Fixed**
+- The prefetch bar in the sidebar disappears as soon as the download ends. It stayed at 100% for a few seconds while the app read the folder again.
+
+### Hub
+**Fixed**
+- The Telegram bot announces a server as open when the host reports it ready, not when Gioca is pressed. A host still downloading the updates no longer gets «non salva sull'hub da 30m», and a download that fails or is cancelled sends no message.
+- The «non salva» wait counts only while the server is up: while the host restarts it after a crash the wait starts over.
+
 ## [0.1.3] - 30-11-2026
 
 ### Hub

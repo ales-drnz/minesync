@@ -1,6 +1,7 @@
 // Stato locale dei server contro l'hub vero in-process: collegamento,
 // carica, scarica, verifica, modifiche locali protette, storia, ripristino,
 // sblocco forzato e pre-scarico in background.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -240,6 +241,35 @@ void main() {
     expect(app.prefetching, isNull);
   });
 
+  test('a fine download la barra sparisce subito, prima della nuova scansione', () async {
+    final ss = app.spaceState(spaceId);
+    await ss.linkTo('${tmp.path}/world-a');
+    final other = newApp('b');
+    addTearDown(other.dispose);
+    await other.setPref('prefetch', false);
+    await other.connectTo(hubAddr);
+    final os = other.spaceState(spaceId);
+    await os.linkTo('${tmp.path}/world-b');
+    write('${tmp.path}/world-b', 'world/level.dat', 'uno');
+    await os.push();
+    await until(() => ss.summary?.headN == 1);
+
+    // la scansione della cartella dopo il download dura (migliaia di file)
+    final gate = Completer<void>();
+    app.localProbe = _SlowProbe(gate.future);
+    var idleBeforeScan = false;
+    void watch() {
+      if (!ss.busy && !gate.isCompleted) idleBeforeScan = true;
+    }
+
+    ss.addListener(watch);
+    addTearDown(() => ss.removeListener(watch));
+    final pulled = ss.pull();
+    await until(() => idleBeforeScan);
+    gate.complete();
+    expect((await pulled)?.n, 1);
+  });
+
   test('avvisami quando si libera: notifica sul desktop una volta sola', () async {
     final notes = app.deps.platform.notifications as InertNotifications;
     final other = HubClient(Uri.parse('http://$hubAddr/'));
@@ -251,4 +281,16 @@ void main() {
     expect(notes.shown.single, ('Survival', AppStrings(app.lang).session.notifyFree));
     expect(app.notifyWhenFree(spaceId), isFalse);
   });
+}
+
+/// Sonda con una scansione della cartella che aspetta [gate].
+class _SlowProbe extends LocalProbe {
+  _SlowProbe(this.gate);
+  final Future<void> gate;
+
+  @override
+  Future<LocalScan> scan(String folder) async {
+    await gate;
+    return const LocalScan();
+  }
 }
