@@ -746,6 +746,21 @@ abstract final class MsIcons {
     1, 2, 3, 0, 3, 1, 4, 3, 4, 0, 4, 1, 4, 4, 1, 6, 4, 2, 1, 5, 3, 6, 5, 1,
   ]);
 
+  /// ```text
+  /// ████████
+  /// ████████
+  /// █······█
+  /// █······█
+  /// █······█
+  /// █······█
+  /// ████████
+  /// ········
+  /// ```
+  static const window = MsIconData('window', 8, 8, [
+    0, 0, 8, 0, 1, 8, 0, 2, 1, 7, 2, 1, 0, 3, 1, 7, 3, 1, 0, 4, 1, 7, 4, 1, 0, 5, 1, 7, 5, 1, 0, 6,
+    8,
+  ]);
+
   /// Every icon, in canvas order.
   static const values = <MsIconData>[
     min,
@@ -799,6 +814,7 @@ abstract final class MsIcons {
     skull,
     sword,
     token,
+    window,
   ];
 }
 

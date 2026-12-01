@@ -18,6 +18,37 @@ abstract final class SettingsStrings {
 
   // generali
   String get general;
+
+  /// Sezioni dell'indice (una pagina ciascuna).
+  String get sectionHub;
+  String get sectionLook;
+  String get sectionStartup;
+  String get sectionNotifications;
+
+  /// Riga della pagina Hub (il titolo del pannello dice già «Hub»).
+  String get hubConnection;
+
+  // sezione Server e sottotitoli delle sezioni (in testa alla pagina)
+  String get sectionServers;
+  String get subHub;
+  String get subServers;
+  String get subLook;
+  String get subStartup;
+  String get subNotifications;
+  String get subNetwork;
+  String get subInfo;
+  String get searchTitle;
+  String searchSub(String q);
+
+  // impostazioni nuove
+  String get worldsDir;
+  String get worldsDirHint;
+  String get defaultMemory;
+  String get defaultMemoryHint;
+  String get quietInGame;
+  String get quietInGameHint;
+  String get prefetch;
+  String get prefetchHint;
   String get hub;
   String hubHint(String? address, String name, bool admin);
   String notConnectedTo(String address);
@@ -32,7 +63,7 @@ abstract final class SettingsStrings {
   String get light;
   String get style;
   // nulli: il titolo basta
-  String? get styleHint;
+  String get styleHint;
   String get prato;
   String get abisso;
   String get size;
@@ -47,12 +78,23 @@ abstract final class SettingsStrings {
   String get tray;
   String get trayHint;
   String get notifications;
-  String? get notificationsHint;
+  String get notificationsHint;
   String get notifyFriendOpens;
   String get notifyServerFree;
   String get notifySessionProblems;
   String get notifyEverySave;
   String get notifyUpdate;
+
+  // spiegazioni: ogni riga delle impostazioni ha titolo e sottotitolo
+  String get languageHint;
+  String get themeHint;
+  String get notifyFriendOpensHint;
+  String get notifyServerFreeHint;
+  String get notifySessionProblemsHint;
+  String get notifyEverySaveHint;
+  String get notifyUpdateHint;
+  String get bwPercentHint;
+  String get kibHint;
 
   // per server
   String get noServers;
@@ -124,6 +166,56 @@ final class _It implements SettingsStrings {
   @override
   String get general => 'Generali';
   @override
+  String get sectionHub => 'Hub';
+  @override
+  String get sectionLook => 'Aspetto';
+  @override
+  String get sectionStartup => 'Avvio e finestra';
+  @override
+  String get sectionNotifications => 'Notifiche';
+  @override
+  String get hubConnection => 'Connessione';
+  @override
+  String get sectionServers => 'Server';
+  @override
+  String get subHub => 'L\'hub a cui è collegato questo PC.';
+  @override
+  String get subServers => 'Dove vanno i server su questo PC e con quanta memoria partono.';
+  @override
+  String get subLook => 'Lingua, colori e dimensione dell\'interfaccia.';
+  @override
+  String get subStartup => 'Come parte MineSync e cosa fa quando chiudi la finestra.';
+  @override
+  String get subNotifications => 'Quali avvisi mostrare sul desktop e quando.';
+  @override
+  String get subNetwork => 'Quanta connessione usano i salvataggi e i download in anticipo.';
+  @override
+  String get subInfo => 'Versione, aggiornamenti e diagnostica.';
+  @override
+  String get searchTitle => 'Risultati della ricerca';
+  @override
+  String searchSub(String q) => 'Le impostazioni che contengono «$q».';
+  @override
+  String get worldsDir => 'Cartella dei mondi';
+  @override
+  String get worldsDirHint =>
+      'Dove si creano le cartelle dei server nuovi. Quelli già collegati restano dove sono.';
+  @override
+  String get defaultMemory => 'Memoria predefinita';
+  @override
+  String get defaultMemoryHint =>
+      'La memoria con cui parte un server nuovo; ogni server la cambia nella sua pagina.';
+  @override
+  String get quietInGame => 'Non disturbare in gioco';
+  @override
+  String get quietInGameHint =>
+      'Mentre ospiti, solo i problemi della sessione mostrano una notifica.';
+  @override
+  String get prefetch => 'Scarica in anticipo';
+  @override
+  String get prefetchHint =>
+      'Gli aggiornamenti dei server collegati arrivano in background, così Gioca parte subito.';
+  @override
   String get hub => 'Hub';
   @override
   String hubHint(String? address, String name, bool admin) =>
@@ -151,7 +243,7 @@ final class _It implements SettingsStrings {
   @override
   String get style => 'Stile';
   @override
-  String? get styleHint => null;
+  String get styleHint => 'I colori dell\'app: Prato verde, Abisso viola.';
   @override
   String get prato => 'Prato';
   @override
@@ -181,17 +273,35 @@ final class _It implements SettingsStrings {
   @override
   String get notifications => 'Notifiche sul desktop';
   @override
-  String? get notificationsHint => null;
+  String get notificationsHint => 'Gli avvisi che MineSync mostra sul desktop.';
   @override
   String get notifyFriendOpens => 'Un giocatore avvia un server';
   @override
   String get notifyServerFree => 'Un server atteso torna libero';
   @override
-  String get notifySessionProblems => 'Problemi durante la sessione (crash, hub non raggiungibile)';
+  String get notifySessionProblems => 'Problemi durante la sessione';
   @override
   String get notifyEverySave => 'Ogni salvataggio sull\'hub';
   @override
   String get notifyUpdate => 'Aggiornamento di MineSync pronto';
+  @override
+  String get languageHint => 'La lingua dell\'app. «Come il sistema» segue quella del PC.';
+  @override
+  String get themeHint => 'Colori chiari o scuri. «Come il sistema» segue il PC.';
+  @override
+  String get notifyFriendOpensHint => 'Quando qualcuno avvia un server di questo hub.';
+  @override
+  String get notifyServerFreeHint => 'Quando si libera un server per cui hai chiesto l\'avviso.';
+  @override
+  String get notifySessionProblemsHint => 'Crash del server o hub non raggiungibile mentre ospiti.';
+  @override
+  String get notifyEverySaveHint => 'Ogni salvataggio caricato sull\'hub mentre ospiti.';
+  @override
+  String get notifyUpdateHint => 'Una versione nuova è scaricata e si installa al riavvio.';
+  @override
+  String get bwPercentHint => 'La parte della velocità misurata usata per i caricamenti.';
+  @override
+  String get kibHint => 'La velocità massima dei caricamenti durante il gioco.';
   @override
   String get noServers => 'Nessun server sull\'hub.';
   @override
@@ -302,6 +412,55 @@ final class _En implements SettingsStrings {
   @override
   String get general => 'General';
   @override
+  String get sectionHub => 'Hub';
+  @override
+  String get sectionLook => 'Appearance';
+  @override
+  String get sectionStartup => 'Startup and window';
+  @override
+  String get sectionNotifications => 'Notifications';
+  @override
+  String get hubConnection => 'Connection';
+  @override
+  String get sectionServers => 'Servers';
+  @override
+  String get subHub => 'The hub this PC is connected to.';
+  @override
+  String get subServers => 'Where servers go on this PC and how much memory they start with.';
+  @override
+  String get subLook => 'Language, colours and size of the interface.';
+  @override
+  String get subStartup => 'How MineSync starts and what it does when you close the window.';
+  @override
+  String get subNotifications => 'Which alerts to show on the desktop, and when.';
+  @override
+  String get subNetwork => 'How much of the connection saves and early downloads use.';
+  @override
+  String get subInfo => 'Version, updates and diagnostics.';
+  @override
+  String get searchTitle => 'Search results';
+  @override
+  String searchSub(String q) => 'The settings that contain «$q».';
+  @override
+  String get worldsDir => 'Worlds folder';
+  @override
+  String get worldsDirHint =>
+      'Where the folders of new servers are created. Servers already linked stay where they are.';
+  @override
+  String get defaultMemory => 'Default memory';
+  @override
+  String get defaultMemoryHint =>
+      'The memory a new server starts with; each server changes it on its own page.';
+  @override
+  String get quietInGame => 'Do not disturb while playing';
+  @override
+  String get quietInGameHint => 'While you host, only session problems show a notification.';
+  @override
+  String get prefetch => 'Download in advance';
+  @override
+  String get prefetchHint =>
+      'Updates of linked servers arrive in the background, so Play starts at once.';
+  @override
   String get hub => 'Hub';
   @override
   String hubHint(String? address, String name, bool admin) =>
@@ -329,7 +488,7 @@ final class _En implements SettingsStrings {
   @override
   String get style => 'Style';
   @override
-  String? get styleHint => null;
+  String get styleHint => 'The colours of the app: green Prato, violet Abisso.';
   @override
   String get prato => 'Prato';
   @override
@@ -359,17 +518,35 @@ final class _En implements SettingsStrings {
   @override
   String get notifications => 'Desktop notifications';
   @override
-  String? get notificationsHint => null;
+  String get notificationsHint => 'The alerts MineSync shows on the desktop.';
   @override
   String get notifyFriendOpens => 'A player starts a server';
   @override
   String get notifyServerFree => 'An awaited server is free';
   @override
-  String get notifySessionProblems => 'Problems during the session (crash, hub not reachable)';
+  String get notifySessionProblems => 'Problems during the session';
   @override
   String get notifyEverySave => 'Every save on the hub';
   @override
   String get notifyUpdate => 'MineSync update ready';
+  @override
+  String get languageHint => 'The language of the app. «Same as the system» follows the PC.';
+  @override
+  String get themeHint => 'Light or dark colours. «Same as the system» follows the PC.';
+  @override
+  String get notifyFriendOpensHint => 'When someone starts a server of this hub.';
+  @override
+  String get notifyServerFreeHint => 'When a server you asked to be told about becomes free.';
+  @override
+  String get notifySessionProblemsHint => 'A server crash or an unreachable hub while you host.';
+  @override
+  String get notifyEverySaveHint => 'Every save uploaded to the hub while you host.';
+  @override
+  String get notifyUpdateHint => 'A new version is downloaded and installs at the next restart.';
+  @override
+  String get bwPercentHint => 'The share of the measured speed used for uploads.';
+  @override
+  String get kibHint => 'The highest upload speed while playing.';
   @override
   String get noServers => 'No servers on the hub.';
   @override

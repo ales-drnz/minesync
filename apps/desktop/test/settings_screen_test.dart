@@ -1,6 +1,7 @@
 // Impostazioni: golden, preferenze salvate (tema, lingua, dimensione,
 // notifiche), per server (memoria, spegnimento automatico, Java), limite
 // di banda e ricerca.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
@@ -11,6 +12,7 @@ import 'package:ms_l10n/ms_l10n.dart';
 import 'package:ms_ui/ms_ui.dart';
 
 import 'support/app_harness.dart';
+import 'support/finders.dart';
 
 AppState _state({Map<String, Object?> prefs = const {}, SessionEnv session = const SessionEnv()}) {
   final dir = Directory.systemTemp.createTempSync('ms_settings');
@@ -70,41 +72,79 @@ void main() {
     );
   });
 
-  testWidgets('indice delle sezioni: resta fermo e porta la sezione in cima', (t) async {
+  testWidgets('una pagina per sezione: nome e sottotitolo in testa, pannello senza titolo', (
+    t,
+  ) async {
     final s = _state();
-    await pumpApp(t, s, size: const Size(1280, 800));
-    // voce del menu (più a sinistra) e titolo del pannello con la stessa etichetta
-    (Finder, Finder) both(String label) {
-      final f = find.bySemanticsLabel(label);
-      final all = f.evaluate().toList();
-      expect(all.length, greaterThanOrEqualTo(2), reason: label);
-      final xs = [for (var i = 0; i < all.length; i++) t.getTopLeft(f.at(i)).dx];
-      final nav = xs.indexOf(xs.reduce((a, b) => a < b ? a : b));
-      final panel = xs.indexOf(xs.reduce((a, b) => a > b ? a : b));
-      return (f.at(nav), f.at(panel));
-    }
+    await pumpApp(t, s, size: const Size(1280, 1100));
+    expect(msText('Hub'), findsWidgets);
+    expect(msText('L\'hub a cui è collegato questo PC.'), findsOneWidget);
+    expect(msText('Impostazioni'), findsNothing, reason: 'niente titolo fisso');
+    expect(find.byWidgetPredicate((w) => w is MsPanel && w.title != null), findsNothing);
+    await _tap(t, find.bySemanticsLabel('Rete').first);
+    expect(
+      msText('Quanta connessione usano i salvataggi e i download in anticipo.'),
+      findsOneWidget,
+    );
+    expect(msText('Limite di banda per i caricamenti'), findsOneWidget);
+    expect(msText('Connessione'), findsNothing);
+    await _tap(t, find.bySemanticsLabel('Server').last);
+    expect(msText('Cartella dei mondi'), findsOneWidget);
+    expect(msText('Memoria predefinita'), findsOneWidget);
+  });
 
-    final (navRete, panelRete) = both('Rete');
-    final navTop = t.getTopLeft(navRete).dy;
-    expect(t.getTopLeft(panelRete).dy, greaterThan(800), reason: 'all\'inizio è sotto');
-    await t.tap(navRete);
-    // lo scorrimento è animato (220 ms)
+  testWidgets('ogni riga di ogni pagina ha titolo e sottotitolo', (t) async {
+    final s = _state();
+    await pumpApp(t, s, size: const Size(1280, 1400));
+    for (final page in ['Hub', 'Server', 'Aspetto', 'Avvio e finestra', 'Notifiche', 'Info']) {
+      await t.tap(find.bySemanticsLabel(page).first);
+      await t.pump();
+      // la pagina Rete ha solo il gruppo del limite di banda (con la sua
+      // spiegazione sotto il titolo)
+      final rows = find.byType(MsSettingRow);
+      for (final e in rows.evaluate()) {
+        final r = e.widget as MsSettingRow;
+        expect(r.description, isNotNull, reason: '$page: ${r.title}');
+        expect(r.description, isNotEmpty, reason: '$page: ${r.title}');
+      }
+    }
+  });
+
+  testWidgets('controlli contro il bordo destro, il testo con tutto lo spazio', (t) async {
+    final s = _state();
+    await pumpApp(t, s, size: const Size(1280, 1100));
+    await t.tap(find.bySemanticsLabel('Aspetto').first);
     await t.pump();
-    await t.pump(const Duration(milliseconds: 300));
-    // il menu non si è mosso, il pannello Rete è salito in cima
-    expect(t.getTopLeft(navRete).dy, navTop);
-    expect(t.getTopLeft(panelRete).dy, lessThan(navTop + 80));
-    // tornando in cima con lo scorrimento si rivede Generali
-    await t.drag(find.byType(SingleChildScrollView).last, const Offset(0, 4000));
-    await _settle(t);
-    final (navGen, panelGen) = both('Generali');
-    expect(t.getTopLeft(navGen).dy, lessThan(navTop));
-    expect(t.getTopLeft(panelGen).dy, lessThan(navTop + 80));
+    final panel = t.getRect(find.byType(MsPanel).first);
+    final g = PixelScope.of(t.element(find.byType(MsPanel).first));
+    final controls = find.byWidgetPredicate((w) => w is MsSegmented || w is MsSwitch);
+    expect(controls, findsWidgets);
+    for (final e in controls.evaluate()) {
+      final r = t.getRect(find.byWidget(e.widget));
+      // il bordo interno del pannello (16) più il contorno del controllo
+      expect(panel.right - r.right, lessThan(g.d(24)), reason: '${e.widget}');
+      expect(r.left - panel.left, greaterThan(panel.width / 2), reason: '${e.widget}');
+    }
+  });
+
+  testWidgets('golden: pagina Rete', (t) async {
+    await expectAppGolden(
+      t,
+      'settings_network',
+      _state(),
+      size: const Size(1280, 860),
+      dprs: const [1.0],
+      prepare: (t) async {
+        await t.tap(find.bySemanticsLabel('Rete').first);
+        await t.pump();
+      },
+    );
   });
 
   testWidgets('tema, stile, dimensione e lingua si salvano subito', (t) async {
     final s = _state();
     await pumpApp(t, s, size: const Size(1280, 2400));
+    await _tap(t, find.bySemanticsLabel('Aspetto').first);
     await _tap(t, find.bySemanticsLabel('Chiaro').first);
     await t.pump();
     expect(s.theme.brightness, Brightness.light);
@@ -117,7 +157,7 @@ void main() {
     await _tap(t, find.bySemanticsLabel('English').first);
     await t.pump();
     expect(s.lang, Lang.en);
-    expect(find.text('Settings'), findsWidgets);
+    expect(msText('Appearance'), findsWidgets);
     await _tap(t, find.bySemanticsLabel('Same as the system').first);
     await t.pump();
     expect(s.config.lang, isNull);
@@ -128,7 +168,8 @@ void main() {
     await pumpApp(t, s, size: const Size(1280, 2400));
     expect(s.notifyPref('everySave'), isFalse);
     expect(s.notifyPref('sessionProblems'), isTrue);
-    await _tap(t, find.bySemanticsLabel('Ogni salvataggio sull\'hub').first);
+    await _tap(t, find.bySemanticsLabel('Notifiche').first);
+    await _tap(t, find.bySemanticsLabel(RegExp('^Ogni salvataggio sull\'hub')).last);
     await t.pump();
     expect(s.notifyPref('everySave'), isTrue);
   });
@@ -136,6 +177,7 @@ void main() {
   testWidgets('limite di banda: velocità fissa', (t) async {
     final s = _state();
     await pumpApp(t, s, size: const Size(1280, 2400));
+    await _tap(t, find.bySemanticsLabel('Rete').first);
     await _tap(t, find.bySemanticsLabel(RegExp('Velocità fissa')).first);
     await t.pump();
     expect(UploadLimit.fromPrefs(s.config.prefs).mode, UploadLimitMode.fixed);
@@ -143,6 +185,41 @@ void main() {
     await t.enterText(kib, '512');
     await _settle(t);
     expect(UploadLimit.fromPrefs(s.config.prefs).bytesPerSecond(null), 512 * 1024);
+  });
+
+  testWidgets('Server: cartella dei mondi con ~ e memoria predefinita dei server nuovi', (t) async {
+    final s = _state();
+    await pumpApp(t, s, size: const Size(1280, 1100));
+    await _tap(t, find.bySemanticsLabel('Server').last);
+    final field = find.descendant(
+      of: find.byKey(const ValueKey('settings-worlds')),
+      matching: find.byType(EditableText),
+    );
+    await t.enterText(field, '~/Mondi');
+    await _settle(t);
+    // il ~ diventa la cartella home, non una cartella chiamata «~»
+    expect(s.worldsDir, isNot(startsWith('~')));
+    expect(s.worldsDir, endsWith('Mondi'));
+    await t.enterText(field, '');
+    await _settle(t);
+    expect(s.config.prefs.containsKey('worldsDir'), isFalse, reason: 'vuota: quella predefinita');
+    expect(s.defaultMemoryGb, 6);
+    // la preferenza vale subito; il file si scrive con I/O vero, che nel
+    // tempo finto del test si lascia finire con _settle (un await diretto
+    // non finirebbe mai)
+    unawaited(s.setPref('defaultMemoryGb', 10));
+    await _settle(t);
+    expect(s.newServer.memoryGb, 10);
+  });
+
+  testWidgets('Rete: «Scarica in anticipo» si spegne e si riaccende', (t) async {
+    final s = _state();
+    await pumpApp(t, s, size: const Size(1280, 1100));
+    await _tap(t, find.bySemanticsLabel('Rete').first);
+    await _tap(t, find.bySemanticsLabel('Scarica in anticipo').last);
+    expect(s.config.prefs['prefetch'], isFalse);
+    await _tap(t, find.bySemanticsLabel('Scarica in anticipo').last);
+    expect(s.config.prefs.containsKey('prefetch'), isFalse);
   });
 
   testWidgets('ricerca: restano solo le impostazioni che corrispondono', (t) async {

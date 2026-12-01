@@ -89,6 +89,13 @@ class MsPanel extends StatelessWidget {
         head ??
         (title == null ? null : MsPanelHead(title: title!, plain: plainTitle, actions: actions));
     final label = semanticLabel ?? title;
+    final g = PixelScope.of(context);
+    // senza margine il contenuto (righe di lista a filo) sta comunque dentro
+    // il rilievo di 2 px: chiaro a sinistra, scuro a destra e in basso
+    // restano continui invece di essere coperti riga per riga
+    final inset = padding == MsPanelPadding.none
+        ? EdgeInsets.fromLTRB(g.d(2), 0, g.d(2), g.d(2))
+        : EdgeInsets.all(g.d(pad));
     return Semantics(
       container: true,
       explicitChildNodes: true,
@@ -112,10 +119,7 @@ class MsPanel extends StatelessWidget {
                   children: [
                     ?headWidget,
                     Expanded(
-                      child: Padding(
-                        padding: EdgeInsets.all(PixelScope.of(context).d(pad)),
-                        child: child,
-                      ),
+                      child: Padding(padding: inset, child: child),
                     ),
                     if (foot.isNotEmpty) MsPanelFoot(children: foot),
                   ],
@@ -125,8 +129,7 @@ class MsPanel extends StatelessWidget {
                   fill: foot.isEmpty ? MsFill.none : MsFill.pushLast,
                   children: [
                     ?headWidget,
-                    if (child != null)
-                      Padding(padding: EdgeInsets.all(PixelScope.of(context).d(pad)), child: child),
+                    if (child != null) Padding(padding: inset, child: child),
                     if (foot.isNotEmpty) MsPanelFoot(children: foot),
                   ],
                 ),

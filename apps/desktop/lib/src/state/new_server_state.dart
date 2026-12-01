@@ -167,7 +167,9 @@ final class NewServerController extends ChangeNotifier {
   Loader loader = Loader.fabric;
   List<(String, bool)>? _loaderVersions;
   String? loaderVersion;
-  int memoryGb = 6;
+
+  /// Parte dalla memoria predefinita delle impostazioni.
+  late int memoryGb = app.defaultMemoryGb;
   Object? versionError;
 
   List<String>? get mcVersions => _mcVersions;

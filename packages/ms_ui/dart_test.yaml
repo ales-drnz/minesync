@@ -1,0 +1,3 @@
+# Un test bloccato fallisce in fretta con il suo nome, invece di aspettare
+# i 10 minuti predefiniti (es. un await su I/O vero nel tempo finto).
+timeout: 60s

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show SemanticsRole, Tristate;
 
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -183,6 +184,50 @@ void main() {
     expect(data.role, SemanticsRole.tab);
     expect(data.flagsCollection.isSelected, Tristate.isTrue);
     h.dispose();
+  });
+
+  testWidgets('barra chiara (raised): il passaggio del mouse si vede', (t) async {
+    // sulla barra chiara l'hover non può avere il colore della barra stessa
+    Future<Color> hoverColor({required bool raised}) async {
+      await t.pumpWidget(
+        host(
+          RepaintBoundary(
+            key: const Key('bar'),
+            child: Builder(
+              builder: (context) => SizedBox(
+                height: PixelScope.of(context).d(120),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    MsSidebar(
+                      raised: raised,
+                      children: const [
+                        MsNavItem(label: 'Aspetto', forcedStates: MsStates.hover, onPressed: _noop),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final item = t.getRect(find.byType(MsNavItem));
+      final bar = t.getRect(find.byKey(const Key('bar')));
+      final ro = t.renderObject<RenderRepaintBoundary>(find.byKey(const Key('bar')));
+      final img = (await t.runAsync(() => ro.toImage()))!;
+      final data = (await t.runAsync(() => img.toByteData()))!;
+      // un punto della voce lontano dal testo (bordo sinistro interno)
+      final x = (item.left - bar.left + 6).round(), y = (item.center.dy - bar.top).round();
+      final i = (y * img.width + x) * 4;
+      img.dispose();
+      return Color.fromARGB(255, data.getUint8(i), data.getUint8(i + 1), data.getUint8(i + 2));
+    }
+
+    final raisedHover = await hoverColor(raised: true);
+    final c = MsTheme.colorsOf(t.element(find.byType(MsSidebar)));
+    expect(raisedHover, isNot(c.panel), reason: 'uguale allo sfondo della barra');
+    expect(raisedHover, c.panelHi);
   });
 
   testWidgets('nav e barra titolo: tap ed etichette dei controlli', (t) async {

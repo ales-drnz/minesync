@@ -25,6 +25,7 @@ abstract final class ShellStrings {
   String get offline;
   String get connecting;
   String restartFor(String version);
+  String updateReadyNotify(String version);
   String get trayOpen;
   String get trayQuit;
 }
@@ -65,6 +66,9 @@ final class _It implements ShellStrings {
   String get connecting => 'Connessione…';
   @override
   String restartFor(String version) => 'Riavvia per $version';
+  @override
+  String updateReadyNotify(String version) =>
+      'La versione $version è pronta: si installa al prossimo riavvio.';
   @override
   String get trayOpen => 'Apri MineSync';
   @override
@@ -107,6 +111,9 @@ final class _En implements ShellStrings {
   String get connecting => 'Connecting…';
   @override
   String restartFor(String version) => 'Restart for $version';
+  @override
+  String updateReadyNotify(String version) =>
+      'Version $version is ready: it installs at the next restart.';
   @override
   String get trayOpen => 'Open MineSync';
   @override

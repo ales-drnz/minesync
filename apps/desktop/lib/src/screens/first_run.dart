@@ -111,7 +111,7 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
     setState(() => _starting = true);
     final shown = app.displayPath(app.worldsDir);
     final worlds = _worlds.text.trim();
-    if (worlds.isNotEmpty && worlds != shown) await app.setPref('worldsDir', worlds);
+    if (worlds.isNotEmpty && worlds != shown) await app.setWorldsDir(worlds);
     try {
       await app.deps.platform.autostart.setEnabled(_autostart);
     } on Object {

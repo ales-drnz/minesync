@@ -124,6 +124,9 @@ class MsNavItem extends StatelessWidget {
             final c = msColors(context);
             final hover = s.hovered && enabled && !current;
             final solid = current && !quiet;
+            // su una barra già chiara (raised) il passaggio del mouse sale di
+            // un tono, altrimenti non si vedrebbe
+            final hoverBg = _MsSidebarRaised.of(context) ? c.panelHi : c.panel;
             final fg = solid
                 ? c.onAccent
                 : current
@@ -136,7 +139,7 @@ class MsNavItem extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
               minHeight: 44,
               centerY: true,
-              repaintKey: (hover, current, dashed, quiet, s.focused, c),
+              repaintKey: (hover, hoverBg, current, dashed, quiet, s.focused, c),
               painter: (p, w, h) {
                 if (current && quiet) {
                   p.rect(0, 0, w, h, c.panelHi);
@@ -146,7 +149,7 @@ class MsNavItem extends StatelessWidget {
                   p.rect(0, 0, w, h, c.accent);
                   p.bevel(w, h, c.accentHi, c.accentLo);
                 } else if (hover) {
-                  p.rect(0, 0, w, h, c.panel);
+                  p.rect(0, 0, w, h, hoverBg);
                 }
                 if (dashed && !current) {
                   p.dashedOutline(2, 2, w - 4, h - 4, hover ? c.text2 : c.text3);
@@ -192,6 +195,17 @@ class MsNavItem extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Dice alle voci se la barra in cui stanno è quella chiara (raised).
+class _MsSidebarRaised extends InheritedWidget {
+  const _MsSidebarRaised({required super.child});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_MsSidebarRaised>() != null;
+
+  @override
+  bool updateShouldNotify(_MsSidebarRaised old) => false;
 }
 
 /// Dice ai contenuti di una voce se sono sull'accento (voce corrente).
@@ -285,7 +299,13 @@ class MsSidebar extends StatelessWidget {
     this.footer = const [],
     this.semanticLabel,
     this.width = 256,
+    this.raised = false,
   });
+
+  /// Sfondo più chiaro (quello dei pannelli): una seconda barra accanto a
+  /// quella dell'app, es. l'indice delle impostazioni, che si distingua sia
+  /// da questa sia dal contenuto.
+  final bool raised;
 
   final List<Widget> children;
 
@@ -321,6 +341,24 @@ class MsSidebar extends StatelessWidget {
         ],
       ),
     );
+    final Widget content = footer.isEmpty
+        ? main
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: main),
+              // filo a tutta larghezza fino al contorno di destra
+              PixelFrame(
+                minHeight: 2,
+                repaintKey: c.pxOutline,
+                painter: (p, w, h) => p.rect(0, 0, w, 2, c.pxOutline),
+              ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(g.d(8), g.d(8), g.d(8), g.d(12)),
+                child: list(footer),
+              ),
+            ],
+          );
     return Semantics(
       role: semanticLabel == null ? null : SemanticsRole.navigation,
       label: semanticLabel,
@@ -329,29 +367,12 @@ class MsSidebar extends StatelessWidget {
       child: SizedBox(
         width: g.d(width),
         child: PixelFrame(
-          repaintKey: (c.bg2, c.pxOutline),
+          repaintKey: (raised ? c.panel : c.bg2, c.pxOutline),
           painter: (p, w, h) {
-            p.rect(0, 0, w, h, c.bg2);
+            p.rect(0, 0, w, h, raised ? c.panel : c.bg2);
             p.rect(w - 2, 0, 2, h, c.pxOutline);
           },
-          child: footer.isEmpty
-              ? main
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(child: main),
-                    // filo a tutta larghezza fino al contorno di destra
-                    PixelFrame(
-                      minHeight: 2,
-                      repaintKey: c.pxOutline,
-                      painter: (p, w, h) => p.rect(0, 0, w, 2, c.pxOutline),
-                    ),
-                    Padding(
-                      padding: EdgeInsets.fromLTRB(g.d(8), g.d(8), g.d(8), g.d(12)),
-                      child: list(footer),
-                    ),
-                  ],
-                ),
+          child: raised ? _MsSidebarRaised(child: content) : content,
         ),
       ),
     );

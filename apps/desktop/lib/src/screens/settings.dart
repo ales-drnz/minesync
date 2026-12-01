@@ -14,7 +14,7 @@ import 'package:ms_ui/ms_ui.dart';
 import '../app.dart';
 import '../l10n/l10n.dart';
 import '../state/app_state.dart';
-import 'common.dart';
+import 'common.dart' show AutoGrid;
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -26,15 +26,18 @@ class SettingsScreen extends StatefulWidget {
 /// Una riga delle impostazioni: etichetta, spiegazione e controllo. Le
 /// parole servono alla ricerca.
 final class _Item {
-  const _Item(this.label, this.control, {this.hint, this.line = MsLine.toggle});
+  const _Item(this.label, this.control, {required this.hint, this.line = MsLine.toggle});
   final String label;
+
+  /// Sottotitolo: ogni riga ne ha uno.
   final String? hint;
   final Widget control;
 
-  /// Altezza della prima riga del controllo: l'etichetta si centra su di
-  /// essa (interruttori, pulsanti e selettori 40; elenchi e gruppi di
-  /// caselle partono dall'alto).
+  /// [MsLine.text] per i gruppi (caselle, scelte con descrizione): vanno
+  /// sotto l'etichetta a tutta larghezza; gli altri controlli stanno a destra.
   final MsLine line;
+
+  bool get group => line == MsLine.text;
 
   bool matches(String q) =>
       q.isEmpty || label.toLowerCase().contains(q) || (hint?.toLowerCase().contains(q) ?? false);
@@ -43,15 +46,13 @@ final class _Item {
 class _SettingsScreenState extends State<SettingsScreen> {
   final _search = TextEditingController();
   final _searchFocus = FocusNode(debugLabel: 'settings search');
-  final _keys = List.generate(3, (_) => GlobalKey());
+
+  /// La sezione mostrata: una pagina per sezione.
   int _section = 0;
   bool? _autostart;
   late final _kib = TextEditingController();
+  late final _worlds = TextEditingController();
   final _scroll = ScrollController();
-
-  /// Durante lo scorrimento animato verso una sezione la voce attiva non
-  /// segue lo scorrimento (resta quella cliccata).
-  bool _jumping = false;
 
   @override
   void initState() {
@@ -63,7 +64,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }),
     );
     _kib.text = '${UploadLimit.fromPrefs(app.config.prefs).kib}';
-    _scroll.addListener(_followScroll);
+    _worlds.text = app.displayPath(app.worldsDir);
   }
 
   @override
@@ -71,52 +72,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _search.dispose();
     _searchFocus.dispose();
     _kib.dispose();
+    _worlds.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
-  /// Porta la sezione [i] in cima all'area che scorre: il menu resta fermo
-  /// (come nel design, dove è sticky).
-  Future<void> _go(int i) async {
+  /// Apre la pagina della sezione [i] dall'inizio.
+  void _go(int i) {
     setState(() => _section = i);
-    final ctx = _keys[i].currentContext;
-    if (ctx == null) return;
-    final instant = MsTheme.reducedMotionOf(context);
-    _jumping = true;
-    try {
-      await Scrollable.ensureVisible(
-        ctx,
-        duration: instant ? Duration.zero : const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic,
-      );
-    } finally {
-      _jumping = false;
-    }
-  }
-
-  /// La voce attiva del menu è l'ultima sezione il cui titolo è già salito
-  /// in cima all'area che scorre.
-  void _followScroll() {
-    if (_jumping || !_scroll.hasClients) return;
-    final viewport = _scroll.position.context.storageContext.findRenderObject();
-    if (viewport is! RenderBox) return;
-    final top = viewport.localToGlobal(Offset.zero).dy;
-    var current = 0;
-    for (var i = 0; i < _keys.length; i++) {
-      final box = _keys[i].currentContext?.findRenderObject();
-      if (box is! RenderBox || !box.attached) continue;
-      if (box.localToGlobal(Offset.zero).dy - top <= 48) current = i;
-    }
-    // in fondo alla pagina vince l'ultima sezione, anche se è corta
-    if (_scroll.position.extentAfter < 1) {
-      for (var i = _keys.length - 1; i >= 0; i--) {
-        if (_keys[i].currentContext != null) {
-          current = i;
-          break;
-        }
-      }
-    }
-    if (current != _section) setState(() => _section = current);
+    if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
   Future<void> _setLimit(AppState app, UploadLimit l) async {
@@ -131,26 +95,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final t = context.s.settings;
     final g = PixelScope.of(context);
     final q = _search.text.trim().toLowerCase();
+    // le voci generali divise per argomento: hub, aspetto, avvio, notifiche
+    final gen = _general(context, app);
+    // nome, sottotitolo (in testa alla pagina), icona e righe
     final sections = [
-      (t.general, _general(context, app)),
-      (t.network, _network(context, app)),
-      (t.info, _info(context, app)),
+      (t.sectionHub, t.subHub, MsIcons.server, gen.sublist(0, 1)),
+      (t.sectionServers, t.subServers, MsIcons.folder, _servers(context, app)),
+      (t.sectionLook, t.subLook, MsIcons.sun, gen.sublist(1, 6)),
+      (t.sectionStartup, t.subStartup, MsIcons.window, gen.sublist(6, 8)),
+      (t.sectionNotifications, t.subNotifications, MsIcons.bell, gen.sublist(8)),
+      (t.network, t.subNetwork, MsIcons.signal, _network(context, app)),
+      (t.info, t.subInfo, MsIcons.info, _info(context, app)),
     ];
+    // una pagina per sezione; cercando si vedono le voci di tutte
     final visible = <Widget>[];
     for (var i = 0; i < sections.length; i++) {
-      final (title, items) = sections[i];
+      if (q.isEmpty && i != _section) continue;
+      final (title, _, _, items) = sections[i];
       final shown = items.where((it) => it.matches(q)).toList();
       if (shown.isEmpty) continue;
-      visible.add(
-        KeyedSubtree(
-          key: _keys[i],
-          child: MsPanel(
-            title: title,
-            // righe etichetta/valore come nell'Admin dell'hub web
-            child: MsKeyList(children: [for (final it in shown) _row(it)]),
-          ),
-        ),
-      );
+      // il nome della sezione sta in testa alla pagina; cercando, le voci di
+      // più sezioni insieme tengono il loro titolo
+      visible.add(MsPanel(title: q.isEmpty ? null : title, child: _rows(shown)));
     }
 
     final search = MsTextInput(
@@ -161,33 +127,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
       semanticLabel: t.searchLabel,
       onChanged: (_) => setState(() {}),
     );
-    // la ricerca sta in cima all'indice delle sezioni, larga come l'indice
-    final nav = SizedBox(
-      width: g.d(200),
-      child: MsStack(
-        gap: 12,
-        children: [
-          search,
-          Semantics(
-            label: t.sectionsLabel,
-            container: true,
-            child: MsNav(
-              children: [
-                for (var i = 0; i < sections.length; i++)
-                  MsNavItem(
-                    label: sections[i].$1,
-                    quiet: true,
-                    current: _section == i,
-                    trailing: i == sections.length - 1 && app.deps.platform.updates.ready != null
-                        ? const MsNavTrail(dot: MsNavDotKind.play)
-                        : null,
-                    onPressed: () => _go(i),
-                  ),
-              ],
-            ),
+    // barra laterale propria, più chiara di quella dell'app: la ricerca in
+    // cima e le sezioni con l'icona, la selezionata piena come nella barra
+    // principale
+    final nav = MsSidebar(
+      raised: true,
+      width: 240,
+      semanticLabel: t.sectionsLabel,
+      children: [
+        search,
+        const PixelGap(0, 8),
+        for (var i = 0; i < sections.length; i++)
+          MsNavItem(
+            label: sections[i].$1,
+            icon: MsIcon(sections[i].$3),
+            current: q.isEmpty && _section == i,
+            trailing: i == sections.length - 1 && app.deps.platform.updates.ready != null
+                ? const MsNavTrail(dot: MsNavDotKind.play)
+                : null,
+            onPressed: () {
+              if (_search.text.isNotEmpty) _search.clear();
+              _go(i);
+            },
           ),
-        ],
-      ),
+      ],
     );
 
     return CallbackShortcuts(
@@ -201,11 +164,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
           final panels = visible.isEmpty
               ? MsText(t.noMatch, tone: MsTextTone.secondary)
               : MsStack(gap: 16, children: visible);
+          // in testa il nome e il sottotitolo della sezione scelta
+          final (name, sub, _, _) = sections[_section];
           final title = MsStack(
             gap: 4,
             children: [
-              MsText(t.title, kind: MsTextKind.h2),
-              MsText(t.intro, tone: MsTextTone.secondary),
+              MsText(q.isEmpty ? name : t.searchTitle, kind: MsTextKind.h2),
+              MsText(
+                q.isEmpty ? sub : t.searchSub(_search.text.trim()),
+                tone: MsTextTone.secondary,
+              ),
             ],
           );
           // con l'interfaccia ingrandita in una finestra stretta l'indice
@@ -214,53 +182,141 @@ class _SettingsScreenState extends State<SettingsScreen> {
             return SingleChildScrollView(
               controller: _scroll,
               padding: EdgeInsets.all(g.d(24)),
-              child: MsStack(gap: 16, children: [title, search, panels]),
+              child: MsStack(
+                gap: 16,
+                children: [
+                  title,
+                  search,
+                  // senza l'indice laterale le sezioni si scelgono qui
+                  if (q.isEmpty)
+                    MsSegmented<int>(
+                      semanticLabel: t.sectionsLabel,
+                      expand: true,
+                      value: _section,
+                      segments: [
+                        for (var i = 0; i < sections.length; i++)
+                          MsSegment(value: i, label: sections[i].$1),
+                      ],
+                      onChanged: _go,
+                    ),
+                  panels,
+                ],
+              ),
             );
           }
-          return Padding(
-            padding: EdgeInsets.fromLTRB(g.d(24), g.d(24), g.d(24), 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                title,
-                SizedBox(height: g.d(16)),
-                Expanded(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      nav,
-                      SizedBox(width: g.d(16)),
-                      Expanded(
-                        child: SingleChildScrollView(
-                          controller: _scroll,
-                          padding: EdgeInsets.only(bottom: g.d(24)),
-                          child: panels,
-                        ),
-                      ),
-                    ],
-                  ),
+          // la barra delle sezioni a tutta altezza a sinistra; titolo,
+          // spiegazione e pannello della sezione nell'area che scorre
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              nav,
+              Expanded(
+                child: SingleChildScrollView(
+                  controller: _scroll,
+                  padding: EdgeInsets.all(g.d(24)),
+                  child: MsStack(gap: 16, children: [title, panels]),
                 ),
-              ],
-            ),
+              ),
+            ],
           );
         },
       ),
     );
   }
 
-  /// Riga di impostazione: etichetta (e spiegazione) nella colonna fissa,
-  /// controllo accanto; stessi margini e stesso punto in cui si impila delle
-  /// righe dell'Admin dell'hub. La colonna dell'etichetta è la più larga
-  /// prevista (280): le spiegazioni stanno su una o due righe invece di
-  /// allungare la riga, e i controlli restano vicini alle etichette.
-  Widget _row(_Item it) => MsKeyRow(
-    label: it.label,
-    hint: it.hint,
-    line: it.line,
-    compact: false,
-    labelWidth: 280,
-    child: it.control,
+  /// Righe separate da un filo, senza margine verso i bordi del pannello.
+  Widget _rows(List<_Item> items) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (var i = 0; i < items.length; i++) ...[
+        if (i > 0) const MsDivider(),
+        _row(items[i], first: i == 0, last: i == items.length - 1),
+      ],
+    ],
   );
+
+  /// Riga di impostazione come nelle impostazioni di sistema: etichetta e
+  /// spiegazione a sinistra con tutto lo spazio, il controllo contro il
+  /// bordo destro. I gruppi (caselle, scelte con descrizione) vanno sotto
+  /// l'etichetta a tutta larghezza invece di stringere il testo.
+  Widget _row(_Item it, {required bool first, required bool last}) {
+    if (!it.group) {
+      return MsSettingRow(
+        title: it.label,
+        description: it.hint,
+        control: it.control,
+        edgeTop: first,
+        edgeBottom: last,
+      );
+    }
+    final g = PixelScope.of(context);
+    return Padding(
+      padding: EdgeInsets.only(top: first ? 0 : g.d(16), bottom: last ? 0 : g.d(16)),
+      child: MsStack(
+        gap: 12,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              MsText(it.label, weight: 700, lineHeight: 20),
+              if (it.hint != null)
+                MsText.small(it.hint!, tone: MsTextTone.secondary, lineHeight: 18),
+            ],
+          ),
+          it.control,
+        ],
+      ),
+    );
+  }
+
+  // --- server ---------------------------------------------------------------------
+
+  List<_Item> _servers(BuildContext context, AppState app) {
+    final t = context.s.settings;
+    final g = PixelScope.of(context);
+    final mem = app.defaultMemoryGb;
+    return [
+      _Item(
+        t.worldsDir,
+        hint: t.worldsDirHint,
+        SizedBox(
+          width: g.d(320),
+          child: MsTextInput(
+            key: const ValueKey('settings-worlds'),
+            controller: _worlds,
+            semanticLabel: t.worldsDir,
+            mono: true,
+            onChanged: (v) => app.setWorldsDir(v),
+          ),
+        ),
+      ),
+      _Item(
+        t.defaultMemory,
+        hint: t.defaultMemoryHint,
+        SizedBox(
+          width: g.d(320),
+          child: Row(
+            children: [
+              SizedBox(width: g.d(56), child: MsText(t.gb(mem), weight: 700, tabular: true)),
+              Expanded(
+                child: MsSlider(
+                  value: mem.toDouble(),
+                  min: 2,
+                  max: 16,
+                  step: 1,
+                  semanticLabel: t.defaultMemory,
+                  semanticFormatter: (v) => t.gb(v.round()),
+                  onChanged: (v) => app.setPref('defaultMemoryGb', v.round()),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ];
+  }
 
   // --- generali -----------------------------------------------------------------------
 
@@ -271,16 +327,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final me = app.me;
     final hub = app.config.hub;
     final hubAddress = hub == null ? null : (Uri.tryParse(hub)?.authority ?? hub);
-    final notify = <(String, String)>[
-      ('friendOpens', t.notifyFriendOpens),
-      ('serverFree', t.notifyServerFree),
-      ('sessionProblems', t.notifySessionProblems),
-      ('everySave', t.notifyEverySave),
-      ('update', t.notifyUpdate),
+    final notify = <(String, String, String)>[
+      ('friendOpens', t.notifyFriendOpens, t.notifyFriendOpensHint),
+      ('serverFree', t.notifyServerFree, t.notifyServerFreeHint),
+      ('sessionProblems', t.notifySessionProblems, t.notifySessionProblemsHint),
+      ('everySave', t.notifyEverySave, t.notifyEverySaveHint),
+      ('update', t.notifyUpdate, t.notifyUpdateHint),
     ];
     return [
       _Item(
-        t.hub,
+        t.hubConnection,
         // l'indirizzo sta nel testo: a destra solo il pulsante, alto come gli
         // altri controlli
         hint: me != null
@@ -296,6 +352,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
       _Item(
         t.language,
+        hint: t.languageHint,
         MsSegmented<String>(
           semanticLabel: t.language,
           value: app.config.lang ?? 'system',
@@ -309,6 +366,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
       _Item(
         t.theme,
+        hint: t.themeHint,
         MsSegmented<String>(
           semanticLabel: t.theme,
           value: switch (p['theme']) {
@@ -384,19 +442,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       ),
       _Item(
+        t.quietInGame,
+        hint: t.quietInGameHint,
+        MsSwitch(
+          value: app.quietInGame,
+          semanticLabel: t.quietInGame,
+          onChanged: (v) => app.setPref('notify.quietInGame', v ? true : null),
+        ),
+      ),
+      // le notifiche come caselle, ciascuna con la sua spiegazione sotto
+      _Item(
         t.notifications,
         hint: t.notificationsHint,
         line: MsLine.text,
-        // due colonne da 640 px in su: cinque caselle una sotto l'altra
-        // occupano molto in verticale, ma due colonne strette vanno a capo
         AutoGrid(
           minWidth: 316,
-          gap: 8,
+          gap: 12,
           children: [
-            for (final (k, label) in notify)
+            for (final (k, label, hint) in notify)
               MsCheckbox(
                 value: app.notifyPref(k),
                 label: label,
+                description: hint,
                 onChanged: (v) => app.setPref('notify.$k', v),
               ),
           ],
@@ -414,6 +481,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
         app.session?.measuredUploadBps ?? (app.config.prefs[measuredUploadPref] as num?)?.toInt();
     final g = PixelScope.of(context);
     return [
+      _Item(
+        t.prefetch,
+        hint: t.prefetchHint,
+        MsSwitch(
+          value: app.config.prefs['prefetch'] != false,
+          semanticLabel: t.prefetch,
+          // acceso è il predefinito: si salva solo lo spento
+          onChanged: (v) => app.setPref('prefetch', v ? null : false),
+        ),
+      ),
       _Item(
         t.bandwidth,
         hint: t.bandwidthHint,
@@ -451,6 +528,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (l.mode == UploadLimitMode.percent)
         _Item(
           t.bwPercent,
+          hint: t.bwPercentHint,
           SizedBox(
             width: g.d(260),
             child: MsRow(
@@ -476,6 +554,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (l.mode == UploadLimitMode.fixed)
         _Item(
           t.kibLabel,
+          hint: t.kibHint,
           MsRow(
             wrap: false,
             gap: 8,

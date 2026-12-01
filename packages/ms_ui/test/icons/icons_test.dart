@@ -19,7 +19,7 @@ void main() {
   test('icone: nomi unici, 8 × 8, nessuna vuota', () {
     final names = {for (final i in MsIcons.values) i.name};
     expect(names.length, MsIcons.values.length);
-    expect(MsIcons.values.length, 51);
+    expect(MsIcons.values.length, 52);
     for (final i in MsIcons.values) {
       expect((i.width, i.height), (8, 8), reason: i.name);
       expect(i.runs, isNotEmpty, reason: i.name);

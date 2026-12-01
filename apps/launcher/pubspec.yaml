@@ -1,7 +1,7 @@
 name: minesync_launcher
 description: "Launcher and signed self-update of the MineSync desktop app."
 publish_to: none
-version: 0.1.5
+version: 0.1.6
 resolution: workspace
 
 environment:

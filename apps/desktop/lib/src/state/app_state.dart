@@ -102,7 +102,7 @@ final class AppDeps {
     this.env = const {},
     this.session = const SessionEnv(),
     this.modpack,
-  }) : makeClient = client ?? ((u) => HubClient(u, userAgent: 'minesync/0.1.5'));
+  }) : makeClient = client ?? ((u) => HubClient(u, userAgent: 'minesync/0.1.6'));
 
   final String configDir;
   final PlatformServices platform;
@@ -124,7 +124,9 @@ final class AppDeps {
 }
 
 final class AppState extends ChangeNotifier {
-  AppState(this.deps) : config = AppConfig.load(deps.configDir);
+  AppState(this.deps) : config = AppConfig.load(deps.configDir) {
+    deps.platform.updates.addListener(_onUpdateReady);
+  }
 
   final AppDeps deps;
   final AppConfig config;
@@ -550,6 +552,23 @@ final class AppState extends ChangeNotifier {
   String defaultFolderFor(String id) => '$worldsDir${Platform.pathSeparator}$id';
 
   /// [path] con la cartella utente abbreviata in `~`.
+  /// Il contrario di [displayPath]: `~` all'inizio torna la cartella home
+  /// (Dart non la espande: si creerebbe una cartella chiamata «~»).
+  String expandPath(String path) {
+    final p = path.trim();
+    if (p == '~') return _home;
+    if (p.startsWith('~/') || p.startsWith('~\\')) return '$_home${p.substring(1)}';
+    return p;
+  }
+
+  /// Cambia la cartella dei mondi; vuota torna quella predefinita. Vale per i
+  /// server nuovi: quelli collegati restano dove sono.
+  Future<void> setWorldsDir(String text) async {
+    final p = expandPath(text);
+    await setPref('worldsDir', p.isEmpty ? null : p);
+    _worldsDisk = null;
+  }
+
   String displayPath(String path) {
     final h = _home;
     return h.length > 1 && path.startsWith(h) ? '~${path.substring(h.length)}' : path;
@@ -718,14 +737,14 @@ final class AppState extends ChangeNotifier {
     final ns = deps.platform.notifications;
     // il server atteso si è liberato (avviso chiesto su quel server)
     if ((e.type == EventType.unlock || e.type == EventType.force) && notifyWhenFree(id)) {
-      if (notifyPref('serverFree')) unawaited(ns.show(title: name, body: t.notifyFree));
+      if (shouldNotify('serverFree')) unawaited(ns.show(title: name, body: t.notifyFree));
       unawaited(setNotifyWhenFree(id, false));
     }
     // un amico ha avviato un server (non quando lo avvia questo PC: una
     // sessione già finita, ancora sullo schermo, non conta)
     if (e.type == EventType.lock &&
         (e.data['action'] ?? 'play') == 'play' &&
-        notifyPref('friendOpens') &&
+        shouldNotify('friendOpens') &&
         e.actor != null &&
         e.actor != me?.name &&
         !(hosting && session?.space == id)) {
@@ -845,19 +864,48 @@ final class AppState extends ChangeNotifier {
   /// Preferenza di notifica (chiave `notify.<nome>`), con i default del design.
   bool notifyPref(String name) => config.prefs['notify.$name'] as bool? ?? name != 'everySave';
 
+  /// «Non disturbare in gioco»: mentre questo PC ospita passano solo i
+  /// problemi della sessione.
+  bool get quietInGame => config.prefs['notify.quietInGame'] == true;
+
+  /// La notifica [name] va mostrata adesso: la preferenza è accesa e non la
+  /// ferma «Non disturbare in gioco».
+  bool shouldNotify(String name) =>
+      notifyPref(name) && !(quietInGame && hosting && name != 'sessionProblems');
+
+  /// Memoria con cui partono i server nuovi (GB).
+  int get defaultMemoryGb => (config.prefs['defaultMemoryGb'] as num?)?.toInt() ?? 6;
+
+  String? _updateNotified;
+
+  /// Notifica «aggiornamento pronto», una volta per versione. Non per quello
+  /// trovato dal controllo dell'avvio: lì c'è già il dialogo al centro.
+  void _onUpdateReady() {
+    final v = deps.platform.updates.ready;
+    if (v == null || v == _updateNotified) return;
+    _updateNotified = v;
+    if (_updatePromptSeq == 0 || !shouldNotify('update')) return;
+    unawaited(
+      deps.platform.notifications.show(
+        title: 'MineSync',
+        body: AppStrings(lang).shell.updateReadyNotify(v),
+      ),
+    );
+  }
+
   void _onSessionSignal(SessionSignal sig) {
     final s = _session;
     if (s == null) return;
     final t = AppStrings(lang).session;
     final ns = deps.platform.notifications;
     switch (sig) {
-      case SignalSaved() when notifyPref('everySave'):
+      case SignalSaved() when shouldNotify('everySave'):
         unawaited(ns.show(title: s.name, body: t.notifySaved));
-      case SignalCrashed(:final crash) when notifyPref('sessionProblems'):
+      case SignalCrashed(:final crash) when shouldNotify('sessionProblems'):
         unawaited(ns.show(title: s.name, body: t.notifyCrashed(crash.restarting)));
-      case SignalAlert(:final kind) when notifyPref('sessionProblems'):
+      case SignalAlert(:final kind) when shouldNotify('sessionProblems'):
         unawaited(ns.show(title: s.name, body: t.notifyAlert(kind, s.name)));
-      case SignalHubLost() when notifyPref('sessionProblems'):
+      case SignalHubLost() when shouldNotify('sessionProblems'):
         unawaited(ns.show(title: s.name, body: t.hubLostTitle));
       case SignalEnded():
         final m = s.measuredUploadBps;
@@ -923,6 +971,7 @@ final class AppState extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    deps.platform.updates.removeListener(_onUpdateReady);
     _sessionSignals?.cancel();
     _session?.removeListener(_notify);
     _session?.dispose();

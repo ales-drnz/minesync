@@ -1,3 +1,24 @@
+## [0.1.6] - 01-12-2026
+
+### Desktop app
+**Added**
+- Settings have their own sidebar, lighter than the one of the app: search on top, then the sections with an icon, the chosen one filled and the others highlighted under the mouse. Each section is a page of its own: Hub, Server, Appearance, Startup and window, Notifications, Network, Info. The top of the page shows the name of the section with what it holds.
+- In every row the label and its explanation take the room on the left and the control sits on the right edge. Every row has an explanation under its title.
+- Server: the worlds folder, where the folders of new servers go, and the default memory a new server starts with.
+- Notifications: «Do not disturb while playing» keeps only session problems while you host.
+- Network: «Download in advance» turns off the prefetch of linked servers.
+- The «MineSync update ready» notification arrives once per version. Its setting existed but nothing sent it.
+
+**Fixed**
+- A worlds folder typed as `~/…` at the first start is the home folder, not a folder named «~».
+
+### Web UI and desktop app
+**Fixed**
+- The panels whose rows reach the edges (activity, lists) keep their light and dark edge whole. Each row covered it, and the edge looked broken at every row.
+
+### Tests and CI
+- A test that hangs fails after 60 seconds with its name, instead of after the default 10 minutes.
+
 ## [0.1.5] - 01-12-2026
 
 ### Desktop app
