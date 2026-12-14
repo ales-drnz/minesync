@@ -32,11 +32,11 @@ Widget _texts() => gallery(width: 560, gap: 8, [
 void main() {
   setUpAll(loadMsFonts);
 
-  testWidgets('scala tipografica e aiuti', (t) async {
+  testWidgets('type scale and helpers', (t) async {
     await displayGoldens(t, 'text', _texts, size: const Size(640, 720));
   });
 
-  testWidgets('eyebrow, etichetta e divisore', (t) async {
+  testWidgets('eyebrow, label and divider', (t) async {
     await displayGoldens(
       t,
       'text_pixel',
@@ -51,7 +51,7 @@ void main() {
     );
   });
 
-  testWidgets('il testo pixel su una riga è letto dalle tecnologie assistive', (t) async {
+  testWidgets('single-line pixel text is read by assistive technologies', (t) async {
     final h = t.ensureSemantics();
     await t.pumpWidget(
       host(

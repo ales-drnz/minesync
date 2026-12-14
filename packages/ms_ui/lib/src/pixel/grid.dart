@@ -1,15 +1,15 @@
-// Griglia pixel: converte i "pixel di design" (px del CSS di ms.css) in pixel
-// logici di Flutter in modo che ogni "pixel di sistema" (--ms-px = 2 px di
-// design) corrisponda a un numero INTERO di pixel fisici.
+// Pixel grid: converts "design pixels" (the px of ms.css) into Flutter
+// logical pixels so that every "system pixel" (--ms-px = 2 design px)
+// corresponds to a WHOLE number of physical pixels.
 //
-//   unitPx = max(1, floor(dpr * 2))        pixel fisici per unità (2 px design)
-//   unit   = unitPx / dpr                  pixel logici per unità
+//   unitPx = max(1, floor(dpr * 2))   physical pixels per unit (2 design px)
+//   unit   = unitPx / dpr             logical pixels per unit
 //
-// dpr 1.0 -> 2 fisici (scala 1.00), 1.25 -> 2 (scala 0.80),
-// dpr 1.5 -> 3 (scala 1.00), 2.0 -> 4 (scala 1.00).
-// Con la politica "nearest" 1.25 -> 3 (scala 1.20). La politica del
-// prodotto è "floor" più l'impostazione "dimensione interfaccia" ([step]):
-// ogni passo aggiunge o toglie un pixel fisico per unità.
+// dpr 1.0 -> 2 physical (scale 1.00), 1.25 -> 2 (scale 0.80),
+// dpr 1.5 -> 3 (scale 1.00), 2.0 -> 4 (scale 1.00).
+// With the "nearest" policy 1.25 -> 3 (scale 1.20). The product policy is
+// "floor" plus the "interface size" setting ([step]): each step adds or
+// removes one physical pixel per unit.
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
@@ -28,30 +28,30 @@ class PixelGrid {
 
   final double dpr;
 
-  /// Pixel fisici per unità (= 2 px di design).
+  /// Physical pixels per unit (= 2 design px).
   final int unitPx;
   final PixelPolicy policy;
 
-  /// Pixel logici per unità.
+  /// Logical pixels per unit.
   double get unit => unitPx / dpr;
 
-  /// Fattore di scala effettivo rispetto al design (1.0 = dimensione nominale).
+  /// Effective scale factor relative to the design (1.0 = nominal size).
   double get scale => unitPx / (2 * dpr);
 
-  /// Pixel di design -> pixel logici. Esatto (multiplo di pixel fisici) per
-  /// valori pari; i valori dispari cadono su mezze unità.
+  /// Design pixels -> logical pixels. Exact (a multiple of physical pixels)
+  /// for even values; odd values fall on half units.
   double d(num designPx) => designPx / 2 * unit;
 
-  /// Pixel fisici interi -> pixel logici.
+  /// Whole physical pixels -> logical pixels.
   double phys(num physicalPx) => physicalPx / dpr;
 
-  /// Arrotonda un valore logico al pixel fisico più vicino.
+  /// Rounds a logical value to the nearest physical pixel.
   double snap(double logical) => (logical * dpr).roundToDouble() / dpr;
 
-  /// Arrotonda per eccesso a un multiplo intero dell'unità.
+  /// Rounds up to a whole multiple of the unit.
   double ceilToUnit(double logical) => (logical / unit - 1e-6).ceilToDouble() * unit;
 
-  /// Arrotonda al multiplo di unità più vicino.
+  /// Rounds to the nearest multiple of the unit.
   double roundToUnit(double logical) => (logical / unit).roundToDouble() * unit;
 
   @override
@@ -65,8 +65,8 @@ class PixelGrid {
   String toString() => 'PixelGrid(dpr: $dpr, unitPx: $unitPx, scale: $scale)';
 }
 
-/// Fornisce la griglia ai discendenti. Se [grid] è nullo la ricava dal
-/// devicePixelRatio della vista.
+/// Provides the grid to descendants. If [grid] is null it derives it from
+/// the view's devicePixelRatio.
 class PixelScope extends StatelessWidget {
   const PixelScope({super.key, this.grid, required this.child});
 
@@ -93,8 +93,9 @@ class _PixelScopeData extends InheritedWidget {
   bool updateShouldNotify(_PixelScopeData old) => old.grid != grid;
 }
 
-/// Calcola lo spostamento (in pixel logici) che porta l'origine di [box]
-/// sul pixel fisico più vicino, tenendo conto di scroll e trasformazioni.
+/// Computes the offset (in logical pixels) that brings the origin of [box]
+/// onto the nearest physical pixel, taking scroll and transforms into
+/// account.
 Offset pixelSnapDelta(RenderBox box, PixelGrid g) {
   final p = box.localToGlobal(Offset.zero);
   return Offset(g.snap(p.dx) - p.dx, g.snap(p.dy) - p.dy);

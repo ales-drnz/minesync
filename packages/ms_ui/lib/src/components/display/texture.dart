@@ -1,10 +1,10 @@
-// Texture originali di ms.css (.ms-tex-grass/dirt/stone/wood/slate/
-// amethyst/copper), sfondo a blocchi (.ms-bg-blocks) e striscia orizzonte
-// (.ms-horizon). Nel CSS sono gradienti a gradini con colori semitrasparenti;
-// qui ogni cella di 2 px di design viene calcolata componendo gli strati in
-// un colore pieno, e le celle uguali vicine si fondono in rettangoli.
-// Risultato: solo rettangoli allineati alla griglia, nessuna fusione nel
-// motore (pixel puro).
+// Original textures of ms.css (.ms-tex-grass/dirt/stone/wood/slate/
+// amethyst/copper), block background (.ms-bg-blocks) and horizon strip
+// (.ms-horizon). In CSS they are stepped gradients with semi-transparent
+// colours; here each 2 design px cell is computed by compositing the layers
+// into a solid colour, and equal neighbouring cells merge into rectangles.
+// Result: only grid-aligned rectangles, no blending in the engine (pure
+// pixels).
 import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart';
@@ -15,21 +15,21 @@ import '../../pixel/render.dart';
 import '../../theme.dart';
 import '../../tokens.g.dart';
 
-/// Direzione di uno strato a strisce (angoli di `linear-gradient`).
+/// Direction of a striped layer (`linear-gradient` angles).
 enum _Dir {
-  /// 90deg: da sinistra verso destra.
+  /// 90deg: left to right.
   right,
 
-  /// 0deg: dal basso verso l'alto.
+  /// 0deg: bottom to top.
   up,
 
-  /// 180deg: dall'alto verso il basso.
+  /// 180deg: top to bottom.
   down,
 
-  /// 45deg: verso l'alto a destra.
+  /// 45deg: up to the right.
   diagUp,
 
-  /// -45deg: verso l'alto a sinistra.
+  /// -45deg: up to the left.
   diagLeft,
 }
 
@@ -41,8 +41,8 @@ class _Stop {
   final Color color;
 }
 
-/// Strato di gradiente a gradini; [period] nullo = non ripetuto; [maxY]
-/// limita lo strato alle prime righe (`background-size: 100% 16px`).
+/// Stepped gradient layer; null [period] = not repeated; [maxY] limits
+/// the layer to the first rows (`background-size: 100% 16px`).
 @immutable
 class _Layer {
   const _Layer(this.dir, this.stops, {this.period, this.maxY});
@@ -63,8 +63,8 @@ class _Layer {
       case _Dir.down:
         p = y;
       case _Dir.diagUp || _Dir.diagLeft:
-        // linea del gradiente CSS: direzione (sin θ, −cos θ), lunghezza
-        // |w sin θ| + |h cos θ|, centrata sul riquadro
+        // CSS gradient line: direction (sin θ, −cos θ), length
+        // |w sin θ| + |h cos θ|, centred on the box
         final s = dir == _Dir.diagUp ? math.sqrt1_2 : -math.sqrt1_2;
         const k = math.sqrt1_2;
         final len = (w * s).abs() + (lh * k).abs();
@@ -82,8 +82,8 @@ class _Layer {
   }
 }
 
-/// Motivo pixel: colore di base e strati (il primo è in cima, come in
-/// `background-image`). Si disegna a celle di 2 px di design.
+/// Pixel pattern: base colour and layers (the first is on top, as in
+/// `background-image`). Drawn in cells of 2 design px.
 @immutable
 class MsPattern {
   const MsPattern._(this._base, this._layers, this._key);
@@ -92,7 +92,7 @@ class MsPattern {
   final List<_Layer> _layers;
   final Object _key;
 
-  /// Texture [kind] (colori fissi, uguali in tutti gli schemi).
+  /// Texture [kind] (fixed colours, same in all schemes).
   factory MsPattern.texture(MsTextureKind kind) => switch (kind) {
     MsTextureKind.dirt => MsPattern._(const Color(0xFF6B4A2E), _dirt, kind),
     MsTextureKind.grass => MsPattern._(const Color(0xFF6B4A2E), [
@@ -147,7 +147,7 @@ class MsPattern {
     ], kind),
   };
 
-  /// Sfondo a blocchi della pagina (`.ms-bg-blocks`) sui colori di [c].
+  /// Block page background (`.ms-bg-blocks`) on the colours of [c].
   factory MsPattern.blocks(MsColors c) => MsPattern._(
     c.bg,
     [
@@ -165,8 +165,8 @@ class MsPattern {
     ('blocks', c),
   );
 
-  /// Striscia orizzonte (`.ms-horizon`): erba su terra (prato) o cristallo
-  /// d'accento su ardesia (abisso).
+  /// Horizon strip (`.ms-horizon`): grass on earth (prato) or accent
+  /// crystal on slate (abisso).
   factory MsPattern.horizon(MsColors c, MsPalette palette) => switch (palette) {
     MsPalette.prato => const MsPattern._(null, [
       _Layer(_Dir.down, [_Stop(0, 4, Color(0xFF7CCF4A)), _Stop(4, 8, Color(0xFF5FAE35))]),
@@ -197,8 +197,8 @@ class MsPattern {
     _Layer(_Dir.up, [_Stop(0, 4, Color(0x29000000)), _Stop(20, 24, Color(0x14FFE6BE))], period: 36),
   ];
 
-  /// Colore pieno (o nullo = trasparente) della cella con centro (x, y) in
-  /// un riquadro [w]×[h], in px di design.
+  /// Solid colour (or null = transparent) of the cell centred at (x, y) in
+  /// a [w]×[h] box, in design px.
   Color? colorAt(double x, double y, double w, double h) {
     var col = _base;
     for (var i = _layers.length - 1; i >= 0; i--) {
@@ -209,7 +209,7 @@ class MsPattern {
     return col;
   }
 
-  /// Rettangoli (in px di design) che compongono il motivo su [w]×[h].
+  /// Rectangles (in design px) that make up the pattern over [w]×[h].
   List<(double, double, double, double, Color)> rects(double w, double h) {
     final cw = (w / 2).floor();
     final ch = (h / 2).floor();
@@ -255,7 +255,7 @@ class MsPattern {
     return out;
   }
 
-  /// Insieme dei colori usati su [w]×[h] (per i controlli di purezza).
+  /// Set of colours used over [w]×[h] (for purity checks).
   Set<Color> colorsFor(double w, double h) => {for (final r in rects(w, h)) r.$5};
 
   @override
@@ -265,19 +265,19 @@ class MsPattern {
   int get hashCode => _key.hashCode;
 }
 
-/// Texture del canvas.
+/// Canvas texture.
 enum MsTextureKind { grass, dirt, stone, wood, slate, amethyst, copper }
 
-/// Riquadro riempito da un [MsPattern], con un figlio facoltativo sopra.
-/// Senza figlio e senza misure occupa tutto lo spazio disponibile.
-/// Dimensioni arrotondate per difetto all'unità; motivo ancorato all'origine
-/// allineata al pixel fisico. Decorativo: escluso dalla semantica.
+/// Box filled by an [MsPattern], with an optional child on top.
+/// Without a child and without sizes it fills all the available space.
+/// Sizes rounded down to the unit; pattern anchored to the origin aligned
+/// to the physical pixel. Decorative: excluded from semantics.
 class MsPatternBox extends SingleChildRenderObjectWidget {
   const MsPatternBox({super.key, required this.pattern, this.width, this.height, super.child});
 
   final MsPattern pattern;
 
-  /// Misure in px di design (facoltative).
+  /// Sizes in design px (optional).
   final double? width;
   final double? height;
 
@@ -368,13 +368,13 @@ class _RenderPattern extends RenderProxyBox {
   }
 }
 
-/// Texture originale (`.ms-tex-*`): solo decorativa, mai testo sopra.
+/// Original texture (`.ms-tex-*`): decorative only, never text on top.
 class MsTexture extends StatelessWidget {
   const MsTexture(this.kind, {super.key, this.width, this.height});
 
   final MsTextureKind kind;
 
-  /// Misure in px di design; senza, riempie lo spazio disponibile.
+  /// Sizes in design px; without, it fills the available space.
   final double? width;
   final double? height;
 
@@ -384,7 +384,7 @@ class MsTexture extends StatelessWidget {
   );
 }
 
-/// Sfondo di pagina a blocchi (`.ms-bg-blocks`) dietro a [child].
+/// Block page background (`.ms-bg-blocks`) behind [child].
 class MsBlocksBackground extends StatelessWidget {
   const MsBlocksBackground({super.key, this.child});
 
@@ -395,8 +395,8 @@ class MsBlocksBackground extends StatelessWidget {
       MsPatternBox(pattern: MsPattern.blocks(MsTheme.colorsOf(context)), child: child);
 }
 
-/// Striscia decorativa "orizzonte" (`.ms-horizon`) alta 16 px, larga quanto
-/// il genitore; segue la palette del tema.
+/// Decorative "horizon" strip (`.ms-horizon`) 16 px high, as wide as the
+/// parent; follows the theme palette.
 class MsHorizon extends StatelessWidget {
   const MsHorizon({super.key});
 

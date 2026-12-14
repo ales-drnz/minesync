@@ -1,4 +1,4 @@
-// Tasto (.ms-kbd): scorciatoia da tastiera mostrata come un tastino pixel.
+// Key (.ms-kbd): keyboard shortcut shown as a small pixel chip.
 import 'package:flutter/widgets.dart';
 
 import '../../pixel/render.dart';

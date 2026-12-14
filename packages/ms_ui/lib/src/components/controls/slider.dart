@@ -1,6 +1,6 @@
-// Cursore (.ms-slider): binario incassato riempito a lingotti 6+2 di
-// accento, manopola a blocchetto 20x32. Trascinamento, clic sul binario e
-// tastiera (frecce, Pagina su/giù, Inizio/Fine).
+// Slider (.ms-slider): inset track filled with 6+2 accent ingots, 20x32
+// block knob. Dragging, click on the track and keyboard (arrows, Page
+// up/down, Home/End).
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -114,7 +114,7 @@ class _MsSliderState extends State<MsSlider> {
         child: LayoutBuilder(
           builder: (context, cons) {
             final width = cons.hasBoundedWidth ? cons.maxWidth : g.d(320);
-            // larghezza in unità intere
+            // width in whole units
             final wUnits = (width / g.unit + 1e-6).floor();
             final wDesign = wUnits * 2.0;
             final logical = wUnits * g.unit;
@@ -128,7 +128,7 @@ class _MsSliderState extends State<MsSlider> {
                 width: wDesign,
                 height: 44,
                 repaintKey: (_t, enabled, focus, c.accent),
-                // spenta resta al suo valore, in grigio: dice quanto varrebbe
+                // when disabled it stays at its value, in grey: shows what it would be
                 painter: (p, w, h) => _paint(p, w, c, _t, focus, enabled),
               ),
             );
@@ -140,8 +140,8 @@ class _MsSliderState extends State<MsSlider> {
 }
 
 void _paint(PixelCanvas p, double w, MsColors c, double t, bool focus, bool enabled) {
-  // binario alto 12 al centro, con contorno esterno: lo si tiene dentro
-  // il box (2 px di margine ai lati).
+  // track 12 high in the centre, with an outer outline: kept inside
+  // the box (2 px margin at the sides).
   const ty = 16.0;
   const tx = 2.0;
   final tw = w - 4;
@@ -154,12 +154,12 @@ void _paint(PixelCanvas p, double w, MsColors c, double t, bool focus, bool enab
       p.rect(tx + x + 6, ty, (fill - x - 6).clamp(0, 2), 12, enabled ? c.accentLo : c.pxShadow);
     }
   }
-  // rilievo interno sopra al riempimento (box-shadow inset)
+  // inner bevel above the fill (inset box-shadow)
   p.rect(tx, ty + 10, tw, 2, c.pxLight);
   p.rect(tx + tw - 2, ty, 2, 12, c.pxLight);
   p.rect(tx, ty, tw, 2, c.pxShadow);
   p.rect(tx, ty, 2, 12, c.pxShadow);
-  // manopola 20x32, centrata sul valore
+  // 20x32 knob, centred on the value
   final kx = 2 + (((tw - 20) * t) / 2).round() * 2.0;
   const ky = 6.0;
   p.ring(kx, ky, 20, 32, c.pxOutline);

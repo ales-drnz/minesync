@@ -12,7 +12,7 @@ Iterable<Color> _lockExtra(MsColors c) => [msBlend(const Color(0xFF000000), c.lo
 void main() {
   setUpAll(loadMsFonts);
 
-  testWidgets('badge, pillole e lock senza testo vettoriale (pixel puri)', (t) async {
+  testWidgets('badges, pills and locks without vector text (pure pixels)', (t) async {
     await displayGoldens(
       t,
       'badges',
@@ -45,7 +45,7 @@ void main() {
     );
   });
 
-  testWidgets('chip, lock con dettagli, indicatore live, livello', (t) async {
+  testWidgets('chip, lock with details, live indicator, level', (t) async {
     await displayGoldens(
       t,
       'chips',
@@ -67,7 +67,7 @@ void main() {
           const MsLive('Hub offline', online: false),
           const MsLevel('#128'),
           const MsLevel('7'),
-          // il tooltip vive in un Overlay
+          // the tooltip lives in an Overlay
           SizedBox(
             width: 64,
             height: 24,
@@ -92,9 +92,9 @@ void main() {
     );
   });
 
-  testWidgets('livello: «#9999» sta intero nella colonna da 72 delle versioni', (t) async {
-    // le app mettono il numero della versione in una colonna larga 72: a 56
-    // «#140» diventava «#1…»
+  testWidgets('level: «#9999» fits whole in the 72 column of the versions', (t) async {
+    // apps put the version number in a column 72 wide: at 56
+    // «#140» became «#1…»
     for (final dpr in const [1.0, 1.5, 2.0]) {
       t.view.devicePixelRatio = dpr;
       late double column;
@@ -103,7 +103,7 @@ void main() {
           Builder(
             builder: (context) {
               column = PixelScope.of(context).d(72);
-              // larghezza naturale, senza vincoli: quella che serve al numero
+              // natural width, unconstrained: what the number needs
               return const UnconstrainedBox(child: MsLevel('#9999'));
             },
           ),
@@ -114,7 +114,7 @@ void main() {
     t.view.resetDevicePixelRatio();
   });
 
-  testWidgets('animazioni ridotte: niente lampeggio', (t) async {
+  testWidgets('reduced motion: no blinking', (t) async {
     await t.pumpWidget(
       host(
         const Row(
@@ -130,7 +130,7 @@ void main() {
     expect(t.binding.hasScheduledFrame, isFalse);
   });
 
-  testWidgets('il lampeggio cambia due volte per periodo, senza un frame per refresh', (t) async {
+  testWidgets('the blink changes twice per period, without a frame per refresh', (t) async {
     await t.pumpWidget(
       host(
         const Row(
@@ -141,7 +141,7 @@ void main() {
         ),
       ),
     );
-    // niente frame in coda fra uno scatto e l'altro
+    // no frames queued between one step and the next
     expect(t.binding.hasScheduledFrame, isFalse);
     final b = MsBlink(const Duration(milliseconds: 1600));
     addTearDown(b.dispose);
@@ -156,7 +156,7 @@ void main() {
     expect(changes, 2);
   });
 
-  testWidgets('le etichette pixel sono lette dalle tecnologie assistive', (t) async {
+  testWidgets('pixel labels are read by assistive technologies', (t) async {
     final h = t.ensureSemantics();
     await t.pumpWidget(
       host(
@@ -175,7 +175,7 @@ void main() {
     h.dispose();
   });
 
-  testWidgets('etichetta a icona: 24×24, tooltip che è anche l\'etichetta letta', (t) async {
+  testWidgets('icon label: 24×24, tooltip that is also the label read', (t) async {
     final h = t.ensureSemantics();
     await t.pumpWidget(
       host(
@@ -207,7 +207,7 @@ void main() {
     h.dispose();
   });
 
-  testWidgets('dati su una riga: solo etichette intere, le altre in «e altre N»', (t) async {
+  testWidgets('data on one line: only whole labels, the others in «e altre N»', (t) async {
     Future<void> at(double w, {bool more = false}) => t.pumpWidget(
       host(
         Align(
@@ -226,18 +226,18 @@ void main() {
     await at(900);
     expect(t.takeException(), isNull);
     expect(find.byType(PixelFrame), findsNWidgets(3));
-    // la seconda non entra intera: non si mostra (né tagliata né la terza)
+    // the second does not fit whole: it is not shown (neither cut nor the third)
     await at(260);
     expect(t.takeException(), isNull);
     expect(find.byType(PixelFrame), findsOneWidget);
     expect(t.getSize(find.byType(MsMeta)).width, lessThanOrEqualTo(260));
-    // con «more» le nascoste si contano in un'etichetta che entra
+    // with «more» the hidden ones are counted in a label that fits
     await at(260, more: true);
     expect(t.takeException(), isNull);
     expect(find.byType(PixelFrame), findsNWidgets(2));
     expect(find.bySemanticsLabel('e altre 2'), findsOneWidget);
     expect(t.getSize(find.byType(MsMeta)).width, lessThanOrEqualTo(260));
-    // solo una prima etichetta più larga della riga si accorcia
+    // only a first label wider than the row is shortened
     await at(60);
     expect(t.takeException(), isNull);
     expect(find.byType(PixelFrame), findsOneWidget);

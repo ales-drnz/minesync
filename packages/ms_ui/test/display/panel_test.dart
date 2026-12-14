@@ -11,7 +11,7 @@ Iterable<Color> _extra(MsColors c) => [msBlend(c.drop, c.bg), ...textureColors(c
 void main() {
   setUpAll(loadMsFonts);
 
-  testWidgets('pannelli, slot e card senza testo vettoriale (pixel puri)', (t) async {
+  testWidgets('panels, slots and cards without vector text (pure pixels)', (t) async {
     await displayGoldens(
       t,
       'containers',
@@ -74,7 +74,7 @@ void main() {
     );
   });
 
-  testWidgets('card e pannello con contenuto', (t) async {
+  testWidgets('card and panel with content', (t) async {
     await displayGoldens(
       t,
       'cards',
@@ -134,7 +134,7 @@ void main() {
     );
   });
 
-  testWidgets('card: clic, tastiera, hover e semantica', (t) async {
+  testWidgets('card: click, keyboard, hover and semantics', (t) async {
     final h = t.ensureSemantics();
     var taps = 0;
     await t.pumpWidget(
@@ -159,7 +159,7 @@ void main() {
       t.getSemantics(find.bySemanticsLabel('Survival')),
       isSemantics(isButton: true, isSelected: true),
     );
-    // hover: la card sale a scatti fino a −2 px in --ms-dur-2
+    // hover: the card rises in steps up to −2 px over --ms-dur-2
     final g = await t.createGesture(kind: PointerDeviceKind.mouse);
     await g.addPointer(location: Offset.zero);
     await g.moveTo(t.getCenter(find.byType(MsCard)));
@@ -169,7 +169,7 @@ void main() {
     h.dispose();
   });
 
-  testWidgets('il pannello espone il titolo come intestazione', (t) async {
+  testWidgets('the panel exposes the title as a heading', (t) async {
     final h = t.ensureSemantics();
     await t.pumpWidget(host(const MsPanel(title: 'Sessione', child: SizedBox(height: 10))));
     expect(t.getSemantics(find.bySemanticsLabel('Sessione').last), isSemantics(isHeader: true));

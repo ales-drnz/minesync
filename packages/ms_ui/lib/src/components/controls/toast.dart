@@ -1,5 +1,5 @@
-// Notifiche (.ms-toast, --ok/--warn/--err) e pila (.ms-toast-stack), più un
-// piccolo gestore con chiusura automatica e barra del tempo residuo.
+// Notifications (.ms-toast, --ok/--warn/--err) and stack (.ms-toast-stack),
+// plus a small manager with automatic closing and a remaining-time bar.
 import 'dart:ui' show SemanticsRole;
 import 'dart:async';
 import 'dart:math' as math;

@@ -1,6 +1,6 @@
-// Checkbox (.ms-check), interruttore (.ms-switch), riga con etichetta
-// cliccabile alta 44 px (.ms-choice) e schede radio (lista selezionabile
-// con indicatore, come nelle impostazioni dell'app).
+// Checkbox (.ms-check), switch (.ms-switch), row with a clickable label
+// 44 px high (.ms-choice) and radio cards (selectable list with
+// indicator, as in the app settings).
 import 'dart:ui' show SemanticsRole;
 
 import 'package:flutter/services.dart';
@@ -155,7 +155,7 @@ class _Toggle extends StatelessWidget {
   }
 }
 
-/// Riga `.ms-choice`: controllo + testo, alta almeno 44 px.
+/// `.ms-choice` row: control + text, at least 44 px high.
 class MsChoiceRow extends StatelessWidget {
   const MsChoiceRow({
     super.key,
@@ -228,8 +228,8 @@ Widget _checkBox(BuildContext context, bool value, bool enabled, bool focus) {
       }
       if (value) {
         final tick = enabled ? c.onAccent : c.text3;
-        // spunta pixel a tratto doppio (celle 2x2 sulla griglia pari),
-        // centrata nella casella: occupa x 4..20 e y 6..18
+        // double-stroke pixel check (2x2 cells on the even grid),
+        // centred in the box: occupies x 4..20 and y 6..18
         const cells = [
           (4, 10), (6, 12), (8, 14), //
           (4, 12), (6, 14), (8, 16), //
@@ -287,7 +287,7 @@ class _SwitchBoxState extends State<_SwitchBox> with SingleTickerProviderStateMi
     return AnimatedBuilder(
       animation: _c,
       builder: (context, _) {
-        // steps(4, end): quattro scatti, ognuno arrotondato all'unità.
+        // steps(4, end): four steps, each rounded to the unit.
         final step = (_c.value * 4).floor().clamp(0, 4);
         final knobX = 4 + ((24 * step / 4) / 2).round() * 2.0;
         return PixelBox(
@@ -308,7 +308,7 @@ class _SwitchBoxState extends State<_SwitchBox> with SingleTickerProviderStateMi
   }
 }
 
-// faccia 60×36: alta come pulsanti piccoli e selettori, in fila stanno pari
+// 60×36 face: as tall as small buttons and selectors, side by side they line up
 void _paintSwitch(PixelCanvas p, MsColors c, double knobX, bool on, bool enabled, bool focus) {
   const w = 60.0, h = 36.0;
   p.ring(0, 0, w, h, c.pxOutline);
@@ -323,18 +323,18 @@ void _paintSwitch(PixelCanvas p, MsColors c, double knobX, bool on, bool enabled
     p.rect(0, 0, w, h, c.inset);
     p.bevel(w, h, c.pxLight, c.pxShadow, inverted: true);
   }
-  // simbolo: "I" acceso, "O" spento
+  // symbol: "I" on, "O" off
   final sym = enabled ? (on ? c.onOk : c.text2) : c.text3;
   if (on) {
     p.rect(16, 12, 2, 12, sym);
   } else {
-    // anello 10x10 (il CSS lo mette a 11/9 px: arrotondato alla griglia)
+    // 10x10 ring (the CSS uses 11/9 px: rounded to the grid)
     p.rect(40, 12, 10, 2, sym);
     p.rect(40, 20, 10, 2, sym);
     p.rect(40, 14, 2, 6, sym);
     p.rect(48, 14, 2, 6, sym);
   }
-  // manopola
+  // knob
   final knob = !enabled ? c.text3 : (on ? c.panel : c.text2);
   p.rect(knobX, 4, 28, 28, knob);
   if (enabled) {

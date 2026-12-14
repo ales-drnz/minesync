@@ -8,8 +8,8 @@ import 'support.dart';
 
 void _noop() {}
 
-/// Stati della matrice del canvas: normale, hover, premuto, focus,
-/// disattivato, caricamento.
+/// States of the canvas matrix: normal, hover, pressed, focus,
+/// disabled, loading.
 const _states = <(MsStates?, bool disabled, bool loading)>[
   (null, false, false),
   (MsStates.hover, false, false),
@@ -90,7 +90,7 @@ Widget _matrix() => Builder(
   ),
 );
 
-/// Solo geometria e Silkscreen: icone e GIOCA, nessun testo vettoriale.
+/// Geometry and Silkscreen only: icons and GIOCA, no vector text.
 Widget _geometry() => Builder(
   builder: (context) => Column(
     mainAxisSize: MainAxisSize.min,
@@ -138,10 +138,10 @@ void main() {
   setUpAll(loadMsFonts);
 
   group('golden', () {
-    testWidgets('matrice prato scuro', (t) async {
+    testWidgets('matrix prato dark', (t) async {
       await expectControlGoldens(t, 'button_matrix', _matrix());
     });
-    testWidgets('matrice prato chiaro', (t) async {
+    testWidgets('matrix prato light', (t) async {
       await expectControlGoldens(
         t,
         'button_matrix_prato_light',
@@ -150,7 +150,7 @@ void main() {
         dprs: const [1.0],
       );
     });
-    testWidgets('matrice abisso scuro', (t) async {
+    testWidgets('matrix abisso dark', (t) async {
       await expectControlGoldens(
         t,
         'button_matrix_abisso_dark',
@@ -159,10 +159,10 @@ void main() {
         dprs: const [1.0],
       );
     });
-    testWidgets('geometria pura (icone, GIOCA)', (t) async {
+    testWidgets('pure geometry (icons, GIOCA)', (t) async {
       await expectControlGoldens(t, 'button_geometry', _geometry(), pure: true);
     });
-    testWidgets('geometria pura prato chiaro', (t) async {
+    testWidgets('pure geometry prato light', (t) async {
       await expectControlGoldens(
         t,
         'button_geometry_prato_light',
@@ -172,7 +172,7 @@ void main() {
         dprs: const [1.0, 1.5],
       );
     });
-    testWidgets('geometria pura abisso scuro (cristalli)', (t) async {
+    testWidgets('pure geometry abisso dark (crystals)', (t) async {
       await expectControlGoldens(
         t,
         'button_geometry_abisso_dark',
@@ -184,8 +184,8 @@ void main() {
     });
   });
 
-  group('comportamento', () {
-    testWidgets('tap chiama onPressed; disattivato no', (t) async {
+  group('behaviour', () {
+    testWidgets('tap calls onPressed; disabled does not', (t) async {
       var n = 0;
       await t.pumpWidget(
         host(
@@ -207,7 +207,7 @@ void main() {
       expect(n, before);
     });
 
-    testWidgets('Tab mette a fuoco, Invio e Spazio attivano', (t) async {
+    testWidgets('Tab focuses, Enter and Space activate', (t) async {
       var n = 0;
       await t.pumpWidget(host(MsButton(label: 'Carica', onPressed: () => n++)));
       await t.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -219,7 +219,7 @@ void main() {
       expect(n, 2);
     });
 
-    testWidgets('disattivato non riceve il focus', (t) async {
+    testWidgets('disabled does not receive focus', (t) async {
       final node = FocusNode();
       addTearDown(node.dispose);
       await t.pumpWidget(host(MsButton(label: 'X', onPressed: null, focusNode: node)));
@@ -228,7 +228,7 @@ void main() {
       expect(node.hasFocus, isFalse);
     });
 
-    testWidgets('caricamento: focusabile ma non attivabile', (t) async {
+    testWidgets('loading: focusable but not activatable', (t) async {
       var n = 0;
       final node = FocusNode();
       addTearDown(node.dispose);
@@ -245,7 +245,7 @@ void main() {
       expect(n, 0);
     });
 
-    testWidgets('semantica: pulsante con etichetta, abilitato o no', (t) async {
+    testWidgets('semantics: button with label, enabled or not', (t) async {
       final h = t.ensureSemantics();
       await t.pumpWidget(
         host(
@@ -277,11 +277,11 @@ void main() {
       h.dispose();
     });
 
-    testWidgets('bersaglio minimo 44 px e pressione di 2 px', (t) async {
+    testWidgets('44 px minimum target and 2 px press', (t) async {
       await t.pumpWidget(host(const MsButton(label: 'Ok', onPressed: _noop)));
       final g = PixelGrid.forDpr(t.view.devicePixelRatio);
       final box = t.renderObject<RenderBox>(find.byType(PixelFrame));
-      // box esterno = 44 + margini 2/2 e 2/8
+      // outer box = 44 + margins 2/2 and 2/8
       expect(box.size.height, g.d(44 + 10));
       expect(box.size.width, greaterThanOrEqualTo(g.d(48)));
       final gesture = await t.startGesture(t.getCenter(find.byType(PixelFrame)));
@@ -293,7 +293,7 @@ void main() {
       expect(shift(), 0);
     });
 
-    testWidgets('animazioni ridotte: pressione immediata', (t) async {
+    testWidgets('reduced motion: immediate press', (t) async {
       await t.pumpWidget(
         host(
           const MsButton(label: 'Ok', onPressed: _noop),

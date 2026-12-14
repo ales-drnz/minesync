@@ -12,7 +12,7 @@ Iterable<Color> _extra(MsColors c) => [
   msBlend(c.overlay, c.panelHi, .7),
 ];
 
-/// Quadrato pixel 16×16 al posto di un'icona.
+/// 16×16 pixel square in place of an icon.
 class _Ico extends StatelessWidget {
   const _Ico();
   @override
@@ -33,7 +33,7 @@ class _Ico extends StatelessWidget {
 void main() {
   setUpAll(loadMsFonts);
 
-  testWidgets('spinner e skeleton (pixel puri)', (t) async {
+  testWidgets('spinner and skeleton (pure pixels)', (t) async {
     await displayGoldens(
       t,
       'loading',
@@ -72,7 +72,7 @@ void main() {
     );
   });
 
-  testWidgets('avvisi, stati vuoti, statistiche, dati', (t) async {
+  testWidgets('alerts, empty states, statistics, facts', (t) async {
     await displayGoldens(
       t,
       'messages',
@@ -128,12 +128,12 @@ void main() {
     );
   });
 
-  testWidgets('geometria degli avvisi (pixel pura)', (t) async {
+  testWidgets('alert geometry (pure pixels)', (t) async {
     await displayGoldens(
       t,
       'alerts_geometry',
       () => gallery(width: 320, [
-        // senza icona: quella predefinita del tono
+        // without an icon: the tone's default one
         for (final tone in MsAlertTone.values) MsAlert(tone: tone, title: ''),
       ]),
       pure: true,
@@ -141,7 +141,7 @@ void main() {
     );
   });
 
-  testWidgets('semantica: avviso, stato vuoto in errore, spinner, statistica', (t) async {
+  testWidgets('semantics: alert, empty error state, spinner, statistic', (t) async {
     final h = t.ensureSemantics();
     await t.pumpWidget(
       host(
@@ -169,13 +169,13 @@ void main() {
     h.dispose();
   });
 
-  testWidgets('animazioni ridotte: spinner e skeleton fermi', (t) async {
+  testWidgets('reduced motion: spinner and skeleton still', (t) async {
     const w = SizedBox(width: 200, child: Column(children: [MsSpinner(), MsSkeleton()]));
     await t.pumpWidget(host(w, theme: const MsThemeData(reducedMotion: true)));
     expect(t.binding.hasScheduledFrame, isFalse);
     await t.pumpWidget(host(w));
     expect(t.binding.hasScheduledFrame, isTrue);
-    // anche con l'impostazione di sistema
+    // also with the system setting
     await t.pumpWidget(
       const Directionality(
         textDirection: TextDirection.ltr,

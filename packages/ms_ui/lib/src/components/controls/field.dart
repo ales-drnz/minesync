@@ -1,5 +1,5 @@
-// Campo (.ms-field) con etichetta, aiuto ed errore; casella di testo
-// (.ms-input, --mono) e gruppo input + pulsanti (.ms-input-group).
+// Field (.ms-field) with label, help and error; text box (.ms-input,
+// --mono) and input + buttons group (.ms-input-group).
 import 'dart:ui' show SemanticsRole, SemanticsValidationResult;
 
 import 'package:flutter/services.dart';
@@ -12,8 +12,8 @@ import '../../theme.dart';
 import '../../tokens.g.dart';
 import 'core.dart';
 
-/// Dati del campo che lo contiene, letti dai controlli (etichetta per i
-/// lettori di schermo, stato di errore).
+/// Data of the field that contains them, read by the controls (label for
+/// screen readers, error state).
 class MsFieldScope extends InheritedWidget {
   const MsFieldScope({super.key, required this.label, required this.error, required super.child});
 
@@ -122,8 +122,8 @@ class MsFieldError extends StatelessWidget {
   }
 }
 
-/// Aspetto dei campi incassati (input, select): fondo incassato, rilievo
-/// interno, contorno; hover, focus con alone, errore, disattivato.
+/// Look of inset fields (input, select): inset background, inner bevel,
+/// outline; hover, focus with halo, error, disabled.
 void msPaintInset(
   PixelCanvas p,
   double w,
@@ -148,7 +148,7 @@ void msPaintInset(
   p.rect(0, 0, w, h, c.inset);
   if (error && !focus) p.rect(0, h - 4, w, 4, c.errBg);
   if (focus || error) {
-    // solo l'ombra interna in alto a sinistra
+    // only the inner shadow at the top left
     p.rect(0, 0, w, 2, c.pxShadow);
     p.rect(0, 0, 2, h, c.pxShadow);
   } else {
@@ -180,8 +180,8 @@ class MsTextInput extends StatefulWidget {
     this.dense = false,
   });
 
-  /// Basso come un segmentato o un pulsante piccolo (faccia 36 px), per le
-  /// barre di strumenti: ricerca accanto ai filtri.
+  /// Short like a segmented group or a small button (36 px face), for
+  /// toolbars: search next to the filters.
   final bool dense;
 
   final TextEditingController? controller;

@@ -1,22 +1,22 @@
-// Tema del design system: palette (prato, abisso), chiaro o scuro,
-// animazioni ridotte e dimensione dell'interfaccia. Fornisce
-// colori, stili di testo e griglia pixel ai componenti.
+// Design system theme: palette (prato, abisso), light or dark, reduced
+// motion and interface size. Provides colours, text styles and the pixel
+// grid to the components.
 import 'package:flutter/widgets.dart';
 
 import 'pixel/grid.dart';
 import 'pixel/text.dart';
 import 'tokens.g.dart';
 
-/// Palette di colori.
+/// Colour palette.
 enum MsPalette {
-  /// Verde erba su terra calda (predefinita).
+  /// Grass green on warm earth (default).
   prato,
 
-  /// Viola ametista su ardesia.
+  /// Amethyst purple on slate.
   abisso,
 }
 
-/// Impostazioni del tema scelte dall'utente.
+/// Theme settings chosen by the user.
 @immutable
 final class MsThemeData {
   const MsThemeData({
@@ -29,11 +29,11 @@ final class MsThemeData {
   final MsPalette palette;
   final Brightness brightness;
 
-  /// Niente animazioni (anche se il sistema non lo chiede).
+  /// No animations (even if the system does not ask for it).
   final bool reducedMotion;
 
-  /// Dimensione dell'interfaccia: passi di un pixel fisico per unità di
-  /// griglia rispetto alla scelta automatica (−1, 0, +1, +2).
+  /// Interface size: steps of one physical pixel per grid unit relative to
+  /// the automatic choice (−1, 0, +1, +2).
   final int sizeStep;
 
   MsColors get colors => switch ((palette, brightness)) {
@@ -67,10 +67,10 @@ final class MsThemeData {
   int get hashCode => Object.hash(palette, brightness, reducedMotion, sizeStep);
 }
 
-/// Ruoli tipografici del design.
+/// Typographic roles of the design.
 enum MsTextRole { display, h1, h2, h3, lg, md, sm, label, con, mono }
 
-/// Stili di testo per i ruoli.
+/// Text styles for the roles.
 final class MsTypography {
   const MsTypography();
 
@@ -106,7 +106,7 @@ final class MsTypography {
   }
 }
 
-/// Fornisce il tema e la griglia pixel ai componenti.
+/// Provides the theme and the pixel grid to the components.
 class MsTheme extends StatelessWidget {
   const MsTheme({super.key, required this.data, required this.child});
 
@@ -120,7 +120,7 @@ class MsTheme extends StatelessWidget {
 
   static MsTypography typographyOf(BuildContext context) => const MsTypography();
 
-  /// Vero se le animazioni vanno saltate (impostazione o sistema).
+  /// True if animations must be skipped (setting or system).
   static bool reducedMotionOf(BuildContext context) =>
       of(context).reducedMotion || MediaQuery.disableAnimationsOf(context);
 
@@ -147,9 +147,9 @@ class _MsThemeScope extends InheritedWidget {
   bool updateShouldNotify(_MsThemeScope old) => old.data != data;
 }
 
-/// Zona compatta (la testa di un pannello): le pillole di stato sono senza
-/// contorno (quadratino e testo) e i pulsanti piccoli sono bassi, così
-/// restano allineati al contenuto del pannello.
+/// Compact zone (a panel's head): status pills have no outline (small
+/// square and text) and small buttons are short, so they stay aligned with
+/// the panel content.
 class MsCompact extends InheritedWidget {
   const MsCompact({super.key, required super.child});
 

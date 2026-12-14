@@ -11,12 +11,12 @@ String get _dart =>
     Platform.resolvedExecutable.contains('flutter') ? 'dart' : Platform.resolvedExecutable;
 
 void main() {
-  test('icons.g.dart allineato a icons.json', () {
+  test('icons.g.dart in sync with icons.json', () {
     final r = Process.runSync(_dart, ['run', 'tool/gen_icons.dart', '--check']);
     expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');
   });
 
-  test('icone: nomi unici, 8 × 8, nessuna vuota', () {
+  test('icons: unique names, 8 × 8, none empty', () {
     final names = {for (final i in MsIcons.values) i.name};
     expect(names.length, MsIcons.values.length);
     expect(MsIcons.values.length, 52);
@@ -32,7 +32,7 @@ void main() {
     expect(MsIcons.play.filled(3, 0), isFalse);
   });
 
-  test('logo: disegni e scale come nel canvas', () {
+  test('logo: drawings and scales as in the canvas', () {
     (int, int, int) l(int box, {int? content}) {
       final r = logoLayout(msLogoArt, box, content: content);
       return (r.art.width, r.scale, r.offset);
@@ -43,7 +43,7 @@ void main() {
     expect(l(24), (16, 1, 4));
     expect(l(32), (32, 1, 0));
     expect(l(40), (32, 1, 4));
-    // dal 32 in su sempre il disegno dell'icona dell'app, mai il 16 ingrandito
+    // from 32 up always the app icon drawing, never the enlarged 16
     expect(l(48), (32, 1, 8));
     expect(l(112), (32, 3, 8));
     expect(l(64), (64, 1, 0));
@@ -53,13 +53,13 @@ void main() {
     expect(l(1024, content: 960), (64, 15, 32));
     expect(l(192, content: 168), (32, 5, 16));
     expect(l(8), (16, 1, -4));
-    // Contorno nell'angolo arrotondato di un pixel, faccia chiara dentro.
+    // Outline in the one-pixel rounded corner, light face inside.
     expect(msLogoArt.grid16.roleAt(0, 0), -1);
     expect(msLogoArt.grid16.roleAt(1, 0), 0);
     expect(msLogoArt.grid16.roleAt(1, 1), 1);
   });
 
-  test('export: deterministico e uguale ai file versionati', () {
+  test('export: deterministic and equal to the versioned files', () {
     final a = exporter.renderAll(Directory.current.path);
     final b = exporter.renderAll(Directory.current.path);
     expect(a.keys, b.keys);
@@ -76,13 +76,13 @@ void main() {
     }
   });
 
-  test('export --check: tutti i file aggiornati', () {
+  test('export --check: all files up to date', () {
     final r = Process.runSync(_dart, ['run', 'tool/export_icon.dart', '--check']);
     expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');
   });
 
-  test('PNG esportato: pixel del logo, ingrandimento intero', () {
-    // 96 = griglia 32 ×3: ogni cella è un blocco 3 × 3 dello stesso colore.
+  test('exported PNG: logo pixels, whole enlargement', () {
+    // 96 = grid 32 ×3: each cell is a 3 × 3 block of the same colour.
     final px = exporter.renderRgba((size: 96, content: null, maskable: false), background: 0);
     int at(int x, int y) {
       final i = (y * 96 + x) * 4;
@@ -102,7 +102,7 @@ void main() {
     }
   });
 
-  testWidgets('MsIcon: decorativa senza etichetta, colore corrente', (t) async {
+  testWidgets('MsIcon: decorative without label, current colour', (t) async {
     final handle = t.ensureSemantics();
     await t.pumpWidget(
       const MsTheme(
@@ -126,7 +126,7 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('senza size l\'icona prende la dimensione da IconTheme', (t) async {
+  testWidgets('without size the icon takes its size from IconTheme', (t) async {
     t.view.devicePixelRatio = 1.5;
     addTearDown(t.view.reset);
     late double got;

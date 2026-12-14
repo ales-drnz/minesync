@@ -1,6 +1,6 @@
-// Avatar generato (.ms-avatar, --sm, --lg, .ms-avatar-stack): volto 8×8
-// simmetrico calcolato dall'hash del nome, due colori della tavolozza avatar
-// (--ms-av-1…8) e occhi fissi. Nessuna skin: ogni volto è originale.
+// Generated avatar (.ms-avatar, --sm, --lg, .ms-avatar-stack): symmetric
+// 8×8 face computed from the name's hash, two colours of the avatar palette
+// (--ms-av-1…8) and fixed eyes. No skin: every face is original.
 import 'package:flutter/widgets.dart';
 
 import '../../pixel/grid.dart';
@@ -8,7 +8,7 @@ import '../../pixel/render.dart';
 import '../../theme.dart';
 import '../../tokens.g.dart';
 
-/// Dimensione dell'avatar (lato esterno, padding compreso).
+/// Avatar size (outer side, padding included).
 enum MsAvatarSize {
   /// `.ms-avatar--sm`: 28 px, padding 2.
   small,
@@ -20,24 +20,24 @@ enum MsAvatarSize {
   large,
 }
 
-/// Volto 8×8 deterministico ricavato da un nome.
+/// Deterministic 8×8 face derived from a name.
 @immutable
 class MsAvatarFace {
   const MsAvatarFace._(this.cells, this.primary, this.secondary);
 
-  /// Volto per [name] (maiuscole e spazi ai bordi non contano).
+  /// Face for [name] (case and surrounding spaces do not matter).
   factory MsAvatarFace.of(String name) {
     final h = _fnv1a(name.trim().toLowerCase());
     final primary = h % 8;
     var secondary = (h >> 3) % 7;
     if (secondary >= primary) secondary++;
-    // Bit del volto: 6 righe × 4 colonne (metà sinistra, poi specchiata),
-    // bocca/collo: 2 righe × 3 colonne interne.
+    // Face bits: 6 rows × 4 columns (left half, then mirrored),
+    // mouth/neck: 2 rows × 3 inner columns.
     var bits = _mix(h);
     final cells = List<int>.filled(64, 0);
     for (var y = 0; y < 6; y++) {
       for (var x = 0; x < 4; x++) {
-        // la fronte (riga 0) è quasi sempre piena, come nei volti del canvas
+        // the forehead (row 0) is almost always full, as in the canvas faces
         final on = y == 0 ? (bits & 3) != 0 : (bits & 1) == 1;
         bits = y == 0 ? bits >> 2 : bits >> 1;
         if (on) cells[y * 8 + x] = cells[y * 8 + 7 - x] = 1;
@@ -51,26 +51,26 @@ class MsAvatarFace {
         if (on) cells[y * 8 + x] = cells[y * 8 + 7 - x] = 2;
       }
     }
-    // guance accanto agli occhi sempre piene, così gli occhi si leggono
+    // cheeks next to the eyes always full, so the eyes read well
     for (final i in const [2 * 8 + 1, 2 * 8 + 3, 2 * 8 + 4, 2 * 8 + 6]) {
       cells[i] = 1;
     }
-    // occhi fissi: colonne 2 e 5, righe 2 e 3
+    // fixed eyes: columns 2 and 5, rows 2 and 3
     for (final i in const [2 * 8 + 2, 3 * 8 + 2, 2 * 8 + 5, 3 * 8 + 5]) {
       cells[i] = 3;
     }
     return MsAvatarFace._(List.unmodifiable(cells), primary, secondary);
   }
 
-  /// 0 vuoto, 1 colore principale, 2 colore secondario, 3 occhi; riga per
-  /// riga dall'alto.
+  /// 0 empty, 1 main colour, 2 secondary colour, 3 eyes; row by row from
+  /// the top.
   final List<int> cells;
 
-  /// Indici (0…7) nella tavolozza --ms-av-1…8.
+  /// Indices (0…7) into the --ms-av-1…8 palette.
   final int primary;
   final int secondary;
 
-  /// Colore degli occhi (fisso in tutti gli schemi, come nel canvas).
+  /// Eye colour (fixed in all schemes, as in the canvas).
   static const eyeColor = Color(0xFF14100A);
 
   static int _fnv1a(String s) {
@@ -88,9 +88,9 @@ class MsAvatarFace {
     return x ^ (x >> 16);
   }
 
-  /// Prodotto modulo 2^32 uguale nella VM e nel web: in JavaScript un
-  /// prodotto oltre 2^53 perde le cifre basse, quindi si moltiplica per
-  /// metà da 16 bit (ogni prodotto parziale resta sotto 2^49).
+  /// Product modulo 2^32, equal on the VM and on the web: in JavaScript a
+  /// product above 2^53 loses its low digits, so it is multiplied by
+  /// 16-bit halves (each partial product stays below 2^49).
   static int _mul32(int a, int b) {
     final lo = (a & 0xffff) * b;
     final hi = (((a >> 16) & 0xffff) * b) & 0xffff;
@@ -98,7 +98,7 @@ class MsAvatarFace {
   }
 }
 
-/// Colore --ms-av-[i+1] dello schema.
+/// Colour --ms-av-[i+1] of the scheme.
 Color msAvatarColor(MsColors c, int i) =>
     [c.av1, c.av2, c.av3, c.av4, c.av5, c.av6, c.av7, c.av8][i % 8];
 
@@ -108,16 +108,16 @@ Color msAvatarColor(MsColors c, int i) =>
   MsAvatarSize.large => (72, 4),
 };
 
-/// Avatar generato dal nome del giocatore, in uno slot incassato con
-/// contorno. Le celle del volto sono intere di pixel fisici e centrate.
+/// Avatar generated from the player's name, in an inset slot with an
+/// outline. The face cells are whole physical pixels and centred.
 class MsAvatar extends StatelessWidget {
   const MsAvatar(this.name, {super.key, this.size = MsAvatarSize.medium, this.semanticLabel});
 
   final String name;
   final MsAvatarSize size;
 
-  /// Etichetta per le tecnologie assistive (es. "Avatar di alice");
-  /// senza, l'avatar è decorativo.
+  /// Label for assistive technologies (e.g. "Avatar di alice");
+  /// without it, the avatar is decorative.
   final String? semanticLabel;
 
   @override
@@ -131,7 +131,7 @@ class MsAvatar extends StatelessWidget {
       repaintKey: (name, size, c),
       painter: (p0, w, h) {
         final g = p0.g;
-        final p = p0.shiftPhys(g.unitPx, g.unitPx); // margine di 2 per il contorno
+        final p = p0.shiftPhys(g.unitPx, g.unitPx); // 2 px margin for the outline
         p.ring(0, 0, side, side, c.pxOutline);
         p.rect(0, 0, side, side, c.inset);
         p.bevel(side, side, c.pxLight, c.pxShadow, inverted: true);
@@ -157,8 +157,8 @@ class MsAvatar extends StatelessWidget {
   }
 }
 
-/// Pila di avatar sovrapposti (`.ms-avatar-stack`): i contorni adiacenti si
-/// fondono in uno solo.
+/// Stack of overlapping avatars (`.ms-avatar-stack`): adjacent outlines
+/// merge into one.
 class MsAvatarStack extends StatelessWidget {
   const MsAvatarStack({
     super.key,
@@ -170,7 +170,7 @@ class MsAvatarStack extends StatelessWidget {
   final List<String> names;
   final MsAvatarSize size;
 
-  /// Etichetta dell'insieme (es. "3 online: alice, bob, carol").
+  /// Label for the whole group (e.g. "3 online: alice, bob, carol").
   final String? semanticLabel;
 
   @override

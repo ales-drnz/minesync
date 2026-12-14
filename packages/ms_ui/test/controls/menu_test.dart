@@ -1,4 +1,4 @@
-// Menu a tendina (MsMenuButton): le voci si scelgono anche con il mouse.
+// Dropdown menu (MsMenuButton): items can also be chosen with the mouse.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ms_ui/ms_ui.dart';
@@ -6,7 +6,7 @@ import 'package:ms_ui/ms_ui.dart';
 import 'support.dart';
 
 void main() {
-  testWidgets('un clic su una voce la esegue e chiude il menu', (t) async {
+  testWidgets('a click on an item runs it and closes the menu', (t) async {
     var chosen = '';
     await t.pumpWidget(
       host(
@@ -24,7 +24,7 @@ void main() {
     );
     await t.tap(find.byType(MsButton));
     await t.pump();
-    // sul testo della voce
+    // on the item's text
     final label = find.byWidgetPredicate(
       (w) => w is PixelText && w.text == 'Forza e gioca (admin)',
     );
@@ -33,7 +33,7 @@ void main() {
     await t.pump();
     expect(chosen, 'forza');
     expect(find.bySemanticsLabel('Forza e gioca (admin)'), findsNothing);
-    // un clic fuori dal menu lo chiude senza scegliere niente
+    // a click outside the menu closes it without choosing anything
     chosen = '';
     await t.tap(find.byType(MsButton));
     await t.pump();

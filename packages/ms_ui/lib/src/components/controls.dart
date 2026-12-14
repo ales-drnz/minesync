@@ -1,4 +1,4 @@
-// Indice dei componenti del gruppo "controls" (vedi lib/ms_ui.dart).
+// Index of the "controls" group components (see lib/ms_ui.dart).
 library;
 
 export 'controls/button.dart';

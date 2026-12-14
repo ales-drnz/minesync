@@ -86,7 +86,7 @@ Widget _fields() => width(
   ]),
 );
 
-/// Solo geometria: campi vuoti e select senza testo.
+/// Geometry only: empty fields and select without text.
 Widget _geometry() => width(
   240,
   column([
@@ -112,7 +112,7 @@ void main() {
   goldenSuite('fields', _fields, size: const Size(600, 900));
   goldenSuite('fields_geometry', _geometry, pure: true, size: const Size(400, 600));
 
-  testWidgets('golden: menu della select aperto', (t) async {
+  testWidgets('golden: open select menu', (t) async {
     setGoldenView(t, 1.0, size: const Size(400, 300));
     await t.pumpWidget(
       goldenHost(
@@ -144,7 +144,7 @@ void main() {
   });
 
   group('input', () {
-    testWidgets('scrive, invia, legge l\'etichetta del campo', (t) async {
+    testWidgets('types, submits, reads the field label', (t) async {
       final h = t.ensureSemantics();
       String? sent;
       final ctl = TextEditingController();
@@ -170,7 +170,7 @@ void main() {
       h.dispose();
     });
 
-    testWidgets('errore del campo: annunciato come alert', (t) async {
+    testWidgets('field error: announced as an alert', (t) async {
       final h = t.ensureSemantics();
       await t.pumpWidget(
         host(
@@ -185,7 +185,7 @@ void main() {
       h.dispose();
     });
 
-    testWidgets('maxLength e disattivato', (t) async {
+    testWidgets('maxLength and disabled', (t) async {
       final ctl = TextEditingController();
       addTearDown(ctl.dispose);
       await t.pumpWidget(
@@ -197,7 +197,7 @@ void main() {
   });
 
   group('select', () {
-    testWidgets('tastiera: apre, scorre, sceglie, Esc chiude', (t) async {
+    testWidgets('keyboard: opens, moves, chooses, Esc closes', (t) async {
       String? v = 'auto';
       await t.pumpWidget(
         host(
@@ -215,21 +215,21 @@ void main() {
         ),
       );
       await t.pump();
-      await t.sendKeyEvent(LogicalKeyboardKey.arrowDown); // apre
+      await t.sendKeyEvent(LogicalKeyboardKey.arrowDown); // opens
       await t.pump();
-      expect(find.text('English', skipOffstage: false), findsNothing); // PixelText, non Text
+      expect(find.text('English', skipOffstage: false), findsNothing); // PixelText, not Text
       await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await t.sendKeyEvent(LogicalKeyboardKey.enter);
       await t.pump();
       expect(v, 'en');
-      await t.sendKeyEvent(LogicalKeyboardKey.space); // riapre
+      await t.sendKeyEvent(LogicalKeyboardKey.space); // reopens
       await t.pump();
       await t.sendKeyEvent(LogicalKeyboardKey.home);
       await t.sendKeyEvent(LogicalKeyboardKey.escape);
       await t.pump();
       expect(v, 'en');
-      // lettera: salta a "Italiano"
+      // letter: jumps to "Italiano"
       await t.sendKeyEvent(LogicalKeyboardKey.enter);
       await t.pump();
       await t.sendKeyEvent(LogicalKeyboardKey.keyI);
@@ -238,7 +238,7 @@ void main() {
       expect(v, 'it');
     });
 
-    testWidgets('mouse: apre e sceglie un\'opzione', (t) async {
+    testWidgets('mouse: opens and chooses an option', (t) async {
       final h = t.ensureSemantics();
       String? v = 'auto';
       await t.pumpWidget(
@@ -266,7 +266,7 @@ void main() {
       h.dispose();
     });
 
-    testWidgets('disattivata non si apre', (t) async {
+    testWidgets('disabled does not open', (t) async {
       await t.pumpWidget(
         host(
           const SizedBox(
@@ -283,7 +283,7 @@ void main() {
   });
 
   group('segmented', () {
-    testWidgets('pulsante con la cornice del gruppo: stessa altezza, tap, semantica', (t) async {
+    testWidgets('button with the group frame: same height, tap, semantics', (t) async {
       final h = t.ensureSemantics();
       var taps = 0;
       await t.pumpWidget(
@@ -330,7 +330,7 @@ void main() {
       h.dispose();
     });
 
-    testWidgets('frecce e tap cambiano la scelta; semantica radio', (t) async {
+    testWidgets('arrows and tap change the choice; radio semantics', (t) async {
       final h = t.ensureSemantics();
       var v = 'it';
       await t.pumpWidget(
@@ -353,7 +353,7 @@ void main() {
       await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
       await t.pump();
       expect(v, 'en');
-      await t.sendKeyEvent(LogicalKeyboardKey.arrowRight); // gira
+      await t.sendKeyEvent(LogicalKeyboardKey.arrowRight); // wraps around
       await t.pump();
       expect(v, 'it');
       await t.tap(find.bySemanticsLabel('EN'));

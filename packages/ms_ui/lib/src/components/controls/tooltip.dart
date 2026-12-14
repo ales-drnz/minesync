@@ -1,6 +1,6 @@
-// Tooltip (.ms-tooltip): fumetto in colori invertiti con punta a gradini,
-// sopra al controllo; compare con l'hover (dopo una breve attesa) o con il
-// focus da tastiera, sparisce con Esc.
+// Tooltip (.ms-tooltip): speech bubble in inverted colours with a stepped
+// pointer, above the control; appears on hover (after a short wait) or on
+// keyboard focus, disappears with Esc.
 import 'dart:async';
 
 import 'package:flutter/services.dart';
@@ -25,17 +25,17 @@ class MsTooltipBubble extends StatelessWidget {
     this.tailCenter,
   });
 
-  /// Distanza in px di design del centro della punta dal lato da cui parte
-  /// la nuvoletta (il centro del controllo); di default 20.
+  /// Distance in design px from the pointer's centre to the side the
+  /// bubble starts from (the control's centre); default 20.
   final double? tailCenter;
 
   final String message;
   final String? shortcut;
 
-  /// Punta verso destra (nuvoletta allineata al bordo destro del controllo).
+  /// Pointer to the right (bubble aligned to the control's right edge).
   final bool tailRight;
 
-  /// Punta in alto (nuvoletta sotto il controllo).
+  /// Pointer on top (bubble below the control).
   final bool tailUp;
 
   @override
@@ -53,15 +53,15 @@ class MsTooltipBubble extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           repaintKey: (c.text, c.drop, tailRight, tailUp),
           painter: (p, w, h) {
-            // ombra netta 4/6 px (traslucida, come --ms-drop)
+            // sharp 4/6 px shadow (translucent, like --ms-drop)
             p.rect(6, h + 2, w, 6, c.drop);
             p.rect(w + 2, 8, 4, h - 6, c.drop);
             p.ring(0, 0, w, h, c.text);
             p.rect(0, 0, w, h, c.text);
-            // punta a gradini a 16 px dal lato da cui parte la nuvoletta,
-            // sotto o sopra secondo dove sta il controllo
-            // punta larga 8: si centra su [tailCenter], misurato dal bordo
-            // della nuvoletta senza l'ombra
+            // stepped pointer 16 px from the side the bubble starts from,
+            // below or above depending on where the control is
+            // 8 wide pointer: centred on [tailCenter], measured from the
+            // bubble's edge without the shadow
             final at = (((tailCenter ?? 20) - 4) / 2).roundToDouble() * 2;
             final x = (tailRight ? w - at - 8 : at).clamp(4.0, w - 12);
             if (tailUp) {
@@ -184,16 +184,16 @@ class _MsTooltipState extends State<MsTooltip> {
         child: OverlayPortal(
           controller: _portal,
           overlayChildBuilder: (overlay) {
-            // dentro la finestra: nella metà destra si allinea al bordo destro
-            // del pulsante e si apre verso sinistra; senza spazio sopra va sotto
+            // inside the window: in the right half it aligns to the button's
+            // right edge and opens to the left; with no room above it goes below
             final box = context.findRenderObject() as RenderBox?;
             final screen = MediaQuery.sizeOf(overlay);
             final pos = box != null && box.hasSize ? box.localToGlobal(Offset.zero) : Offset.zero;
             final right = box != null && pos.dx + box.size.width / 2 > screen.width / 2;
             final below = pos.dy < g.d(48);
             final x = right ? 1.0 : -1.0;
-            // centro del controllo misurato dal bordo della nuvoletta: a
-            // destra c'è l'ombra (6), a sinistra il bordo (2)
+            // control's centre measured from the bubble's edge: on the
+            // right there is the shadow (6), on the left the border (2)
             final tw = box != null && box.hasSize ? box.size.width / g.d(1) : 40.0;
             final center = tw / 2 - (right ? 6 : 2);
             return CompositedTransformFollower(

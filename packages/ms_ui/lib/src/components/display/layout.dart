@@ -1,10 +1,10 @@
-// Impaginazione a blocchi: riga di colonne alte uguali (MsEqualRow) e
-// colonna che, con un'altezza minima imposta, la riempie allungando l'ultimo figlio
-// o spingendolo in fondo (MsFillColumn).
+// Block layout: row of equal-height columns (MsEqualRow) and column that,
+// with an imposed minimum height, fills it by stretching the last child or
+// pushing it to the bottom (MsFillColumn).
 //
-// Niente IntrinsicHeight: molti figli contengono LayoutBuilder, che non sa
-// rispondere alle misure intrinseche. La riga misura invece i figli due
-// volte: prima liberi in altezza, poi tutti all'altezza del più alto.
+// No IntrinsicHeight: many children contain LayoutBuilder, which cannot
+// answer intrinsic measures. The row instead measures the children twice:
+// first free in height, then all at the height of the tallest.
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show listEquals;
@@ -13,27 +13,27 @@ import 'package:flutter/widgets.dart';
 
 import '../../pixel/grid.dart';
 
-/// Riga di colonne affiancate con un peso ciascuna e tutte alte quanto la
-/// più alta (come `align-items: stretch` di una griglia flex).
+/// Row of side-by-side columns with one weight each and all as tall as the
+/// tallest (like `align-items: stretch` of a flex grid).
 ///
-/// Ogni figlio riceve prima la sua larghezza con l'altezza libera, poi la
-/// stessa larghezza e l'altezza del figlio più alto come minimo: un
-/// [MsPanel] la riempie (piede in fondo), un `MsStack(fillLast: true)`
-/// allunga l'ultimo elemento.
+/// Each child first gets its width with free height, then the same width
+/// and the height of the tallest child as minimum: an [MsPanel] fills it
+/// (footer at the bottom), an `MsStack(fillLast: true)` stretches the last
+/// element.
 class MsEqualRow extends StatelessWidget {
   const MsEqualRow({super.key, required this.children, this.flex, this.gap = 16});
 
   final List<Widget> children;
 
-  /// Pesi delle colonne (predefinito: tutti 1).
+  /// Column weights (default: all 1).
   final List<int>? flex;
 
-  /// Distanza tra le colonne in px di design (predefinita 16).
+  /// Distance between columns in design px (default 16).
   final double gap;
 
   @override
   Widget build(BuildContext context) {
-    assert(flex == null || flex!.length == children.length, 'un peso per colonna');
+    assert(flex == null || flex!.length == children.length, 'one weight per column');
     final g = PixelScope.of(context);
     return _EqualRow(
       flex: flex ?? List.filled(children.length, 1),
@@ -66,7 +66,7 @@ class _EqualRow extends MultiChildRenderObjectWidget {
 
 class _BlockParentData extends ContainerBoxParentData<RenderBox> {}
 
-/// Render di [MsEqualRow].
+/// Render of [MsEqualRow].
 class RenderMsEqualRow extends RenderBox
     with
         ContainerRenderObjectMixin<RenderBox, _BlockParentData>,
@@ -114,7 +114,7 @@ class RenderMsEqualRow extends RenderBox
 
   int _flexAt(int i) => i < _flex.length ? math.max(1, _flex[i]) : 1;
 
-  // Larghezze delle colonne, arrotondate per difetto al pixel fisico.
+  // Column widths, rounded down to the physical pixel.
   List<double> _widths(double maxWidth, int n) {
     if (n == 0) return const [];
     final total = [for (var i = 0; i < n; i++) _flexAt(i)].fold(0, (a, b) => a + b);
@@ -127,7 +127,7 @@ class RenderMsEqualRow extends RenderBox
   Size _layout(BoxConstraints constraints, {required bool dry}) {
     final kids = _kids;
     if (kids.isEmpty) return constraints.smallest;
-    assert(constraints.hasBoundedWidth, 'MsEqualRow ha bisogno di una larghezza limitata');
+    assert(constraints.hasBoundedWidth, 'MsEqualRow needs a bounded width');
     final ws = _widths(constraints.maxWidth, kids.length);
     var h = constraints.minHeight;
     final sizes = <Size>[];
@@ -140,9 +140,9 @@ class RenderMsEqualRow extends RenderBox
     if (!dry) {
       var x = 0.0;
       for (var i = 0; i < kids.length; i++) {
-        // altezza come minimo, non stretta: un figlio con vincoli stretti
-        // diventa un confine di relayout e la riga non si accorgerebbe se il
-        // suo contenuto cresce
+        // height as a minimum, not tight: a child with tight constraints
+        // becomes a relayout boundary and the row would not notice if its
+        // content grows
         kids[i].layout(
           BoxConstraints(
             minWidth: ws[i],
@@ -213,23 +213,23 @@ class RenderMsEqualRow extends RenderBox
       defaultHitTestChildren(result, position: position);
 }
 
-/// Cosa fa una [MsFillColumn] con l'altezza in più quando il genitore ne
-/// impone un'altezza minima.
+/// What an [MsFillColumn] does with the extra height when the parent
+/// imposes a minimum height.
 enum MsFill {
-  /// Niente: i figli restano in alto, lo spazio in più resta vuoto sotto.
+  /// Nothing: the children stay on top, the extra space stays empty below.
   none,
 
-  /// L'ultimo figlio si allunga fino in fondo (riceve il resto come altezza minima).
+  /// The last child stretches to the bottom (gets the rest as minimum height).
   expandLast,
 
-  /// L'ultimo figlio resta della sua altezza ma va in fondo (piede di un
-  /// pannello).
+  /// The last child keeps its height but goes to the bottom (footer of a
+  /// panel).
   pushLast,
 }
 
-/// Colonna con [gap] px di design tra i figli. Con altezza libera o solo
-/// limitata è come una `Column(mainAxisSize: min)`; con un'altezza minima imposta
-/// la occupa tutta secondo [fill].
+/// Column with [gap] design px between children. With free or only bounded
+/// height it is like a `Column(mainAxisSize: min)`; with an imposed minimum
+/// height it fills it according to [fill].
 class MsFillColumn extends StatelessWidget {
   const MsFillColumn({
     super.key,
@@ -242,11 +242,11 @@ class MsFillColumn extends StatelessWidget {
   final List<Widget> children;
   final MsFill fill;
 
-  /// Distanza tra i figli in px di design.
+  /// Distance between children in design px.
   final double gap;
 
-  /// Allineamento orizzontale dei figli ([CrossAxisAlignment.baseline] non
-  /// è supportato e vale come start).
+  /// Horizontal alignment of the children ([CrossAxisAlignment.baseline] is
+  /// not supported and acts as start).
   final CrossAxisAlignment crossAxisAlignment;
 
   @override
@@ -278,7 +278,7 @@ class _FillColumn extends MultiChildRenderObjectWidget {
   }
 }
 
-/// Render di [MsFillColumn].
+/// Render of [MsFillColumn].
 class RenderMsFillColumn extends RenderBox
     with
         ContainerRenderObjectMixin<RenderBox, _BlockParentData>,
@@ -332,7 +332,7 @@ class RenderMsFillColumn extends RenderBox
 
   Size _layout(BoxConstraints constraints, {required bool dry}) {
     final kids = _kids;
-    // il genitore impone un'altezza minima da riempire
+    // the parent imposes a minimum height to fill
     final tight = constraints.minHeight > 0 && constraints.minHeight.isFinite;
     final cc = _childConstraints(constraints);
     Size lay(RenderBox k, BoxConstraints c) {

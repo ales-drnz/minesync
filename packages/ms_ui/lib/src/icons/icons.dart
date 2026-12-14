@@ -1,4 +1,4 @@
-// Indice di logo e icone (vedi lib/ms_ui.dart).
+// Index of the logo and icons (see lib/ms_ui.dart).
 library;
 
 export 'icon_data.dart' show MsIconData, MsPixelArt, MsLogoPalette, MsLogoArt;

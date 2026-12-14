@@ -1,6 +1,6 @@
-// Base comune dei controlli: stati visivi (hover, premuto, focus), gestione
-// di puntatore e tastiera, animazione di pressione a scatti di pixel fisici,
-// piccoli glifi pixel e scorciatoie per stili e colori del tema.
+// Common base of the controls: visual states (hover, pressed, focus),
+// pointer and keyboard handling, press animation in physical-pixel steps,
+// small pixel glyphs and shortcuts for theme styles and colours.
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -49,7 +49,7 @@ final class MsStates {
 /// --ms-ease-out.
 const Curve msEaseOut = Cubic(.2, .8, .2, 1);
 
-/// Scorciatoie di attivazione dei pulsanti (Invio e Spazio).
+/// Activation shortcuts of buttons (Enter and Space).
 const Map<ShortcutActivator, Intent> msActivateShortcuts = {
   SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
   SingleActivator(LogicalKeyboardKey.numpadEnter): ActivateIntent(),
@@ -58,10 +58,10 @@ const Map<ShortcutActivator, Intent> msActivateShortcuts = {
 
 typedef MsPressableBuilder = Widget Function(BuildContext context, MsStates states, double press);
 
-/// Controllo premibile: focus da tastiera (anello solo con focus-visible),
-/// hover, pressione con animazione [MsDuration.d1] (o immediata con le
-/// animazioni ridotte), Invio/Spazio. [builder] riceve gli stati e
-/// l'avanzamento della pressione (0..1).
+/// Pressable control: keyboard focus (ring only with focus-visible),
+/// hover, press with the [MsDuration.d1] animation (or immediate with
+/// reduced motion), Enter/Space. [builder] receives the states and the
+/// press progress (0..1).
 class MsPressable extends StatefulWidget {
   const MsPressable({
     super.key,
@@ -80,10 +80,10 @@ class MsPressable extends StatefulWidget {
     this.skipTraversal = false,
   });
 
-  /// Raggiungibile con il focus e sensibile all'hover.
+  /// Reachable with focus and sensitive to hover.
   final bool enabled;
 
-  /// Null: si può mettere a fuoco ma non attivare (es. caricamento).
+  /// Null: it can be focused but not activated (e.g. loading).
   final VoidCallback? onPressed;
   final MsPressableBuilder builder;
   final FocusNode? focusNode;
@@ -146,7 +146,7 @@ class _MsPressableState extends State<MsPressable> with SingleTickerProviderStat
 
   void _keyActivate() {
     if (!_active) return;
-    // Breve pressione visibile anche da tastiera.
+    // Short press visible also from the keyboard.
     if (!MsTheme.reducedMotionOf(context)) {
       _press.animateTo(1, curve: msEaseOut).then((_) {
         if (mounted && !_down) _press.animateBack(0, curve: msEaseOut);
@@ -208,14 +208,14 @@ class _MsPressableState extends State<MsPressable> with SingleTickerProviderStat
   }
 }
 
-/// Avanzamento (0..1) di uno spostamento di [designPx] px di design, in
-/// pixel fisici interi.
+/// Progress (0..1) of a shift of [designPx] design px, in whole physical
+/// pixels.
 int msPressPhys(PixelGrid g, double press, double designPx) =>
     (press * designPx / 2 * g.unitPx).round();
 
-/// Colore pieno ottenuto componendo [fg] con opacità [alpha] su [bg], in
-/// aritmetica a 8 bit: il risultato è un colore intero, quindi il motore lo
-/// disegna identico (nessun pixel sfumato).
+/// Solid colour obtained by compositing [fg] with opacity [alpha] over [bg],
+/// in 8-bit arithmetic: the result is an opaque colour, so the engine draws
+/// it identically (no blurred pixels).
 Color msBlend(Color fg, double alpha, Color bg) {
   final a = (alpha * 255).round();
   int ch(double f, double b) =>
@@ -223,12 +223,12 @@ Color msBlend(Color fg, double alpha, Color bg) {
   return Color.fromARGB(255, ch(fg.r, bg.r), ch(fg.g, bg.g), ch(fg.b, bg.b));
 }
 
-/// Stile di testo del tema per [role].
+/// Theme text style for [role].
 PixelTextStyle msText(BuildContext context, MsTextRole role, Color color, {int? weight}) =>
     MsTheme.typographyOf(context).style(role, color, weight: weight);
 
-/// Ospita un'icona fornita dall'app: colore e dimensione passano da
-/// [IconTheme] (l'icona li legge come `currentColor` nel CSS).
+/// Hosts an icon provided by the app: colour and size go through
+/// [IconTheme] (the icon reads them like `currentColor` in CSS).
 Widget msIconSlot(BuildContext context, Widget icon, Color color, {double size = 16}) {
   final g = PixelScope.of(context);
   return IconTheme.merge(
@@ -241,8 +241,8 @@ Widget msIconSlot(BuildContext context, Widget icon, Color color, {double size =
   );
 }
 
-/// Testo su più righe (paragrafi, aiuti, messaggi): stesso stile del
-/// [PixelText] ma con a capo automatico.
+/// Multi-line text (paragraphs, help, messages): same style as
+/// [PixelText] but with automatic wrapping.
 class MsWrapText extends StatelessWidget {
   const MsWrapText(this.text, {super.key, required this.style, this.textAlign = TextAlign.start});
 
@@ -263,8 +263,8 @@ class MsWrapText extends StatelessWidget {
   }
 }
 
-/// Disegna un glifo pixel: ogni riga di [rows] è una stringa in cui `#`
-/// accende una cella di [cell] px di design.
+/// Draws a pixel glyph: each row of [rows] is a string in which `#`
+/// turns on a cell of [cell] design px.
 void msPaintBits(PixelCanvas c, num x, num y, List<String> rows, Color color, {num cell = 2}) {
   for (var r = 0; r < rows.length; r++) {
     final row = rows[r];
@@ -283,9 +283,9 @@ void msPaintBits(PixelCanvas c, num x, num y, List<String> rows, Color color, {n
   }
 }
 
-/// Glifi interni dei controlli (8x8 celle, mostrati a 16 px).
+/// Internal glyphs of the controls (8x8 cells, shown at 16 px).
 abstract final class MsGlyphs {
-  /// Croce (chiudi).
+  /// Cross (close).
   static const close = [
     '        ',
     ' ##  ## ',
@@ -297,7 +297,7 @@ abstract final class MsGlyphs {
     '        ',
   ];
 
-  /// Riduci a icona.
+  /// Minimise.
   static const minimize = [
     '        ',
     '        ',
@@ -309,7 +309,7 @@ abstract final class MsGlyphs {
     '        ',
   ];
 
-  /// Ingrandisci.
+  /// Maximise.
   static const maximize = [
     '        ',
     ' ###### ',
@@ -321,7 +321,7 @@ abstract final class MsGlyphs {
     '        ',
   ];
 
-  /// Ripristina (finestra ingrandita).
+  /// Restore (maximised window).
   static const restore = [
     '        ',
     '   #### ',
@@ -333,7 +333,7 @@ abstract final class MsGlyphs {
     '        ',
   ];
 
-  /// Freccia a destra (separatore del percorso).
+  /// Right arrow (path separator).
   static const chevron = [
     '        ',
     '  #     ',
@@ -345,11 +345,11 @@ abstract final class MsGlyphs {
     '        ',
   ];
 
-  /// Croce dell'errore di un campo (4x4 celle, 8 px).
+  /// Error cross of a field (4x4 cells, 8 px).
   static const errorX = ['#  #', ' ## ', ' ## ', '#  #'];
 }
 
-/// Glifo pixel come foglia di [size] px di design (8 celle).
+/// Pixel glyph as a leaf of [size] design px (8 cells).
 class MsGlyph extends StatelessWidget {
   const MsGlyph(this.rows, {super.key, required this.color, this.size = 16});
 
@@ -369,15 +369,15 @@ class MsGlyph extends StatelessWidget {
   }
 }
 
-/// Spinner a blocchi (`.ms-spin`): quattro blocchi 6x6 attenuati e uno
-/// pieno che gira a scatti ogni 200 ms; fermo con le animazioni ridotte.
+/// Block spinner (`.ms-spin`): four muted 6x6 blocks and one solid one
+/// that rotates in steps every 200 ms; still with reduced motion.
 class MsSpinGlyph extends StatefulWidget {
   const MsSpinGlyph({super.key, required this.color, required this.background});
 
   final Color color;
 
-  /// Colore pieno sotto lo spinner (per comporre l'opacità .35 senza
-  /// pixel sfumati).
+  /// Solid colour under the spinner (to compose the .35 opacity without
+  /// blurred pixels).
   final Color background;
 
   @override
@@ -432,5 +432,5 @@ class _MsSpinGlyphState extends State<MsSpinGlyph> with SingleTickerProviderStat
   }
 }
 
-/// Colori dello schema corrente.
+/// Colours of the current scheme.
 MsColors msColors(BuildContext context) => MsTheme.colorsOf(context);

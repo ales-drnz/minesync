@@ -1,6 +1,6 @@
-// Aiuti tipografici di ms.css: .ms-display, .ms-h1/2/3, .ms-lg, .ms-body,
-// .ms-small, .ms-label, .ms-mono, .ms-num (cifre tabellari), .ms-text-2/3
-// e i colori di stato (.ms-t-*), più .ms-eyebrow, .ms-code e .ms-divider.
+// Typographic helpers of ms.css: .ms-display, .ms-h1/2/3, .ms-lg, .ms-body,
+// .ms-small, .ms-label, .ms-mono, .ms-num (tabular digits), .ms-text-2/3
+// and the status colours (.ms-t-*), plus .ms-eyebrow, .ms-code and .ms-divider.
 import 'package:flutter/widgets.dart';
 
 import '../../pixel/grid.dart';
@@ -10,44 +10,44 @@ import '../../theme.dart';
 import '../../tokens.g.dart';
 import 'common.dart';
 
-/// Ruolo del testo (classi tipografiche del canvas).
+/// Text role (typographic classes of the canvas).
 enum MsTextKind {
-  /// `.ms-display`: grassetto 40/48.
+  /// `.ms-display`: bold 40/48.
   display,
 
-  /// `.ms-h1`: grassetto 32/40.
+  /// `.ms-h1`: bold 32/40.
   h1,
 
-  /// `.ms-h2`: grassetto 24/32.
+  /// `.ms-h2`: bold 24/32.
   h2,
 
-  /// `.ms-h3`: grassetto 20/28.
+  /// `.ms-h3`: bold 20/28.
   h3,
 
   /// `.ms-lg`: 18/28.
   lg,
 
-  /// `.ms-body`: 16/24 (predefinito).
+  /// `.ms-body`: 16/24 (default).
   body,
 
   /// `.ms-small`: 14/20.
   small,
 
-  /// `.ms-label`: grassetto 15/24 (teste dei pannelli, eyebrow).
+  /// `.ms-label`: bold 15/24 (panel heads, eyebrow).
   label,
 
-  /// Etichetta piccola (grassetto 14/20): badge, pillole, lock,
-  /// intestazioni di tabella, etichette delle statistiche.
+  /// Small label (bold 14/20): badges, pills, locks, table headers,
+  /// statistics labels.
   labelSmall,
 
   /// `.ms-mono`: JetBrains Mono 14/20.
   mono,
 }
 
-/// Colore del testo (`.ms-text-2`, `.ms-text-3`, `.ms-t-*`).
+/// Text colour (`.ms-text-2`, `.ms-text-3`, `.ms-t-*`).
 enum MsTextTone { primary, secondary, tertiary, ok, warn, err, info, accent }
 
-/// Colore di [tone] nello schema [c].
+/// Colour of [tone] in scheme [c].
 Color msToneColor(MsColors c, MsTextTone tone) => switch (tone) {
   MsTextTone.primary => c.text,
   MsTextTone.secondary => c.text2,
@@ -59,7 +59,7 @@ Color msToneColor(MsColors c, MsTextTone tone) => switch (tone) {
   MsTextTone.accent => c.accentInk,
 };
 
-/// Stile pixel per [kind] secondo il tema corrente.
+/// Pixel style for [kind] according to the current theme.
 PixelTextStyle msTextStyle(BuildContext context, MsTextKind kind, Color color, {int? weight}) {
   final t = MsTheme.typographyOf(context);
   return switch (kind) {
@@ -77,7 +77,7 @@ PixelTextStyle msTextStyle(BuildContext context, MsTextKind kind, Color color, {
   };
 }
 
-/// Pezzo di testo per [MsText.rich]: [strong] corrisponde a `<strong>`.
+/// Piece of text for [MsText.rich]: [strong] corresponds to `<strong>`.
 @immutable
 class MsSpan {
   const MsSpan(this.text, {this.strong = false});
@@ -86,11 +86,11 @@ class MsSpan {
   final bool strong;
 }
 
-/// Testo del design system.
+/// Design system text.
 ///
-/// Su una sola riga ([maxLines] = 1, senza cifre tabellari) usa [PixelText]:
-/// origine e linea di base sul pixel fisico. Altrimenti usa [Text] con lo
-/// stesso stile, a capo automatico.
+/// On a single line ([maxLines] = 1, without tabular digits) it uses
+/// [PixelText]: origin and baseline on the physical pixel. Otherwise it uses
+/// [Text] with the same style, wrapping automatically.
 class MsText extends StatelessWidget {
   const MsText(
     this.text, {
@@ -108,8 +108,8 @@ class MsText extends StatelessWidget {
        strongWeight = 700,
        strongColor = null;
 
-  /// Testo con parti in grassetto (`<strong>`), di peso [strongWeight] e
-  /// colore [strongColor] (predefinito: lo stesso del testo).
+  /// Text with bold parts (`<strong>`), of weight [strongWeight] and colour
+  /// [strongColor] (default: same as the text).
   const MsText.rich(
     List<MsSpan> this.spans, {
     super.key,
@@ -206,7 +206,7 @@ class MsText extends StatelessWidget {
        strongWeight = 700,
        strongColor = null;
 
-  /// Etichetta in grassetto su una riga.
+  /// Bold label on one line.
   const MsText.label(
     this.text, {
     super.key,
@@ -239,8 +239,8 @@ class MsText extends StatelessWidget {
        strongWeight = 700,
        strongColor = null;
 
-  /// Interlinea in px di design al posto di quella del ruolo (righe
-  /// compatte, es. titolo e descrizione di una riga di impostazione).
+  /// Line height in design px instead of the role's (compact rows, e.g.
+  /// title and description of a setting row).
   final double? lineHeight;
 
   final String text;
@@ -248,11 +248,11 @@ class MsText extends StatelessWidget {
   final MsTextKind kind;
   final MsTextTone tone;
 
-  /// Colore esplicito (prevale su [tone]).
+  /// Explicit colour (takes precedence over [tone]).
   final Color? color;
   final int? weight;
 
-  /// Cifre a larghezza fissa (`.ms-num`).
+  /// Fixed-width digits (`.ms-num`).
   final bool tabular;
   final int? maxLines;
   final TextAlign align;
@@ -268,8 +268,8 @@ class MsText extends StatelessWidget {
     final style = lineHeight == null ? base : base.copyWith(lineHeight: lineHeight);
     final g = PixelScope.of(context);
     final rich = spans;
-    // le etichette hanno l'iniziale maiuscola (le stringhe arrivano come
-    // "salvato", "libero": prima le metteva tutte in maiuscolo il componente)
+    // labels are capitalised (strings arrive as "salvato", "libero": before,
+    // the component put them all in uppercase)
     final text = kind == MsTextKind.label || kind == MsTextKind.labelSmall
         ? msSentenceCase(this.text)
         : this.text;
@@ -309,8 +309,8 @@ class MsText extends StatelessWidget {
   }
 }
 
-/// `.ms-eyebrow`: quadratino d'accento e etichetta in --ms-text-2. In uno
-/// spazio stretto l'etichetta si tronca con i puntini.
+/// `.ms-eyebrow`: accent square and label in --ms-text-2. In a narrow
+/// space the label is truncated with an ellipsis.
 class MsEyebrow extends StatelessWidget {
   const MsEyebrow(this.text, {super.key});
 
@@ -328,14 +328,14 @@ class MsEyebrow extends StatelessWidget {
           repaintKey: c,
           painter: (p, w, h) => p.accentSquare(0, 0, c.accent, c.accentLo),
         ),
-        const PixelGap(6, 0), // 8 px dal quadrato (8 + ombra 2)
+        const PixelGap(6, 0), // 8 px from the square (8 + shadow 2)
         Flexible(child: MsText.label(text, tone: MsTextTone.secondary)),
       ],
     );
   }
 }
 
-/// `.ms-code`: codice in linea su fondo incassato.
+/// `.ms-code`: inline code on an inset background.
 class MsCode extends StatelessWidget {
   const MsCode(this.text, {super.key});
 
@@ -357,8 +357,8 @@ class MsCode extends StatelessWidget {
   }
 }
 
-/// `.ms-divider`: linea di 2 px in ombra con filo di luce sotto (4 px in
-/// tutto), larga quanto il genitore.
+/// `.ms-divider`: 2 px shadow line with a light hairline below (4 px in
+/// all), as wide as the parent.
 class MsDivider extends StatelessWidget {
   const MsDivider({super.key});
 

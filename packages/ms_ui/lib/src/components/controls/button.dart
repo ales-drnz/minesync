@@ -1,6 +1,6 @@
-// Pulsante "blocco estruso" (.ms-btn) con tutte le varianti: secondario,
-// primario, pericolo, fantasma, solo icona, piccolo/grande, a tutta
-// larghezza e GIOCA con la frangia d'erba (o i cristalli in abisso).
+// "Extruded block" button (.ms-btn) with all the variants: secondary,
+// primary, danger, ghost, icon-only, small/large, full width and GIOCA
+// with the grass fringe (or crystals in abisso).
 import 'package:flutter/widgets.dart';
 
 import '../../pixel/grid.dart';
@@ -164,11 +164,11 @@ class MsButton extends StatelessWidget {
     final hot = (s.hovered || pressed) && !disabled;
     final play = _kind == _Kind.play;
 
-    // Lato del blocco (px di design) e abbassamento.
+    // Block side (design px) and lowering.
     final side = ghost ? 0.0 : (play ? 6.0 : 4.0);
-    // Disattivato: blocco piatto e spento alto quanto gli altri (faccia e
-    // lato del colore dell'incasso), così accanto a un pulsante attivo testo
-    // e bordi restano allineati; il GIOCA disattivato resta affondato.
+    // Disabled: flat, muted block as tall as the others (face and side in
+    // the well's colour), so next to an enabled button text and borders
+    // stay aligned; the disabled GIOCA stays sunk.
     final sunk = disabled && play;
     final shiftPhys = sunk
         ? msPressPhys(g, 1, side)
@@ -184,11 +184,11 @@ class MsButton extends StatelessWidget {
     final fg = disabled ? c.text3 : pal.text;
     final focus = s.focused && !disabled;
 
-    // nella testa di un pannello i pulsanti piccoli sono compatti (vedi MsCompact)
+    // in a panel's head small buttons are compact (see MsCompact)
     final compact = size == MsButtonSize.sm && MsCompact.of(context);
     final (padding, minH, minW, gap, role) = switch ((_kind, size)) {
       (_Kind.play, _) => (const EdgeInsets.fromLTRB(32, 16, 32, 16), 72.0, 240.0, 16.0, null),
-      // quadrati: 36 (24 nella testa di un pannello) e 44
+      // square: 36 (24 in a panel's head) and 44
       (_Kind.icon, MsButtonSize.sm) => (
         EdgeInsets.zero,
         compact ? 24.0 : 36.0,
@@ -219,8 +219,8 @@ class MsButton extends StatelessWidget {
         MsTextRole.lg,
       ),
     };
-    // anche i pulsanti senza bordo tengono gli 8 px sotto: accanto a un
-    // pulsante a blocco il testo sta sulla stessa linea
+    // borderless buttons also keep the 8 px below: next to a block
+    // button the text sits on the same line
     final outset = EdgeInsets.fromLTRB(2, 2, 2, play ? 10 : 8);
 
     final content = _content(context, fg, face ?? c.bg, gap, role);
@@ -250,7 +250,7 @@ class MsButton extends StatelessWidget {
       },
       child: content,
     );
-    // i pulsanti a icona sono quadrati (minimo uguale in larghezza e altezza)
+    // icon buttons are square (equal minimum in width and height)
     if (block && _kind != _Kind.icon) {
       frame = SizedBox(width: double.infinity, child: frame);
     }
@@ -302,8 +302,8 @@ class MsButton extends StatelessWidget {
         child: Align(alignment: Alignment.centerLeft, child: text),
       );
     } else {
-      // in uno spazio stretto il testo si accorcia con i puntini invece di
-      // traboccare dal pulsante
+      // in a narrow space the text is shortened with an ellipsis instead of
+      // overflowing the button
       text = Flexible(child: text);
     }
     final row = Row(
@@ -320,8 +320,8 @@ class MsButton extends StatelessWidget {
         ],
       ],
     );
-    // GIOCA: padding 16 40 16 32, il contenuto centrato tiene conto degli
-    // 8 px in più a destra.
+    // GIOCA: padding 16 40 16 32, the centred content accounts for the
+    // extra 8 px on the right.
     if (play) {
       return Padding(
         padding: EdgeInsets.only(right: g.d(8)),
@@ -361,9 +361,9 @@ final class _Palette {
   final Color text;
 }
 
-/// Blocco estruso: contorno con angoli smussati, lato inferiore, faccia e
-/// filo di luce. La faccia scende di [shiftPhys] pixel fisici, il lato è
-/// alto [sidePhys].
+/// Extruded block: outline with bevelled corners, bottom side, face and
+/// hairline of light. The face drops by [shiftPhys] physical pixels, the
+/// side is [sidePhys] high.
 void _paintBlock(
   PixelCanvas c0,
   double w,

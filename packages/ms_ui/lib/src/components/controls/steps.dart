@@ -1,7 +1,7 @@
-// Indicatore dei passi di una procedura (.ms-steps): un quadratino per passo
-// con il numero, la spunta sui passi fatti, il passo corrente pieno di
-// accento con l'etichetta in grassetto, i passi futuri attenuati; trattini
-// fra un passo e l'altro. Si legge come «passo X di N».
+// Step indicator of a procedure (.ms-steps): one small square per step
+// with the number, a check on done steps, the current step filled with the
+// accent and its label in bold, future steps muted; dashes between steps.
+// Read as "step X of N".
 import 'package:flutter/widgets.dart';
 
 import '../../icons/icons.dart';

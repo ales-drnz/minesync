@@ -1,7 +1,7 @@
-// Righe con icona come nelle app di sistema: icona centrata su titolo e
-// descrizione, controllo tutto a destra (MsIconRow); le righe di
-// impostazioni (MsSettingRow) ci aggiungono il valore attuale e MsSettingList
-// le separa con un divisore.
+// Rows with an icon as in system apps: icon centred on title and
+// description, control all the way to the right (MsIconRow); setting rows
+// (MsSettingRow) add the current value and MsSettingList separates them
+// with a divider.
 import 'package:flutter/widgets.dart';
 
 import '../../pixel/grid.dart';
@@ -11,30 +11,29 @@ import '../../icons/ms_icon.dart';
 import '../../theme.dart';
 import 'text.dart';
 
-/// Larghezza (px di design) sotto la quale [MsIconRow] e [MsSettingRow]
-/// mettono il controllo sotto il testo.
+/// Width (design px) under which [MsIconRow] and [MsSettingRow] put the
+/// control below the text.
 const double _narrow = 520;
 
-/// Riga con un'icona centrata in verticale su un blocco di titolo e
-/// descrizione, e un controllo facoltativo a destra.
+/// Row with an icon vertically centred on a block of title and
+/// description, and an optional control on the right.
 ///
-/// Serve per elenchi di requisiti, di funzioni o di passaggi, per le schede
-/// di stato e come base di [MsSettingRow]. Non ha margini propri: li dà il
-/// contenitore (lista, pannello).
+/// For lists of requirements, features or steps, for status cards and as
+/// the base of [MsSettingRow]. It has no margins of its own: the container
+/// (list, panel) gives them.
 ///
-/// - [icon] sta in una colonna larga [iconSize] (predefinito 24) e prende
-///   colore ([tone], predefinito il testo secondario) e dimensione da
-///   [IconTheme].
-/// - [title] è in grassetto con interlinea 20; [titleTrail] (pillole, dati)
-///   gli sta accanto in una riga che va a capo, distanza 8, dentro
-///   [MsCompact] (pillole alte 24).
-/// - [description] è piccola, secondaria, con interlinea 18, subito sotto il
-///   titolo.
-/// - [control] sta a destra, a 24 px dal testo.
+/// - [icon] sits in a column [iconSize] wide (default 24) and takes colour
+///   ([tone], default the secondary text) and size from [IconTheme].
+/// - [title] is bold with line height 20; [titleTrail] (pills, data) sits
+///   next to it in a wrapping row, distance 8, inside [MsCompact] (24-high
+///   pills).
+/// - [description] is small, secondary, with line height 18, right below
+///   the title.
+/// - [control] sits on the right, 24 px from the text.
 ///
-/// Sotto i 520 px di larghezza l'icona resta centrata sul solo testo e il
-/// controllo va sotto, rientrato quanto icona e distanza (iconSize + 16),
-/// 10 px più in basso. Nessun testo viene troncato: tutto va a capo.
+/// Under 520 px of width the icon stays centred on the text alone and the
+/// control goes below, indented by icon plus gap (iconSize + 16), 10 px
+/// lower. No text is truncated: everything wraps.
 class MsIconRow extends StatelessWidget {
   const MsIconRow({
     super.key,
@@ -49,20 +48,20 @@ class MsIconRow extends StatelessWidget {
 
   final Widget icon;
 
-  /// Colore dell'icona; predefinito il testo secondario.
+  /// Icon colour; default the secondary text.
   final MsTextTone? tone;
 
-  /// Lato dell'icona e larghezza della sua colonna, in px di design.
+  /// Icon side and width of its column, in design px.
   final double iconSize;
 
   final String title;
 
-  /// Elementi accanto al titolo (pillole, dati), compatti.
+  /// Elements next to the title (pills, data), compact.
   final List<Widget> titleTrail;
 
   final String? description;
 
-  /// Controllo a destra (interruttore, pulsante).
+  /// Control on the right (switch, button).
   final Widget? control;
 
   @override
@@ -78,8 +77,8 @@ class MsIconRow extends StatelessWidget {
   }
 }
 
-/// Titolo e descrizione a interlinea stretta (20 e 18), senza spazio tra
-/// loro; [trail] accanto al titolo in una riga che va a capo.
+/// Title and description with tight line height (20 and 18), no space
+/// between them; [trail] next to the title in a wrapping row.
 Widget _titleBlock(
   BuildContext context,
   String title,
@@ -111,7 +110,7 @@ Widget _titleBlock(
   );
 }
 
-/// Impaginazione comune di [MsIconRow] e [MsSettingRow].
+/// Common layout of [MsIconRow] and [MsSettingRow].
 class _IconRowLayout extends StatelessWidget {
   const _IconRowLayout({
     required this.icon,
@@ -128,7 +127,7 @@ class _IconRowLayout extends StatelessWidget {
   final Widget text;
   final Widget? control;
 
-  /// Colonna dell'icona vuota (riga che continua la precedente).
+  /// Empty icon column (row that continues the previous one).
   final bool indent;
 
   @override
@@ -152,8 +151,8 @@ class _IconRowLayout extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, box) {
         if (box.maxWidth < g.d(_narrow)) {
-          // stretta: l'icona resta centrata sul testo, il controllo va sotto
-          // rientrato sotto il testo
+          // narrow: the icon stays centred on the text, the control goes
+          // below, indented under the text
           return Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -172,8 +171,8 @@ class _IconRowLayout extends StatelessWidget {
             ],
           );
         }
-        // il valore di una riga di impostazione può prendere tutto lo
-        // spazio tranne il 40 % lasciato al testo
+        // the value of a setting row can take all the space
+        // except the 40 % left to the text
         final textMin = box.maxWidth * .4;
         final leadW = hasLead ? g.d(iconSize + 16) : 0.0;
         final controlMax = (box.maxWidth - leadW - g.d(24) - textMin).clamp(0.0, box.maxWidth);
@@ -195,23 +194,23 @@ class _IconRowLayout extends StatelessWidget {
   }
 }
 
-/// Una riga di impostazione, costruita sull'impaginazione di [MsIconRow].
+/// A setting row, built on the [MsIconRow] layout.
 ///
-/// A sinistra [title] in grassetto e, subito sotto, [description] in grigio,
-/// a interlinea stretta; entrambi vanno a capo, senza puntini. [icon] (24 px,
-/// colore [tone], predefinito il testo secondario) è centrata su titolo e
-/// descrizione; [indent] lascia vuota la sua colonna.
+/// On the left [title] in bold and, right below, [description] in grey,
+/// with tight line height; both wrap, without ellipsis. [icon] (24 px,
+/// colour [tone], default the secondary text) is centred on title and
+/// description; [indent] leaves its column empty.
 ///
-/// [value] è il valore attuale (una cartella, una versione, "6 GB"): sta a
-/// destra, prima del [control], in grigio, e va a capo se lo spazio non
-/// basta (il testo a sinistra tiene almeno il 40 % della riga).
+/// [value] is the current value (a folder, a version, "6 GB"): it sits on
+/// the right, before the [control], in grey, and wraps if space is short
+/// (the text on the left keeps at least 40 % of the row).
 ///
-/// Sotto i 520 px di larghezza valore e controllo vanno sotto il testo,
-/// rientrati sotto di esso, mentre l'icona resta centrata sul testo.
+/// Under 520 px of width value and control go below the text, indented
+/// under it, while the icon stays centred on the text.
 ///
-/// Sopra e sotto ha 16 px; in [MsSettingList] la prima e l'ultima riga non
-/// li hanno verso il bordo (li dà il pannello), vedi [edgeTop] ed
-/// [edgeBottom].
+/// It has 16 px above and below; in [MsSettingList] the first and last
+/// rows do not have them towards the edge (the panel gives them), see
+/// [edgeTop] and [edgeBottom].
 class MsSettingRow extends StatelessWidget {
   const MsSettingRow({
     super.key,
@@ -229,20 +228,20 @@ class MsSettingRow extends StatelessWidget {
     this.edgeBottom = false,
   });
 
-  /// Origine fissa del valore (es. `MINESYNC_DATA`), sotto la descrizione
-  /// con il lucchetto, come in [MsKeyRow].
+  /// Fixed origin of the value (e.g. `MINESYNC_DATA`), under the
+  /// description with the padlock, as in [MsKeyRow].
   final String? source;
 
-  /// Prefisso di [source] per gli screen reader.
+  /// Prefix of [source] for screen readers.
   final String? sourceLabel;
 
-  /// Sotto la descrizione (e [source]), nella colonna del testo: piedi del
-  /// campo come «Predefinito: …».
+  /// Under the description (and [source]), in the text column: field
+  /// footers like «Predefinito: …».
   final Widget? below;
 
-  /// Prima o ultima riga: niente spazio verso il bordo, lo dà già il
-  /// pannello (16), così sopra e sotto il controllo c'è lo stesso spazio in
-  /// ogni riga. [MsSettingList] li imposta da sé.
+  /// First or last row: no space towards the edge, the panel already
+  /// gives it (16), so above and below the control there is the same space
+  /// in every row. [MsSettingList] sets them itself.
   final bool edgeTop;
   final bool edgeBottom;
 
@@ -250,10 +249,10 @@ class MsSettingRow extends StatelessWidget {
   final Widget control;
   final Widget? icon;
 
-  /// Colore dell'icona; predefinito il testo secondario.
+  /// Icon colour; default the secondary text.
   final MsTextTone? tone;
 
-  /// Lascia vuota la colonna dell'icona (riga che continua la precedente).
+  /// Leaves the icon column empty (row that continues the previous one).
   final bool indent;
   final Widget? value;
   final String? description;
@@ -310,10 +309,10 @@ class MsSettingRow extends StatelessWidget {
   }
 }
 
-/// Righe di impostazione ([MsSettingRow]) separate da [MsDivider].
+/// Setting rows ([MsSettingRow]) separated by [MsDivider].
 ///
-/// La prima riga non ha spazio sopra e l'ultima non ne ha sotto: il margine
-/// verso il bordo lo dà il pannello che contiene la lista.
+/// The first row has no space above and the last none below: the margin
+/// towards the edge is given by the panel that contains the list.
 class MsSettingList extends StatelessWidget {
   const MsSettingList({super.key, required this.children});
 
@@ -323,8 +322,8 @@ class MsSettingList extends StatelessWidget {
   Widget build(BuildContext context) => _dividedRows(children);
 }
 
-/// Colonna di righe separate da [MsDivider]; la prima e l'ultima sanno di
-/// esserlo (vedi [_RowEdges]) e tolgono il margine verso il bordo.
+/// Column of rows separated by [MsDivider]; the first and last know they
+/// are (see [_RowEdges]) and remove the margin towards the edge.
 Widget _dividedRows(List<Widget> children) => Column(
   mainAxisSize: MainAxisSize.min,
   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -336,7 +335,7 @@ Widget _dividedRows(List<Widget> children) => Column(
   ],
 );
 
-/// Dice a una riga di lista se è la prima ([top]) o l'ultima ([bottom]).
+/// Tells a list row whether it is the first ([top]) or the last ([bottom]).
 class _RowEdges extends InheritedWidget {
   const _RowEdges({required this.top, required this.bottom, required super.child});
 
@@ -350,45 +349,43 @@ class _RowEdges extends InheritedWidget {
   bool updateShouldNotify(_RowEdges old) => old.top != top || old.bottom != bottom;
 }
 
-/// Altezza della prima riga del valore di una [MsKeyRow]: l'etichetta
-/// scende di (altezza − 24) / 2 così la sua prima riga è centrata sul
-/// controllo.
+/// Height of the first line of a [MsKeyRow]'s value: the label drops by
+/// (height − 24) / 2 so its first line is centred on the control.
 enum MsLine {
-  /// Testo semplice (24 px).
+  /// Plain text (24 px).
   text(24),
 
-  /// Interruttore o pulsante (40 px).
+  /// Switch or button (40 px).
   toggle(40),
 
-  /// Campo di testo o selettore (48 px).
+  /// Text field or selector (48 px).
   input(48);
 
   const MsLine(this.height);
 
-  /// Altezza in px di design.
+  /// Height in design px.
   final double height;
 }
 
-/// Riga etichetta/valore: l'etichetta in una colonna di larghezza fissa,
-/// il valore accanto, a capo quanto serve.
+/// Label/value row: the label in a fixed-width column, the value next to
+/// it, wrapping as needed.
 ///
-/// - La colonna dell'etichetta è larga il 30 % della riga, fra 180 e 280 px
-///   di design ([labelWidth] la fissa): righe della stessa lista hanno la
-///   stessa larghezza e quindi la stessa colonna. Fra etichetta e valore 24.
-/// - L'etichetta ([label], grassetto) può avere sotto un [hint] (piccolo,
-///   secondario, a 2 px) e una riga [source] con il lucchetto e il nome in
-///   monospazio (es. la variabile d'ambiente che la imposta); per gli
-///   screen reader la riga si legge «[sourceLabel]: [source]».
-/// - [line] dice quanto è alta la prima riga del valore: l'etichetta scende
-///   per centrarsi su di essa.
-/// - Con [compact] (predefinito, valori di sola lettura) il valore sta in
-///   [MsCompact]: pillole e pulsanti piccoli sono alti 24. Gli editor
-///   passano false.
-/// - [trailing] sta tutto a destra, a 16 px dal valore.
+/// - The label column is 30 % of the row wide, between 180 and 280 design
+///   px ([labelWidth] fixes it): rows of the same list have the same width
+///   and therefore the same column. Between label and value 24.
+/// - The label ([label], bold) can have below it a [hint] (small,
+///   secondary, at 2 px) and a [source] row with the padlock and the name
+///   in monospace (e.g. the environment variable that sets it); for screen
+///   readers the row reads «[sourceLabel]: [source]».
+/// - [line] says how tall the value's first line is: the label drops to
+///   centre on it.
+/// - With [compact] (default, read-only values) the value sits in
+///   [MsCompact]: pills and small buttons are 24 high. Editors pass false.
+/// - [trailing] sits all the way to the right, 16 px from the value.
 ///
-/// Sopra e sotto ha 12 px; in [MsKeyList] la prima e l'ultima riga non li
-/// hanno verso il bordo. Sotto i 560 px di larghezza etichetta, valore
-/// (4 px più sotto) e [trailing] si impilano. Nessun testo viene troncato.
+/// It has 12 px above and below; in [MsKeyList] the first and last rows do
+/// not have them towards the edge. Under 560 px of width label, value
+/// (4 px lower) and [trailing] stack. No text is truncated.
 class MsKeyRow extends StatelessWidget {
   const MsKeyRow({
     super.key,
@@ -407,16 +404,16 @@ class MsKeyRow extends StatelessWidget {
 
   final String label;
 
-  /// Il valore (testo, pillole, un editor).
+  /// The value (text, pills, an editor).
   final Widget child;
 
   final String? hint;
 
-  /// Origine fissa del valore (es. `MINESYNC_DATA`), mostrata con un
-  /// lucchetto.
+  /// Fixed origin of the value (e.g. `MINESYNC_DATA`), shown with a
+  /// padlock.
   final String? source;
 
-  /// Prefisso di [source] per gli screen reader (es. «impostato
+  /// Prefix of [source] for screen readers (e.g. «impostato
   /// all'avvio»).
   final String? sourceLabel;
 
@@ -424,19 +421,19 @@ class MsKeyRow extends StatelessWidget {
   final Widget? trailing;
   final bool compact;
 
-  /// Larghezza della colonna dell'etichetta in px di design, al posto di
-  /// quella calcolata dalla larghezza della riga.
+  /// Width of the label column in design px, instead of the one computed
+  /// from the row width.
   final double? labelWidth;
 
-  /// Prima o ultima riga fuori da [MsKeyList]: niente spazio verso il bordo.
+  /// First or last row outside [MsKeyList]: no space towards the edge.
   final bool edgeTop;
   final bool edgeBottom;
 
-  /// Larghezza (px di design) sotto la quale la riga si impila.
+  /// Width (design px) under which the row stacks.
   static const double narrowWidth = 560;
 
-  /// Colonna dell'etichetta, in px di design, per una riga larga [rowWidth]
-  /// px di design: il 30 %, fra 180 e 280.
+  /// Label column, in design px, for a row [rowWidth] design px wide: 30 %,
+  /// between 180 and 280.
   static double labelWidthFor(double rowWidth) => (rowWidth * .3).clamp(180.0, 280.0);
 
   @override
@@ -479,7 +476,7 @@ class MsKeyRow extends StatelessWidget {
             );
           }
           final lw = labelWidth ?? labelWidthFor(w);
-          // l'etichetta scende per centrare la sua prima riga sul controllo
+          // the label drops to centre its first line on the control
           final push = (line.height - 24) / 2;
           return Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -508,7 +505,7 @@ class MsKeyRow extends StatelessWidget {
   }
 }
 
-/// Riga dell'origine fissa: lucchetto 16 e nome in monospazio terziario.
+/// Fixed-origin row: 16 padlock and name in tertiary monospace.
 class _SourceLine extends StatelessWidget {
   const _SourceLine({required this.source, required this.label});
 
@@ -534,8 +531,8 @@ class _SourceLine extends StatelessWidget {
   }
 }
 
-/// Righe [MsKeyRow] separate da [MsDivider]; la prima e l'ultima non hanno
-/// spazio verso il bordo (lo dà il pannello).
+/// [MsKeyRow] rows separated by [MsDivider]; the first and last have no
+/// space towards the edge (the panel gives it).
 class MsKeyList extends StatelessWidget {
   const MsKeyList({super.key, required this.children});
 

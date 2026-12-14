@@ -7,7 +7,7 @@ import 'support.dart';
 void main() {
   setUpAll(loadMsFonts);
 
-  testWidgets('header dell\'hub e layout di servizio', (t) async {
+  testWidgets('hub header and utility layout', (t) async {
     await displayGoldens(
       t,
       'header',
@@ -41,7 +41,7 @@ void main() {
     );
   });
 
-  testWidgets('voce corrente selezionata e cliccabile', (t) async {
+  testWidgets('selected and clickable current item', (t) async {
     final h = t.ensureSemantics();
     var taps = 0;
     await t.pumpWidget(

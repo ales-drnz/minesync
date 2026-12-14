@@ -1,6 +1,6 @@
-// Menu a tendina (.ms-select): campo incassato con freccia a gradini; il
-// menu si apre nell'Overlay sopra la pagina (livello MsZ.dropdown) e si
-// usa anche da tastiera.
+// Dropdown select (.ms-select): inset field with a stepped arrow; the
+// menu opens in the Overlay above the page (MsZ.dropdown level) and is
+// also usable from the keyboard.
 import 'dart:ui' show SemanticsRole;
 
 import 'package:flutter/services.dart';
@@ -178,7 +178,7 @@ class _MsSelectState<T> extends State<MsSelect<T>> {
       repaintKey: (hover, focus, error, enabled, fg, c.inset),
       painter: (p, w, h) {
         msPaintInset(p, w, h, c, hover: hover, focus: focus, error: error, disabled: !enabled);
-        // freccia a gradini 10x6 a 16 px dal bordo destro
+        // stepped 10x6 arrow 16 px from the right edge
         final ax = w - 16 - 10;
         final ay = (h / 2 - 3).roundToDouble();
         final ay2 = ay % 2 == 1 ? ay + 1 : ay;
@@ -239,7 +239,7 @@ class _MsSelectState<T> extends State<MsSelect<T>> {
     final width = box != null && box.hasSize ? box.size.width : g.d(240);
     return Stack(
       children: [
-        // clic fuori: chiude
+        // click outside: closes
         Positioned.fill(
           child: GestureDetector(behavior: HitTestBehavior.translucent, onTap: _close),
         ),
@@ -267,8 +267,8 @@ class _MsSelectState<T> extends State<MsSelect<T>> {
   }
 }
 
-/// Menu delle opzioni: pannello con rilievo, contorno e ombra netta; riga
-/// evidenziata panel-hi, opzione scelta con la barra d'accento.
+/// Options menu: panel with bevel, outline and sharp shadow; highlighted
+/// row panel-hi, chosen option with the accent bar.
 class _MsSelectMenu<T> extends StatelessWidget {
   const _MsSelectMenu({
     required this.options,

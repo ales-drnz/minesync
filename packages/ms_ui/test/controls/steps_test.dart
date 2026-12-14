@@ -7,7 +7,7 @@ import 'support.dart';
 
 const _steps = [MsStep('Origine'), MsStep('Versione'), MsStep('Mod'), MsStep('EULA')];
 
-/// Inizio, a metà, con un passo saltato, tutto fatto.
+/// Start, halfway, with a skipped step, all done.
 Widget _gallery() => column([
   const MsSteps(steps: _steps, current: 0),
   const MsSteps(steps: _steps, current: 2),
@@ -23,7 +23,7 @@ void main() {
 
   goldenSuite('steps', _gallery, size: const Size(700, 300));
 
-  testWidgets('steps: un solo nodo «passo X di N» con il passo corrente', (t) async {
+  testWidgets('steps: a single «passo X di N» node with the current step', (t) async {
     final h = t.ensureSemantics();
     await t.pumpWidget(
       host(
@@ -43,7 +43,7 @@ void main() {
     h.dispose();
   });
 
-  testWidgets('steps: oltre l\'ultimo passo sono tutti fatti', (t) async {
+  testWidgets('steps: past the last step all are done', (t) async {
     final h = t.ensureSemantics();
     await t.pumpWidget(host(const MsSteps(steps: _steps, current: 9, semanticLabel: 'Passi')));
     expect(

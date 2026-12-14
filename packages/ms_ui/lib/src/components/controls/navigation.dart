@@ -1,6 +1,6 @@
-// Cornici dell'app desktop: sidebar (.ms-sidebar) con sezioni e voci di
-// navigazione (.ms-nav), barra del titolo (.ms-titlebar) nelle varianti
-// Windows/Linux (controlli a destra) e macOS (quadratini a sinistra).
+// Desktop app frames: sidebar (.ms-sidebar) with sections and navigation
+// items (.ms-nav), title bar (.ms-titlebar) in the Windows/Linux (controls
+// on the right) and macOS (small squares on the left) variants.
 import 'dart:ui' show SemanticsRole;
 
 import 'package:flutter/widgets.dart';
@@ -33,8 +33,8 @@ class MsNavDot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = msColors(context);
-    // sulla voce corrente (piena d'accento) la forma resta, il colore è
-    // quello sull'accento
+    // on the current item (accent-filled) the shape stays, the colour is
+    // the one on the accent
     final on = _MsNavOnAccent.of(context);
     final free = on ? c.onAccent : c.lockFree;
     final play = on ? c.onAccent : c.lockPlay;
@@ -87,7 +87,7 @@ class MsNavItem extends StatelessWidget {
   final VoidCallback? onPressed;
   final Widget? icon;
 
-  /// Lato dell'icona (16; 24 per le icone dei server, che sono immagini).
+  /// Icon side (16; 24 for server icons, which are images).
   final double iconSize;
   final bool current;
 
@@ -124,8 +124,8 @@ class MsNavItem extends StatelessWidget {
             final c = msColors(context);
             final hover = s.hovered && enabled && !current;
             final solid = current && !quiet;
-            // su una barra già chiara (raised) il passaggio del mouse sale di
-            // un tono, altrimenti non si vedrebbe
+            // on an already light bar (raised) hovering goes up one
+            // tone, otherwise it would not be visible
             final hoverBg = _MsSidebarRaised.of(context) ? c.panelHi : c.panel;
             final fg = solid
                 ? c.onAccent
@@ -155,7 +155,7 @@ class MsNavItem extends StatelessWidget {
                   p.dashedOutline(2, 2, w - 4, h - 4, hover ? c.text2 : c.text3);
                 }
                 if (s.focused) {
-                  // sull'accento il fuoco gira attorno alla voce
+                  // on the accent the focus ring goes around the item
                   if (solid) {
                     p.outline(0, 0, w, h, c.focus);
                   } else {
@@ -197,7 +197,7 @@ class MsNavItem extends StatelessWidget {
   }
 }
 
-/// Dice alle voci se la barra in cui stanno è quella chiara (raised).
+/// Tells items whether the bar they are in is the light one (raised).
 class _MsSidebarRaised extends InheritedWidget {
   const _MsSidebarRaised({required super.child});
 
@@ -208,7 +208,7 @@ class _MsSidebarRaised extends InheritedWidget {
   bool updateShouldNotify(_MsSidebarRaised old) => false;
 }
 
-/// Dice ai contenuti di una voce se sono sull'accento (voce corrente).
+/// Tells an item's contents whether they are on the accent (current item).
 class _MsNavOnAccent extends InheritedWidget {
   const _MsNavOnAccent({required this.on, required super.child});
 
@@ -302,9 +302,9 @@ class MsSidebar extends StatelessWidget {
     this.raised = false,
   });
 
-  /// Sfondo più chiaro (quello dei pannelli): una seconda barra accanto a
-  /// quella dell'app, es. l'indice delle impostazioni, che si distingua sia
-  /// da questa sia dal contenuto.
+  /// Lighter background (the panels' one): a second bar next to the app's
+  /// one, e.g. the settings index, that stands out from both this one and
+  /// the content.
   final bool raised;
 
   final List<Widget> children;
@@ -347,7 +347,7 @@ class MsSidebar extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(child: main),
-              // filo a tutta larghezza fino al contorno di destra
+              // full-width hairline up to the right outline
               PixelFrame(
                 minHeight: 2,
                 repaintKey: c.pxOutline,
@@ -490,7 +490,7 @@ class MsTitlebar extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (logo != null) ...[
-                      // un logo più piccolo del riquadro resta al centro, non in alto a sinistra
+                      // a logo smaller than the box stays centred, not top left
                       SizedBox(
                         width: g.d(24),
                         height: g.d(24),
@@ -516,9 +516,9 @@ class MsTitlebar extends StatelessWidget {
                 ),
               ),
               const PixelGap(12, 0),
-              // l'area di trascinamento occupa tutto lo spazio libero, anche
-              // sotto le briciole: un Flexible accanto a un Expanded si
-              // prenderebbe metà dello spazio anche con briciole corte
+              // the drag area takes all the free space, even
+              // under the breadcrumbs: a Flexible next to an Expanded would
+              // take half the space even with short breadcrumbs
               Expanded(
                 child: Stack(
                   fit: StackFit.expand,

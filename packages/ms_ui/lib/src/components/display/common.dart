@@ -1,8 +1,8 @@
-// Aiuti interni ai componenti di visualizzazione: composizione dei colori
-// semitrasparenti del CSS in colori pieni, contorni tratteggiati, larghezza
-// arrotondata all'unità e gestione di hover/focus/pressione.
+// Internal helpers of the display components: composition of CSS
+// semi-transparent colours into solid colours, dashed outlines, width
+// rounded to the unit and hover/focus/press handling.
 //
-// Non esportato dal barrel: i componenti pubblici lo usano internamente.
+// Not exported from the barrel: public components use it internally.
 import 'dart:async';
 
 import 'package:flutter/services.dart';
@@ -12,16 +12,16 @@ import '../../pixel/grid.dart';
 import '../../pixel/render.dart';
 import '../../theme.dart';
 
-/// Compone [fg] (con opacità aggiuntiva [opacity]) su [bg] e restituisce un
-/// colore pieno: il pixel look non ammette fusioni lasciate al motore.
+/// Composes [fg] (with extra opacity [opacity]) over [bg] and returns a
+/// solid colour: the pixel look does not allow blending left to the engine.
 Color msBlend(Color fg, Color bg, [double opacity = 1]) =>
     Color.alphaBlend(opacity >= 1 ? fg : fg.withValues(alpha: fg.a * opacity), bg);
 
-/// Contorni aggiuntivi su [PixelCanvas].
+/// Extra outlines on [PixelCanvas].
 extension MsPixelCanvasX on PixelCanvas {
-  /// Contorno tratteggiato di spessore [t] ATTORNO al rettangolo dato
-  /// (come `outline: 2px dashed`): trattini di [dash] px separati da [gap]
-  /// px, angoli sempre pieni.
+  /// Dashed outline of thickness [t] AROUND the given rectangle (like
+  /// `outline: 2px dashed`): dashes of [dash] px separated by [gap] px,
+  /// corners always filled.
   void dashedOutline(
     num x,
     num y,
@@ -49,22 +49,21 @@ extension MsPixelCanvasX on PixelCanvas {
       rect(x - t, p, t, l, color);
       rect(x + w, p, t, l, color);
     });
-    // angoli pieni
+    // filled corners
     rect(x + w, y - t, t, t, color);
     rect(x - t, y + h, t, t, color);
     rect(x + w, y + h, t, t, color);
   }
 
-  /// Quadratino d'accento 8×8 con ombra 2,2 (::before di titoli ed eyebrow).
+  /// 8×8 accent square with a 2,2 shadow (::before of titles and eyebrows).
   void accentSquare(num x, num y, Color face, Color shadow) {
     rect(x + 2, y + 2, 8, 8, shadow);
     rect(x, y, 8, 8, face);
   }
 }
 
-/// Larghezza disponibile arrotondata per difetto all'unità della griglia:
-/// i riquadri "a blocco" (pannelli, card, barre) riempiono il genitore senza
-/// finire su mezze unità.
+/// Available width rounded down to the grid unit: "block" boxes (panels,
+/// cards, bars) fill the parent without landing on half units.
 class MsUnitWidth extends StatelessWidget {
   const MsUnitWidth({super.key, required this.child});
 
@@ -83,7 +82,7 @@ class MsUnitWidth extends StatelessWidget {
   }
 }
 
-/// Stato visivo di un elemento interattivo.
+/// Visual state of an interactive element.
 @immutable
 class MsPressState {
   const MsPressState({
@@ -110,9 +109,9 @@ class MsPressState {
   int get hashCode => Object.hash(hovered, pressed, focused, enabled);
 }
 
-/// Gestisce hover, focus da tastiera, pressione e attivazione (clic, Invio,
-/// Spazio) e passa lo stato al [builder]. Gli stati `force*` lo impongono
-/// (mockup e golden, come le classi `.is-hover` del canvas).
+/// Handles hover, keyboard focus, press and activation (click, Enter,
+/// Space) and passes the state to [builder]. The `force*` states impose it
+/// (mockups and goldens, like the canvas' `.is-hover` classes).
 class MsPressable extends StatefulWidget {
   const MsPressable({
     super.key,
@@ -191,9 +190,9 @@ class _MsPressableState extends State<MsPressable> {
   }
 }
 
-/// Spostamento verticale animato a scatti di pixel fisici interi (hover e
-/// pressione delle card): [target] in px di design, durata [duration],
-/// immediato con le animazioni ridotte.
+/// Vertical shift animated in whole-physical-pixel steps (card hover and
+/// press): [target] in design px, duration [duration], immediate with
+/// reduced motion.
 class MsPixelShift extends StatefulWidget {
   const MsPixelShift({
     super.key,
@@ -255,8 +254,8 @@ class _MsPixelShiftState extends State<MsPixelShift> with SingleTickerProviderSt
   }
 }
 
-/// Decorazione di riga di tabella: linea inferiore di 2 px allineata ai
-/// pixel fisici (`box-shadow: inset 0 -2px 0 0`).
+/// Table row decoration: 2 px bottom line aligned to physical pixels
+/// (`box-shadow: inset 0 -2px 0 0`).
 class MsBottomLine extends Decoration {
   const MsBottomLine(this.color, this.grid);
 
@@ -295,17 +294,17 @@ class _BottomLinePainter extends BoxPainter {
   }
 }
 
-/// Lampeggio a due scatti (`ms-blink`: acceso, poi attenuato a metà
-/// [period]). Un timer cambia [value] solo agli scatti: un
-/// AnimationController chiederebbe un frame a ogni refresh dello schermo
-/// per un disegno che cambia due volte per periodo.
+/// Two-step blink (`ms-blink`: on, then muted at half [period]). A timer
+/// changes [value] only at the steps: an AnimationController would ask
+/// for a frame at every screen refresh for a drawing that changes twice
+/// per period.
 final class MsBlink extends ChangeNotifier {
   MsBlink(this.period);
 
   final Duration period;
   Timer? _timer;
 
-  /// 0 acceso, 0,75 attenuato (come il valore di un'animazione a metà).
+  /// 0 on, 0.75 muted (like the value of an animation at half).
   double value = 0;
 
   bool get isAnimating => _timer != null;

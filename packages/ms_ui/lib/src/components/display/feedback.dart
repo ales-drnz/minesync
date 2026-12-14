@@ -1,6 +1,6 @@
-// Indicatori e messaggi di ms.css: .ms-spin (+ --lg), .ms-skel (+ --title,
+// Indicators and messages of ms.css: .ms-spin (+ --lg), .ms-skel (+ --title,
 // --text, --short, --sq), .ms-empty (+ --error), .ms-alert (+ --ok/--warn/
-// --err), .ms-stat e .ms-facts.
+// --err), .ms-stat and .ms-facts.
 import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 
@@ -13,22 +13,22 @@ import '../../theme.dart';
 import 'common.dart';
 import 'text.dart';
 
-/// Spinner a blocchi (`.ms-spin`): quattro blocchi 2×2 attenuati e uno
-/// acceso che gira a scatti (0,8 s). Con le animazioni ridotte resta fermo.
+/// Block spinner (`.ms-spin`): four muted 2×2 blocks and one lit that
+/// rotates in steps (0.8 s). With reduced motion it stays still.
 ///
-/// I blocchi attenuati (35 %) sono composti su [background] (predefinito
-/// --ms-panel) per restare colori pieni.
+/// The muted blocks (35 %) are composed over [background] (default
+/// --ms-panel) to stay solid colours.
 class MsSpinner extends StatefulWidget {
   const MsSpinner({super.key, this.large = false, this.color, this.background, this.semanticLabel});
 
   /// `.ms-spin--lg`: 32 px.
   final bool large;
 
-  /// Colore (predefinito --ms-text).
+  /// Colour (default --ms-text).
   final Color? color;
   final Color? background;
 
-  /// Etichetta ("Caricamento"); senza, lo spinner è decorativo.
+  /// Label ("Caricamento"); without it, the spinner is decorative.
   final String? semanticLabel;
 
   @override
@@ -101,31 +101,31 @@ class _MsSpinnerState extends State<MsSpinner> with SingleTickerProviderStateMix
   }
 }
 
-/// Blocco segnaposto in caricamento (`.ms-skel`): --ms-panel-hi con una
-/// banda a strisce che scorre (1,4 s a 10 scatti); fermo con le animazioni
-/// ridotte. Escluso dalla semantica (decorativo).
+/// Loading placeholder block (`.ms-skel`): --ms-panel-hi with a striped
+/// band that slides (1.4 s in 10 steps); still with reduced motion.
+/// Excluded from semantics (decorative).
 class MsSkeleton extends StatefulWidget {
   const MsSkeleton({super.key, this.width, this.widthFactor = 1, this.height = 16});
 
-  /// `.ms-skel--title`: alto 24, largo 60 %.
+  /// `.ms-skel--title`: 24 high, 60 % wide.
   const MsSkeleton.title({super.key}) : width = null, widthFactor = .6, height = 24;
 
-  /// `.ms-skel--text`: largo 90 %.
+  /// `.ms-skel--text`: 90 % wide.
   const MsSkeleton.text({super.key}) : width = null, widthFactor = .9, height = 16;
 
-  /// `.ms-skel--short`: largo 40 %.
+  /// `.ms-skel--short`: 40 % wide.
   const MsSkeleton.short({super.key}) : width = null, widthFactor = .4, height = 16;
 
   /// `.ms-skel--sq`: 48×48.
   const MsSkeleton.square({super.key}) : width = 48, widthFactor = 1, height = 48;
 
-  /// Larghezza fissa in px di design (prevale su [widthFactor]).
+  /// Fixed width in design px (takes precedence over [widthFactor]).
   final double? width;
 
-  /// Frazione della larghezza disponibile.
+  /// Fraction of the available width.
   final double widthFactor;
 
-  /// Altezza in px di design.
+  /// Height in design px.
   final double height;
 
   @override
@@ -202,9 +202,9 @@ class _MsSkeletonState extends State<MsSkeleton> with SingleTickerProviderStateM
   }
 }
 
-/// Stato vuoto o di errore (`.ms-empty`, `.ms-empty--error`): illustrazione
-/// 96×96, titolo, testo e azione, centrati. La variante errore ha il ruolo
-/// "alert" (annunciata).
+/// Empty or error state (`.ms-empty`, `.ms-empty--error`): 96×96
+/// illustration, title, text and action, centred. The error variant has
+/// the "alert" role (announced).
 class MsEmptyState extends StatelessWidget {
   const MsEmptyState({
     super.key,
@@ -218,10 +218,10 @@ class MsEmptyState extends StatelessWidget {
   final String title;
   final String? text;
 
-  /// Illustrazione pixel (ospitata in 96×96).
+  /// Pixel illustration (hosted in 96×96).
   final Widget? art;
 
-  /// Azione principale (di solito un pulsante).
+  /// Main action (usually a button).
   final Widget? action;
   final bool error;
 
@@ -261,21 +261,21 @@ class MsEmptyState extends StatelessWidget {
   }
 }
 
-/// Tono di [MsAlert].
+/// Tone of [MsAlert].
 enum MsAlertTone { info, ok, warn, err }
 
-/// Avviso persistente (`.ms-alert`): fondo tenue del tono, barra di 6 px a
-/// sinistra e contorno nel colore del tono, icona, titolo, testo e azioni.
-/// È annunciato: ruolo "alert" per gli errori, "status" per gli altri toni
-/// (i ruoli implicano la regione live).
+/// Persistent alert (`.ms-alert`): faint background of the tone, 6 px bar
+/// on the left and outline in the tone's colour, icon, title, text and
+/// actions. It is announced: "alert" role for errors, "status" for the
+/// other tones (the roles imply the live region).
 ///
-/// Senza [icon] mostra l'icona del tono (info, spunta, avviso, croce).
-/// L'icona sta in alto, sulla prima riga del titolo, e non centrata sul
-/// blocco di testo come in [MsIconRow]: l'avviso è un paragrafo che può
-/// andare su molte righe, e l'icona accompagna il titolo.
+/// Without [icon] it shows the tone's icon (info, check, warning, cross).
+/// The icon sits at the top, on the title's first line, and is not centred
+/// on the text block as in [MsIconRow]: the alert is a paragraph that can
+/// run over many lines, and the icon accompanies the title.
 ///
-/// Margini: 16 px visibili a sinistra (dopo la barra di 6) e a destra,
-/// 12 sopra e sotto.
+/// Margins: 16 px visible on the left (after the 6 bar) and on the right,
+/// 12 above and below.
 class MsAlert extends StatelessWidget {
   const MsAlert({
     super.key,
@@ -289,13 +289,13 @@ class MsAlert extends StatelessWidget {
   final String title;
   final String? text;
 
-  /// Icona 16 px: riceve il colore del tono da [IconTheme]. Predefinita
-  /// quella del tono.
+  /// 16 px icon: gets the tone's colour from [IconTheme]. Default is the
+  /// tone's one.
   final Widget? icon;
   final List<Widget> actions;
   final MsAlertTone tone;
 
-  /// Icona predefinita di [tone].
+  /// Default icon of [tone].
   static MsIconData toneIcon(MsAlertTone tone) => switch (tone) {
     MsAlertTone.info => MsIcons.info,
     MsAlertTone.ok => MsIcons.check,
@@ -319,8 +319,8 @@ class MsAlert extends StatelessWidget {
       role: tone == MsAlertTone.err ? SemanticsRole.alert : SemanticsRole.status,
       child: MsUnitWidth(
         child: PixelFrame(
-          // la barra di 6 px sta dentro il margine sinistro (22): a sinistra
-          // e a destra si vedono 16 px
+          // the 6 px bar sits inside the left margin (22): 16 px are
+          // visible on the left and on the right
           padding: const EdgeInsets.fromLTRB(22, 12, 16, 12),
           outset: const EdgeInsets.all(2),
           repaintKey: (tone, c),
@@ -329,7 +329,7 @@ class MsAlert extends StatelessWidget {
             p.rect(0, 0, w, h, bg);
             p.rect(0, 0, 6, h, tint);
           },
-          // azioni centrate sull'altezza del testo; l'icona resta sul titolo
+          // actions centred on the text height; the icon stays on the title
           child: Row(
             children: [
               Expanded(
@@ -374,9 +374,9 @@ class MsAlert extends StatelessWidget {
   }
 }
 
-/// Statistica (`.ms-stat`): icona di 40 px, valore grande a cifre
-/// tabellari ed etichetta pixel; valore ed etichetta vanno a capo, senza
-/// puntini. [detail] sta sotto l'etichetta, nella stessa colonna.
+/// Statistic (`.ms-stat`): 40 px icon, large value with tabular digits
+/// and pixel label; value and label wrap, without ellipsis. [detail] sits
+/// below the label, in the same column.
 class MsStat extends StatelessWidget {
   const MsStat({
     super.key,
@@ -387,19 +387,19 @@ class MsStat extends StatelessWidget {
     this.detail,
   });
 
-  /// Rientro, in px di design, della colonna di valore ed etichetta quando
-  /// c'è l'icona (icona 40 + distanza 16): le app lo usano per allineare
-  /// righe di dettaglio sotto l'etichetta.
+  /// Indent, in design px, of the value and label column when there is an
+  /// icon (icon 40 + gap 16): apps use it to align detail rows below the
+  /// label.
   static const double textInset = 56;
 
   final String value;
   final String label;
 
-  /// Contenuto sotto l'etichetta (es. una riga di dettaglio), rientrato con
-  /// lei.
+  /// Content below the label (e.g. a detail row), indented along with
+  /// it.
   final Widget? detail;
 
-  /// Icona: riceve colore e dimensione (48) da [IconTheme].
+  /// Icon: gets colour and size (48) from [IconTheme].
   final Widget? icon;
   final MsTextTone iconTone;
 
@@ -415,14 +415,15 @@ class MsStat extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            // solo l'icona, senza riquadro: il valore accanto basta a darle peso
+            // just the icon, without a box: the value next to it is enough
+            // to give it weight
             IconTheme(
               data: IconThemeData(color: msToneColor(c, iconTone), size: g.d(40)),
               child: icon!,
             ),
             const PixelGap(16, 0),
           ],
-          // valore ed etichetta vanno a capo, senza puntini
+          // value and label wrap, without ellipsis
           Flexible(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -437,8 +438,8 @@ class MsStat extends StatelessWidget {
       ),
     );
     if (detail == null) return head;
-    // il dettaglio sta sotto l'etichetta, nella sua colonna; l'icona resta
-    // centrata su valore ed etichetta
+    // the detail sits below the label, in its column; the icon stays
+    // centred on value and label
     return Semantics(
       container: true,
       child: Column(
@@ -456,7 +457,7 @@ class MsStat extends StatelessWidget {
   }
 }
 
-/// Voce di [MsFacts].
+/// Entry of [MsFacts].
 @immutable
 class MsFact {
   const MsFact(this.term, this.value, {this.child});
@@ -464,30 +465,29 @@ class MsFact {
   final String term;
   final String value;
 
-  /// Contenuto personalizzato al posto di [value] (che resta per la
-  /// semantica).
+  /// Custom content instead of [value] (which stays for
+  /// semantics).
   final Widget? child;
 }
 
-/// Elenco di definizioni (`.ms-facts`): termini in --ms-text-2 a sinistra,
-/// valori in grassetto; righe a 6 px, colonne a 16 px.
+/// Definition list (`.ms-facts`): terms in --ms-text-2 on the left,
+/// values in bold; rows 6 px apart, columns 16 px.
 ///
-/// Le voci con un [MsFact.child] (pillola, pulsante) stanno in [MsCompact]
-/// (pillole 24, pulsanti piccoli 32) e il termine è centrato in verticale
-/// sul valore. [termWidth] fissa la colonna dei termini (px di design), così
-/// pannelli affiancati possono condividerla; senza, è larga quanto il
-/// termine più lungo. Sotto i 360 px di larghezza il termine va sopra il
-/// valore.
+/// Entries with an [MsFact.child] (pill, button) sit in [MsCompact]
+/// (pills 24, small buttons 32) and the term is vertically centred on the
+/// value. [termWidth] fixes the terms column (design px), so side-by-side
+/// panels can share it; without it, it is as wide as the longest term.
+/// Under 360 px of width the term goes above the value.
 class MsFacts extends StatelessWidget {
   const MsFacts(this.facts, {super.key, this.termWidth});
 
   final List<MsFact> facts;
 
-  /// Larghezza della colonna dei termini in px di design, senza i 16 px
-  /// di distanza dal valore.
+  /// Width of the terms column in design px, without the 16 px of
+  /// distance from the value.
   final double? termWidth;
 
-  /// Larghezza (px di design) sotto la quale termine e valore si impilano.
+  /// Width (design px) under which term and value stack.
   static const double narrowWidth = 360;
 
   Widget _value(MsFact f) =>
@@ -523,8 +523,8 @@ class MsFacts extends StatelessWidget {
               TableRow(
                 children: [
                   TableCell(
-                    // un valore personalizzato è più alto del testo: il
-                    // termine si centra su di lui
+                    // a custom value is taller than the text: the
+                    // term centres on it
                     verticalAlignment: facts[i].child == null
                         ? TableCellVerticalAlignment.top
                         : TableCellVerticalAlignment.middle,

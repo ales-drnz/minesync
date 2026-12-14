@@ -1,28 +1,28 @@
-// Testo del design system: dimensione del font in px di design convertita
-// con la stessa unità della griglia, origine allineata al pixel fisico e
-// linea di base spostata sul pixel fisico intero più vicino. Il testo è
-// vettoriale (Atkinson Hyperlegible, JetBrains Mono): l'unica cosa con
-// antialiasing in un'interfaccia fatta di rettangoli.
+// Design system text: font size in design px converted with the same unit
+// as the grid, origin aligned to the physical pixel and baseline moved to
+// the nearest whole physical pixel. Text is vector (Atkinson Hyperlegible,
+// JetBrains Mono): the only antialiased thing in an interface made of
+// rectangles.
 import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
 import 'grid.dart';
 
-/// Famiglie di caratteri del design system (OFL 1.1, in assets/fonts).
+/// Font families of the design system (OFL 1.1, in assets/fonts).
 enum PixelFont {
-  /// Atkinson Hyperlegible (regular e bold): titoli, testo, etichette.
+  /// Atkinson Hyperlegible (regular and bold): titles, text, labels.
   sans,
 
-  /// JetBrains Mono: codice, percorsi, console (variabile).
+  /// JetBrains Mono: code, paths, console (variable).
   mono,
 }
 
-/// Solo per i test: non disegna il testo (né [PixelText] né [MsText] su più
-/// righe), per i golden che controllano la sola geometria a pixel pieni.
+/// Tests only: does not draw the text (neither [PixelText] nor multi-line
+/// [MsText]), for goldens that check only the full-pixel geometry.
 bool debugHideText = false;
 
-/// [s] con l'iniziale maiuscola (il resto com'è).
+/// [s] with the first letter capitalised (the rest as is).
 String msSentenceCase(String s) {
   if (s.isEmpty) return s;
   final first = String.fromCharCode(s.runes.first);
@@ -40,12 +40,12 @@ class PixelTextStyle {
   });
 
   final PixelFont font;
-  final double size; // px di design
-  final double lineHeight; // px di design
+  final double size; // design px
+  final double lineHeight; // design px
   final Color color;
   final int weight;
 
-  /// Dimensione del font in pixel logici.
+  /// Font size in logical pixels.
   double fontSize(PixelGrid g) => g.d(size);
 
   PixelTextStyle copyWith({Color? color, int? weight, double? size, double? lineHeight}) =>
@@ -95,8 +95,8 @@ class PixelText extends LeafRenderObjectWidget {
   final String text;
   final PixelTextStyle style;
 
-  /// Se falso il testo viene disegnato senza correzione della linea di base
-  /// (serve solo per il confronto nei golden).
+  /// If false the text is drawn without baseline correction (only useful
+  /// for comparison in goldens).
   final bool snapBaseline;
 
   @override
@@ -145,7 +145,7 @@ class RenderPixelText extends RenderBox {
   }
 
   double _naturalWidth() {
-    // painter a parte: quello di disegno resta impaginato con il vincolo
+    // separate painter: the drawing one stays laid out with the constraint
     final tp = TextPainter(
       text: TextSpan(text: _text, style: _style.toTextStyle(_g)),
       textDirection: TextDirection.ltr,

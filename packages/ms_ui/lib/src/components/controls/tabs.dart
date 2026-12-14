@@ -1,5 +1,5 @@
-// Schede (.ms-tabs / .ms-tab): linguette incassate su una linea di base;
-// quella scelta sale di 2 px, diventa pannello e prende l'accento in alto.
+// Tabs (.ms-tabs / .ms-tab): inset tabs on a baseline; the selected one
+// rises by 2 px, becomes a panel and takes the accent on top.
 import 'dart:ui' show SemanticsRole;
 
 import 'package:flutter/services.dart';
@@ -155,7 +155,7 @@ class _MsTabsState<T> extends State<MsTabs<T>> {
     final hover = s.hovered && t.enabled && !selected;
     final fg = !t.enabled ? c.text3 : (selected || hover ? c.text : c.text2);
     final face = selected || hover ? c.panel : c.inset;
-    // le linguette non scelte stanno 2 px più in basso (translateY(2px))
+    // unselected tabs sit 2 px lower (translateY(2px))
     final shift = selected ? 0 : g.unitPx;
     return PixelFrame(
       outset: const EdgeInsets.fromLTRB(2, 2, 2, 0),
@@ -191,7 +191,7 @@ class _MsTabsState<T> extends State<MsTabs<T>> {
             const PixelGap(8, 0),
             PixelText(
               t.count!,
-              // stessa misura dell'etichetta (stessa linea di base), colore attenuato
+              // same measure as the label (same baseline), muted colour
               style: msText(context, MsTextRole.md, c.text3, weight: 400),
             ),
           ],

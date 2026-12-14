@@ -13,7 +13,7 @@ Iterable<Color> _dimmed(MsColors c) => [
 void main() {
   setUpAll(loadMsFonts);
 
-  testWidgets('barre a lingotti (pixel pure)', (t) async {
+  testWidgets('ingot bars (pure pixels)', (t) async {
     await displayGoldens(
       t,
       'progress',
@@ -38,7 +38,7 @@ void main() {
     );
   });
 
-  testWidgets('barra con dettagli', (t) async {
+  testWidgets('bar with details', (t) async {
     await displayGoldens(
       t,
       'progress_meta',
@@ -62,7 +62,7 @@ void main() {
     );
   });
 
-  testWidgets('semantica: barra di progresso con valore', (t) async {
+  testWidgets('semantics: progress bar with value', (t) async {
     final h = t.ensureSemantics();
     await t.pumpWidget(host(const MsProgress(value: .63, semanticLabel: 'Download')));
     expect(
@@ -76,9 +76,9 @@ void main() {
     h.dispose();
   });
 
-  testWidgets('il valore avanza a 4 scatti in --ms-dur-3', (t) async {
+  testWidgets('the value advances in 4 steps over --ms-dur-3', (t) async {
     double fill() {
-      // larghezza del primo lingotto disegnato: si misura dal repaintKey
+      // width of the first drawn ingot: measured from the repaintKey
       final box = t.widget<PixelBox>(find.byType(PixelBox));
       final key = box.repaintKey! as (double, int, Object, Object, Object, Object, Object);
       return key.$1;
@@ -93,7 +93,7 @@ void main() {
     expect(fill(), .5);
     await t.pump(MsDuration.d3);
     expect(fill(), 1);
-    // con le animazioni ridotte il valore è immediato
+    // with reduced motion the value is immediate
     await t.pumpWidget(
       host(
         const SizedBox(width: 200, child: MsProgress(value: .2)),
@@ -103,7 +103,7 @@ void main() {
     expect(fill(), closeTo(.2, 1e-9));
   });
 
-  testWidgets('indeterminata: anima, ma è ferma con le animazioni ridotte', (t) async {
+  testWidgets('indeterminate: animates, but is still with reduced motion', (t) async {
     await t.pumpWidget(host(const SizedBox(width: 200, child: MsProgress.indeterminate())));
     expect(t.binding.hasScheduledFrame, isTrue);
     await t.pumpWidget(

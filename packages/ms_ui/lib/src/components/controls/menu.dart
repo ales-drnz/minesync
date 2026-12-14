@@ -1,6 +1,6 @@
-// Menu di azioni (.ms-menu): un pulsante che apre, nell'Overlay sopra la
-// pagina, un elenco di azioni con icona. Stesso pannello del menu di
-// MsSelect; si usa anche da tastiera.
+// Action menu (.ms-menu): a button that opens, in the Overlay above the
+// page, a list of actions with icons. Same panel as the MsSelect menu;
+// also usable from the keyboard.
 import 'dart:ui' show SemanticsRole;
 
 import 'package:flutter/services.dart';
@@ -66,8 +66,8 @@ class MsMenuButton extends StatefulWidget {
 class _MsMenuButtonState extends State<MsMenuButton> {
   final _portal = OverlayPortalController();
   final _anchor = GlobalKey();
-  // il menu aperto prende il focus: frecce, Invio ed Esc arrivano qui anche
-  // se il pulsante non l'aveva
+  // the open menu takes focus: arrows, Enter and Esc arrive here even
+  // if the button did not have it
   final _menuFocus = FocusNode(debugLabel: 'MsMenuButton menu');
   int _highlight = -1;
 
@@ -137,10 +137,10 @@ class _MsMenuButtonState extends State<MsMenuButton> {
     return KeyEventResult.handled;
   }
 
-  /// Il menu sotto il pulsante, allineato al suo bordo destro ([alignEnd]) o
-  /// sinistro e tenuto dentro la finestra. Posizionato con le coordinate del
-  /// pulsante nell'overlay: un menu solo spostato in disegno (follower) non
-  /// riceveva i clic, che finivano sullo sfondo e chiudevano il menu.
+  /// The menu below the button, aligned to its right edge ([alignEnd]) or
+  /// left edge and kept inside the window. Positioned with the button's
+  /// coordinates in the overlay: a menu merely moved in painting (follower)
+  /// did not receive clicks, which fell on the background and closed the menu.
   Widget _overlay(BuildContext context) {
     final g = PixelScope.of(context);
     final width = g.d(widget.menuWidth);
@@ -263,8 +263,8 @@ class _Menu extends StatelessWidget {
       child: MouseRegion(
         cursor: it.enabled ? SystemMouseCursors.click : SystemMouseCursors.forbidden,
         onEnter: (_) => onHover(i),
-        // tutta la riga risponde: il testo pixel non intercetta i tocchi e
-        // altrimenti il clic finirebbe sullo sfondo, che chiude il menu
+        // the whole row responds: pixel text does not intercept taps and
+        // otherwise the click would land on the background, closing the menu
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => onRun(i),

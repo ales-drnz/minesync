@@ -1,7 +1,7 @@
-// Supporto ai test dei controlli: golden con controllo di purezza che
-// accetta anche i colori composti in modo deterministico dai componenti
-// (frangia del GIOCA, spinner, luci della manopola), ospite con Overlay per
-// menu e tooltip, icona pixel di prova.
+// Support for the controls tests: golden with a purity check that also
+// accepts the colours deterministically composed by the components (GIOCA
+// fringe, spinner, knob lights), host with Overlay for menus and tooltips,
+// test pixel icon.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ms_ui/ms_ui.dart';
@@ -9,14 +9,14 @@ import 'package:ms_ui/src/components/controls/core.dart' show msBlend;
 
 import '../support/golden.dart';
 
-/// Schemi su cui si generano i golden "di tema" oltre a prato scuro.
+/// Schemes on which the "theme" goldens are generated besides prato dark.
 const pratoLightTheme = MsThemeData(brightness: Brightness.light);
 const abissoDarkTheme = MsThemeData(palette: MsPalette.abisso);
 
-/// Colori composti con [msBlend] che i controlli disegnano pieni.
+/// Colours composed with [msBlend] that the controls draw as solid.
 List<Color> blendedColors(MsColors c) {
   Color b(Color fg, double a, Color bg) => msBlend(fg, a, bg);
-  // pulsante giallo (MsButtonVariant.warn): sfumature di --ms-warn
+  // yellow button (MsButtonVariant.warn): shades of --ms-warn
   final warnHover = b(const Color(0xFFFFFFFF), .12, c.warn);
   return [
     warnHover,
@@ -24,14 +24,14 @@ List<Color> blendedColors(MsColors c) {
     b(const Color(0xFF000000), .3, c.warn),
     for (final fg in [c.onWarn, c.text3])
       for (final bg in [c.warn, warnHover]) b(fg, .35, bg),
-    // frangia del GIOCA, normale/hover/premuto
+    // GIOCA fringe, normal/hover/pressed
     for (final face in [c.accent, c.accentHover])
       for (final a in [.9, .5]) b(c.accentHi, a, face),
-    // spinner (.35 su ogni faccia)
+    // spinner (.35 on every face)
     for (final fg in [c.text, c.onAccent, c.onErr, c.text3])
       for (final bg in [c.panelHi, c.overlay, c.accent, c.accentHover, c.err, c.errHover, c.bg])
         b(fg, .35, bg),
-    // manopola dello switch e incasso acceso
+    // switch knob and lit well
     for (final knob in [c.text2, c.panel]) ...[
       b(const Color(0xffffffff), .35, knob),
       b(const Color(0xff000000), .30, knob),
@@ -40,8 +40,8 @@ List<Color> blendedColors(MsColors c) {
   ];
 }
 
-/// Golden di [child] ai quattro dpr; con [pure] verifica che ogni pixel sia
-/// un colore dello schema (o un colore composto di [blendedColors]).
+/// Golden of [child] at the four dprs; with [pure] checks that every pixel
+/// is a colour of the scheme (or a colour composed of [blendedColors]).
 Future<void> expectControlGoldens(
   WidgetTester t,
   String name,
@@ -51,7 +51,7 @@ Future<void> expectControlGoldens(
   Size size = const Size(1200, 900),
   List<double> dprs = goldenDprs,
 }) async {
-  // la geometria pura si controlla senza il testo, l'unica cosa con antialiasing
+  // pure geometry is checked without text, the only antialiased thing
   debugHideText = pure;
   addTearDown(() => debugHideText = false);
   final palette = schemePalette(theme.colors, extra: blendedColors(theme.colors));
@@ -77,8 +77,8 @@ Future<void> expectControlGoldens(
   }
 }
 
-/// Ospite per i test di comportamento: tema, griglia, Overlay e Navigator.
-/// [WidgetsApp] fornisce le scorciatoie standard (Tab, Esc, frecce).
+/// Host for behaviour tests: theme, grid, Overlay and Navigator.
+/// [WidgetsApp] provides the standard shortcuts (Tab, Esc, arrows).
 Widget host(Widget child, {MsThemeData theme = const MsThemeData()}) => WidgetsApp(
   color: theme.colors.bg,
   debugShowCheckedModeBanner: false,
@@ -95,7 +95,7 @@ Widget host(Widget child, {MsThemeData theme = const MsThemeData()}) => WidgetsA
   ),
 );
 
-/// Icona pixel di prova (un "dischetto" 8x8) che usa il colore di [IconTheme].
+/// Test pixel icon (an 8x8 "disc") that uses the [IconTheme] colour.
 class TestIcon extends StatelessWidget {
   const TestIcon({super.key});
 
@@ -118,7 +118,7 @@ class TestIcon extends StatelessWidget {
   }
 }
 
-/// Riga con spazio di [gap] px di design.
+/// Row with [gap] design px of space.
 Widget row(BuildContext context, List<Widget> children, {double gap = 16}) => Row(
   mainAxisSize: MainAxisSize.min,
   crossAxisAlignment: CrossAxisAlignment.start,
@@ -127,8 +127,8 @@ Widget row(BuildContext context, List<Widget> children, {double gap = 16}) => Ro
   ],
 );
 
-/// Golden di una galleria: prato scuro ai quattro dpr, prato chiaro e
-/// abisso scuro a 1.0 e 1.5.
+/// Golden of a gallery: prato dark at the four dprs, prato light and
+/// abisso dark at 1.0 and 1.5.
 void goldenSuite(
   String name,
   Widget Function() build, {
@@ -137,7 +137,7 @@ void goldenSuite(
 }) {
   group('golden $name', () {
     testWidgets(
-      'prato scuro',
+      'prato dark',
       (t) => expectControlGoldens(t, name, build(), pure: pure, size: size),
     );
     for (final (suffix, theme) in [
@@ -160,7 +160,7 @@ void goldenSuite(
   });
 }
 
-/// Colonna con spazio di [gap] px di design.
+/// Column with [gap] design px of space.
 Widget column(List<Widget> children, {double gap = 16}) => Column(
   mainAxisSize: MainAxisSize.min,
   crossAxisAlignment: CrossAxisAlignment.start,
@@ -169,11 +169,11 @@ Widget column(List<Widget> children, {double gap = 16}) => Column(
   ],
 );
 
-/// Larghezza fissa in px di design.
+/// Fixed width in design px.
 Widget width(double designPx, Widget child) => Builder(
   builder: (context) => SizedBox(width: PixelScope.of(context).d(designPx), child: child),
 );
 
-/// Riga senza contesto (per le gallerie).
+/// Row without context (for galleries).
 Widget hrow(List<Widget> children, {double gap = 16}) =>
     Builder(builder: (context) => row(context, children, gap: gap));

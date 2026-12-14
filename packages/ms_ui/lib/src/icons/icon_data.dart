@@ -1,8 +1,8 @@
-// Dati di icone, logo e illustrazioni pixel: solo Dart puro (niente Flutter),
-// così li usa anche tool/export_icon.dart con `dart run`.
+// Pixel icon, logo and illustration data: pure Dart only (no Flutter), so
+// tool/export_icon.dart can also use it with `dart run`.
 //
-// Le bitmap sono memorizzate come "corse" orizzontali di celle piene, già
-// calcolate dal generatore (tool/gen_icons.dart) a partire da icons/icons.json.
+// Bitmaps are stored as horizontal "runs" of filled cells, already
+// computed by the generator (tool/gen_icons.dart) from icons/icons.json.
 library;
 
 /// A single-colour pixel icon: a bitmap of [width] × [height] cells drawn in

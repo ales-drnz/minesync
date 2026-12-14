@@ -1,5 +1,5 @@
-// Contenitori di ms.css: .ms-panel (+ --raised, __head, __body, __foot),
-// .ms-slot (+ --sq) e .ms-card (+ --add, --static, selezionata).
+// Containers of ms.css: .ms-panel (+ --raised, __head, __body, __foot),
+// .ms-slot (+ --sq) and .ms-card (+ --add, --static, selected).
 import 'package:flutter/widgets.dart';
 
 import '../../pixel/grid.dart';
@@ -10,7 +10,7 @@ import 'common.dart';
 import 'layout.dart';
 import 'text.dart';
 
-/// Spaziatura interna del corpo di un pannello.
+/// Inner spacing of a panel's body.
 enum MsPanelPadding {
   /// `.ms-panel__body`: 16 px.
   normal,
@@ -18,19 +18,18 @@ enum MsPanelPadding {
   /// `.ms-panel__body--tight`: 12 px.
   tight,
 
-  /// Nessuna (il contenuto gestisce i propri margini).
+  /// None (the content manages its own margins).
   none,
 }
 
-/// Pannello in rilievo (`.ms-panel`): faccia --ms-panel, rilievo di 2 px e
-/// contorno con angoli smussati. [raised] non cambia più l'aspetto: tutti i
-/// pannelli hanno lo stesso bordo, senza ombre diverse.
+/// Raised panel (`.ms-panel`): --ms-panel face, 2 px bevel and outline with
+/// bevelled corners. [raised] no longer changes the look: all panels have
+/// the same border, without different shadows.
 ///
-/// Riempie la larghezza disponibile (è un blocco), arrotondata all'unità.
-/// Se il genitore impone un'altezza minima (una colonna di [MsEqualRow]) la
-/// riempie:
-/// il corpo resta in alto e il piede va sul bordo inferiore. Con altezza
-/// libera o solo limitata (dialoghi) segue il contenuto.
+/// Fills the available width (it is a block), rounded to the unit.
+/// If the parent imposes a minimum height (a column of [MsEqualRow]) it
+/// fills it: the body stays on top and the footer goes on the bottom edge.
+/// With free or only bounded height (dialogs) it follows the content.
 class MsPanel extends StatelessWidget {
   const MsPanel({
     super.key,
@@ -46,35 +45,35 @@ class MsPanel extends StatelessWidget {
     this.semanticLabel,
   });
 
-  /// Titolo della testata (`.ms-panel__title`); senza titolo né [head] la
-  /// testata non c'è.
+  /// Head title (`.ms-panel__title`); without title or [head] there is no
+  /// head.
   final String? title;
 
-  /// Titolo senza quadratino d'accento (`.ms-panel__title--plain`).
+  /// Title without the accent square (`.ms-panel__title--plain`).
   final bool plainTitle;
 
-  /// Azioni a destra nella testata (`.ms-panel__actions`).
+  /// Actions on the right of the head (`.ms-panel__actions`).
   final List<Widget> actions;
 
-  /// Testata personalizzata al posto di quella con [title].
+  /// Custom head instead of the one with [title].
   final Widget? head;
 
-  /// Corpo del pannello.
+  /// Panel body.
   final Widget? child;
   final MsPanelPadding padding;
 
-  /// Pulsanti del piede (`.ms-panel__foot`, allineati a destra).
+  /// Footer buttons (`.ms-panel__foot`, right-aligned).
   final List<Widget> foot;
   final bool raised;
 
-  /// Con un'altezza imposta (es. una colonna alta quanto la finestra) il
-  /// corpo prende tutta l'altezza fra testata e piede: dentro, un riquadro
-  /// che scorre ([MsList.fill], [MsSlot.fill]) arriva fino al fondo con lo
-  /// stesso margine dei lati.
+  /// With an imposed height (e.g. a column as tall as the window) the body
+  /// takes all the height between head and footer: inside, a scrolling box
+  /// ([MsList.fill], [MsSlot.fill]) reaches the bottom with the same margin
+  /// as the sides.
   final bool fillBody;
 
-  /// Etichetta della regione per le tecnologie assistive (predefinita: il
-  /// titolo).
+  /// Region label for assistive technologies (default: the
+  /// title).
   final String? semanticLabel;
 
   @override
@@ -90,9 +89,9 @@ class MsPanel extends StatelessWidget {
         (title == null ? null : MsPanelHead(title: title!, plain: plainTitle, actions: actions));
     final label = semanticLabel ?? title;
     final g = PixelScope.of(context);
-    // senza margine il contenuto (righe di lista a filo) sta comunque dentro
-    // il rilievo di 2 px: chiaro a sinistra, scuro a destra e in basso
-    // restano continui invece di essere coperti riga per riga
+    // without margin the content (flush list rows) still sits inside the
+    // 2 px bevel: light on the left, dark on the right and bottom stay
+    // continuous instead of being covered row by row
     final inset = padding == MsPanelPadding.none
         ? EdgeInsets.fromLTRB(g.d(2), 0, g.d(2), g.d(2))
         : EdgeInsets.all(g.d(pad));
@@ -102,9 +101,9 @@ class MsPanel extends StatelessWidget {
       label: label,
       child: MsUnitWidth(
         child: PixelFrame(
-          // l'ombra del rilievo si disegna fuori dalla misura (il disegno non
-          // è ritagliato): la faccia è larga come quella dei pannelli piatti
-          // accanto e sotto, e i bordi restano allineati
+          // the bevel shadow is drawn outside the measure (the drawing is
+          // not clipped): the face is as wide as that of flat panels next
+          // to and below it, and the borders stay aligned
           outset: const EdgeInsets.all(2),
           fillHeight: true,
           repaintKey: (raised, c),
@@ -125,7 +124,7 @@ class MsPanel extends StatelessWidget {
                   ],
                 )
               : MsFillColumn(
-                  // solo il piede va in fondo; senza piede il corpo resta in alto
+                  // only the footer goes to the bottom; without footer the body stays on top
                   fill: foot.isEmpty ? MsFill.none : MsFill.pushLast,
                   children: [
                     ?headWidget,
@@ -139,9 +138,9 @@ class MsPanel extends StatelessWidget {
   }
 }
 
-/// Testata di pannello (`.ms-panel__head`): alta sempre 40 px (le azioni,
-/// pillole e pulsanti piccoli, sono centrate senza allungarla), faccia
-/// --ms-panel-hi con luce in alto a sinistra e ombra a destra e in basso.
+/// Panel head (`.ms-panel__head`): always 40 px high (the actions, pills
+/// and small buttons, are centred without stretching it), --ms-panel-hi
+/// face with light at the top left and shadow on the right and bottom.
 class MsPanelHead extends StatelessWidget {
   const MsPanelHead({
     super.key,
@@ -155,7 +154,7 @@ class MsPanelHead extends StatelessWidget {
   final bool plain;
   final List<Widget> actions;
 
-  /// Elemento prima del titolo (es. un'icona).
+  /// Element before the title (e.g. an icon).
   final Widget? leading;
 
   @override
@@ -165,8 +164,8 @@ class MsPanelHead extends StatelessWidget {
       height: PixelScope.of(context).d(40),
       child: PixelFrame(
         minHeight: 40,
-        // stessi margini del corpo (16): titolo, stato e pulsanti della testa
-        // stanno sulle stesse verticali del contenuto sotto
+        // same margins as the body (16): title, status and head buttons
+        // sit on the same verticals as the content below
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
         centerY: true,
         fillHeight: true,
@@ -211,9 +210,10 @@ class MsPanelHead extends StatelessWidget {
   }
 }
 
-/// Piede di pannello o dialogo (`.ms-panel__foot`): filo d'ombra in alto e
-/// azioni allineate a destra, a capo se non entrano. Il filo di 2 px sta
-/// dentro il margine superiore (14): sopra e sotto le azioni si vedono 12 px.
+/// Panel or dialog footer (`.ms-panel__foot`): shadow hairline on top and
+/// right-aligned actions, wrapping if they do not fit. The 2 px hairline
+/// sits inside the top margin (14): 12 px are visible above and below the
+/// actions.
 class MsPanelFoot extends StatelessWidget {
   const MsPanelFoot({super.key, required this.children});
 
@@ -242,9 +242,9 @@ class MsPanelFoot extends StatelessWidget {
   }
 }
 
-/// Slot incassato (`.ms-slot`): luce e ombra invertite, padding 12 px.
-/// [square] è lo slot quadrato da 56 px (`.ms-slot--sq`) che ospita un
-/// contenuto di 48×48 centrato (texture, icona).
+/// Inset slot (`.ms-slot`): inverted light and shadow, 12 px padding.
+/// [square] is the 56 px square slot (`.ms-slot--sq`) that hosts a centred
+/// 48×48 content (texture, icon).
 class MsSlot extends StatelessWidget {
   const MsSlot({
     super.key,
@@ -254,17 +254,17 @@ class MsSlot extends StatelessWidget {
     this.fill = false,
   }) : _side = 56;
 
-  /// Slot quadrato di lato [side] px: il contenuto ha un riquadro di
-  /// [side] − 8 px per lato. Senza [side] prende la larghezza fissa del
-  /// riquadro che lo contiene (es. `SizedBox(width: 44)`), altrimenti 56:
-  /// resta sempre un quadrato.
+  /// Square slot of side [side] px: the content gets a box of
+  /// [side] − 8 px per side. Without [side] it takes the fixed width of the
+  /// enclosing box (e.g. `SizedBox(width: 44)`), otherwise 56:
+  /// it always stays a square.
   const MsSlot.square({super.key, required this.child, double? side})
     : _side = side,
       square = true,
       padding = null,
       fill = false;
 
-  /// Con un'altezza imposta la occupa tutta e il contenuto scorre dentro.
+  /// With an imposed height it fills it entirely and the content scrolls inside.
   final bool fill;
 
   final Widget child;
@@ -272,7 +272,7 @@ class MsSlot extends StatelessWidget {
 
   final double? _side;
 
-  /// Padding in px di design (predefinito 12, quadrato 4).
+  /// Padding in design px (default 12, square 4).
   final EdgeInsets? padding;
 
   @override
@@ -316,24 +316,24 @@ class MsSlot extends StatelessWidget {
   }
 }
 
-/// Variante di card.
+/// Card variant.
 enum MsCardKind {
-  /// Card cliccabile (`.ms-card`): blocco estruso con lato di 4 px, sale di
-  /// 2 px in hover e scende premuta.
+  /// Clickable card (`.ms-card`): extruded block with a 4 px side, rises by
+  /// 2 px on hover and sinks when pressed.
   normal,
 
-  /// Card statica (`.ms-card--static`): stesso aspetto, nessuna reazione.
+  /// Static card (`.ms-card--static`): same look, no reaction.
   static,
 
-  /// Card "aggiungi" (`.ms-card--add`): tratteggio interno, contenuto
-  /// centrato, alta almeno 120 px.
+  /// "Add" card (`.ms-card--add`): inner dashes, centred content, at least
+  /// 120 px high.
   add,
 }
 
-/// Card (`.ms-card`). Riempie la larghezza disponibile.
+/// Card (`.ms-card`). Fills the available width.
 ///
-/// Gli stati `force*` riproducono `.is-hover`, `.is-pressed` e il focus per
-/// mockup e golden.
+/// The `force*` states reproduce `.is-hover`, `.is-pressed` and the focus
+/// for mockups and goldens.
 class MsCard extends StatelessWidget {
   const MsCard({
     super.key,
@@ -348,7 +348,7 @@ class MsCard extends StatelessWidget {
   }) : addLabel = null,
        addIcon = null;
 
-  /// Card "aggiungi" con icona facoltativa ed etichetta in grassetto.
+  /// "Add" card with optional icon and bold label.
   const MsCard.add({
     super.key,
     required String label,
@@ -367,7 +367,7 @@ class MsCard extends StatelessWidget {
   final Widget? child;
   final VoidCallback? onTap;
 
-  /// Card corrente (`.is-selected`, `aria-current`): contorno e lato in
+  /// Current card (`.is-selected`, `aria-current`): outline and side in
   /// --ms-accent.
   final bool selected;
   final MsCardKind kind;
@@ -416,13 +416,13 @@ class MsCard extends StatelessWidget {
       builder: (context, shift) => PixelFrame(
         padding: const EdgeInsets.all(16),
         outset: const EdgeInsets.fromLTRB(2, 2, 2, 6),
-        // in una riga di card alte uguali riempie l'altezza
+        // in a row of equal-height cards it fills the height
         fillHeight: true,
         childShiftPhys: shift,
         repaintKey: (shift, face, edge, s.focused, c),
         painter: (p0, w, h) {
           final p = p0.shiftPhys(0, shift);
-          // lato inferiore di 4 px con contorno e angoli smussati
+          // 4 px bottom side with outline and bevelled corners
           p.rect(0, h, w, 4, side);
           p.rect(-2, h, 2, 4, edge);
           p.rect(w, h, 2, 4, edge);
@@ -446,7 +446,7 @@ class MsCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       outset: const EdgeInsets.fromLTRB(2, 2, 2, 6),
       minHeight: 120,
-      // nella riga di card alte uguali arriva al fondo come le vicine
+      // in a row of equal-height cards it reaches the bottom like its neighbours
       fillHeight: true,
       centerX: true,
       centerY: true,

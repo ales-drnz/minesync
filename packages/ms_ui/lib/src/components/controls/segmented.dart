@@ -1,5 +1,5 @@
-// Gruppo segmentato (.ms-seg): scelta singola tra poche opzioni (IT/EN,
-// tipo di server). Gruppo radio con focus "a rotazione" e frecce.
+// Segmented group (.ms-seg): single choice among few options (IT/EN,
+// server type). Radio group with "rotating" focus and arrows.
 import 'dart:ui' show SemanticsRole;
 
 import 'package:flutter/services.dart';
@@ -37,10 +37,9 @@ class MsSegmented<T> extends StatefulWidget {
     this.expand = false,
   });
 
-  /// Riempie la larghezza disponibile: segmenti di uguale larghezza se tutte
-  /// le etichette ci stanno, altrimenti in proporzione alla loro larghezza e,
-  /// se nemmeno così, uno sotto l'altro (nessuna etichetta esce dal suo
-  /// segmento).
+  /// Fills the available width: equal-width segments if all the labels
+  /// fit, otherwise proportional to their width and, if even that does not
+  /// fit, one below the other (no label leaves its segment).
   final bool expand;
 
   final List<MsSegment<T>> segments;
@@ -113,7 +112,7 @@ class _MsSegmentedState<T> extends State<MsSegmented<T>> {
                   final widest = natural.fold<double>(0, (a, w) => w > a ? w : a);
                   final total = natural.fold<double>(0, (a, w) => a + w);
                   final equal = widest * natural.length <= box.maxWidth;
-                  // nemmeno in proporzione: uno sotto l'altro, a tutta larghezza
+                  // not even proportionally: one below the other, full width
                   if (total > box.maxWidth) {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -145,7 +144,7 @@ class _MsSegmentedState<T> extends State<MsSegmented<T>> {
     );
   }
 
-  /// Larghezza che serve al segmento [s]: margini, icona ed etichetta.
+  /// Width needed by segment [s]: margins, icon and label.
   double _naturalWidth(BuildContext context, MsSegment<T> s) {
     final g = PixelScope.of(context);
     final style = msText(
@@ -204,8 +203,8 @@ class _MsSegmentedState<T> extends State<MsSegmented<T>> {
     final bg = selected ? c.panelHi : (hover ? c.panel : null);
     final focus = st.focused;
     return PixelFrame(
-      // con il bordo interno di 2 px la faccia è alta 36, come un pulsante
-      // piccolo: messi in fila hanno la stessa altezza
+      // with the 2 px inner border the face is 36 high, like a small
+      // button: placed in a row they have the same height
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       minWidth: 44,
       minHeight: 32,

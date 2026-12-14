@@ -1,12 +1,12 @@
-// Supporto ai golden di ms_ui: golden alla
-// risoluzione fisica ai dpr frazionari e controllo che la geometria usi solo
-// colori pieni dello schema (nessun pixel sfumato).
+// Support for the ms_ui goldens: goldens at physical resolution at
+// fractional dprs and a check that the geometry uses only solid colours
+// of the scheme (no blurred pixels).
 //
-//   flutter test --update-goldens   rigenera i golden
-//   flutter test                    confronta (tolleranza zero)
+//   flutter test --update-goldens   regenerates the goldens
+//   flutter test                    compares (zero tolerance)
 //
-// I golden si generano e confrontano su Linux (flutter_tester): il testo dei
-// caratteri vettoriali è rasterizzato in modo diverso altrove.
+// Goldens are generated and compared on Linux (flutter_tester): the text
+// of vector fonts is rasterised differently elsewhere.
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
@@ -16,10 +16,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:ms_ui/ms_ui.dart';
 
-/// I dpr su cui si verifica il design: 100, 125, 150, 200 %.
+/// The dprs on which the design is verified: 100, 125, 150, 200 %.
 const goldenDprs = [1.0, 1.25, 1.5, 2.0];
 
-/// Carica i caratteri del pacchetto nel motore di test.
+/// Loads the package fonts into the test engine.
 Future<void> loadMsFonts() async {
   Future<void> fam(String name, List<String> files) async {
     final l = FontLoader('packages/ms_ui/$name');
@@ -38,7 +38,7 @@ Future<void> loadMsFonts() async {
 
 const _capKey = Key('ms-golden-capture');
 
-/// Ospita [child] con tema e griglia per il [dpr], su sfondo pieno.
+/// Hosts [child] with theme and grid for [dpr], on a solid background.
 Widget goldenHost(double dpr, Widget child, {MsThemeData theme = const MsThemeData()}) =>
     Directionality(
       textDirection: TextDirection.ltr,
@@ -60,7 +60,7 @@ Widget goldenHost(double dpr, Widget child, {MsThemeData theme = const MsThemeDa
       ),
     );
 
-/// Prepara la vista del tester per [dpr] e una superficie logica [size].
+/// Prepares the tester view for [dpr] and a logical surface [size].
 void setGoldenView(WidgetTester t, double dpr, {Size size = const Size(1200, 900)}) {
   t.view
     ..devicePixelRatio = dpr
@@ -68,13 +68,13 @@ void setGoldenView(WidgetTester t, double dpr, {Size size = const Size(1200, 900
   addTearDown(t.view.reset);
 }
 
-/// Cattura l'ospite alla risoluzione fisica.
+/// Captures the host at physical resolution.
 Future<ui.Image> captureGolden(WidgetTester t) async {
   final ro = t.renderObject<RenderRepaintBoundary>(find.byKey(_capKey));
   return (await t.runAsync(() => ro.toImage(pixelRatio: t.view.devicePixelRatio)))!;
 }
 
-/// Immagine RGBA non premoltiplicata.
+/// Non-premultiplied RGBA image.
 final class Px {
   Px(this.width, this.height, this.rgba);
   final int width;
@@ -92,7 +92,7 @@ Future<Px> pixelsOf(WidgetTester t, ui.Image img) async {
   return Px(img.width, img.height, bd.buffer.asUint8List());
 }
 
-/// Tutti i colori pieni (opachi) di uno schema, più il trasparente.
+/// All the solid (opaque) colours of a scheme, plus transparent.
 Set<int> schemePalette(MsColors c, {Iterable<Color> extra = const []}) {
   final all = <Color>[
     c.bg, c.bg2, c.panel, c.panelHi, c.inset, c.overlay, c.text, c.text2, c.text3, //
@@ -108,7 +108,7 @@ Set<int> schemePalette(MsColors c, {Iterable<Color> extra = const []}) {
   return {0x00000000, for (final x in all) x.toARGB32()};
 }
 
-/// Pixel fuori da [palette]: numero ed esempi.
+/// Pixels outside [palette]: count and examples.
 ({int bad, List<String> samples}) impurePixels(Px img, Set<int> palette) {
   var bad = 0;
   final samples = <String>[];
@@ -124,10 +124,11 @@ Set<int> schemePalette(MsColors c, {Iterable<Color> extra = const []}) {
   return (bad: bad, samples: samples);
 }
 
-/// Golden di [child] a ogni dpr di [goldenDprs], in `goldens/<name>/dpr_X.png`
-/// accanto al test. Con [pure] verifica anche che non ci siano pixel sfumati
-/// (da usare per la sola geometria, senza testo vettoriale); [extraColors] si
-/// aggiungono ai colori ammessi (es. i colori del logo, fuori dallo schema).
+/// Golden of [child] at every dpr of [goldenDprs], in
+/// `goldens/<name>/dpr_X.png` next to the test. With [pure] it also checks
+/// that there are no blurred pixels (use for geometry only, without vector
+/// text); [extraColors] are added to the allowed colours (e.g. the logo
+/// colours, outside the scheme).
 Future<void> expectGoldens(
   WidgetTester t,
   String name,
@@ -137,7 +138,7 @@ Future<void> expectGoldens(
   Iterable<Color> extraColors = const [],
   Size size = const Size(1200, 900),
 }) async {
-  // la geometria pura si controlla senza il testo, l'unica cosa con antialiasing
+  // pure geometry is checked without text, the only antialiased thing
   debugHideText = pure;
   addTearDown(() => debugHideText = false);
   for (final dpr in goldenDprs) {

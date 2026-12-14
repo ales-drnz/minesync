@@ -1,12 +1,12 @@
-// Supporto ai golden dei componenti "display": stessa cattura di
-// test/support/golden.dart, con colori pieni aggiuntivi ammessi dal
-// controllo di purezza (ombre e attenuazioni composte, texture, occhi degli
-// avatar) e con gli altri schemi.
+// Support for the "display" component goldens: same capture as
+// test/support/golden.dart, with additional solid colours allowed by the
+// purity check (composed shadows and dimming, textures, avatar eyes) and
+// with the other schemes.
 //
-//   prato scuro      a ogni dpr di goldenDprs  -> goldens/<nome>/dpr_X.png
-//   prato chiaro     a dpr 1.0                 -> goldens/<nome>/prato_light.png
-//   abisso scuro     a dpr 1.0                 -> goldens/<nome>/abisso_dark.png
-//   abisso chiaro    a dpr 1.0                 -> goldens/<nome>/abisso_light.png
+//   prato dark     at every dpr of goldenDprs -> goldens/<name>/dpr_X.png
+//   prato light    at dpr 1.0                 -> goldens/<name>/prato_light.png
+//   abisso dark    at dpr 1.0                 -> goldens/<name>/abisso_dark.png
+//   abisso light   at dpr 1.0                 -> goldens/<name>/abisso_light.png
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ms_ui/ms_ui.dart';
@@ -15,7 +15,7 @@ import '../support/golden.dart';
 
 export '../support/golden.dart';
 
-/// Colori pieni ammessi oltre a quelli dello schema.
+/// Solid colours allowed besides those of the scheme.
 typedef ExtraColors = Iterable<Color> Function(MsColors c);
 
 Iterable<Color> _none(MsColors c) => const [];
@@ -36,7 +36,7 @@ Future<void> _one(
   required ExtraColors extra,
   required Size size,
 }) async {
-  // la geometria pura si controlla senza il testo, l'unica cosa con antialiasing
+  // pure geometry is checked without text, the only antialiased thing
   debugHideText = pure;
   addTearDown(() => debugHideText = false);
   setGoldenView(t, dpr, size: size);
@@ -52,9 +52,9 @@ Future<void> _one(
   img.dispose();
 }
 
-/// Golden di [child] (costruito di nuovo per ogni schema) in prato scuro a
-/// tutti i dpr e negli altri schemi a dpr 1. Con [pure] verifica che ci
-/// siano solo colori dello schema più quelli di [extra].
+/// Golden of [child] (rebuilt for each scheme) in prato dark at all dprs
+/// and in the other schemes at dpr 1. With [pure] checks that there are
+/// only scheme colours plus those of [extra].
 Future<void> displayGoldens(
   WidgetTester t,
   String name,
@@ -89,7 +89,7 @@ Future<void> displayGoldens(
   }
 }
 
-/// Ospita [child] con tema [theme] a dpr 1 per i test di comportamento.
+/// Hosts [child] with theme [theme] at dpr 1 for behaviour tests.
 Widget host(Widget child, {MsThemeData theme = const MsThemeData()}) => Directionality(
   textDirection: TextDirection.ltr,
   child: MediaQuery(
@@ -98,7 +98,7 @@ Widget host(Widget child, {MsThemeData theme = const MsThemeData()}) => Directio
   ),
 );
 
-/// Colonna di galleria con spaziatura in px logici.
+/// Gallery column with spacing in logical px.
 Widget gallery(List<Widget> children, {double gap = 16, double? width}) => SizedBox(
   width: width,
   child: Column(
@@ -109,7 +109,7 @@ Widget gallery(List<Widget> children, {double gap = 16, double? width}) => Sized
   ),
 );
 
-/// Riga di galleria.
+/// Gallery row.
 Widget row(List<Widget> children, {double gap = 12}) => Wrap(
   spacing: gap,
   runSpacing: gap,
@@ -117,7 +117,7 @@ Widget row(List<Widget> children, {double gap = 12}) => Wrap(
   children: children,
 );
 
-/// Colori di tutte le texture alle misure usate nella galleria.
+/// Colours of all the textures at the sizes used in the gallery.
 Iterable<Color> textureColors(MsColors c) => {
   for (final k in MsTextureKind.values) ...[
     ...MsPattern.texture(k).colorsFor(48, 48),

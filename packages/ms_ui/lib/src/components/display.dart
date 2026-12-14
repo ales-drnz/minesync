@@ -1,4 +1,4 @@
-// Indice dei componenti del gruppo "display" (vedi lib/ms_ui.dart).
+// Index of the "display" group components (see lib/ms_ui.dart).
 library;
 
 export 'display/avatar.dart';

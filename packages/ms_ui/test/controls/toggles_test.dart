@@ -11,7 +11,7 @@ import 'support.dart';
 void _set(bool _) {}
 void _setD(double _) {}
 
-/// Solo geometria: checkbox, switch e slider in ogni stato.
+/// Geometry only: checkbox, switch and slider in every state.
 Widget _geometry() => column([
   hrow([
     const MsCheckbox(value: false, onChanged: _set),
@@ -86,7 +86,7 @@ void main() {
   goldenSuite('toggles_geometry', _geometry, pure: true, size: const Size(600, 400));
   goldenSuite('toggles', _choices, size: const Size(600, 800));
 
-  testWidgets('checkbox: tap sulla riga e Spazio cambiano il valore', (t) async {
+  testWidgets('checkbox: tap on the row and Space change the value', (t) async {
     final h = t.ensureSemantics();
     var v = false;
     await t.pumpWidget(
@@ -120,7 +120,7 @@ void main() {
     h.dispose();
   });
 
-  testWidgets('switch: semantica toggled, disattivato immobile, riga alta 44', (t) async {
+  testWidgets('switch: toggled semantics, disabled stays still, 44 high row', (t) async {
     final h = t.ensureSemantics();
     var v = false;
     await t.pumpWidget(
@@ -151,7 +151,7 @@ void main() {
     h.dispose();
   });
 
-  testWidgets('radio: frecce cambiano scelta, saltano i disattivati', (t) async {
+  testWidgets('radio: arrows change the choice, skip disabled ones', (t) async {
     var v = 'a';
     await t.pumpWidget(
       host(
@@ -184,7 +184,7 @@ void main() {
     expect(v, 'c');
   });
 
-  testWidgets('slider: frecce, Inizio/Fine, passo e trascinamento', (t) async {
+  testWidgets('slider: arrows, Home/End, step and dragging', (t) async {
     final h = t.ensureSemantics();
     var v = 8.0;
     await t.pumpWidget(

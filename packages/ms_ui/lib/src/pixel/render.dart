@@ -1,6 +1,6 @@
-// Primitive di disegno pixel: tutti i rettangoli sono espressi in px di design
-// e finiscono su confini di pixel fisici, perché l'origine viene allineata al
-// pixel fisico (pixelSnapDelta) e le misure sono multipli dell'unità.
+// Pixel drawing primitives: all rectangles are expressed in design px and
+// land on physical pixel boundaries, because the origin is aligned to the
+// physical pixel (pixelSnapDelta) and sizes are multiples of the unit.
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
@@ -8,7 +8,7 @@ import 'package:flutter/widgets.dart';
 
 import 'grid.dart';
 
-/// Tela con coordinate in px di design a partire da un'origine già allineata.
+/// Canvas with design-px coordinates from an already aligned origin.
 class PixelCanvas {
   PixelCanvas(this.canvas, this.g, this.origin);
 
@@ -17,18 +17,18 @@ class PixelCanvas {
   final Offset origin;
   final Paint _paint = Paint()..isAntiAlias = true;
 
-  /// Nuova tela spostata di [dx]/[dy] pixel FISICI interi.
+  /// New canvas shifted by [dx]/[dy] WHOLE physical pixels.
   PixelCanvas shiftPhys(int dx, int dy) =>
       PixelCanvas(canvas, g, origin + Offset(g.phys(dx), g.phys(dy)));
 
-  /// Rettangolo pieno in px di design.
+  /// Filled rectangle in design px.
   void rect(num x, num y, num w, num h, Color color) {
     if (w <= 0 || h <= 0) return;
     _paint.color = color;
     canvas.drawRect(Rect.fromLTWH(origin.dx + g.d(x), origin.dy + g.d(y), g.d(w), g.d(h)), _paint);
   }
 
-  /// Rettangolo pieno in pixel FISICI interi (per icone con scala propria).
+  /// Filled rectangle in WHOLE physical pixels (for icons with own scale).
   void rectPhys(int x, int y, int w, int h, Color color) {
     if (w <= 0 || h <= 0) return;
     _paint.color = color;
@@ -38,8 +38,8 @@ class PixelCanvas {
     );
   }
 
-  /// Contorno "pixel" da 2 px con angoli smussati (come --ms-ring):
-  /// quattro lati senza i quadratini d'angolo.
+  /// 2 px "pixel" outline with bevelled corners (like --ms-ring): four sides
+  /// without the corner squares.
   void ring(num x, num y, num w, num h, Color color, {num t = 2}) {
     rect(x - t, y, t, h, color);
     rect(x + w, y, t, h, color);
@@ -47,7 +47,7 @@ class PixelCanvas {
     rect(x, y + h, w, t, color);
   }
 
-  /// Contorno quadrato pieno (outline CSS) attorno al rettangolo dato.
+  /// Solid square outline (CSS outline) around the given rectangle.
   void outline(num x, num y, num w, num h, Color color, {num t = 2}) {
     rect(x - t, y - t, w + 2 * t, t, color);
     rect(x - t, y + h, w + 2 * t, t, color);
@@ -55,11 +55,11 @@ class PixelCanvas {
     rect(x + w, y, t, h, color);
   }
 
-  /// Rilievo (--ms-bevel-out / -in): luce su alto+sinistra sopra a
-  /// ombra su destra+basso; [inverted] scambia i colori.
+  /// Bevel (--ms-bevel-out / -in): light on top+left over shadow on
+  /// right+bottom; [inverted] swaps the colours.
   void bevel(num w, num h, Color light, Color shadow, {bool inverted = false}) {
-    final a = inverted ? shadow : light; // alto + sinistra (sopra)
-    final b = inverted ? light : shadow; // destra + basso
+    final a = inverted ? shadow : light; // top + left (above)
+    final b = inverted ? light : shadow; // right + bottom
     rect(w - 2, 0, 2, h, b);
     rect(0, h - 2, w, 2, b);
     rect(0, 0, w, 2, a);
@@ -79,9 +79,9 @@ class PixelCanvas {
 
 typedef PixelPainter = void Function(PixelCanvas c, double w, double h);
 
-/// Riquadro pixel con un figlio: dimensioni arrotondate per eccesso all'unità,
-/// sfondo/bordi disegnati da [painter] (in px di design, sul box interno),
-/// zona esterna [outset] riservata a contorni e lati che escono dal box.
+/// Pixel box with one child: sizes rounded up to the unit, background/borders
+/// drawn by [painter] (in design px, on the inner box), [outset] outer zone
+/// reserved for outlines and sides that leave the box.
 class PixelFrame extends SingleChildRenderObjectWidget {
   const PixelFrame({
     super.key,
@@ -99,20 +99,20 @@ class PixelFrame extends SingleChildRenderObjectWidget {
   });
 
   final PixelPainter painter;
-  final EdgeInsets padding; // px di design
-  final EdgeInsets outset; // px di design
-  final double minWidth; // px di design (box interno)
+  final EdgeInsets padding; // design px
+  final EdgeInsets outset; // design px
+  final double minWidth; // design px (inner box)
   final double minHeight;
   final bool centerX;
   final bool centerY;
 
-  /// Con un'altezza minima imposta dal genitore il box la occupa tutta,
-  /// arrotondata per difetto all'unità, e il figlio riceve l'altezza interna
-  /// come minimo (o, con [centerY], resta libero e viene centrato). Senza, il
-  /// box segue il figlio come sempre.
+  /// With a minimum height imposed by the parent the box fills it entirely,
+  /// rounded down to the unit, and the child receives the inner height as
+  /// its minimum (or, with [centerY], stays free and is centred). Without
+  /// it, the box follows the child as usual.
   final bool fillHeight;
-  final int childShiftPhys; // spostamento verticale del figlio, pixel fisici
-  final Object? repaintKey; // cambia => ridisegna
+  final int childShiftPhys; // vertical shift of the child, physical pixels
+  final Object? repaintKey; // changes => repaint
 
   @override
   RenderPixelFrame createRenderObject(BuildContext context) => RenderPixelFrame(
@@ -178,8 +178,8 @@ class RenderPixelFrame extends RenderShiftedBox {
     markNeedsLayout();
   }
 
-  // Il painter è una closure: la si sostituisce sempre, il ridisegno è
-  // pilotato da repaintKey.
+  // The painter is a closure: it is always replaced, repainting is driven
+  // by repaintKey.
   PixelPainter painter;
 
   EdgeInsets _padding;
@@ -245,10 +245,11 @@ class RenderPixelFrame extends RenderShiftedBox {
     markNeedsPaint();
   }
 
-  Size _box = Size.zero; // box interno, logico
+  Size _box = Size.zero; // inner box, logical
 
-  // Misure intrinseche: figlio più padding, arrotondate all'unità, con i
-  // minimi e la zona esterna (servono a Table, IntrinsicWidth e simili).
+  // Intrinsic measures: child plus padding, rounded up to the unit, with
+  // the minimums and the outer zone (needed by Table, IntrinsicWidth and
+  // the like).
   double _intrinsicW(double childW) {
     final pad = _l(_padding);
     final out = _l(_outset);
@@ -298,10 +299,11 @@ class RenderPixelFrame extends RenderShiftedBox {
     final pad = _l(_padding);
     final out = _l(_outset);
     var inner = constraints.deflate(out).deflate(pad).loosen();
-    // altezza minima imposta (es. colonna di MsEqualRow): il box la riempie,
-    // arrotondata per difetto all'unità. Si usa il minimo e non un vincolo
-    // stretto perché un figlio con vincolo stretto diventa un confine di
-    // relayout e la riga non saprebbe più che il contenuto è cresciuto.
+    // imposed minimum height (e.g. an MsEqualRow column): the box fills it,
+    // rounded down to the unit. A minimum is used rather than a tight
+    // constraint because a child with a tight constraint becomes a
+    // relayout boundary and the row would no longer know that the content
+    // has grown.
     final fill = _fillHeight && constraints.minHeight > 0 && constraints.minHeight.isFinite;
     final fillH = fill
         ? ((constraints.minHeight - out.vertical) / g.unit + 1e-6).floorToDouble() * g.unit
@@ -320,8 +322,8 @@ class RenderPixelFrame extends RenderShiftedBox {
     if (bw < g.d(_minWidth)) bw = g.d(_minWidth);
     if (bh < g.d(_minHeight)) bh = g.d(_minHeight);
     if (fill && bh < fillH) bh = fillH;
-    // Se il genitore impone una larghezza (es. stretch), la si rispetta
-    // arrotondata per difetto all'unità.
+    // If the parent imposes a width (e.g. stretch), it is respected,
+    // rounded down to the unit.
     final maxW = constraints.maxWidth - out.horizontal;
     if (constraints.hasTightWidth && maxW.isFinite) {
       bw = (maxW / g.unit + 1e-6).floorToDouble() * g.unit;
@@ -354,7 +356,7 @@ class RenderPixelFrame extends RenderShiftedBox {
   bool hitTestSelf(Offset position) => size.contains(position);
 }
 
-/// Foglia pixel di dimensione fissa in px di design.
+/// Fixed-size pixel leaf in design px.
 class PixelBox extends LeafRenderObjectWidget {
   const PixelBox({
     super.key,
@@ -427,7 +429,7 @@ class RenderPixelBox extends RenderBox {
   }
 }
 
-/// Spazio vuoto in px di design.
+/// Empty space in design px.
 class PixelGap extends StatelessWidget {
   const PixelGap(this.w, [this.h, Key? key]) : super(key: key);
   final double w;

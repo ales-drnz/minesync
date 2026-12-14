@@ -1,5 +1,5 @@
-// Header dell'hub web (.ms-header con __brand, __ver, __nav, __link,
-// __end) e layout di servizio (.ms-stack, .ms-row, .ms-spacer).
+// Web hub header (.ms-header with __brand, __ver, __nav, __link, __end)
+// and utility layout (.ms-stack, .ms-row, .ms-spacer).
 import 'package:flutter/widgets.dart';
 
 import '../../pixel/grid.dart';
@@ -10,22 +10,22 @@ import 'common.dart';
 import 'layout.dart';
 import 'text.dart';
 
-/// Header dell'hub web (`.ms-header`): alto almeno 64 px su --ms-bg-2 con
-/// linea di contorno in basso; marchio, navigazione e gruppo finale (stato,
-/// utente, lingua, tema). La navigazione scorre in orizzontale se non entra.
+/// Web hub header (`.ms-header`): at least 64 px high on --ms-bg-2 with an
+/// outline line at the bottom; brand, navigation and end group (status,
+/// user, language, theme). Navigation scrolls horizontally if it does not fit.
 class MsHeader extends StatelessWidget {
   const MsHeader({super.key, this.brand, this.nav = const [], this.end = const [], this.navLabel});
 
-  /// Di solito [MsHeaderBrand].
+  /// Usually [MsHeaderBrand].
   final Widget? brand;
 
-  /// Voci di navigazione, di solito [MsHeaderLink].
+  /// Navigation items, usually [MsHeaderLink].
   final List<Widget> nav;
 
-  /// Elementi a destra (`.ms-header__end`), a 12 px l'uno dall'altro.
+  /// Elements on the right (`.ms-header__end`), 12 px apart.
   final List<Widget> end;
 
-  /// Etichetta della navigazione per le tecnologie assistive.
+  /// Navigation label for assistive technologies.
   final String? navLabel;
 
   @override
@@ -73,8 +73,8 @@ class MsHeader extends StatelessWidget {
   }
 }
 
-/// Marchio dell'header (`.ms-header__brand`): logo, nome (grassetto
-/// 20/28) e versione in monospazio 13/16.
+/// Header brand (`.ms-header__brand`): logo, name (bold 20/28) and version
+/// in monospace 13/16.
 class MsHeaderBrand extends StatelessWidget {
   const MsHeaderBrand({super.key, required this.name, this.logo, this.version, this.onTap});
 
@@ -115,9 +115,9 @@ class MsHeaderBrand extends StatelessWidget {
   }
 }
 
-/// Voce di navigazione dell'header (`.ms-header__link`): etichetta in
-/// grassetto alta 64 px; in hover fondo --ms-panel, la voce corrente ha la
-/// barra d'accento di 6 px in basso.
+/// Header navigation item (`.ms-header__link`): bold label 64 px high; on
+/// hover --ms-panel background, the current item has a 6 px accent bar at
+/// the bottom.
 class MsHeaderLink extends StatelessWidget {
   const MsHeaderLink({
     super.key,
@@ -133,7 +133,7 @@ class MsHeaderLink extends StatelessWidget {
   final bool current;
   final VoidCallback? onTap;
 
-  /// Icona 16 px: riceve il colore da [IconTheme].
+  /// 16 px icon: gets its colour from [IconTheme].
   final Widget? icon;
   final bool forceHover;
   final bool forceFocus;
@@ -186,11 +186,11 @@ class MsHeaderLink extends StatelessWidget {
   }
 }
 
-/// Colonna con spaziatura in px di design (`.ms-stack`, gap predefinito
-/// 16): i figli si allargano a tutta la larghezza come nel CSS.
+/// Column with spacing in design px (`.ms-stack`, default gap 16): children
+/// stretch to the full width as in CSS.
 ///
-/// `.ms-spacer` corrisponde a [Spacer] dentro una [MsRow] con `wrap: false`
-/// (o una [Row]).
+/// `.ms-spacer` corresponds to [Spacer] inside an [MsRow] with `wrap: false`
+/// (or a [Row]).
 class MsStack extends StatelessWidget {
   const MsStack({
     super.key,
@@ -202,13 +202,13 @@ class MsStack extends StatelessWidget {
 
   final List<Widget> children;
 
-  /// Distanza tra i figli in px di design.
+  /// Distance between children in design px.
   final double gap;
   final CrossAxisAlignment crossAxisAlignment;
 
-  /// Con un'altezza imposta dal genitore (es. una colonna di [MsEqualRow])
-  /// l'ultimo figlio si allunga fino in fondo: una colonna di pannelli
-  /// finisce alla stessa altezza della colonna accanto.
+  /// With a height imposed by the parent (e.g. a column of [MsEqualRow])
+  /// the last child stretches to the bottom: a column of panels ends at the
+  /// same height as the column next to it.
   final bool fillLast;
 
   @override
@@ -225,9 +225,9 @@ class MsStack extends StatelessWidget {
   }
 }
 
-/// Riga con spaziatura in px di design (`.ms-row`, gap predefinito 12),
-/// centrata in verticale. Con [wrap] (predefinito, come `flex-wrap: wrap`)
-/// va a capo; senza, è una [Row] che accetta [Spacer] ed [Expanded].
+/// Row with spacing in design px (`.ms-row`, default gap 12), vertically
+/// centred. With [wrap] (default, like `flex-wrap: wrap`) it wraps; without,
+/// it is a [Row] that accepts [Spacer] and [Expanded].
 class MsRow extends StatelessWidget {
   const MsRow({
     super.key,
@@ -241,7 +241,7 @@ class MsRow extends StatelessWidget {
   final double gap;
   final bool wrap;
 
-  /// Allineata a destra, anche le righe dopo un a capo (pulsanti d'azione).
+  /// Right-aligned, also the rows after a wrap (action buttons).
   final bool end;
 
   @override

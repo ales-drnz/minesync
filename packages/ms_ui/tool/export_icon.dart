@@ -1,14 +1,14 @@
-// Esporta l'icona dell'app (il logo "Blocco Sync", palette prato) in tutti i
-// formati delle app: ico di Windows, AppIcon.appiconset e icns di macOS, PNG
-// per Linux, favicon e icone del manifest web.
+// Exports the app icon (the "Blocco Sync" logo, prato palette) in all the
+// app formats: Windows ico, macOS AppIcon.appiconset and icns, PNG for
+// Linux, favicon and web manifest icons.
 //
-//   dart run tool/export_icon.dart          scrive i file
-//   dart run tool/export_icon.dart --check  esce con 1 se un file non è aggiornato
+//   dart run tool/export_icon.dart          writes the files
+//   dart run tool/export_icon.dart --check  exits with 1 if a file is stale
 //
-// Solo ingrandimenti interi senza filtri, nessun ricampionamento. PNG, ICO e
-// ICNS sono scritti a mano e compressi con il deflate in Dart puro di
-// package:archive (non lo zlib della piattaforma), così i byte sono gli
-// stessi a ogni esecuzione e su ogni macchina.
+// Only whole-number enlargements without filters, no resampling. PNG, ICO
+// and ICNS are written by hand and compressed with the pure Dart deflate of
+// package:archive (not the platform's zlib), so the bytes are the same at
+// every run and on every machine.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -18,19 +18,19 @@ import 'package:archive/archive.dart' show ZLibEncoderWeb;
 import 'package:ms_ui/src/icons/icon_data.dart';
 import 'package:ms_ui/src/icons/icons.g.dart';
 
-/// Un'immagine quadrata RGBA da disegnare.
+/// A square RGBA image to draw.
 typedef IconSpec = ({int size, int? content, bool maskable});
 
 IconSpec _full(int size) => (size: size, content: null, maskable: false);
 
-/// Il 1024 di macOS e le icone del manifest hanno un margine trasparente
+/// The macOS 1024 and the manifest icons have a transparent margin
 /// (Identity.dc.html: "24 e 1024 vanno composti con margine trasparente",
-/// "PNG 180 e 192 con margine"); 24, 20 e 40 lo hanno già perché non sono
-/// multipli delle griglie.
+/// "PNG 180 e 192 con margine"); 24, 20 and 40 already have one because
+/// they are not multiples of the grids.
 IconSpec _margin(int size, int content) => (size: size, content: content, maskable: false);
 
-/// Icona "maskable" del manifest: fondo pieno fino ai bordi e logo dentro la
-/// zona sicura (cerchio di raggio 40 %: il quadrato inscritto è 0,8/√2).
+/// "Maskable" manifest icon: solid background to the edges and logo inside
+/// the safe zone (circle of radius 40 %: the inscribed square is 0.8/√2).
 IconSpec _maskable(int size) =>
     (size: size, content: (size * 0.8 / math.sqrt2).floor(), maskable: true);
 
@@ -39,7 +39,7 @@ const linux = [16, 24, 32, 48, 64, 128, 256, 512];
 const mac = [16, 32, 64, 128, 256, 512, 1024];
 const favicon = [16, 32, 48];
 
-/// Voci dell'icns: tipo -> dimensione (solo voci PNG).
+/// icns entries: type -> size (PNG entries only).
 const icns = {
   'ic11': 32,
   'ic12': 64,
@@ -53,7 +53,7 @@ const icns = {
 
 IconSpec _macSpec(int size) => size == 1024 ? _margin(1024, 960) : _full(size);
 
-/// Pixel RGBA del logo per [spec]; [background] (ARGB) per le maskable.
+/// RGBA pixels of the logo for [spec]; [background] (ARGB) for maskable ones.
 Uint8List renderRgba(IconSpec spec, {required int background}) {
   final s = spec.size;
   final px = Uint8List(s * s * 4);
@@ -113,7 +113,7 @@ void _chunk(BytesBuilder out, String type, List<int> data) {
   _u32(out, _crc32(body));
 }
 
-/// PNG RGBA a 8 bit, filtro "Sub" su ogni riga (le corse piene diventano zeri).
+/// 8-bit RGBA PNG, "Sub" filter on every row (full runs become zeros).
 Uint8List encodePng(Uint8List rgba, int size) {
   final raw = BytesBuilder(copy: false);
   final stride = size * 4;
@@ -128,7 +128,7 @@ Uint8List encodePng(Uint8List rgba, int size) {
   final ihdr = BytesBuilder();
   _u32(ihdr, size);
   _u32(ihdr, size);
-  ihdr.add([8, 6, 0, 0, 0]); // 8 bit, RGBA, deflate, filtri adattivi, no interlace
+  ihdr.add([8, 6, 0, 0, 0]); // 8 bit, RGBA, deflate, adaptive filters, no interlace
   final out = BytesBuilder(copy: false)..add([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   _chunk(out, 'IHDR', ihdr.toBytes());
   _chunk(out, 'IDAT', const ZLibEncoderWeb().encodeBytes(raw.toBytes(), level: 9));
@@ -142,17 +142,17 @@ void _le16(BytesBuilder b, int v) => b.add([v & 0xff, (v >> 8) & 0xff]);
 void _le32(BytesBuilder b, int v) =>
     b.add([v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff, (v >> 24) & 0xff]);
 
-/// ICO con voci PNG (Windows Vista e successivi).
+/// ICO with PNG entries (Windows Vista and later).
 Uint8List encodeIco(List<(int, Uint8List)> pngs) {
   final b = BytesBuilder(copy: false);
   _le16(b, 0);
-  _le16(b, 1); // icona
+  _le16(b, 1); // icon
   _le16(b, pngs.length);
   var offset = 6 + 16 * pngs.length;
   for (final (size, png) in pngs) {
     b.add([size >= 256 ? 0 : size, size >= 256 ? 0 : size, 0, 0]);
-    _le16(b, 1); // piani
-    _le16(b, 32); // bit per pixel
+    _le16(b, 1); // planes
+    _le16(b, 32); // bits per pixel
     _le32(b, png.length);
     _le32(b, offset);
     offset += png.length;
@@ -163,7 +163,7 @@ Uint8List encodeIco(List<(int, Uint8List)> pngs) {
   return b.toBytes();
 }
 
-/// ICNS con sole voci PNG.
+/// ICNS with PNG entries only.
 Uint8List encodeIcns(List<(String, Uint8List)> entries) {
   final body = BytesBuilder(copy: false);
   for (final (type, png) in entries) {
@@ -192,7 +192,7 @@ const _macContents = [
   (512, 2, 1024),
 ];
 
-/// Contents.json nel formato di Xcode.
+/// Contents.json in Xcode's format.
 String macContentsJson() {
   final images = [
     for (final (size, scale, file) in _macContents)
@@ -207,7 +207,7 @@ String macContentsJson() {
       '  "info" : {\n    "version" : 1,\n    "author" : "xcode"\n  }\n}\n';
 }
 
-/// Il manifest web con nome e colori di MineSync (il resto resta com'è).
+/// The web manifest with MineSync's name and colours (the rest stays as is).
 String manifestJson(String current, String color) {
   final m = jsonDecode(current) as Map<String, Object?>;
   m
@@ -220,8 +220,8 @@ String manifestJson(String current, String color) {
 
 // --- Tutti i file ------------------------------------------------------------
 
-/// Contenuto atteso di ogni file, per percorso relativo alla radice del
-/// repository. [msUi] è la cartella di packages/ms_ui.
+/// Expected content of each file, by path relative to the repository
+/// root. [msUi] is the packages/ms_ui folder.
 Map<String, List<int>> renderAll(String msUi) {
   final tokens =
       jsonDecode(File('$msUi/tokens/tokens.json').readAsStringSync()) as Map<String, Object?>;
@@ -274,7 +274,7 @@ void main(List<String> args) {
     final f = File('$root/$path');
     if (check) {
       if (!f.existsSync() || !_same(f.readAsBytesSync(), bytes)) {
-        stderr.writeln('non aggiornato: $path');
+        stderr.writeln('stale: $path');
         stale++;
       }
     } else {
@@ -285,7 +285,7 @@ void main(List<String> args) {
     }
   }
   if (stale > 0) {
-    stderr.writeln('icone non aggiornate: dart run tool/export_icon.dart');
+    stderr.writeln('icons are stale: dart run tool/export_icon.dart');
     exit(1);
   }
 }

@@ -1,6 +1,7 @@
-// Piccoli indicatori di ms.css: .ms-badge, .ms-pill, .ms-chip, l'etichetta
-// a sola icona (MsIconTag), .ms-lock, .ms-live e .ms-level. Lo stato non è mai affidato al solo colore: pillole,
-// lock e indicatore live hanno anche una forma pixel diversa.
+// Small indicators of ms.css: .ms-badge, .ms-pill, .ms-chip, the icon-only
+// label (MsIconTag), .ms-lock, .ms-live and .ms-level. State is never left
+// to colour alone: pills, locks and the live indicator also have a
+// different pixel shape.
 import 'package:flutter/widgets.dart';
 
 import '../../pixel/grid.dart';
@@ -13,42 +14,42 @@ import 'avatar.dart';
 import 'common.dart';
 import 'text.dart';
 
-/// Tipo di attività di un badge (`.ms-badge--*`).
+/// Activity kind of a badge (`.ms-badge--*`).
 enum MsBadgeKind {
-  /// Neutro (--ms-panel-hi).
+  /// Neutral (--ms-panel-hi).
   neutral,
 
-  /// Salvataggio sull'hub (--ms-ok).
+  /// Save on the hub (--ms-ok).
   push,
 
-  /// Presa del lock / avvio (--ms-info).
+  /// Lock taken / start (--ms-info).
   lock,
 
-  /// Rilascio del lock (neutro).
+  /// Lock released (neutral).
   stop,
 
-  /// Rilascio forzato (--ms-err).
+  /// Forced release (--ms-err).
   force,
 
-  /// Ripristino (--ms-accent).
+  /// Restore (--ms-accent).
   restore,
 
-  /// Disco (--ms-warn).
+  /// Disk (--ms-warn).
   disk,
 
-  /// Pulizia (neutro).
+  /// Cleanup (neutral).
   gc,
 
-  /// Server (neutro).
+  /// Server (neutral).
   server,
 
-  /// Impostazioni (neutro).
+  /// Settings (neutral).
   settings,
 }
 
-/// Badge di attività (`.ms-badge`): blocchetto pieno largo almeno 88 px e
-/// alto come pillole, chip e pulsanti piccoli (32, 24 dentro [MsCompact]),
-/// etichetta in grassetto, contorno e filo d'ombra in basso.
+/// Activity badge (`.ms-badge`): solid block at least 88 px wide and as
+/// tall as pills, chips and small buttons (32, 24 inside [MsCompact]),
+/// bold label, outline and shadow hairline at the bottom.
 class MsBadge extends StatelessWidget {
   const MsBadge(this.label, {super.key, this.kind = MsBadgeKind.neutral});
 
@@ -85,25 +86,25 @@ class MsBadge extends StatelessWidget {
   }
 }
 
-/// Tono di [MsPill] e [MsAlert].
+/// Tone of [MsPill] and [MsAlert].
 enum MsStatusTone {
-  /// Neutro (--ms-text-2), quadrato pieno.
+  /// Neutral (--ms-text-2), solid square.
   neutral,
 
-  /// Ok: quadrato pieno.
+  /// Ok: solid square.
   ok,
 
-  /// Avviso: triangolo a gradini.
+  /// Warning: stepped triangle.
   warn,
 
-  /// Errore: croce.
+  /// Error: cross.
   err,
 
-  /// Informazione: barretta.
+  /// Information: small bar.
   info,
 }
 
-/// Colore e colore sopra di un tono.
+/// Colour and on-colour of a tone.
 (Color, Color) msStatusColors(MsColors c, MsStatusTone tone) => switch (tone) {
   MsStatusTone.neutral => (c.text2, c.bg),
   MsStatusTone.ok => (c.ok, c.onOk),
@@ -112,18 +113,18 @@ enum MsStatusTone {
   MsStatusTone.info => (c.info, c.onInfo),
 };
 
-/// Disegna la forma del tono in un riquadro di [w]×8 px a partire da (x, y).
+/// Draws the tone's shape in a [w]×8 px box starting at (x, y).
 void msPaintStatusShape(PixelCanvas p, MsStatusTone tone, num x, num y, Color color) {
   switch (tone) {
     case MsStatusTone.neutral || MsStatusTone.ok:
       p.rect(x, y, 8, 8, color);
     case MsStatusTone.warn:
-      // triangolo 10×8 a gradini di 2 px
+      // 10×8 triangle in 2 px steps
       p.rect(x + 4, y, 2, 2, color);
       p.rect(x + 2, y + 2, 6, 4, color);
       p.rect(x, y + 6, 10, 2, color);
     case MsStatusTone.err:
-      // croce 8×8
+      // 8×8 cross
       for (final (cx, cy) in const [
         (0, 0),
         (6, 0),
@@ -147,12 +148,12 @@ double _shapeWidth(MsStatusTone t) => switch (t) {
   _ => 8,
 };
 
-/// Pillola di stato (`.ms-pill`): forma pixel + testo nel colore del tono,
-/// contorno neutro su --ms-panel; [solid] la riempie del colore del tono.
+/// Status pill (`.ms-pill`): pixel shape + text in the tone's colour,
+/// neutral outline on --ms-panel; [solid] fills it with the tone's colour.
 ///
-/// Con [icon] (16 px, colore del tono) l'icona prende il posto della forma:
-/// così si fanno pillole come «Sola lettura» (lucchetto) o «senza riavvio»
-/// (segnale). Alta 32, 24 dentro [MsCompact].
+/// With [icon] (16 px, tone colour) the icon takes the place of the shape:
+/// this makes pills like «Sola lettura» (padlock) or «senza riavvio»
+/// (signal). 32 high, 24 inside [MsCompact].
 class MsPill extends StatelessWidget {
   const MsPill(
     this.label, {
@@ -166,8 +167,8 @@ class MsPill extends StatelessWidget {
   final MsStatusTone tone;
   final bool solid;
 
-  /// Icona 16 px al posto della forma del tono: riceve colore e dimensione
-  /// da [IconTheme].
+  /// 16 px icon instead of the tone's shape: gets colour and size
+  /// from [IconTheme].
   final Widget? icon;
 
   @override
@@ -177,13 +178,13 @@ class MsPill extends StatelessWidget {
     final bg = solid ? tint : c.panel;
     final fg = solid ? on : tint;
     final sw = _shapeWidth(tone);
-    // nella testa di un pannello (MsCompact) alta 24 come i pulsanti piccoli
-    // compatti: centrata nella testa da 40 px, stesso spazio sopra e sotto
+    // in a panel head (MsCompact) 24 high like compact small buttons:
+    // centred in the 40 px head, same space above and below
     final compact = MsCompact.of(context);
     final g = PixelScope.of(context);
     return PixelFrame(
       minHeight: compact ? 24 : 32,
-      // stesso margine interno a sinistra e a destra
+      // same inner margin on the left and right
       padding: EdgeInsets.fromLTRB(
         compact ? 8 : 10,
         compact ? 0 : 2,
@@ -195,8 +196,8 @@ class MsPill extends StatelessWidget {
       centerY: true,
       repaintKey: (tone, solid, c),
       painter: (p, w, h) {
-        // contorno neutro come MsLock: il colore del tono sta nella forma e
-        // nel testo (piena: anche nel fondo)
+        // neutral outline like MsLock: the tone's colour is in the shape and
+        // the text (solid: also in the background)
         p.ring(0, 0, w, h, solid ? tint : c.pxOutline);
         p.rect(0, 0, w, h, bg);
       },
@@ -223,7 +224,7 @@ class MsPill extends StatelessWidget {
   }
 }
 
-/// Variante di [MsChip].
+/// Variant of [MsChip].
 enum MsChipTone {
   /// `.ms-chip`: --ms-panel-hi.
   neutral,
@@ -231,17 +232,18 @@ enum MsChipTone {
   /// `.ms-chip--accent`: fondo e inchiostro d'accento.
   accent,
 
-  /// `.ms-chip--update`: pieno d'accento con filo di luce (aggiornamento
-  /// pronto); di solito cliccabile.
+  /// `.ms-chip--update`: accent fill with light hairline (update
+  /// ready); usually clickable.
   update,
 }
 
-/// Chip (`.ms-chip`): etichetta compatta con icona facoltativa, alta 32
-/// (24 dentro [MsCompact]).
+/// Chip (`.ms-chip`): compact label with optional icon, 32 high
+/// (24 inside [MsCompact]).
 ///
-/// Con [onTap] diventa un pulsante: fondo --ms-panel-hi e contorno come i
-/// pulsanti. Senza è un dato da leggere: fondo --ms-panel e contorno sottile
-/// (--ms-px-shadow, il colore dei divisori), così non sembra cliccabile.
+/// With [onTap] it becomes a button: --ms-panel-hi background and outline
+/// like buttons. Without it, it is data to read: --ms-panel background and
+/// thin outline (--ms-px-shadow, the dividers' colour), so it does not look
+/// clickable.
 class MsChip extends StatelessWidget {
   const MsChip(
     this.label, {
@@ -254,7 +256,7 @@ class MsChip extends StatelessWidget {
 
   final String label;
 
-  /// Icona 16 px: riceve colore e dimensione da [IconTheme].
+  /// 16 px icon: gets colour and size from [IconTheme].
   final Widget? icon;
   final MsChipTone tone;
   final VoidCallback? onTap;
@@ -270,7 +272,7 @@ class MsChip extends StatelessWidget {
       MsChipTone.accent => (c.accentBg, c.accentInk),
       MsChipTone.update => (c.accent, c.onAccent),
     };
-    // contorno da pulsante solo se cliccabile
+    // button outline only if clickable
     final edge = clickable ? c.pxOutline : c.pxShadow;
     final compact = MsCompact.of(context);
     return MsPressable(
@@ -312,15 +314,15 @@ class MsChip extends StatelessWidget {
   }
 }
 
-/// Etichetta a sola icona: quadrato di 24×24 px (contorno --ms-px-outline di
-/// 2 px compreso) su --ms-panel-hi come [MsChip], con un'icona di 16 px. Per
-/// le eccezioni che si leggono a colpo d'occhio in una riga (es. «solo sul
-/// server»): il significato sta nel [tooltip], che è anche l'etichetta per
-/// gli screen reader. Il colore resta neutro.
+/// Icon-only label: 24×24 px square (2 px --ms-px-outline outline
+/// included) on --ms-panel-hi like [MsChip], with a 16 px icon. For
+/// exceptions readable at a glance in a row (e.g. «solo sul server»): the
+/// meaning is in the [tooltip], which is also the label for screen readers.
+/// The colour stays neutral.
 class MsIconTag extends StatelessWidget {
   const MsIconTag(this.icon, {super.key, required this.tooltip});
 
-  /// Icona 16 px: riceve colore e dimensione da [IconTheme].
+  /// 16 px icon: gets colour and size from [IconTheme].
   final Widget icon;
   final String tooltip;
 
@@ -359,21 +361,21 @@ class MsIconTag extends StatelessWidget {
   }
 }
 
-/// Stato del lock di un server.
+/// State of a server's lock.
 enum MsLockState {
-  /// Libero: contorno pieno e quadrato vuoto.
+  /// Free: solid outline and empty square.
   free,
 
-  /// In gioco: blocco pieno e triangolo "play" che lampeggia.
+  /// In play: solid block and blinking "play" triangle.
   play,
 
-  /// Stale (heartbeat perso): contorno tratteggiato e clessidra.
+  /// Stale (lost heartbeat): dashed outline and hourglass.
   stale,
 }
 
-/// Stato del lock (`.ms-lock`): tre forme diverse oltre alla tinta.
-/// [meta] è il testo secondario, non in grassetto (es. il nome di chi gioca).
-/// Alto 32, 24 dentro [MsCompact] (non [big]).
+/// Lock state (`.ms-lock`): three different shapes beyond the tint.
+/// [meta] is the secondary text, not bold (e.g. the name of who is playing).
+/// 32 high, 24 inside [MsCompact] (not [big]).
 class MsLock extends StatefulWidget {
   const MsLock({
     super.key,
@@ -387,7 +389,7 @@ class MsLock extends StatefulWidget {
   final MsLockState state;
   final String? meta;
 
-  /// `.ms-lock--big`: alto 44 px, etichetta 16/24.
+  /// `.ms-lock--big`: 44 px high, 16/24 label.
   final bool big;
 
   @override
@@ -395,7 +397,7 @@ class MsLock extends StatefulWidget {
 }
 
 class _MsLockState extends State<MsLock> {
-  // ms-blink 1,6 s a due scatti: acceso, poi al 35 %.
+  // ms-blink 1.6 s in two steps: on, then at 35 %.
   final _blink = MsBlink(const Duration(milliseconds: 1600));
 
   void _sync() {
@@ -455,8 +457,8 @@ class _MsLockState extends State<MsLock> {
       painter: (p, w, h) {
         switch (state) {
           case MsLockState.free:
-            // contorno neutro come «in gioco»: il colore sta nel quadratino
-            // e nel testo, non in un bordo verde
+            // neutral outline like «in gioco»: the colour is in the small
+            // square and the text, not in a green border
             p.ring(0, 0, w, h, c.pxOutline);
             p.rect(0, 0, w, h, bg);
           case MsLockState.play:
@@ -499,29 +501,29 @@ class _MsLockState extends State<MsLock> {
 void _paintLockShape(PixelCanvas p, MsLockState s, Color color) {
   switch (s) {
     case MsLockState.free:
-      // quadrato vuoto 10×10, bordo 2
+      // 10×10 empty square, border 2
       p.rect(0, 0, 10, 2, color);
       p.rect(0, 8, 10, 2, color);
       p.rect(0, 2, 2, 6, color);
       p.rect(8, 2, 2, 6, color);
     case MsLockState.play:
-      // triangolo "play" 8×10 a gradini
+      // 8×10 "play" triangle in steps
       p.rect(0, 0, 2, 10, color);
       p.rect(2, 2, 2, 6, color);
       p.rect(4, 2, 2, 6, color);
       p.rect(6, 4, 2, 2, color);
     case MsLockState.stale:
-      // clessidra: barra, granello centrale, barra
+      // hourglass: bar, central grain, bar
       p.rect(0, 0, 10, 2, color);
       p.rect(4, 4, 2, 2, color);
       p.rect(0, 8, 10, 2, color);
   }
 }
 
-/// Indicatore live (`.ms-live`): quadratino --ms-ok con alone che lampeggia
-/// e testo; [online] falso mostra il quadrato vuoto in --ms-err
-/// (`.ms-live--off`). Il lampeggio è composto su [background] (predefinito
-/// --ms-bg-2, il fondo di barra titolo e header).
+/// Live indicator (`.ms-live`): --ms-ok small square with a blinking halo
+/// and text; [online] false shows the empty square in --ms-err
+/// (`.ms-live--off`). The blink is composed over [background] (default
+/// --ms-bg-2, the background of title bar and header).
 class MsLive extends StatefulWidget {
   const MsLive(this.label, {super.key, this.online = true, this.background});
 
@@ -534,7 +536,7 @@ class MsLive extends StatefulWidget {
 }
 
 class _MsLiveState extends State<MsLive> {
-  // ms-blink 2 s a due scatti: acceso, poi al 35 %.
+  // ms-blink 2 s in two steps: on, then at 35 %.
   final _blink = MsBlink(const Duration(milliseconds: 2000));
 
   void _sync() {
@@ -584,7 +586,7 @@ class _MsLiveState extends State<MsLive> {
               repaintKey: (online, dot, halo, c.err),
               painter: (p, w, h) {
                 if (online) {
-                  // alone di 2 px (box-shadow 0 0 0 2px) fuori dal riquadro
+                  // 2 px halo (box-shadow 0 0 0 2px) outside the box
                   p.rect(-2, -2, 12, 12, halo);
                   p.rect(0, 0, 8, 8, dot);
                 } else {
@@ -610,24 +612,24 @@ class _MsLiveState extends State<MsLive> {
   }
 }
 
-/// Colore di un [MsLevel].
+/// Colour of an [MsLevel].
 enum MsLevelTone {
-  /// Accento (verde).
+  /// Accent (green).
   accent,
 
-  /// Informazione (blu).
+  /// Information (blue).
   info,
 
-  /// Avviso (giallo).
+  /// Warning (yellow).
   warn,
 }
 
-/// Contatore "livello" (`.ms-level`, es. la generazione "#128"): blocchetto
-/// d'accento con numero in grassetto.
+/// "Level" counter (`.ms-level`, e.g. generation "#128"): accent block
+/// with bold number.
 class MsLevel extends StatelessWidget {
   const MsLevel(this.text, {super.key, this.semanticLabel, this.tone = MsLevelTone.accent});
 
-  /// Colore del blocco: dice il tipo (es. salvataggio, automatico, ripristino).
+  /// Block colour: says the kind (e.g. save, automatic, restore).
   final MsLevelTone tone;
 
   final String text;
@@ -636,9 +638,9 @@ class MsLevel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = MsTheme.colorsOf(context);
-    // alto 36 (24 nella testa di un pannello, vedi MsCompact), largo quanto
-    // serve al numero: «#2189» ci sta
-    // faccia, lato in basso (più scuro) e testo
+    // 36 high (24 in a panel head, see MsCompact), as wide as the number
+    // needs: «#2189» fits
+    // face, bottom side (darker) and text
     final (face, side, ink) = switch (tone) {
       MsLevelTone.accent => (c.accent, c.accentLo, c.onAccent),
       MsLevelTone.info => (c.info, msBlend(const Color(0x4D000000), c.info), c.onInfo),
@@ -673,14 +675,14 @@ class MsLevel extends StatelessWidget {
   }
 }
 
-/// Dati brevi affiancati (autore, ora, dimensione…) come etichette piatte:
-/// fondo incassato, niente contorno e niente separatori a pallino.
+/// Short data side by side (author, time, size…) as flat labels: inset
+/// background, no outline and no dot separators.
 ///
-/// [MsMeta.split] spezza una riga già unita con « · ».
+/// [MsMeta.split] splits an already joined row on « · ».
 class MsMeta extends StatelessWidget {
   const MsMeta(this.items, {super.key, this.color, this.maxLines, this.more});
 
-  /// Una riga « a · b · c » come etichette separate.
+  /// A row « a · b · c » as separate labels.
   factory MsMeta.split(String line, {Key? key, Color? color, int? maxLines}) => MsMeta(
     [
       for (final p in line.split(' · '))
@@ -693,17 +695,16 @@ class MsMeta extends StatelessWidget {
 
   final List<String> items;
 
-  /// Colore del testo; di norma il secondario.
+  /// Text colour; normally the secondary one.
   final Color? color;
 
-  /// Con 1 le etichette stanno su una riga e si mostrano solo quelle che
-  /// entrano intere (nessuna tagliata a metà; solo una prima etichetta più
-  /// larga di tutta la riga si accorcia con i puntini); senza limite vanno a
-  /// capo.
+  /// With 1 the labels stay on one line and only those that fit whole are
+  /// shown (none cut in half; only a first label wider than the whole row
+  /// is shortened with an ellipsis); without a limit they wrap.
   final int? maxLines;
 
-  /// Su una riga: testo dell'etichetta finale per le [hidden] non mostrate
-  /// (es. «e altre 3»); senza, quelle che non entrano spariscono.
+  /// On one line: text of the final label for the [hidden] ones not shown
+  /// (e.g. «e altre 3»); without it, those that do not fit disappear.
   final String Function(int hidden)? more;
 
   @override
@@ -711,8 +712,8 @@ class MsMeta extends StatelessWidget {
     final c = MsTheme.colorsOf(context);
     final g = PixelScope.of(context);
     final fg = color ?? c.text2;
-    // a capo (senza maxLines) anche il testo di un'etichetta più larga
-    // della riga va a capo: niente puntini
+    // wrapping (without maxLines) even the text of a label wider than the
+    // row wraps: no ellipsis
     Widget tag(String t) => PixelFrame(
       minHeight: 20,
       padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -723,8 +724,8 @@ class MsMeta extends StatelessWidget {
       child: MsText(t, kind: MsTextKind.small, color: fg, weight: 500, maxLines: maxLines),
     );
     if (maxLines == 1) {
-      // su una riga: si misurano le etichette, si mostrano quelle che
-      // entrano e la prima che non entra si accorcia con i puntini
+      // on one line: the labels are measured, those that fit are shown
+      // and the first that does not fit is shortened with an ellipsis
       final style = msText(context, MsTextRole.sm, fg, weight: 500).toTextStyle(g);
       double natural(String t) {
         final tp = TextPainter(
@@ -741,7 +742,7 @@ class MsMeta extends StatelessWidget {
         builder: (context, box) {
           final gap = g.d(4);
           final widths = [for (final t in items) natural(t)];
-          // quante entrano intere, lasciando posto all'etichetta delle altre
+          // how many fit whole, leaving room for the label of the others
           var k = items.length;
           for (; k > 0; k--) {
             var used = 0.0;
@@ -759,7 +760,7 @@ class MsMeta extends StatelessWidget {
           }
           final m = more;
           if (k == 0 && items.isNotEmpty) {
-            // nemmeno la prima entra: accorciata nella riga intera
+            // not even the first fits: shortened in the whole row
             children.add(SizedBox(width: box.maxWidth, child: tag(items.first)));
           } else if (k < items.length && m != null) {
             children
@@ -774,8 +775,8 @@ class MsMeta extends StatelessWidget {
   }
 }
 
-/// Nome di un giocatore come etichetta piatta, nel colore del suo avatar
-/// ([MsAvatarFace.primary]): ogni giocatore si riconosce a colpo d'occhio.
+/// A player's name as a flat label, in the colour of their avatar
+/// ([MsAvatarFace.primary]): each player is recognisable at a glance.
 class MsNameTag extends StatelessWidget {
   const MsNameTag(this.name, {super.key});
 

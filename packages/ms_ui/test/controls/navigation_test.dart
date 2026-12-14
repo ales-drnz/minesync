@@ -145,7 +145,7 @@ void main() {
   goldenSuite('tabs', _tabs, size: const Size(900, 200));
   goldenSuite('frame', _frame, size: const Size(1000, 700));
 
-  testWidgets('tabs: frecce saltano le schede disattivate; ruoli tab', (t) async {
+  testWidgets('tabs: arrows skip disabled tabs; tab roles', (t) async {
     final h = t.ensureSemantics();
     var v = 0;
     await t.pumpWidget(
@@ -186,8 +186,8 @@ void main() {
     h.dispose();
   });
 
-  testWidgets('barra chiara (raised): il passaggio del mouse si vede', (t) async {
-    // sulla barra chiara l'hover non può avere il colore della barra stessa
+  testWidgets('light bar (raised): mouse hover is visible', (t) async {
+    // on the light bar the hover cannot have the bar's own colour
     Future<Color> hoverColor({required bool raised}) async {
       await t.pumpWidget(
         host(
@@ -217,7 +217,7 @@ void main() {
       final ro = t.renderObject<RenderRepaintBoundary>(find.byKey(const Key('bar')));
       final img = (await t.runAsync(() => ro.toImage()))!;
       final data = (await t.runAsync(() => img.toByteData()))!;
-      // un punto della voce lontano dal testo (bordo sinistro interno)
+      // a point of the item far from the text (inner left edge)
       final x = (item.left - bar.left + 6).round(), y = (item.center.dy - bar.top).round();
       final i = (y * img.width + x) * 4;
       img.dispose();
@@ -226,11 +226,11 @@ void main() {
 
     final raisedHover = await hoverColor(raised: true);
     final c = MsTheme.colorsOf(t.element(find.byType(MsSidebar)));
-    expect(raisedHover, isNot(c.panel), reason: 'uguale allo sfondo della barra');
+    expect(raisedHover, isNot(c.panel), reason: 'same as the bar background');
     expect(raisedHover, c.panelHi);
   });
 
-  testWidgets('nav e barra titolo: tap ed etichette dei controlli', (t) async {
+  testWidgets('nav and title bar: tap and control labels', (t) async {
     final h = t.ensureSemantics();
     final log = <String>[];
     await t.pumpWidget(
@@ -269,7 +269,7 @@ void main() {
     h.dispose();
   });
 
-  testWidgets('voce corrente piena d\'accento: testo e scia leggibili in ogni schema', (t) async {
+  testWidgets('accent-filled current item: text and trail legible in every scheme', (t) async {
     for (final theme in const [
       MsThemeData(),
       MsThemeData(brightness: Brightness.light),
@@ -301,7 +301,7 @@ void main() {
         greaterThanOrEqualTo(4.5),
         reason: '${theme.palette} ${theme.brightness}',
       );
-      // il blocco si stacca dalla barra laterale (contrasto non testuale)
+      // the block stands out from the sidebar (non-text contrast)
       expect(_contrast(c.accent, c.bg2), greaterThanOrEqualTo(3), reason: '${theme.palette}');
     }
   });

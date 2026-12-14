@@ -1,5 +1,5 @@
-// Widget di icone, logo e illustrazioni: rettangoli pieni su pixel fisici
-// interi, con una scala intera per cella a ogni dpr (niente pixel sfumati).
+// Icon, logo and illustration widgets: filled rectangles on whole physical
+// pixels, with an integer scale per cell at every dpr (no blurred pixels).
 import 'package:flutter/widgets.dart';
 
 import '../pixel/grid.dart';
@@ -51,7 +51,7 @@ class MsIcon extends StatelessWidget {
     if (size != null) return size;
     final logical = context.dependOnInheritedWidgetOfExactType<IconTheme>()?.data.size;
     if (logical == null) return 16;
-    // IconTheme porta pixel logici: si torna ai pixel di design della griglia
+    // IconTheme carries logical pixels: convert back to the grid's design px
     return (logical / PixelScope.of(context).unit * 2).roundToDouble();
   }
 
@@ -114,10 +114,10 @@ class MsLogo extends StatelessWidget {
       painter: (c, w, h) {
         final box = _boxPhys(c, size);
         final l = logoLayout(msLogoArt, box);
-        // a 150 % un logo da 32 è un riquadro di 48 px: con le sole scale
-        // intere resterebbe il 32 con un margine largo; da 48 in su, se le
-        // scale intere non lo riempiono, il disegno grande campionato al
-        // pixel più vicino lo riempie e resta nitido
+        // at 150 % a 32 logo is a 48 px box: with integer scales only it
+        // would stay the 32 drawing with a wide margin; from 48 up, if
+        // integer scales do not fill it, the large drawing sampled at the
+        // nearest pixel fills it and stays sharp
         if (box >= 48 && l.art.width * l.scale < box) {
           _paintArtFit(c, msLogoArt.grid64, box, colors);
         } else {
@@ -169,9 +169,9 @@ void _paintArt(PixelCanvas c, MsPixelArt art, int px, int off, List<Color> color
   }
 }
 
-/// [art] su tutto il riquadro di [box] pixel fisici, campionato al pixel più
-/// vicino: il pixel fisico t prende la cella floor(t · larghezza / box), cioè
-/// la cella s occupa i pixel da ceil(s · k) a ceil((s + 1) · k) esclusi.
+/// [art] over the whole box of [box] physical pixels, sampled at the nearest
+/// pixel: physical pixel t takes cell floor(t · width / box), i.e. cell s
+/// covers pixels from ceil(s · k) to ceil((s + 1) · k) excluded.
 void _paintArtFit(PixelCanvas c, MsPixelArt art, int box, List<Color> colors) {
   final k = box / art.width;
   int at(int s) => (s * k).ceil();

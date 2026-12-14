@@ -1,5 +1,5 @@
-// Barra di progresso "a lingotti" (.ms-progress, --ok/--warn/--err, --thin,
-// --indeterminate) e riga di dettagli (.ms-progress-meta).
+// "Ingot" progress bar (.ms-progress, --ok/--warn/--err, --thin,
+// --indeterminate) and details row (.ms-progress-meta).
 import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 
@@ -9,16 +9,15 @@ import '../../theme.dart';
 import '../../tokens.g.dart';
 import 'common.dart';
 
-/// Colore del riempimento di [MsProgress].
+/// Fill colour of [MsProgress].
 enum MsProgressTone { accent, ok, warn, err }
 
-/// Barra di progresso a lingotti (segmenti di 10 px con fuga di 2 px) in uno
-/// slot incassato. [value] tra 0 e 1; nullo = indeterminata (un blocco che
-/// scorre a 16 scatti; con le animazioni ridotte diventa una barra piena
-/// attenuata).
+/// Ingot progress bar (10 px segments with a 2 px gap) in an inset slot.
+/// [value] between 0 and 1; null = indeterminate (a block that runs in 16
+/// steps; with reduced motion it becomes a muted full bar).
 ///
-/// Il riempimento segue i cambi di valore a 4 scatti in --ms-dur-3.
-/// Riempie la larghezza disponibile.
+/// The fill follows value changes in 4 steps over --ms-dur-3.
+/// Fills the available width.
 class MsProgress extends StatefulWidget {
   const MsProgress({
     super.key,
@@ -29,7 +28,7 @@ class MsProgress extends StatefulWidget {
     this.valueLabel,
   });
 
-  /// Indeterminata.
+  /// Indeterminate.
   const MsProgress.indeterminate({
     super.key,
     this.tone = MsProgressTone.accent,
@@ -41,14 +40,14 @@ class MsProgress extends StatefulWidget {
   final double? value;
   final MsProgressTone tone;
 
-  /// `.ms-progress--thin`: 16 px, senza filo chiaro.
+  /// `.ms-progress--thin`: 16 px, without the light hairline.
   final bool thin;
 
-  /// Cosa avanza (es. "Download").
+  /// What is progressing (e.g. "Download").
   final String? semanticLabel;
 
-  /// Valore letto dalle tecnologie assistive (predefinito: percentuale
-  /// intera seguita da "%").
+  /// Value read by assistive technologies (default: whole percentage
+  /// followed by "%").
   final String? valueLabel;
 
   @override
@@ -107,7 +106,7 @@ class _MsProgressState extends State<MsProgress> with TickerProviderStateMixin {
     }
   }
 
-  // steps(4, end): il valore avanza a quattro scatti.
+  // steps(4, end): the value advances in four steps.
   double get _shown {
     final t = _move.value >= 1 ? 1.0 : (_move.value * 4).floorToDouble() / 4;
     return _from + (_to - _from) * t;
@@ -139,7 +138,7 @@ class _MsProgressState extends State<MsProgress> with TickerProviderStateMixin {
         final total = box.hasBoundedWidth
             ? (box.maxWidth / g.unit + 1e-6).floorToDouble() * 2
             : 324.0;
-        final w = total - 4; // contorno di 2 px per lato
+        final w = total - 4; // 2 px outline per side
         return AnimatedBuilder(
           animation: Listenable.merge([_move, _indet]),
           builder: (context, _) {
@@ -157,7 +156,7 @@ class _MsProgressState extends State<MsProgress> with TickerProviderStateMixin {
                 final inner = w - 8;
                 final fh = h - 8;
                 void ingots(double from, double to, double origin, Color a, Color b) {
-                  // lingotti 10 + 2 a partire da [origin], tagliati a [from, to)
+                  // 10 + 2 ingots starting at [origin], cut to [from, to)
                   for (var x = origin; x < to; x += 12) {
                     final l = x < from ? from : x;
                     final r = (x + 10) > to ? to : x + 10;
@@ -194,8 +193,8 @@ class _MsProgressState extends State<MsProgress> with TickerProviderStateMixin {
   }
 }
 
-/// Riga di dettagli sopra o sotto una barra (`.ms-progress-meta`): due
-/// estremi ai lati, il primo si restringe se lo spazio non basta. Il testo va composto con
+/// Details row above or below a bar (`.ms-progress-meta`): two ends at the
+/// sides, the first shrinks if space runs out. The text is composed with
 /// `MsText.rich(kind: MsTextKind.small, tone: MsTextTone.secondary,
 /// strongWeight: 600, strongColor: text)`.
 class MsProgressMeta extends StatelessWidget {

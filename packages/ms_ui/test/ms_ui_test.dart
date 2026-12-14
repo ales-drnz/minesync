@@ -16,7 +16,7 @@ double contrast(Color a, Color b) {
 }
 
 void main() {
-  test('tokens.g.dart allineato a tokens.json', () {
+  test('tokens.g.dart in sync with tokens.json', () {
     final r = Process.runSync(
       Platform.resolvedExecutable.contains('flutter') ? 'dart' : Platform.resolvedExecutable,
       ['run', 'tool/gen_tokens.dart', '--check'],
@@ -24,7 +24,7 @@ void main() {
     expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');
   });
 
-  test('i quattro schemi', () {
+  test('the four schemes', () {
     const d = MsThemeData();
     expect(d.colors, same(pratoDark));
     expect(d.copyWith(brightness: Brightness.light).colors, same(pratoLight));
@@ -35,16 +35,16 @@ void main() {
     );
   });
 
-  test('contrasto del testo almeno 4.5:1 in ogni schema', () {
+  test('text contrast at least 4.5:1 in every scheme', () {
     for (final (name, c) in [
-      ('prato scuro', pratoDark),
+      ('prato dark', pratoDark),
       ('prato chiaro', pratoLight),
       ('abisso scuro', abissoDark),
       ('abisso chiaro', abissoLight),
     ]) {
       for (final (role, fg) in [('text', c.text), ('text2', c.text2), ('text3', c.text3)]) {
         for (final (bgName, bg) in [('bg', c.bg), ('panel', c.panel)]) {
-          expect(contrast(fg, bg), greaterThanOrEqualTo(4.5), reason: '$name $role su $bgName');
+          expect(contrast(fg, bg), greaterThanOrEqualTo(4.5), reason: '$name $role on $bgName');
         }
       }
       expect(contrast(c.onAccent, c.accent), greaterThanOrEqualTo(4.5), reason: '$name onAccent');
@@ -52,7 +52,7 @@ void main() {
     }
   });
 
-  test('griglia: floor con passo della dimensione dell\'interfaccia', () {
+  test('grid: floor with the interface size step', () {
     expect(PixelGrid.forDpr(1.25).unitPx, 2);
     expect(PixelGrid.forDpr(1.25, step: 1).unitPx, 3);
     expect(PixelGrid.forDpr(1.0, step: -1).unitPx, 1);
@@ -60,7 +60,7 @@ void main() {
     expect(PixelGrid.forDpr(2.0).scale, 1.0);
   });
 
-  test('testo leggibile ovunque: Atkinson, etichette e titoli in grassetto', () {
+  test('legible text everywhere: Atkinson, bold labels and titles', () {
     const c = Color(0xff000000);
     const t = MsTypography();
     for (final r in MsTextRole.values) {
@@ -75,7 +75,7 @@ void main() {
     expect(t.style(MsTextRole.md, c).weight, 400);
   });
 
-  testWidgets('MsTheme fornisce tema e griglia', (t) async {
+  testWidgets('MsTheme provides theme and grid', (t) async {
     late MsThemeData got;
     late PixelGrid grid;
     t.view.devicePixelRatio = 1.0;
@@ -93,6 +93,6 @@ void main() {
       ),
     );
     expect(got.palette, MsPalette.abisso);
-    expect(grid.unitPx, 3); // dpr 1.0 del tester: 2 + 1
+    expect(grid.unitPx, 3); // tester's dpr 1.0: 2 + 1
   });
 }

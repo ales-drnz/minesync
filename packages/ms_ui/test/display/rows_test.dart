@@ -1,5 +1,5 @@
-// Righe con icona (MsIconRow, MsSettingRow), righe etichetta/valore
-// (MsKeyRow, MsKeyList), varianti compatte e margini simmetrici del piede.
+// Rows with an icon (MsIconRow, MsSettingRow), label/value rows
+// (MsKeyRow, MsKeyList), compact variants and symmetric footer margins.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ms_ui/ms_ui.dart';
@@ -10,7 +10,7 @@ const _a = Key('a');
 const _b = Key('b');
 const _c = Key('c');
 
-/// Riquadro largo [width] px logici (a dpr 1, 2 px di design per unità).
+/// Box [width] logical px wide (at dpr 1, 2 design px per unit).
 Widget _box(double width, Widget child) => host(
   Align(
     alignment: Alignment.topLeft,
@@ -18,7 +18,7 @@ Widget _box(double width, Widget child) => host(
   ),
 );
 
-/// Nessun testo con un limite di righe o con i puntini.
+/// No text with a line limit or with an ellipsis.
 void _expectNoEllipsis(WidgetTester t) {
   for (final r in t.widgetList<RichText>(find.byType(RichText))) {
     expect(r.maxLines, isNull, reason: r.text.toPlainText());
@@ -31,7 +31,7 @@ void _noop() {}
 void main() {
   setUpAll(loadMsFonts);
 
-  testWidgets('golden: righe con icona, impostazioni e chiave/valore', (t) async {
+  testWidgets('golden: icon rows, settings and key/value', (t) async {
     await displayGoldens(
       t,
       'rows',
@@ -120,21 +120,21 @@ void main() {
       ),
     );
 
-    testWidgets('colonna dell\'etichetta: 30 % della riga, fra 180 e 280', (t) async {
+    testWidgets('label column: 30 % of the row, between 180 and 280', (t) async {
       for (final (w, expected) in const [(600.0, 180.0), (700.0, 210.0), (790.0, 237.0)]) {
         await t.pumpWidget(row(width: w));
         final g = PixelScope.of(t.element(find.byKey(_a)));
         final dx = t.getTopLeft(find.byKey(_b)).dx - t.getTopLeft(find.byKey(_a)).dx;
         expect(dx, closeTo(g.d(expected + 24), .01), reason: 'riga di $w');
       }
-      // il tetto di 280 (righe oltre 933 px, più larghe della superficie di
-      // prova) si verifica sulla funzione
+      // the cap of 280 (rows over 933 px, wider than the test surface)
+      // is checked on the function
       expect(MsKeyRow.labelWidthFor(100), 180);
       expect(MsKeyRow.labelWidthFor(700), 210);
       expect(MsKeyRow.labelWidthFor(2000), 280);
     });
 
-    testWidgets('l\'etichetta scende per centrarsi sul controllo', (t) async {
+    testWidgets('the label drops to centre on the control', (t) async {
       await t.pumpWidget(
         _box(
           800,
@@ -151,7 +151,7 @@ void main() {
       expect(label.top - value.top, closeTo(g.d(12), .01));
     });
 
-    testWidgets('stretta: etichetta, valore e coda impilati', (t) async {
+    testWidgets('narrow: label, value and trailing stacked', (t) async {
       await t.pumpWidget(
         _box(
           500,
@@ -177,7 +177,7 @@ void main() {
       expect(find.bySemanticsLabel('impostato all\'avvio: MINESYNC_DATA'), findsOneWidget);
     });
 
-    testWidgets('testi lunghi vanno a capo, senza puntini', (t) async {
+    testWidgets('long texts wrap, without ellipsis', (t) async {
       const long =
           'Etichetta molto lunga che non entra nella colonna dell\'etichetta e deve andare a capo';
       await t.pumpWidget(
@@ -199,7 +199,7 @@ void main() {
       expect(t.takeException(), isNull);
       _expectNoEllipsis(t);
       expect(find.byType(MsDivider), findsOneWidget);
-      // prima e ultima riga senza margine verso il bordo
+      // first and last row without margin towards the edge
       final list = t.getRect(find.byType(MsKeyList));
       expect(t.getRect(find.text(long).first).top, list.top);
       expect(t.getRect(find.text('1.21.4')).bottom, list.bottom);
@@ -218,24 +218,24 @@ void main() {
       ),
     );
 
-    testWidgets('icona centrata sul blocco di testo', (t) async {
+    testWidgets('icon centred on the text block', (t) async {
       await t.pumpWidget(iconRow(700));
       final icon = t.getRect(find.byKey(_a));
       final top = t.getRect(find.text('Java 21')).top;
       final bottom = t.getRect(find.textContaining('Serve per')).bottom;
-      // il titolo con la pillola compatta è alto 28 (24 + contorno): il
-      // blocco parte dalla riga del titolo
+      // the title with the compact pill is 28 high (24 + outline): the
+      // block starts from the title row
       final titleRow = t.getRect(find.byType(Wrap));
       expect(icon.center.dy, closeTo((titleRow.top + bottom) / 2, .51));
       expect(top, greaterThanOrEqualTo(titleRow.top));
-      // il controllo sta a destra, sulla stessa verticale
+      // the control sits on the right, on the same vertical
       final control = t.getRect(find.byKey(_b));
       expect(control.center.dy, closeTo(icon.center.dy, .51));
       expect(control.left, greaterThan(icon.right));
       _expectNoEllipsis(t);
     });
 
-    testWidgets('stretta: controllo sotto il testo, rientrato', (t) async {
+    testWidgets('narrow: control below the text, indented', (t) async {
       await t.pumpWidget(iconRow(400));
       final g = PixelScope.of(t.element(find.byKey(_a)));
       final icon = t.getRect(find.byKey(_a));
@@ -248,7 +248,7 @@ void main() {
     });
   });
 
-  testWidgets('MsSettingRow: titolo e valore lunghi vanno a capo', (t) async {
+  testWidgets('MsSettingRow: long title and value wrap', (t) async {
     const long = 'C:/Users/alice/AppData/Roaming/MineSync/instances/server-di-prova/world';
     await t.pumpWidget(
       _box(
@@ -268,12 +268,12 @@ void main() {
     );
     expect(t.takeException(), isNull);
     _expectNoEllipsis(t);
-    // il valore va a capo invece di accorciarsi
+    // the value wraps instead of being shortened
     final g = PixelScope.of(t.element(find.byKey(_a)));
     expect(t.getSize(find.text(long)).height, greaterThan(g.d(24)));
   });
 
-  testWidgets('chip, lock e badge compatti: 24 di faccia', (t) async {
+  testWidgets('compact chip, lock and badge: 24 face', (t) async {
     await t.pumpWidget(
       host(
         const Align(
@@ -294,24 +294,24 @@ void main() {
     );
     final g = PixelScope.of(t.element(find.byKey(_a)));
     for (final k in [_a, _b, _c]) {
-      // faccia 24 più il contorno di 2 sopra e sotto
+      // face 24 plus the 2 outline above and below
       expect(t.getSize(find.byKey(k)).height, closeTo(g.d(28), .01), reason: '$k');
     }
   });
 
-  testWidgets('piede del pannello: 12 px visibili sopra e sotto le azioni', (t) async {
+  testWidgets('panel footer: 12 px visible above and below the actions', (t) async {
     await t.pumpWidget(
       _box(400, const MsPanelFoot(children: [SizedBox(key: _a, width: 80, height: 32)])),
     );
     final g = PixelScope.of(t.element(find.byKey(_a)));
     final foot = t.getRect(find.byType(MsPanelFoot));
     final action = t.getRect(find.byKey(_a));
-    // il filo d'ombra di 2 px sta in alto, dentro il margine
+    // the 2 px shadow hairline is at the top, inside the margin
     expect(action.top - foot.top - g.d(2), closeTo(g.d(12), .01));
     expect(foot.bottom - action.bottom, closeTo(g.d(12), .01));
   });
 
-  testWidgets('avviso senza icona: icona del tono', (t) async {
+  testWidgets('alert without icon: the tone icon', (t) async {
     await t.pumpWidget(
       _box(
         500,
@@ -329,7 +329,7 @@ void main() {
     expect(icons, [MsIcons.info, MsIcons.check, MsIcons.warn, MsIcons.x]);
   });
 
-  testWidgets('MsFacts: termine centrato su un valore personalizzato, colonna fissa', (t) async {
+  testWidgets('MsFacts: term centred on a custom value, fixed column', (t) async {
     await t.pumpWidget(
       _box(
         500,
@@ -348,7 +348,7 @@ void main() {
     final pill = t.getRect(find.byKey(_a));
     expect(term.center.dy, closeTo(pill.center.dy, .51));
     expect(pill.left - term.left, closeTo(g.d(120 + 16), .01));
-    // stretta: termine sopra il valore
+    // narrow: term above the value
     await t.pumpWidget(_box(160, const MsFacts([MsFact('Versione', '1.21.4')])));
     expect(
       t.getRect(find.text('1.21.4')).top,

@@ -11,8 +11,8 @@ const _a = Key('a');
 const _b = Key('b');
 const _c = Key('c');
 
-// Una pagina con due colonne: a sinistra un pannello alto, a destra due
-// pannelli corti (il secondo si allunga) come Home e Panoramica.
+// A page with two columns: on the left a tall panel, on the right two
+// short panels (the second stretches) like Home and Overview.
 Widget _columns() => const SizedBox(
   width: 600,
   child: MsEqualRow(
@@ -49,7 +49,7 @@ Widget _columns() => const SizedBox(
 void main() {
   setUpAll(loadMsFonts);
 
-  testWidgets('colonne alte uguali: pannelli, testate e piedi (pixel puri)', (t) async {
+  testWidgets('equal-height columns: panels, heads and footers (pure pixels)', (t) async {
     await displayGoldens(
       t,
       'columns',
@@ -60,21 +60,21 @@ void main() {
     );
   });
 
-  testWidgets('MsEqualRow: colonne alte quanto la più alta, pesi e distanza', (t) async {
+  testWidgets('MsEqualRow: columns as tall as the tallest, weights and distance', (t) async {
     await t.pumpWidget(host(Center(child: _columns())));
     final a = t.getRect(find.byKey(_a));
     final b = t.getRect(find.byKey(_b));
     final c = t.getRect(find.byKey(_c));
-    // il fondo della colonna di destra (ultimo pannello allungato) coincide
-    // con quello di sinistra
+    // the bottom of the right column (last panel stretched) coincides
+    // with the left one
     expect(c.bottom, a.bottom);
     expect(b.top, a.top);
-    // pesi 2:1 con 16 px di distanza (predefinita) su 600
+    // weights 2:1 with 16 px distance (default) over 600
     expect(a.width, closeTo((600 - 16) * 2 / 3, 1));
     expect(b.left - a.right, closeTo(16, 1));
   });
 
-  testWidgets('testata di pannello: sempre 40 px, anche con una pillola', (t) async {
+  testWidgets('panel head: always 40 px, even with a pill', (t) async {
     await t.pumpWidget(
       host(
         const Center(
@@ -101,40 +101,41 @@ void main() {
     }
   });
 
-  testWidgets('pannello: con altezza imposta il piede va in fondo, senza segue il contenuto', (
-    t,
-  ) async {
-    const foot = Key('foot');
-    const body = Key('body');
-    Widget panel() => const MsPanel(
-      title: 'Pannello',
-      foot: [SizedBox(key: foot, width: 40, height: 20)],
-      child: SizedBox(key: body, height: 30),
-    );
-    await t.pumpWidget(host(Center(child: SizedBox(width: 300, height: 400, child: panel()))));
-    final r = t.getRect(find.byType(MsPanel));
-    expect(r.height, 400);
-    // piede: padding inferiore 12 + contorno 2 dal bordo
-    expect(t.getRect(find.byKey(foot)).bottom, closeTo(r.bottom - 14, 1));
-    // corpo in alto: testata 40 + padding 16 + contorno 2
-    expect(t.getRect(find.byKey(body)).top, closeTo(r.top + 58, 1));
+  testWidgets(
+    'panel: with an imposed height the footer goes to the bottom, without it follows the content',
+    (t) async {
+      const foot = Key('foot');
+      const body = Key('body');
+      Widget panel() => const MsPanel(
+        title: 'Pannello',
+        foot: [SizedBox(key: foot, width: 40, height: 20)],
+        child: SizedBox(key: body, height: 30),
+      );
+      await t.pumpWidget(host(Center(child: SizedBox(width: 300, height: 400, child: panel()))));
+      final r = t.getRect(find.byType(MsPanel));
+      expect(r.height, 400);
+      // footer: bottom padding 12 + outline 2 from the edge
+      expect(t.getRect(find.byKey(foot)).bottom, closeTo(r.bottom - 14, 1));
+      // body at the top: head 40 + padding 16 + outline 2
+      expect(t.getRect(find.byKey(body)).top, closeTo(r.top + 58, 1));
 
-    // altezza solo limitata (dialogo): il pannello segue il contenuto
-    await t.pumpWidget(
-      host(
-        Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 300, maxHeight: 400),
-            child: panel(),
+      // only bounded height (dialog): the panel follows the content
+      await t.pumpWidget(
+        host(
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 300, maxHeight: 400),
+              child: panel(),
+            ),
           ),
         ),
-      ),
-    );
-    final h = t.getSize(find.byType(MsPanel)).height;
-    expect(h, lessThan(200));
-  });
+      );
+      final h = t.getSize(find.byType(MsPanel)).height;
+      expect(h, lessThan(200));
+    },
+  );
 
-  testWidgets('MsStack(fillLast): l\'ultimo figlio si allunga solo con altezza imposta', (t) async {
+  testWidgets('MsStack(fillLast): the last child stretches only with an imposed height', (t) async {
     Widget stack() => const MsStack(
       fillLast: true,
       children: [
@@ -149,7 +150,7 @@ void main() {
     expect(t.getSize(find.byType(MsStack)).height, 96);
   });
 
-  testWidgets('MsEqualRow: se il contenuto di una colonna cresce la riga si rimisura', (t) async {
+  testWidgets('MsEqualRow: if the content of a column grows the row is re-measured', (t) async {
     final tall = ValueNotifier(false);
     addTearDown(tall.dispose);
     await t.pumpWidget(

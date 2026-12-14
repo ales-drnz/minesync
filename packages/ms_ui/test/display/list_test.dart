@@ -8,7 +8,7 @@ import 'support.dart';
 void main() {
   setUpAll(loadMsFonts);
 
-  testWidgets('righe di lista: normale, hover, selezionata, focus, disattivata', (t) async {
+  testWidgets('list rows: normal, hover, selected, focus, disabled', (t) async {
     await displayGoldens(
       t,
       'list',
@@ -83,7 +83,7 @@ void main() {
     );
   });
 
-  testWidgets('tabella e scorrimento orizzontale', (t) async {
+  testWidgets('table and horizontal scrolling', (t) async {
     await displayGoldens(
       t,
       'table',
@@ -130,7 +130,7 @@ void main() {
     );
   });
 
-  testWidgets('geometria delle righe senza testo (pixel pura)', (t) async {
+  testWidgets('row geometry without text (pure pixels)', (t) async {
     await displayGoldens(
       t,
       'list_geometry',
@@ -150,7 +150,7 @@ void main() {
     );
   });
 
-  testWidgets('riga: clic, Invio e semantica', (t) async {
+  testWidgets('row: click, Enter and semantics', (t) async {
     final h = t.ensureSemantics();
     var taps = 0;
     await t.pumpWidget(
@@ -187,7 +187,7 @@ void main() {
     h.dispose();
   });
 
-  testWidgets('riga: il titolo va a capo con titleMaxLines null', (t) async {
+  testWidgets('row: the title wraps with titleMaxLines null', (t) async {
     const long = 'carol ha chiuso il server dopo 2 h 05 min e ha salvato la versione nuova';
     Future<double> height(int? lines) async {
       await t.pumpWidget(

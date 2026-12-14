@@ -9,7 +9,7 @@ const _names = ['alice', 'bob', 'carol', 'dave', 'erin', 'frank'];
 void main() {
   setUpAll(loadMsFonts);
 
-  test('volto deterministico, simmetrico, occhi fissi, due colori diversi', () {
+  test('deterministic, symmetric face, fixed eyes, two different colours', () {
     for (final n in _names) {
       final a = MsAvatarFace.of(n);
       expect(MsAvatarFace.of(n.toUpperCase()).cells, a.cells);
@@ -26,10 +26,10 @@ void main() {
     expect(MsAvatarFace.of('alice').cells, isNot(MsAvatarFace.of('bob').cells));
   });
 
-  test('stessi colori nella VM e nel web compilato in JavaScript', () {
-    // valori fissati: l'hash usa solo prodotti sotto 2^53, così il web (JS)
-    // e l'app danno lo stesso volto alla stessa persona (prima nel web i
-    // prodotti perdevano cifre e i volti erano diversi da quelli dell'app)
+  test('same colours on the VM and on the web compiled to JavaScript', () {
+    // fixed values: the hash uses only products below 2^53, so the web (JS)
+    // and the app give the same face to the same person (before, on the web
+    // the products lost digits and the faces differed from the app's)
     const want = {'alice': (7, 6), 'bob': (4, 7), 'carol': (2, 0), 'dave': (7, 0)};
     for (final MapEntry(key: n, value: (p, s)) in want.entries) {
       final f = MsAvatarFace.of(n);
@@ -37,7 +37,7 @@ void main() {
     }
   });
 
-  testWidgets('avatar e pila (pixel puri)', (t) async {
+  testWidgets('avatar and stack (pure pixels)', (t) async {
     await displayGoldens(
       t,
       'avatars',
@@ -54,7 +54,7 @@ void main() {
     );
   });
 
-  testWidgets('semantica: etichetta se data, altrimenti decorativo', (t) async {
+  testWidgets('semantics: label if given, otherwise decorative', (t) async {
     final h = t.ensureSemantics();
     await t.pumpWidget(
       host(

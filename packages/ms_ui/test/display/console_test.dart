@@ -47,7 +47,7 @@ const _sample = [
   MsConsoleLine('bob left the game', time: '18:33:58', level: 'LEFT', kind: MsLineKind.join),
 ];
 
-/// Righe deterministiche di prova.
+/// Deterministic test rows.
 List<MsConsoleLine> _lines(int n, [int from = 0]) => [
   for (var i = from; i < from + n; i++) _sample[i % _sample.length].copyWith(match: false),
 ];
@@ -78,7 +78,7 @@ Widget _console({
 void main() {
   setUpAll(loadMsFonts);
 
-  testWidgets('console: righe, barra, campo (normale)', (t) async {
+  testWidgets('console: rows, bar, field (normal)', (t) async {
     await displayGoldens(
       t,
       'console',
@@ -87,7 +87,7 @@ void main() {
     );
   });
 
-  testWidgets('console alta e senza a capo', (t) async {
+  testWidgets('tall console without wrapping', (t) async {
     await displayGoldens(
       t,
       'console_nowrap',
@@ -107,7 +107,7 @@ void main() {
     );
   });
 
-  testWidgets('console: pulsante "torna live" dopo lo scorrimento indietro', (t) async {
+  testWidgets('console: "torna live" button after scrolling back', (t) async {
     final lines = _lines(200);
     final key = GlobalKey<MsConsoleState>();
     for (final dpr in [1.0, 2.0]) {
@@ -151,7 +151,7 @@ void main() {
     }
   });
 
-  testWidgets('virtualizzata: con 2000 righe costruisce solo quelle visibili', (t) async {
+  testWidgets('virtualised: with 2000 rows builds only the visible ones', (t) async {
     final lines = _lines(2000);
     await t.pumpWidget(
       host(SizedBox(width: 600, height: 400, child: _console(lines: lines, chrome: false))),
@@ -159,12 +159,12 @@ void main() {
     await t.pump();
     final built = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_LineView');
     expect(built.evaluate().length, lessThan(60));
-    // parte in fondo (live)
+    // starts at the bottom (live)
     final pos = t.state<ScrollableState>(find.byType(Scrollable)).position;
     expect(pos.pixels, pos.maxScrollExtent);
   });
 
-  testWidgets('segue le righe nuove a 60 Hz finché è live', (t) async {
+  testWidgets('follows new rows at 60 Hz while live', (t) async {
     final lines = _lines(500);
     final key = GlobalKey<MsConsoleState>();
     Widget build() => host(
@@ -187,11 +187,11 @@ void main() {
     expect(pos.pixels, pos.maxScrollExtent);
     expect(key.currentState!.isLive, isTrue);
     expect(key.currentState!.newLines, 0);
-    // 120 fotogrammi con 620 righe: ben sotto il secondo anche in debug
+    // 120 frames with 620 rows: well under a second even in debug
     expect(sw.elapsedMilliseconds, lessThan(5000));
   });
 
-  testWidgets('scorrendo indietro la vista resta ferma; torna live con il pulsante', (t) async {
+  testWidgets('scrolling back the view stays still; back to live with the button', (t) async {
     final lines = _lines(300);
     final key = GlobalKey<MsConsoleState>();
     bool? liveEvent;
@@ -210,7 +210,7 @@ void main() {
     await t.pumpWidget(build());
     await t.pump();
     final pos = t.state<ScrollableState>(find.byType(Scrollable)).position;
-    // rotella del mouse verso l'alto
+    // mouse wheel upwards
     final center = t.getCenter(find.byType(ListView));
     t.binding.handlePointerEvent(
       PointerScrollEvent(position: center, scrollDelta: const Offset(0, -400)),
@@ -237,7 +237,7 @@ void main() {
     expect(find.bySemanticsLabel(RegExp('torna live')), findsNothing);
   });
 
-  testWidgets('il tasto Fine torna live; tornando in fondo a mano si è live', (t) async {
+  testWidgets('the End key returns to live; scrolling to the bottom by hand is live', (t) async {
     final lines = _lines(300);
     final key = GlobalKey<MsConsoleState>();
     await t.pumpWidget(
@@ -253,11 +253,11 @@ void main() {
     await t.drag(find.byType(ListView), const Offset(0, 300));
     await t.pump();
     expect(key.currentState!.isLive, isFalse);
-    // trascinando di nuovo fino in fondo si torna live
+    // dragging back to the bottom returns to live
     await t.drag(find.byType(ListView), const Offset(0, -2000));
     await t.pump();
     expect(key.currentState!.isLive, isTrue);
-    // Fine
+    // End
     await t.drag(find.byType(ListView), const Offset(0, 300));
     await t.pump();
     expect(key.currentState!.isLive, isFalse);
@@ -269,7 +269,7 @@ void main() {
     expect(key.currentState!.isLive, isTrue);
   });
 
-  testWidgets('selezione e copia del testo', (t) async {
+  testWidgets('text selection and copy', (t) async {
     String? copied;
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (c) async {
       if (c.method == 'Clipboard.setData') {
@@ -309,7 +309,7 @@ void main() {
     expect(copied, contains('17:30:11'));
   });
 
-  test('testo semplice per "copia tutto"', () {
+  test('plain text for "copy all"', () {
     expect(
       MsConsole.plainText(_sample.take(2)),
       '17:30:04 MS [MineSync] Avvio con Java 21 · run.sh · 6 GB\n'
@@ -318,7 +318,7 @@ void main() {
     expect(MsConsole.plainText(const [MsConsoleLine('solo testo')]), 'solo testo');
   });
 
-  testWidgets('semantica: nome della console e ultima riga annunciata', (t) async {
+  testWidgets('semantics: console name and last row announced', (t) async {
     final h = t.ensureSemantics();
     final lines = _lines(20);
     Widget build() =>

@@ -1,7 +1,7 @@
-// Console del server (.ms-console): barra, uscita virtualizzata con
-// righe .ms-line--dim/info/warn/err/join/ok/cmd/match, pulsante "torna live"
-// (.ms-console__live) e riga di comando (.ms-console__input). Resta scura in
-// entrambi i temi.
+// Server console (.ms-console): bar, virtualised output with
+// .ms-line--dim/info/warn/err/join/ok/cmd/match rows, "torna live" button
+// (.ms-console__live) and command line (.ms-console__input). Stays dark in
+// both themes.
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -14,32 +14,32 @@ import '../../tokens.g.dart';
 import 'common.dart';
 import 'text.dart';
 
-/// Tipo di riga della console.
+/// Console line kind.
 enum MsLineKind {
-  /// Informazione (testo normale, livello in --ms-con-info).
+  /// Information (normal text, level in --ms-con-info).
   info,
 
-  /// Attenuata (avanzamenti, messaggi di servizio).
+  /// Muted (progress, service messages).
   dim,
 
-  /// Avviso: giallo, fondo tenue e barra di 4 px a sinistra.
+  /// Warning: yellow, faint background and 4 px bar on the left.
   warn,
 
-  /// Errore: rosso, fondo tenue e barra di 4 px a sinistra.
+  /// Error: red, faint background and 4 px bar on the left.
   err,
 
-  /// Ingresso o uscita di un giocatore (blu).
+  /// A player joins or leaves (blue).
   join,
 
-  /// Esito positivo (verde).
+  /// Positive outcome (green).
   ok,
 
-  /// Comando inviato (grassetto).
+  /// Command sent (bold).
   cmd,
 }
 
-/// Riga della console. [time] e [level] sono le prime due colonne (76 e
-/// 56 px); [match] evidenzia una corrispondenza della ricerca.
+/// Console line. [time] and [level] are the first two columns (76 and
+/// 56 px); [match] highlights a search match.
 @immutable
 class MsConsoleLine {
   const MsConsoleLine(
@@ -72,18 +72,18 @@ class MsConsoleLine {
   int get hashCode => Object.hash(text, time, level, kind, match);
 }
 
-/// Console del server.
+/// Server console.
 ///
-/// L'uscita è virtualizzata (si costruiscono solo le righe visibili) e regge
-/// migliaia di righe aggiunte di continuo. Finché si è in fondo ("live") le
-/// righe nuove restano in vista; se si scorre indietro la vista resta ferma e
-/// compare il pulsante "torna live" con il numero di righe arrivate (anche il
-/// tasto Fine torna in fondo). Sotto un [Overlay] (come in WidgetsApp) il
-/// testo si seleziona e si copia con il mouse e Ctrl+C; [MsConsole.plainText]
-/// dà il testo di tutte le righe.
+/// The output is virtualised (only the visible rows are built) and handles
+/// thousands of continuously appended rows. While at the bottom ("live")
+/// new rows stay in view; if you scroll back the view stays still and the
+/// "torna live" button appears with the number of rows that arrived (the
+/// End key also returns to the bottom). Under an [Overlay] (as in
+/// WidgetsApp) the text can be selected and copied with the mouse and
+/// Ctrl+C; [MsConsole.plainText] gives the text of all the rows.
 ///
-/// Va messa in un genitore di altezza limitata (es. [Expanded]); altrimenti
-/// l'uscita è alta [fallbackHeight].
+/// It must be placed in a parent of bounded height (e.g. [Expanded]);
+/// otherwise the output is [fallbackHeight] high.
 class MsConsole extends StatefulWidget {
   const MsConsole({
     super.key,
@@ -103,50 +103,50 @@ class MsConsole extends StatefulWidget {
     this.fallbackHeight = 400,
   });
 
-  /// Righe da mostrare, dalla più vecchia. Si può passare la stessa lista
-  /// dopo averla allungata: conta la lunghezza.
+  /// Rows to show, from the oldest. The same list can be passed after
+  /// extending it: the length counts.
   final List<MsConsoleLine> lines;
 
-  /// Testo del pulsante "torna live" dato il numero di righe nuove (es.
+  /// Text of the "torna live" button given the number of new rows (e.g.
   /// `(n) => '$n righe nuove · torna live'`).
   final String Function(int newLines) liveLabel;
 
-  /// Contenuto della barra in alto (`.ms-console__bar`: filtri, ricerca,
-  /// azioni), su --ms-panel.
+  /// Content of the top bar (`.ms-console__bar`: filters, search,
+  /// actions), on --ms-panel.
   final Widget? toolbar;
 
-  /// Campo di comando (`.ms-console__input`), preceduto da [prompt].
+  /// Command field (`.ms-console__input`), preceded by [prompt].
   final Widget? input;
 
-  /// Riga sotto il campo (comandi veloci), sul fondo del campo.
+  /// Row under the field (quick commands), on the field's background.
   final Widget? footer;
 
-  /// A capo delle righe lunghe (come `pre-wrap`); falso = una riga sola
-  /// tagliata, ad altezza fissa (il più veloce).
+  /// Wrapping of long rows (like `pre-wrap`); false = a single cut row, of
+  /// fixed height (the fastest).
   final bool wrap;
 
-  /// Icona del pulsante "torna live" (riceve colore da [IconTheme]).
+  /// Icon of the "torna live" button (gets its colour from [IconTheme]).
   final Widget? liveIcon;
 
-  /// Pulsante "torna live" personalizzato.
+  /// Custom "torna live" button.
   final Widget Function(BuildContext context, int newLines, VoidCallback goLive)? liveButtonBuilder;
 
-  /// Nome della console per le tecnologie assistive.
+  /// Name of the console for assistive technologies.
   final String? semanticLabel;
 
-  /// Annuncia l'ultima riga arrivata (regione live, come `aria-live`).
+  /// Announces the last row that arrived (live region, like `aria-live`).
   final bool announce;
   final ScrollController? controller;
 
-  /// Chiamata quando si entra o si esce dalla modalità live.
+  /// Called when entering or leaving live mode.
   final ValueChanged<bool>? onLiveChanged;
   final String prompt;
 
-  /// Altezza dell'uscita in px di design se il genitore non la limita.
+  /// Height of the output in design px if the parent does not limit it.
   final double fallbackHeight;
 
-  /// Testo semplice delle righe (ora, livello e testo separati da spazi),
-  /// per "copia tutto".
+  /// Plain text of the rows (time, level and text separated by spaces),
+  /// for "copy all".
   static String plainText(Iterable<MsConsoleLine> lines) =>
       lines.map((l) => [l.time, l.level, l.text].where((s) => s.isNotEmpty).join(' ')).join('\n');
 
@@ -154,8 +154,8 @@ class MsConsole extends StatefulWidget {
   State<MsConsole> createState() => MsConsoleState();
 }
 
-/// Stato di [MsConsole]: [isLive], [newLines] e [goLive] per chi usa una
-/// GlobalKey.
+/// State of [MsConsole]: [isLive], [newLines] and [goLive] for those who
+/// use a GlobalKey.
 class MsConsoleState extends State<MsConsole> {
   ScrollController? _own;
   ScrollController get _ctrl => widget.controller ?? (_own ??= ScrollController());
@@ -166,10 +166,10 @@ class MsConsoleState extends State<MsConsole> {
   int _lastLen = 0;
   bool _jumpScheduled = false;
 
-  /// Vero se la vista segue le righe nuove.
+  /// True if the view follows new rows.
   bool get isLive => _live;
 
-  /// Righe arrivate da quando si è usciti dalla modalità live.
+  /// Rows that arrived since live mode was left.
   int get newLines => _newLines;
 
   @override
@@ -212,7 +212,7 @@ class MsConsoleState extends State<MsConsole> {
     widget.onLiveChanged?.call(v);
   }
 
-  /// Torna in fondo e riprende a seguire le righe nuove.
+  /// Goes back to the bottom and resumes following new rows.
   void goLive() {
     _setLive(true);
     _scheduleJump();
@@ -227,8 +227,8 @@ class MsConsoleState extends State<MsConsole> {
       final pos = _ctrl.position;
       if (pos.pixels != pos.maxScrollExtent) {
         pos.jumpTo(pos.maxScrollExtent);
-        // l'estensione delle righe a capo si conosce dopo il layout: si
-        // ricontrolla al fotogramma successivo
+        // the extent of wrapped rows is known after layout: it is
+        // re-checked on the next frame
         if (tries > 1) {
           _scheduleJump(tries - 1);
           SchedulerBinding.instance.scheduleFrame();
@@ -264,8 +264,8 @@ class MsConsoleState extends State<MsConsole> {
       itemExtent: widget.wrap ? null : g.d(style.lineHeight),
       itemBuilder: (context, i) => _LineView(line: lines[i], style: style, wrap: widget.wrap),
     );
-    // La selezione richiede un Overlay (presente sotto WidgetsApp); senza,
-    // la console resta di sola lettura.
+    // Selection requires an Overlay (present under WidgetsApp); without it,
+    // the console stays read-only.
     if (Overlay.maybeOf(context) != null) {
       out = DefaultSelectionStyle(
         selectionColor: c.conMatch,
@@ -472,8 +472,8 @@ class _LineViewState extends State<_LineView> {
   }
 }
 
-/// Pulsante "torna live" predefinito: blocco estruso d'accento piccolo
-/// (come `.ms-btn--primary.ms-btn--sm`), lato di 4 px.
+/// Default "torna live" button: small accent extruded block
+/// (like `.ms-btn--primary.ms-btn--sm`), 4 px side.
 class _LiveButton extends StatelessWidget {
   const _LiveButton({required this.label, required this.onTap, this.icon});
 

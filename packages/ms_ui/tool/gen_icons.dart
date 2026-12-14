@@ -1,19 +1,19 @@
-// Icone, logo e illustrazioni pixel di ms_ui.
+// Pixel icons, logo and illustrations of ms_ui.
 //
-// icons/icons.json è la fonte unica (versionata): le bitmap sono state
-// estratte dal canvas di design, che sta fuori dal repository.
+// icons/icons.json is the single source (versioned): the bitmaps were
+// extracted from the design canvas, which lives outside the repository.
 //
-//   dart run tool/gen_icons.dart extract <cartella-canvas>
-//       rilegge le bitmap dai file .dc.html del canvas e riscrive icons.json
-//       (i nomi delle icone che il canvas non nomina restano quelli già
-//       presenti nel JSON; le nuove si chiamano unnamedN e vanno rinominate)
-//   dart run tool/gen_icons.dart           scrive lib/src/icons/icons.g.dart
-//   dart run tool/gen_icons.dart --check   esce con 1 se il file non è aggiornato
+//   dart run tool/gen_icons.dart extract <canvas-folder>
+//       re-reads the bitmaps from the canvas .dc.html files and rewrites
+//       icons.json (names of icons the canvas does not name stay as already
+//       present in the JSON; new ones are called unnamedN and must be renamed)
+//   dart run tool/gen_icons.dart           writes lib/src/icons/icons.g.dart
+//   dart run tool/gen_icons.dart --check   exits with 1 if the file is stale
 import 'dart:convert';
 import 'dart:io';
 
 // ---------------------------------------------------------------------------
-// Estrazione dal canvas
+// Extraction from the canvas
 
 final _rectRe = RegExp(r'<rect x="(\d+)" y="(\d+)" width="(\d+)" height="(\d+)"([^>]*)>');
 final _icoRe = RegExp(
@@ -22,10 +22,10 @@ final _icoRe = RegExp(
 );
 final _galleryLabelRe = RegExp(r'^</span><span class="ms-mono ms-text-2"[^>]*>([a-z][a-z0-9]*)<');
 
-/// Ruoli del logo: variabile --ic-* del canvas -> lettera nel JSON.
+/// Logo roles: canvas --ic-* variable -> letter in the JSON.
 const _logoRoles = {'o': 'o', 'HH': 'h', 'GG': 'g', 'AA': 'a', 'ZZ': 'z', 'NN': 'n'};
 
-/// Nomi dei ruoli del logo nel JSON (ordine = indice del ruolo nel codice).
+/// Names of the logo roles in the JSON (order = role index in the code).
 const _logoRoleNames = {
   'o': 'outline',
   'h': 'light',
@@ -35,13 +35,13 @@ const _logoRoleNames = {
   'n': 'engrave',
 };
 
-/// Ruoli delle illustrazioni (classi .ms-logo, token --ms-logo-*).
+/// Illustration roles (.ms-logo classes, --ms-logo-* tokens).
 const _artRoles = ['o', 'h', 'g', 'd', 'k', 'w'];
 
-/// Illustrazioni degli stati vuoti: etichetta nel canvas -> nome.
+/// Empty-state illustrations: label in the canvas -> name.
 const _artNames = {'Blocco crepato': 'crackedBlock', 'Isola vuota': 'emptyIsland'};
 
-/// Svg del logo "Blocco Sync" (proposta A) per griglia.
+/// Svg of the "Blocco Sync" logo (proposal A) per grid.
 const _logoLabels = {16: 'Blocco Sync, 16 px', 32: 'Blocco Sync, 32 px', 64: 'Blocco Sync, 128 px'};
 
 List<List<String>> _blank(int w, int h, String fill) => [
@@ -62,7 +62,7 @@ void _paint(List<List<String>> g, String inner, String Function(String attrs) ro
 
 List<String> _rows(List<List<String>> g) => [for (final r in g) r.join()];
 
-/// Contenuto dell'svg senza i rettangoli (deve restare vuoto o quasi).
+/// Content of the svg without the rectangles (must stay empty or nearly).
 String _residue(String inner) => inner.replaceAll(_rectRe, '').replaceAll('</rect>', '');
 
 Never _fail(String msg) {
@@ -74,11 +74,11 @@ Map<String, Object?> extract(Directory canvas, Map<String, Object?>? previous) {
   final files =
       canvas.listSync().whereType<File>().where((f) => f.path.endsWith('.dc.html')).toList()
         ..sort((a, b) => a.path.compareTo(b.path));
-  if (files.isEmpty) _fail('nessun file .dc.html in ${canvas.path}');
+  if (files.isEmpty) _fail('no .dc.html file in ${canvas.path}');
 
-  // Icone 8x8 a un colore.
-  final named = <String, String>{}; // bitmap -> nome dalla galleria
-  final order = <String>[]; // bitmap in ordine di comparsa
+  // 8x8 single-colour icons.
+  final named = <String, String>{}; // bitmap -> name from the gallery
+  final order = <String>[]; // bitmaps in order of appearance
   final rows = <String, List<String>>{};
   for (final f in files) {
     final s = f.readAsStringSync();
@@ -86,11 +86,11 @@ Map<String, Object?> extract(Directory canvas, Map<String, Object?>? previous) {
       final w = int.parse(m.group(1)!), h = int.parse(m.group(2)!);
       final inner = m.group(3)!;
       if (_residue(inner).trim().isNotEmpty) {
-        _fail('${f.path}: svg.ms-ico con elementi diversi da <rect>');
+        _fail('${f.path}: svg.ms-ico with elements other than <rect>');
       }
       final g = _blank(w, h, '.');
       _paint(g, inner, (attrs) {
-        if (attrs.trim().isNotEmpty) _fail('${f.path}: <rect$attrs> inatteso in un\'icona');
+        if (attrs.trim().isNotEmpty) _fail('${f.path}: unexpected <rect$attrs> in an icon');
         return '#';
       });
       final r = _rows(g);
@@ -102,16 +102,16 @@ Map<String, Object?> extract(Directory canvas, Map<String, Object?>? previous) {
       final label = _galleryLabelRe.firstMatch(s.substring(m.end))?.group(1);
       if (label != null) {
         final old = named[key];
-        if (old != null && old != label) _fail('la stessa icona si chiama $old e $label');
+        if (old != null && old != label) _fail('the same icon is named $old and $label');
         if (named.containsValue(label) && old == null) {
-          _fail('due icone diverse si chiamano $label');
+          _fail('two different icons are named $label');
         }
         named[key] = label;
       }
     }
   }
 
-  // Nomi già scelti nel JSON per le icone che il canvas non nomina.
+  // Names already chosen in the JSON for icons the canvas does not name.
   final prevIcons = (previous?['icons'] as Map<String, Object?>?) ?? {};
   final prevNames = {
     for (final e in prevIcons.entries) (e.value! as List<Object?>).join('/'): e.key,
@@ -124,12 +124,12 @@ Map<String, Object?> extract(Directory canvas, Map<String, Object?>? previous) {
     var name = prevNames[key];
     if (name == null || named.containsValue(name)) {
       name = 'unnamed${++unnamed}';
-      stderr.writeln('gen_icons: icona senza nome ($name), rinominala in icons.json:');
+      stderr.writeln('gen_icons: icon without a name ($name), rename it in icons.json:');
       for (final r in rows[key]!) {
         stderr.writeln('    $r');
       }
     }
-    if (others.containsKey(name)) _fail('nome ripetuto: $name');
+    if (others.containsKey(name)) _fail('repeated name: $name');
     others[name] = rows[key]!;
   }
   for (final key in gallery) {
@@ -139,9 +139,9 @@ Map<String, Object?> extract(Directory canvas, Map<String, Object?>? previous) {
     icons[name] = others[name]!;
   }
 
-  // Logo "Blocco Sync" e sue palette (Identity.dc.html).
+  // "Blocco Sync" logo and its palettes (Identity.dc.html).
   final identity = File('${canvas.path}/Identity.dc.html');
-  if (!identity.existsSync()) _fail('manca Identity.dc.html');
+  if (!identity.existsSync()) _fail('Identity.dc.html is missing');
   final id = identity.readAsStringSync();
   final grids = <String, List<String>>{};
   for (final MapEntry(key: size, value: label) in _logoLabels.entries) {
@@ -151,7 +151,7 @@ Map<String, Object?> extract(Directory canvas, Map<String, Object?>? previous) {
       dotAll: true,
     );
     final found = re.allMatches(id).map((m) => m.group(1)!).toList();
-    if (found.isEmpty) _fail('logo "$label" non trovato');
+    if (found.isEmpty) _fail('logo "$label" not found');
     List<String>? first;
     for (final inner in found) {
       final g = _blank(size, size, '.');
@@ -160,19 +160,19 @@ Map<String, Object?> extract(Directory canvas, Map<String, Object?>? previous) {
         dotAll: true,
       ).allMatches(inner).toList();
       final rest = inner.replaceAll(RegExp(r'<g style="[^"]*">.*?</g>', dotAll: true), '');
-      if (rest.trim().isNotEmpty) _fail('logo "$label": elementi fuori dai gruppi');
+      if (rest.trim().isNotEmpty) _fail('logo "$label": elements outside the groups');
       for (final gm in groups) {
-        final role = _logoRoles[gm.group(1)!] ?? _fail('logo: ruolo --ic-${gm.group(1)} inatteso');
+        final role = _logoRoles[gm.group(1)!] ?? _fail('logo: unexpected role --ic-${gm.group(1)}');
         _paint(g, gm.group(2)!, (_) => role);
       }
       final r = _rows(g);
-      if (first != null && first.join() != r.join()) _fail('logo "$label": versioni diverse');
+      if (first != null && first.join() != r.join()) _fail('logo "$label": different versions');
       first = r;
     }
     grids['$size'] = first!;
   }
   final styles = RegExp(r'const styles = \{(.*?)\};').firstMatch(id)?.group(1);
-  if (styles == null) _fail('palette del logo non trovate');
+  if (styles == null) _fail('logo palettes not found');
   final palettes = <String, Map<String, String>>{};
   for (final pm in RegExp(r'"(\w+)": "([^"]*)"').allMatches(styles)) {
     final vars = {
@@ -181,14 +181,14 @@ Map<String, Object?> extract(Directory canvas, Map<String, Object?>? previous) {
     };
     palettes[pm.group(1)!] = {
       for (final MapEntry(:key, :value) in _logoRoles.entries)
-        _logoRoleNames[value]!: vars[key] ?? _fail('palette ${pm.group(1)}: manca --ic-$key'),
+        _logoRoleNames[value]!: vars[key] ?? _fail('palette ${pm.group(1)}: --ic-$key is missing'),
     };
   }
   if (!palettes.containsKey('prato') || !palettes.containsKey('abisso')) {
-    _fail('palette del logo incomplete: ${palettes.keys}');
+    _fail('incomplete logo palettes: ${palettes.keys}');
   }
 
-  // Illustrazioni degli stati vuoti (svg.ms-empty__art.ms-logo, griglia 16).
+  // Empty-state illustrations (svg.ms-empty__art.ms-logo, grid 16).
   final arts = <String, List<String>>{};
   final artRe = RegExp(
     r'<svg class="ms-empty__art ms-logo" viewBox="0 0 (\d+) (\d+)"[^>]*aria-label="([^"]+)"[^>]*>(.*?)</svg>',
@@ -196,17 +196,17 @@ Map<String, Object?> extract(Directory canvas, Map<String, Object?>? previous) {
   );
   for (final f in files) {
     for (final m in artRe.allMatches(f.readAsStringSync())) {
-      final name = _artNames[m.group(3)!] ?? _fail('illustrazione "${m.group(3)}" senza nome');
+      final name = _artNames[m.group(3)!] ?? _fail('illustration "${m.group(3)}" without a name');
       final g = _blank(int.parse(m.group(1)!), int.parse(m.group(2)!), '.');
-      if (_residue(m.group(4)!).trim().isNotEmpty) _fail('$name: elementi diversi da <rect>');
+      if (_residue(m.group(4)!).trim().isNotEmpty) _fail('$name: elements other than <rect>');
       _paint(g, m.group(4)!, (attrs) {
         final c = RegExp(r'^ class="(\w)"$').firstMatch(attrs)?.group(1);
-        if (c == null || !_artRoles.contains(c)) _fail('$name: <rect$attrs> inatteso');
+        if (c == null || !_artRoles.contains(c)) _fail('$name: unexpected <rect$attrs>');
         return c;
       });
       final r = _rows(g);
       if (arts.containsKey(name) && arts[name]!.join() != r.join()) {
-        _fail('$name: versioni diverse nel canvas');
+        _fail('$name: different versions in the canvas');
       }
       arts[name] = r;
     }
@@ -227,9 +227,9 @@ Map<String, Object?> extract(Directory canvas, Map<String, Object?>? previous) {
 }
 
 // ---------------------------------------------------------------------------
-// Generazione del codice Dart
+// Dart code generation
 
-/// Corse orizzontali `x, y, lunghezza[, ruolo]` delle celle diverse da '.'.
+/// Horizontal runs `x, y, length[, role]` of the cells other than '.'.
 List<int> runs(List<String> rows, {String Function(String)? role, List<String>? roles}) {
   final out = <int>[];
   for (var y = 0; y < rows.length; y++) {
@@ -248,7 +248,7 @@ List<int> runs(List<String> rows, {String Function(String)? role, List<String>? 
       out.addAll([x, y, e - x]);
       if (roles != null) {
         final i = roles.indexOf(c);
-        if (i < 0) throw StateError('ruolo "$c" sconosciuto');
+        if (i < 0) throw StateError('unknown role "$c"');
         out.add(i);
       }
       x = e;
@@ -261,12 +261,12 @@ String _hex(String rgb) => '0xff${rgb.substring(1)}';
 
 void _check(List<String> rows, int w, int h, String what) {
   if (rows.length != h || rows.any((r) => r.length != w)) {
-    throw StateError('$what: attese $h righe da $w celle');
+    throw StateError('$what: expected $h rows of $w cells');
   }
 }
 
-/// `head[` + interi + `]tail`, su una riga se ci sta, altrimenti a capo entro
-/// 100 colonne (la zona generata è fuori dal formattatore).
+/// `head[` + integers + `]tail`, on one line if it fits, otherwise wrapped
+/// within 100 columns (the generated zone is outside the formatter).
 String _lit(String indent, String head, List<int> ints, String tail) {
   final one = '$indent$head[${ints.join(', ')}]$tail';
   if (one.length <= 100) return one;
@@ -286,7 +286,7 @@ String _lit(String indent, String head, List<int> ints, String tail) {
   return b.toString();
 }
 
-/// Disegno della bitmap per la documentazione.
+/// Drawing of the bitmap for the documentation.
 String _picture(String indent, List<String> rows, String Function(String c) cell) => [
   '$indent/// ```text',
   for (final r in rows) '$indent/// ${r.split('').map(cell).join()}',
@@ -295,8 +295,8 @@ String _picture(String indent, List<String> rows, String Function(String c) cell
 
 String generate(Map<String, Object?> j) {
   final b = StringBuffer()
-    ..writeln('// GENERATO da tool/gen_icons.dart a partire da icons/icons.json:')
-    ..writeln('// non modificare a mano.')
+    ..writeln('// GENERATED by tool/gen_icons.dart from icons/icons.json:')
+    ..writeln('// do not edit by hand.')
     ..writeln()
     ..writeln("import 'icon_data.dart';")
     ..writeln()
@@ -383,7 +383,7 @@ String generate(Map<String, Object?> j) {
   return b.toString();
 }
 
-/// Codice generato e formattato come il resto del workspace.
+/// Generated code, formatted like the rest of the workspace.
 String formatted(String code) {
   final tmp = Directory.systemTemp.createTempSync('gen_icons');
   try {
@@ -400,7 +400,7 @@ void main(List<String> args) {
   final here = File(Platform.script.toFilePath()).parent.parent.path;
   final json = File('$here/icons/icons.json');
   if (args.isNotEmpty && args.first == 'extract') {
-    if (args.length != 2) _fail('uso: dart run tool/gen_icons.dart extract <cartella-canvas>');
+    if (args.length != 2) _fail('usage: dart run tool/gen_icons.dart extract <canvas-folder>');
     final prev = json.existsSync()
         ? jsonDecode(json.readAsStringSync()) as Map<String, Object?>
         : null;
@@ -415,7 +415,7 @@ void main(List<String> args) {
   final out = File('$here/lib/src/icons/icons.g.dart');
   if (args.contains('--check')) {
     if (!out.existsSync() || out.readAsStringSync() != code) {
-      stderr.writeln('icons.g.dart non è aggiornato: dart run tool/gen_icons.dart');
+      stderr.writeln('icons.g.dart is stale: dart run tool/gen_icons.dart');
       exit(1);
     }
     return;

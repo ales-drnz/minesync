@@ -1,8 +1,8 @@
-// Dialoghi (.ms-dialog, --danger) sopra lo scrim (.ms-scrim), apertura
-// con l'animazione "pop" e i due schemi di conferma decisi nel design:
-// doppia conferma a pulsante e "scrivi il nome per confermare" (solo per
-// le eliminazioni irreversibili). Esc equivale sempre ad Annulla; il
-// pulsante a fuoco all'apertura è quello sicuro.
+// Dialogs (.ms-dialog, --danger) over the scrim (.ms-scrim), opening
+// with the "pop" animation and the two confirmation schemes decided in the
+// design: double confirmation by button and "type the name to confirm"
+// (only for irreversible deletes). Esc is always equivalent to Cancel; the
+// button focused on opening is the safe one.
 import 'dart:ui' show SemanticsRole;
 import 'dart:math' as math;
 
@@ -77,7 +77,8 @@ class MsDialog extends StatelessWidget {
   final Widget? icon;
   final MsDialogTone tone;
 
-  /// Eyebrow above the body, e.g. "Conferma 1 di 2" / "Ultima chiamata · 2 di 2".
+  /// Eyebrow above the body, e.g. "Conferma 1 di 2" / "Ultima chiamata · 2
+  /// di 2".
   final String? step;
   final bool stackedActions;
 
@@ -154,8 +155,8 @@ class MsDialog extends StatelessWidget {
       ),
     );
 
-    // il filo di 2 px sta dentro il margine superiore (18): sopra e sotto i
-    // pulsanti si vedono 16 px
+    // the 2 px hairline sits inside the top margin (18): above and below
+    // the buttons 16 px are visible
     final foot = PixelFrame(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
       repaintKey: c.pxShadow,
@@ -237,9 +238,10 @@ class MsDialog extends StatelessWidget {
   }
 }
 
-/// Piede con azioni a sinistra e a destra. Largo: una riga, a sinistra le
-/// [leading] (che vanno a capo tra loro se serve) e a destra le [trailing];
-/// stretto (sotto 360 px): un Wrap allineato a destra, prima le [leading].
+/// Footer with actions on the left and on the right. Wide: one row, the
+/// [leading] ones on the left (wrapping among themselves if needed) and
+/// the [trailing] ones on the right; narrow (under 360 px): a Wrap aligned
+/// to the right, the [leading] ones first.
 class _SplitFoot extends StatelessWidget {
   const _SplitFoot({required this.leading, required this.trailing});
 
@@ -266,7 +268,7 @@ class _SplitFoot extends StatelessWidget {
         }
         return Row(
           children: [
-            // fa da Spacer: spinge le azioni principali a destra
+            // acts as a Spacer: pushes the main actions to the right
             Expanded(
               child: Align(alignment: Alignment.centerLeft, child: group(leading)),
             ),
@@ -311,7 +313,7 @@ Future<T?> showMsDialog<T>({
         if (reduced) return child;
         final t = msEaseOut.transform(anim.value);
         final g = PixelScope.of(context);
-        // 8 px verso l'alto a scatti di unità intere
+        // 8 px upwards in whole-unit steps
         final dy = g.roundToUnit(g.d(8) * (1 - t));
         return Opacity(
           opacity: t,
@@ -592,7 +594,7 @@ Future<bool> showMsTypeToConfirm({
   return r ?? false;
 }
 
-/// Codice in linea (.ms-code) per il nome da digitare.
+/// Inline code (.ms-code) for the name to type.
 class _Code extends StatelessWidget {
   const _Code(this.text);
   final String text;

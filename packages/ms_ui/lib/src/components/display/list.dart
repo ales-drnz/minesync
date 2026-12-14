@@ -1,5 +1,5 @@
-// Liste di ms.css: .ms-list (+ --flat) con righe .ms-list__row (normale,
-// hover, focus, selezionata, disattivata) e .ms-table.
+// Lists of ms.css: .ms-list (+ --flat) with .ms-list__row rows (normal,
+// hover, focus, selected, disabled) and .ms-table.
 import 'package:flutter/widgets.dart';
 
 import '../../pixel/grid.dart';
@@ -9,10 +9,10 @@ import 'badge.dart';
 import 'common.dart';
 import 'text.dart';
 
-/// Lista incassata (`.ms-list`): fondo --ms-inset, rilievo invertito,
-/// contorno, padding 4 e righe separate da 2 px. [flat] toglie fondo,
-/// cornice e padding (`.ms-list--flat`); [gap] cambia la distanza tra le
-/// righe (px di design).
+/// Inset list (`.ms-list`): --ms-inset background, inverted bevel,
+/// outline, padding 4 and rows 2 px apart. [flat] removes background,
+/// frame and padding (`.ms-list--flat`); [gap] changes the distance between
+/// rows (design px).
 class MsList extends StatelessWidget {
   const MsList({
     super.key,
@@ -23,7 +23,7 @@ class MsList extends StatelessWidget {
     this.fill = false,
   });
 
-  /// Con un'altezza imposta la occupa tutta e le righe scorrono dentro.
+  /// With a height imposed it fills it entirely and the rows scroll inside.
   final bool fill;
 
   final List<Widget> children;
@@ -61,9 +61,9 @@ class MsList extends StatelessWidget {
   }
 }
 
-/// Riga di lista (`.ms-list__row`): alta almeno 48 px, elemento iniziale
-/// ([lead]), titolo e riga secondaria ([meta]), coda ([trail]) e orario
-/// ([time], in monospazio). Con [onTap] la riga intera è cliccabile.
+/// List row (`.ms-list__row`): at least 48 px high, leading element
+/// ([lead]), title and secondary line ([meta]), tail ([trail]) and time
+/// ([time], in monospace). With [onTap] the whole row is clickable.
 class MsListRow extends StatelessWidget {
   const MsListRow({
     super.key,
@@ -81,27 +81,28 @@ class MsListRow extends StatelessWidget {
     this.semanticLabel,
     this.forceHover = false,
     this.forceFocus = false,
-  }) : assert(title != null || titleSpans != null, 'serve un titolo');
+  }) : assert(title != null || titleSpans != null, 'a title is required');
 
-  /// Titolo (grassetto, una riga con ellissi).
+  /// Title (bold, one line with ellipsis).
   final String? title;
 
-  /// Titolo con parti in grassetto (righe del feed: "**alice** ha preso il
-  /// lock"), peso 400 e grassetto 700.
+  /// Title with bold parts (feed rows: "**alice** ha preso il
+  /// lock"), weight 400 and bold 700.
   final List<MsSpan>? titleSpans;
   final String? meta;
 
-  /// Riga secondaria come widget (es. nome colorato e dati), al posto di [meta].
+  /// Secondary line as a widget (e.g. coloured name and data), instead of
+  /// [meta].
   final Widget? metaChild;
   final Widget? lead;
   final Widget? trail;
   final String? time;
 
-  /// Righe del titolo prima dei puntini; null (di norma) = va a capo quanto
-  /// serve, così nelle colonne strette nessun titolo resta tagliato.
+  /// Title lines before the ellipsis; null (normally) = wraps as much as
+  /// needed, so in narrow columns no title is cut off.
   final int? titleMaxLines;
 
-  /// Riga selezionata: fondo --ms-sel e barra d'accento di 6 px a sinistra.
+  /// Selected row: --ms-sel background and 6 px accent bar on the left.
   final bool selected;
   final bool enabled;
   final VoidCallback? onTap;
@@ -133,8 +134,8 @@ class MsListRow extends StatelessWidget {
             label: semanticLabel,
             child: PixelFrame(
               minHeight: 48,
-              // il filo d'ombra di 2 px sta dentro il margine inferiore (10):
-              // sopra e sotto il contenuto si vedono 8 px
+              // the 2 px shadow hairline sits inside the bottom margin (10):
+              // 8 px are visible above and below the content
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
               centerY: true,
               repaintKey: (bg, selected, s.focused, c),
@@ -147,8 +148,8 @@ class MsListRow extends StatelessWidget {
               child: Row(
                 children: [
                   if (lead != null) ...[
-                    // un'icona nuda è alta 24 come in MsSettingRow; avatar e
-                    // livelli hanno la loro misura
+                    // a bare icon is 24 high as in MsSettingRow; avatars and
+                    // tiers have their own size
                     IconTheme(
                       data: IconThemeData(color: metaFg, size: PixelScope.of(context).d(24)),
                       child: lead!,
@@ -164,9 +165,9 @@ class MsListRow extends StatelessWidget {
                         if (metaChild != null)
                           Padding(padding: const EdgeInsets.only(top: 2), child: metaChild)
                         else if (meta != null)
-                          // più dati: etichette piatte invece dei separatori a
-                          // pallino; nelle righe strette vanno a capo, così
-                          // nessuna si taglia o sparisce
+                          // more data: flat labels instead of the dot
+                          // separators; in narrow rows they wrap, so
+                          // none is cut off or disappears
                           meta!.contains(' · ')
                               ? Padding(
                                   padding: const EdgeInsets.only(top: 2),
@@ -197,35 +198,35 @@ class MsListRow extends StatelessWidget {
   }
 }
 
-/// Colonna di [MsTable].
+/// Column of [MsTable].
 @immutable
 class MsTableColumn {
   const MsTableColumn(this.label, {this.width, this.flex, this.end = false});
 
-  /// Intestazione (grassetto 14, --ms-text-2).
+  /// Header (bold 14, --ms-text-2).
   final String label;
 
-  /// Larghezza fissa in px di design.
+  /// Fixed width in design px.
   final double? width;
 
-  /// Quota dello spazio libero; senza [width] né [flex] la colonna prende
-  /// la larghezza del contenuto.
+  /// Share of the free space; without [width] or [flex] the column takes
+  /// the content's width.
   final double? flex;
 
-  /// Allinea a destra (numeri).
+  /// Right-aligns (numbers).
   final bool end;
 }
 
-/// Tabella semplice (`.ms-table`): intestazioni in etichetta pixel, celle
-/// 14/20 con padding 10×12 e righe separate da una linea d'ombra di 2 px.
-/// Sui telefoni va dentro [MsScrollX].
+/// Simple table (`.ms-table`): headers as pixel labels, 14/20 cells with
+/// 10×12 padding and rows separated by a 2 px shadow line. On phones it goes
+/// inside [MsScrollX].
 class MsTable extends StatelessWidget {
   const MsTable({super.key, required this.columns, required this.rows, this.semanticLabel});
 
   final List<MsTableColumn> columns;
 
-  /// Righe di celle; ogni riga ha una cella per colonna. Per il testo usare
-  /// [MsText.small] o [MsText] con `kind: MsTextKind.small`.
+  /// Rows of cells; each row has one cell per column. For text use
+  /// [MsText.small] or [MsText] with `kind: MsTextKind.small`.
   final List<List<Widget>> rows;
   final String? semanticLabel;
 
@@ -289,8 +290,8 @@ class MsTable extends StatelessWidget {
   }
 }
 
-/// Contenuto scorrevole in orizzontale (`.ms-scroll-x`), per tabelle e
-/// righe larghe sugli schermi stretti.
+/// Horizontally scrollable content (`.ms-scroll-x`), for tables and wide
+/// rows on narrow screens.
 class MsScrollX extends StatelessWidget {
   const MsScrollX({super.key, required this.child, this.controller});
 

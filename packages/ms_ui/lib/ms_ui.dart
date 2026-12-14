@@ -1,5 +1,5 @@
-/// Design system di MineSync: token, griglia pixel, caratteri, tema e
-/// componenti condivisi da app desktop e hub web.
+/// MineSync design system: tokens, pixel grid, fonts, theme and components
+/// shared by the desktop app and the web hub.
 library;
 
 export 'src/components/controls.dart';

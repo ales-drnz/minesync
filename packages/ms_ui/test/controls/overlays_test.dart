@@ -136,10 +136,8 @@ void main() {
   goldenSuite('dialogs', _dialogs, size: const Size(700, 1500));
   goldenSuite('feedback', _feedback, size: const Size(600, 700));
 
-  group('dialoghi', () {
-    testWidgets('showMsDialog: Esc chiude e restituisce null; focus sul pulsante sicuro', (
-      t,
-    ) async {
+  group('dialogs', () {
+    testWidgets('showMsDialog: Esc closes and returns null; focus on the safe button', (t) async {
       Future<String?>? result;
       await _pumpHost(
         t,
@@ -166,7 +164,7 @@ void main() {
       await t.tap(find.bySemanticsLabel('Apri'));
       await t.pumpAndSettle();
       expect(find.byType(MsDialog), findsOneWidget);
-      // Invio attiva il pulsante a fuoco (Annulla)
+      // Enter activates the focused button (Cancel)
       await t.sendKeyEvent(LogicalKeyboardKey.enter);
       await t.pumpAndSettle();
       expect(await result, 'no');
@@ -178,7 +176,7 @@ void main() {
       expect(await result, isNull);
     });
 
-    testWidgets('doppia conferma: solo la seconda conferma', (t) async {
+    testWidgets('double confirmation: only the second confirms', (t) async {
       Future<bool>? result;
       await _pumpHost(
         t,
@@ -211,7 +209,7 @@ void main() {
       await t.tap(find.bySemanticsLabel('Continua…'));
       await t.pumpAndSettle();
       expect(find.bySemanticsLabel('Sì, forza e gioca'), findsOneWidget);
-      // annulla al secondo passo: torna al primo
+      // cancel at the second step: back to the first
       await t.tap(find.bySemanticsLabel('No, aspetto'));
       await t.pumpAndSettle();
       expect(find.bySemanticsLabel('Continua…'), findsOneWidget);
@@ -222,7 +220,7 @@ void main() {
       expect(await result, isTrue);
     });
 
-    testWidgets('scrivi il nome: il pulsante si attiva solo se coincide', (t) async {
+    testWidgets('type the name: the button activates only if it matches', (t) async {
       Future<bool>? result;
       await _pumpHost(
         t,
@@ -261,7 +259,7 @@ void main() {
       expect(await result, isTrue);
     });
 
-    testWidgets('azioni a sinistra: separate da quelle a destra, a capo se stretto', (t) async {
+    testWidgets('leading actions: apart from the trailing ones, wrapping if narrow', (t) async {
       Widget dialog(double w) => SizedBox(
         width: w,
         child: const MsDialog(
@@ -277,11 +275,12 @@ void main() {
       final dlg = t.getRect(find.byType(MsDialog));
       final remove = t.getRect(_btn('Rimuovi…'));
       final close = t.getRect(_btn('Chiudi'));
-      // stessa riga: «Rimuovi…» a sinistra, «Chiudi» a destra
+      // same row: «Rimuovi…» on the left, «Chiudi» on the right
       expect((remove.center.dy - close.center.dy).abs(), lessThan(8));
       expect(remove.left - dlg.left, lessThan(dlg.width / 4));
       expect(dlg.right - close.right, lessThan(dlg.width / 4));
-      // stretto: tutto a capo senza overflow, l'azione principale resta a destra
+      // narrow: everything wraps without overflow, the main action stays on
+      // the right
       await _pumpHost(t, Align(alignment: Alignment.topLeft, child: dialog(300)));
       expect(t.takeException(), isNull);
       final dlg2 = t.getRect(find.byType(MsDialog));
@@ -289,7 +288,7 @@ void main() {
       expect(dlg2.right - close2.right, lessThan(dlg2.width / 4));
     });
 
-    testWidgets('ruolo alertdialog per i dialoghi di pericolo', (t) async {
+    testWidgets('alertdialog role for danger dialogs', (t) async {
       final h = t.ensureSemantics();
       await _pumpHost(
         t,
@@ -310,7 +309,7 @@ void main() {
   });
 
   group('tooltip', () {
-    testWidgets('compare con l\'hover dopo l\'attesa e sparisce all\'uscita', (t) async {
+    testWidgets('appears on hover after the wait and disappears on exit', (t) async {
       await _pumpHost(
         t,
         const Padding(
@@ -335,7 +334,7 @@ void main() {
       expect(find.byType(MsTooltipBubble), findsNothing);
     });
 
-    testWidgets('compare subito con il focus da tastiera; Esc lo chiude', (t) async {
+    testWidgets('appears at once on keyboard focus; Esc closes it', (t) async {
       await _pumpHost(
         t,
         const Padding(
@@ -356,7 +355,7 @@ void main() {
   });
 
   group('toast', () {
-    testWidgets('host: mostra, chiude da solo dopo la durata, chiusura manuale', (t) async {
+    testWidgets('host: shows, closes by itself after the duration, manual close', (t) async {
       final ctl = MsToastController();
       addTearDown(ctl.dispose);
       await _pumpHost(
@@ -385,7 +384,7 @@ void main() {
       expect(find.byType(MsToast), findsNothing);
     });
 
-    testWidgets('ruoli: status, alert per gli errori', (t) async {
+    testWidgets('roles: status, alert for errors', (t) async {
       final h = t.ensureSemantics();
       await _pumpHost(
         t,
