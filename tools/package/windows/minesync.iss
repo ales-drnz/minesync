@@ -1,18 +1,18 @@
-; Installer per utente di MineSync (Inno Setup 6.3+). Lo compila
-; tools/package/windows/installer.sh passando con /D:
-;   AppVersion, AppBaseVersion, StageDir (MineSync.exe e MineSync.ico),
-;   VersionDir (cartella di versione con .manifest.json), LicenseFile,
+; Per-user installer of MineSync (Inno Setup 6.3+). It is compiled by
+; tools/package/windows/installer.sh, which passes with /D:
+;   AppVersion, AppBaseVersion, StageDir (MineSync.exe and MineSync.ico),
+;   VersionDir (version folder with .manifest.json), LicenseFile,
 ;   OutputDir, OutputBaseName, AppAumid.
 ;
-; Niente diritti di amministratore: tutto in %LOCALAPPDATA%\MineSync, così
-; l'aggiornamento automatico (launcher + versions\) non chiede mai l'UAC.
+; No administrator rights: everything in %LOCALAPPDATA%\MineSync, so the
+; automatic update (launcher + versions\) never asks for UAC.
 
 #ifndef AppVersion
   #error "manca /DAppVersion"
 #endif
 
 [Setup]
-; AppId fisso: è quello che lega aggiornamenti e disinstallazione.
+; Fixed AppId: it ties updates and uninstallation together.
 AppId={{D4F660C6-60AA-4017-8B77-7780C160F4EA}
 AppName=MineSync
 AppVersion={#AppVersion}
@@ -29,7 +29,7 @@ PrivilegesRequired=lowest
 UsedUserAreasWarning=no
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-; Windows 10 22H2 (build 19045) o successivo.
+; Windows 10 22H2 (build 19045) or later.
 MinVersion=10.0.19045
 OutputDir={#OutputDir}
 OutputBaseFilename={#OutputBaseName}
@@ -39,7 +39,7 @@ UninstallDisplayName=MineSync
 WizardStyle=modern
 Compression=lzma2/max
 SolidCompression=yes
-; Chiude launcher e app se sono aperti (file in uso da sostituire).
+; Closes launcher and app if they are open (files in use to replace).
 CloseApplications=yes
 RestartApplications=no
 ShowLanguageDialog=auto
@@ -56,7 +56,7 @@ it.RemoveUserData=Rimuovere anche le impostazioni di MineSync?%n%n%1%n%nI mondi 
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [InstallDelete]
-; Reinstallando la stessa versione si riparte da una cartella pulita.
+; Reinstalling the same version starts from a clean folder.
 Type: filesandordirs; Name: "{app}\versions\{#AppVersion}"
 
 [Files]
@@ -66,8 +66,8 @@ Source: "{#LicenseFile}"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: igno
 Source: "{#VersionDir}\*"; DestDir: "{app}\versions\{#AppVersion}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-; Il collegamento del menu Start punta al launcher e porta l'AUMID dei toast:
-; local_notifier cerca proprio %APPDATA%\...\Start Menu\Programs\MineSync.lnk.
+; The Start menu shortcut points to the launcher and carries the toast AUMID:
+; local_notifier looks for exactly %APPDATA%\...\Start Menu\Programs\MineSync.lnk.
 Name: "{userprograms}\MineSync"; Filename: "{app}\MineSync.exe"; WorkingDir: "{app}"; IconFilename: "{app}\MineSync.ico"; AppUserModelID: "{#AppAumid}"
 Name: "{userdesktop}\MineSync"; Filename: "{app}\MineSync.exe"; WorkingDir: "{app}"; IconFilename: "{app}\MineSync.ico"; Tasks: desktopicon
 
@@ -75,7 +75,7 @@ Name: "{userdesktop}\MineSync"; Filename: "{app}\MineSync.exe"; WorkingDir: "{ap
 Filename: "{app}\MineSync.exe"; Description: "{cm:LaunchProgram,MineSync}"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
-; Tutto quello che launcher e app scrivono nella cartella d'installazione:
+; Everything the launcher and app write into the install folder:
 ; versions\, state.json, lock, launcher.log, run\, downloads\.
 Type: filesandordirs; Name: "{app}"
 
@@ -83,11 +83,11 @@ Type: filesandordirs; Name: "{app}"
 const
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
 
-// state.json del launcher (apps/launcher/lib/src/install.dart): la versione
-// appena installata diventa la corrente, anche sopra una installazione più
-// vecchia o più nuova (chi installa a mano sceglie quella versione). Scritto
-// in un file temporaneo e poi rinominato; se manca, il launcher adotta la
-// versione più nuova presente in versions\.
+// state.json of the launcher (apps/launcher/lib/src/install.dart): the version
+// just installed becomes the current one, even over an older or newer
+// installation (whoever installs by hand chooses that version). Written to a
+// temporary file and then renamed; if missing, the launcher adopts the newest
+// version present in versions\.
 procedure WriteInstallState();
 var
   Path, Tmp, S: String;
@@ -106,7 +106,7 @@ begin
   begin
     DeleteFile(Path);
     if not RenameFile(Tmp, Path) then
-      Log('state.json non aggiornato');
+      Log('state.json not updated');
   end;
 end;
 
@@ -121,12 +121,12 @@ var
   Data: String;
 begin
   if CurUninstallStep = usUninstall then
-    // Avvio con Windows impostato dall'app (apps/desktop/lib/src/platform/autostart.dart).
+    // Start with Windows set by the app (apps/desktop/lib/src/platform/autostart.dart).
     RegDeleteValue(HKEY_CURRENT_USER, RunKey, 'MineSync');
   if CurUninstallStep = usPostUninstall then
   begin
-    // Impostazioni dell'app (packages/ms_core/lib/src/config.dart): si
-    // chiede prima; in modalità silenziosa restano.
+    // App settings (packages/ms_core/lib/src/config.dart): asked about
+    // first; in silent mode they stay.
     Data := ExpandConstant('{userappdata}\MineSync');
     if DirExists(Data) and (not UninstallSilent) then
       if MsgBox(FmtMessage(CustomMessage('RemoveUserData'), [Data]), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then

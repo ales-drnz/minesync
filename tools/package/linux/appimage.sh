@@ -1,22 +1,22 @@
-# AppImage per Linux (incluso da desktop.sh: usa VERSION, PLATFORM, WORK,
-# OUT, REPO, PKG_DIR e pack_payload).
+# AppImage for Linux (included by desktop.sh: uses VERSION, PLATFORM, WORK,
+# OUT, REPO, PKG_DIR and pack_payload).
 #
 #   AppDir/
-#     AppRun                       il launcher (minesync-launcher compilato AOT)
+#     AppRun                       the launcher (minesync-launcher, AOT-compiled)
 #     <app-id>.desktop, <app-id>.png, .DirIcon
 #     usr/share/applications, usr/share/icons/hicolor/<n>x<n>/apps
-#     bootstrap/                   cartella di versione completa:
-#       minesync_desktop, lib/, data/   bundle Flutter
-#       minesync-guard, minesync        accanto all'eseguibile dell'app (lì li
-#                                       cerca guardCommand())
+#     bootstrap/                   complete version folder:
+#       minesync_desktop, lib/, data/   Flutter bundle
+#       minesync-guard, minesync        next to the app executable (where
+#                                       guardCommand() looks for them)
 #       .manifest.json
 #
-# Il runtime dell'AppImage imposta APPIMAGE e APPDIR: il launcher installa
-# bootstrap/ in $XDG_DATA_HOME/MineSync/versions/<v> (vedi
-# apps/launcher/lib/src/layout.dart) e da lì avvia l'app.
+# The AppImage runtime sets APPIMAGE and APPDIR: the launcher installs
+# bootstrap/ into $XDG_DATA_HOME/MineSync/versions/<v> (see
+# apps/launcher/lib/src/layout.dart) and starts the app from there.
 
-# appimagetool e runtime di tipo 2 (statico, non serve libfuse2 sul PC
-# dell'utente), versioni fissate con lo SHA-256 pubblicato da GitHub.
+# appimagetool and type 2 runtime (static, no libfuse2 needed on the user's
+# PC), versions pinned with the SHA-256 published by GitHub.
 APPIMAGETOOL_VERSION=1.9.1
 APPIMAGE_RUNTIME_VERSION=20251108
 declare_appimage_sha() {
@@ -44,14 +44,14 @@ linux-arm64)
 esac
 
 assemble_version() {
-	[[ -x $FLUTTER_BUNDLE/$APP_BINARY ]] || die "bundle Flutter mancante: $FLUTTER_BUNDLE"
+	[[ -x $FLUTTER_BUNDLE/$APP_BINARY ]] || die "Flutter bundle missing: $FLUTTER_BUNDLE"
 	cp -a "$FLUTTER_BUNDLE/." "$WORK/version/"
 	cp "$WORK/bin/minesync-guard" "$WORK/bin/minesync" "$WORK/version/"
 	chmod 755 "$WORK/version/$APP_BINARY" "$WORK/version/minesync-guard" "$WORK/version/minesync"
 	check_glibc "$WORK/version"
 	check_glibc "$WORK/bin"
-	# Il launcher non va nell'aggiornamento: l'AppImage è il launcher e non
-	# si sostituisce da sola (cambia solo scaricando un'AppImage nuova).
+	# The launcher is not part of the update: the AppImage is the launcher and
+	# does not replace itself (it changes only by downloading a new AppImage).
 	pack_payload "$APP_BINARY"
 }
 
@@ -92,7 +92,7 @@ build_package() {
 	ln -sf "$APP_ID_LINUX.png" "$appdir/.DirIcon"
 
 	if [[ -n ${MINESYNC_NO_DOWNLOAD:-} && -z ${MINESYNC_APPIMAGETOOL:-} ]]; then
-		log "MINESYNC_NO_DOWNLOAD: AppDir pronta in $appdir, AppImage non creata"
+		log "MINESYNC_NO_DOWNLOAD: AppDir ready in $appdir, AppImage not created"
 		return 0
 	fi
 	local cache=${MINESYNC_PKG_CACHE:-$REPO/build/package/cache} tool runtime
@@ -111,8 +111,8 @@ build_package() {
 	local dest
 	dest=$OUT/$(download_name "$VERSION" "$PLATFORM")
 	rm -f "$dest"
-	# APPIMAGE_EXTRACT_AND_RUN: appimagetool è a sua volta un'AppImage e nei
-	# container (e sui runner) FUSE non c'è.
+	# APPIMAGE_EXTRACT_AND_RUN: appimagetool is itself an AppImage and FUSE is
+	# not available in containers (and on runners).
 	ARCH=$APPIMAGE_ARCH VERSION=$VERSION APPIMAGE_EXTRACT_AND_RUN=1 \
 		"$tool" --no-appstream --runtime-file "$runtime" "$appdir" "$dest"
 	chmod 755 "$dest"

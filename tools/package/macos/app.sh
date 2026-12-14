@@ -1,23 +1,25 @@
-# MineSync.app e dmg per macOS (incluso da desktop.sh: usa VERSION,
-# BASE_VERSION, BUILD_NUMBER, PLATFORM, WORK, OUT, REPO, PKG_DIR e pack_payload).
+# MineSync.app and dmg for macOS (included by desktop.sh: uses VERSION,
+# BASE_VERSION, BUILD_NUMBER, PLATFORM, WORK, OUT, REPO, PKG_DIR and
+# pack_payload).
 #
-#   MineSync.app/                         il launcher (id io.github.alesdrnz.minesync)
-#     Contents/Info.plist                 LSUIElement: niente icona nel Dock per
-#                                         il launcher, la mostra l'app vera
-#     Contents/MacOS/MineSync             minesync-launcher compilato AOT
+#   MineSync.app/                         the launcher (id io.github.alesdrnz.minesync)
+#     Contents/Info.plist                 LSUIElement: no Dock icon for the
+#                                         launcher, the real app shows it
+#     Contents/MacOS/MineSync             minesync-launcher, AOT-compiled
 #     Contents/Resources/MineSync.icns
-#     Contents/Resources/bootstrap/       cartella di versione completa:
-#       MineSync.app/                     l'app Flutter (id del runner), con
-#         Contents/MacOS/minesync_desktop minesync-guard e minesync accanto
+#     Contents/Resources/bootstrap/       complete version folder:
+#       MineSync.app/                     the Flutter app (runner id), with
+#         Contents/MacOS/minesync_desktop minesync-guard and minesync next to it
 #       .manifest.json
 #
-# Il launcher copia bootstrap/ in ~/Library/Application Support/MineSync/
-# versions/<v>/ e avvia MineSync.app/Contents/MacOS/minesync_desktop da lì.
+# The launcher copies bootstrap/ into ~/Library/Application Support/MineSync/
+# versions/<v>/ and starts MineSync.app/Contents/MacOS/minesync_desktop from
+# there.
 #
-# Firma ad-hoc (codesign -s -): senza certificato Apple, ma su Apple Silicon
-# il kernel non esegue codice arm64 senza firma, e ogni modifica al bundle
-# (Info.plist, guard e CLI aggiunti, architetture tolte) invalida quella
-# messa dal linker. Si firma dall'interno verso l'esterno.
+# Ad-hoc signature (codesign -s -): no Apple certificate, but on Apple
+# Silicon the kernel does not run unsigned arm64 code, and every change to
+# the bundle (Info.plist, guard and CLI added, architectures removed)
+# invalidates the one the linker applied. Signing goes from the inside out.
 
 FLUTTER_APP=$REPO/apps/desktop/build/macos/Build/Products/Release/$APP_BINARY.app
 case $PLATFORM in
@@ -27,7 +29,7 @@ esac
 MAC_MIN=13.0
 PLISTBUDDY=/usr/libexec/PlistBuddy
 
-plist_set() { # file chiave tipo valore
+plist_set() { # file key type value
 	"$PLISTBUDDY" -c "Set :$2 $4" "$1" 2>/dev/null || "$PLISTBUDDY" -c "Add :$2 $3 $4" "$1"
 }
 
@@ -36,10 +38,10 @@ adhoc_sign() {
 }
 
 assemble_version() {
-	[[ -d $FLUTTER_APP ]] || die "app Flutter mancante: $FLUTTER_APP"
+	[[ -d $FLUTTER_APP ]] || die "Flutter app missing: $FLUTTER_APP"
 	local app=$WORK/version/MineSync.app
-	# La build release di Flutter è universale: si tiene solo l'architettura
-	# della piattaforma (ditto --arch sfoltisce i Mach-O, metà dimensione).
+	# The Flutter release build is universal: only the platform's architecture
+	# is kept (ditto --arch thins the Mach-O files, half the size).
 	ditto --arch "$MAC_ARCH" "$FLUTTER_APP" "$app"
 	local plist=$app/Contents/Info.plist
 	plist_set "$plist" CFBundleName string MineSync
@@ -52,7 +54,7 @@ assemble_version() {
 	codesign --verify --deep --strict "$app"
 	local a
 	a=$(lipo -archs "$app/Contents/MacOS/$APP_BINARY")
-	[[ $a == "$MAC_ARCH" ]] || die "architetture dell'app: '$a' (attesa $MAC_ARCH)"
+	[[ $a == "$MAC_ARCH" ]] || die "app architectures: '$a' (expected $MAC_ARCH)"
 	pack_payload "MineSync.app/Contents/MacOS/$APP_BINARY"
 }
 
@@ -106,7 +108,7 @@ build_package() {
 	write_launcher_plist "$app/Contents/Info.plist"
 	plutil -lint "$app/Contents/Info.plist" >/dev/null
 	printf 'APPL????' >"$app/Contents/PkgInfo"
-	# L'app interna è già firmata e sigillata come risorsa del launcher.
+	# The inner app is already signed and sealed as a resource of the launcher.
 	adhoc_sign --deep "$app"
 	codesign --verify --deep --strict --verbose=2 "$app"
 
@@ -116,13 +118,13 @@ build_package() {
 	mkdir -p "$stage"
 	ditto "$app" "$stage/MineSync.app"
 	ln -s /Applications "$stage/Applications"
-	# hdiutil sui runner a volte risponde "Resource busy": si riprova.
+	# hdiutil on the runners sometimes answers "Resource busy": retry.
 	for i in 1 2 3; do
 		if hdiutil create -volname MineSync -srcfolder "$stage" -fs HFS+ -format UDZO -ov "$dest"; then
 			return 0
 		fi
-		log "hdiutil create non riuscito (tentativo $i)"
+		log "hdiutil create failed (attempt $i)"
 		sleep 5
 	done
-	die "dmg non creato"
+	die "dmg not created"
 }

@@ -1,28 +1,28 @@
-# Installer Windows per utente (incluso da desktop.sh: usa VERSION,
-# BASE_VERSION, PLATFORM, WORK, OUT, REPO, PKG_DIR e pack_payload).
+# Per-user Windows installer (included by desktop.sh: uses VERSION,
+# BASE_VERSION, PLATFORM, WORK, OUT, REPO, PKG_DIR and pack_payload).
 #
-# Installa in %LOCALAPPDATA%\MineSync senza diritti di amministratore:
-#   MineSync.exe                    launcher (sottosistema GUI, niente console)
-#   MineSync.ico                    icona del collegamento (il launcher non ne ha)
-#   state.json                      current = versione installata
-#   versions\<v>\                   cartella di versione completa:
-#     minesync_desktop.exe, *.dll, data\   bundle Flutter
-#     minesync-guard.exe, minesync.exe     accanto all'eseguibile dell'app
-#     minesync-launcher.exe                launcher della versione (il launcher
-#                                          si aggiorna da qui, dopo --selftest)
+# Installs into %LOCALAPPDATA%\MineSync without administrator rights:
+#   MineSync.exe                    launcher (GUI subsystem, no console)
+#   MineSync.ico                    shortcut icon (the launcher has none)
+#   state.json                      current = installed version
+#   versions\<v>\                   complete version folder:
+#     minesync_desktop.exe, *.dll, data\   Flutter bundle
+#     minesync-guard.exe, minesync.exe     next to the app executable
+#     minesync-launcher.exe                launcher of the version (the launcher
+#                                          updates itself from here, after --selftest)
 #     .manifest.json
-# e il collegamento "MineSync" nel menu Start con AUMID "MineSync" (quello dei
-# toast di local_notifier, vedi apps/desktop/lib/src/platform/desktop_notifications.dart).
+# and the "MineSync" Start menu shortcut with AUMID "MineSync" (the one of
+# local_notifier toasts, see apps/desktop/lib/src/platform/desktop_notifications.dart).
 
 FLUTTER_BUNDLE=$REPO/apps/desktop/build/windows/x64/runner/Release
-# Versione di Inno Setup se sul runner manca (windows-latest ha la 6.7.1).
+# Inno Setup version if the runner lacks it (windows-latest has 6.7.1).
 INNO_VERSION=6.7.1
 
 assemble_version() {
-	[[ -f $FLUTTER_BUNDLE/$APP_BINARY.exe ]] || die "bundle Flutter mancante: $FLUTTER_BUNDLE"
+	[[ -f $FLUTTER_BUNDLE/$APP_BINARY.exe ]] || die "Flutter bundle missing: $FLUTTER_BUNDLE"
 	cp -r "$FLUTTER_BUNDLE/." "$WORK/version/"
 	cp "$WORK/bin/minesync-guard.exe" "$WORK/bin/minesync.exe" "$WORK/version/"
-	# Launcher senza finestra di console, prima di copiarlo ovunque.
+	# Launcher without a console window, before copying it anywhere.
 	release_tool gui-subsystem "$WORK/bin/minesync-launcher.exe"
 	cp "$WORK/bin/minesync-launcher.exe" "$WORK/version/minesync-launcher.exe"
 	pack_payload "$APP_BINARY.exe" minesync-launcher.exe
@@ -42,9 +42,9 @@ find_iscc() {
 build_package() {
 	local iscc
 	if ! iscc=$(find_iscc); then
-		log "Inno Setup assente: installo la $INNO_VERSION con choco"
+		log "Inno Setup missing: installing $INNO_VERSION with choco"
 		choco install innosetup --version "$INNO_VERSION" -y --no-progress >&2
-		iscc=$(find_iscc) || die "ISCC.exe non trovato"
+		iscc=$(find_iscc) || die "ISCC.exe not found"
 	fi
 	local stage=$WORK/installer
 	rm -rf "$stage"
@@ -54,7 +54,7 @@ build_package() {
 	local name
 	name=$(download_name "$VERSION" "$PLATFORM")
 	rm -f "$OUT/$name"
-	# MSYS2_ARG_CONV_EXCL: Git Bash non deve trasformare /DNome=... in percorsi.
+	# MSYS2_ARG_CONV_EXCL: Git Bash must not turn /DName=... into paths.
 	MSYS2_ARG_CONV_EXCL='*' "$iscc" /Q \
 		"/DAppVersion=$VERSION" \
 		"/DAppBaseVersion=$BASE_VERSION" \
@@ -65,5 +65,5 @@ build_package() {
 		"/DOutputBaseName=${name%.exe}" \
 		"/DAppAumid=$APP_AUMID" \
 		"$(native_path "$PKG_DIR/windows/minesync.iss")"
-	[[ -f $OUT/$name ]] || die "installer non creato: $OUT/$name"
+	[[ -f $OUT/$name ]] || die "installer not created: $OUT/$name"
 }

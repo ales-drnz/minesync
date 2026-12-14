@@ -1,18 +1,19 @@
-// Controlli di un rilascio desktop, per la CI e per chi firma:
+// Checks of a desktop release, for CI and for whoever signs:
 //
-//   dart run tools/package/verify_release.dart <outdir> [opzioni]
-//     --pub <base64>        verifica le firme (manifest.json.sig, SHA256SUMS.sig)
-//     --version <v>         ogni manifest deve essere di questa versione
+//   dart run tools/package/verify_release.dart <outdir> [options]
+//     --pub <base64>        verify the signatures (manifest.json.sig,
+//                           SHA256SUMS.sig)
+//     --version <v>         every manifest must be of this version
 //     --tree <platform> <dir>
-//                           <dir> è una cartella di versione installata o
-//                           inclusa in un pacchetto: .manifest.json uguale a
-//                           update/<platform>/manifest.json e ogni file come
-//                           dice il manifest (dimensione, sha256, symlink)
-//     --pe-gui <exe>        <exe> è un eseguibile Windows del sottosistema GUI
+//                           <dir> is a version folder installed or included
+//                           in a package: .manifest.json equal to
+//                           update/<platform>/manifest.json and every file as
+//                           the manifest says (size, sha256, symlink)
+//     --pe-gui <exe>        <exe> is a Windows executable of the GUI subsystem
 //
-// Esce con 1 al primo problema. Gira dalla radice del workspace (usa il
-// package_config del workspace per minesync_launcher e cryptography: tools/
-// non è un pacchetto, da qui l'ignore sotto).
+// Exits with 1 at the first problem. Runs from the workspace root (uses the
+// workspace package_config for minesync_launcher and cryptography: tools/ is
+// not a package, hence the ignore below).
 //
 // ignore_for_file: depend_on_referenced_packages
 import 'dart:convert';
@@ -26,7 +27,7 @@ import 'package:minesync_launcher/update.dart';
 import 'package:path/path.dart' as p;
 
 Never fail(String msg) {
-  stderr.writeln('ERRORE: $msg');
+  stderr.writeln('ERROR: $msg');
   exit(1);
 }
 
@@ -35,7 +36,7 @@ void ok(String msg) => stdout.writeln('ok  $msg');
 Future<void> main(List<String> args) async {
   if (args.isEmpty) {
     fail(
-      'uso: verify_release.dart <outdir> [--pub b64] [--version v] [--tree platform dir] [--pe-gui exe]',
+      'usage: verify_release.dart <outdir> [--pub b64] [--version v] [--tree platform dir] [--pe-gui exe]',
     );
   }
   final out = args.first;
@@ -43,7 +44,7 @@ Future<void> main(List<String> args) async {
   final trees = <(String, String)>[];
   final guis = <String>[];
   for (var i = 1; i < args.length; i++) {
-    String next() => i + 1 < args.length ? args[++i] : fail('valore mancante per ${args[i]}');
+    String next() => i + 1 < args.length ? args[++i] : fail('missing value for ${args[i]}');
     switch (args[i]) {
       case '--pub':
         pub = next().trim();
@@ -55,7 +56,7 @@ Future<void> main(List<String> args) async {
       case '--pe-gui':
         guis.add(next());
       default:
-        fail('opzione sconosciuta: ${args[i]}');
+        fail('unknown option: ${args[i]}');
     }
   }
 
@@ -69,29 +70,29 @@ Future<void> main(List<String> args) async {
       final Manifest m;
       if (pub != null) {
         final sigFile = File(p.join(d.path, 'manifest.json.sig'));
-        if (!await sigFile.exists()) fail('$platform: manifest.json.sig mancante');
+        if (!await sigFile.exists()) fail('$platform: manifest.json.sig missing');
         try {
           m = await verifyManifest(bytes, await sigFile.readAsString(), pub);
         } on SignatureException catch (e) {
           fail('$platform: $e');
         }
-        ok('$platform: firma del manifest');
+        ok('$platform: manifest signature');
       } else {
         m = Manifest.fromJson((jsonDecode(utf8.decode(bytes)) as Map).cast<String, Object?>());
       }
-      if (m.platform != platform) fail('$platform: il manifest dice ${m.platform}');
+      if (m.platform != platform) fail('$platform: the manifest says ${m.platform}');
       if (version != null && m.version != version) {
-        fail('$platform: versione ${m.version}, attesa $version');
+        fail('$platform: version ${m.version}, expected $version');
       }
       final archive = File(p.join(d.path, m.archiveName));
-      if (!await archive.exists()) fail('$platform: archivio ${m.archiveName} mancante');
+      if (!await archive.exists()) fail('$platform: archive ${m.archiveName} missing');
       final data = await archive.readAsBytes();
-      if (data.length != m.archiveSize) fail('$platform: dimensione dell\'archivio');
+      if (data.length != m.archiveSize) fail('$platform: archive size');
       if (sha256.convert(data).toString() != m.archiveSha256) {
-        fail('$platform: sha256 dell\'archivio');
+        fail('$platform: archive sha256');
       }
       ok(
-        '$platform: ${m.version}, ${m.archiveName} (${data.length} byte, ${m.files.length} file), entrypoint ${m.entrypoint}',
+        '$platform: ${m.version}, ${m.archiveName} (${data.length} bytes, ${m.files.length} files), entrypoint ${m.entrypoint}',
       );
       manifests[platform] = (bytes, m);
     }
@@ -102,36 +103,36 @@ Future<void> main(List<String> args) async {
     final bytes = await sums.readAsBytes();
     if (pub != null) {
       final sig = File('${sums.path}.sig');
-      if (!await sig.exists()) fail('SHA256SUMS.sig mancante');
-      if (!await _verifyRaw(bytes, await sig.readAsString(), pub)) fail('firma di SHA256SUMS');
-      ok('firma di SHA256SUMS');
+      if (!await sig.exists()) fail('SHA256SUMS.sig missing');
+      if (!await _verifyRaw(bytes, await sig.readAsString(), pub)) fail('SHA256SUMS signature');
+      ok('SHA256SUMS signature');
     }
     final listed = <String>{};
     for (final line in const LineSplitter().convert(utf8.decode(bytes))) {
       final m = RegExp(r'^([0-9a-f]{64})  (\S+)$').firstMatch(line);
-      if (m == null) fail('riga di SHA256SUMS non valida: "$line"');
+      if (m == null) fail('invalid SHA256SUMS line: "$line"');
       final f = File(p.join(out, m[2]!));
-      if (!await f.exists()) fail('SHA256SUMS: ${m[2]} mancante');
+      if (!await f.exists()) fail('SHA256SUMS: ${m[2]} missing');
       if (sha256.convert(await f.readAsBytes()).toString() != m[1]) fail('SHA256SUMS: ${m[2]}');
       listed.add(m[2]!);
     }
     await for (final e in Directory(out).list()) {
       final name = p.basename(e.path);
       if (e is File && name.startsWith('MineSync-') && !listed.contains(name)) {
-        fail('$name non è in SHA256SUMS');
+        fail('$name is not in SHA256SUMS');
       }
     }
-    ok('SHA256SUMS: ${listed.length} file');
+    ok('SHA256SUMS: ${listed.length} files');
   }
 
   for (final (platform, dir) in trees) {
     final entry = manifests[platform];
-    if (entry == null) fail('--tree: nessun manifest per $platform');
+    if (entry == null) fail('--tree: no manifest for $platform');
     final (bytes, m) = entry;
     final copy = File(p.join(dir, versionManifestName));
-    if (!await copy.exists()) fail('$dir: $versionManifestName mancante');
+    if (!await copy.exists()) fail('$dir: $versionManifestName missing');
     if (!_same(await copy.readAsBytes(), bytes)) {
-      fail('$dir: $versionManifestName diverso dal manifest');
+      fail('$dir: $versionManifestName differs from the manifest');
     }
     for (final f in m.files) {
       final path = p.joinAll([dir, ...f.path.split('/')]);
@@ -141,24 +142,24 @@ Future<void> main(List<String> args) async {
         continue;
       }
       final file = File(path);
-      if (!await file.exists()) fail('$dir: manca ${f.path}');
+      if (!await file.exists()) fail('$dir: missing ${f.path}');
       final data = await file.readAsBytes();
       if (data.length != f.size || sha256.convert(data).toString() != f.sha256) {
-        fail('$dir: ${f.path} diverso dal manifest');
+        fail('$dir: ${f.path} differs from the manifest');
       }
       if (!Platform.isWindows && f.mode & 0x49 != 0 && (await file.stat()).mode & 0x49 == 0) {
-        fail('$dir: ${f.path} non è eseguibile');
+        fail('$dir: ${f.path} is not executable');
       }
     }
     final entryFile = File(p.joinAll([dir, ...m.entrypoint.split('/')]));
-    if (!await entryFile.exists()) fail('$dir: entrypoint ${m.entrypoint} mancante');
-    ok('$dir: ${m.files.length} file come nel manifest $platform');
+    if (!await entryFile.exists()) fail('$dir: entrypoint ${m.entrypoint} missing');
+    ok('$dir: ${m.files.length} files as in the $platform manifest');
   }
 
   for (final exe in guis) {
     final s = peSubsystem(await File(exe).readAsBytes());
-    if (s != peSubsystemGui) fail('$exe: sottosistema PE $s, atteso GUI ($peSubsystemGui)');
-    ok('$exe: sottosistema GUI');
+    if (s != peSubsystemGui) fail('$exe: PE subsystem $s, expected GUI ($peSubsystemGui)');
+    ok('$exe: GUI subsystem');
   }
 }
 
