@@ -1,5 +1,5 @@
-// Robustezza su disco: scritture atomiche, crash, riavvii, upload grandi in
-// streaming e limite di upload paralleli (ATOMIC, G-01, B-GEN-16).
+// Robustness on disk: atomic writes, crashes, restarts, large streamed
+// uploads and the limit on parallel uploads (ATOMIC, G-01, B-GEN-16).
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -15,9 +15,9 @@ import 'support.dart';
 
 String hashOf(List<int> b) => sha256Hex(Uint8List.fromList(b));
 
-/// Verifica che lo stato su disco di [t] sia coerente: testa leggibile e uguale
-/// alla generazione più alta, ogni generazione valida, ogni blob presente e
-/// con il contenuto giusto, tmp/ vuota.
+/// Checks that the on-disk state of [t] is consistent: readable head equal
+/// to the highest generation, every generation valid, every blob present
+/// with the right content, tmp/ empty.
 Future<void> checkConsistent(TestHub t) async {
   expect(Directory('${t.data}/tmp').listSync(), isEmpty);
   for (final s in t.store.listSpaces()) {
@@ -34,7 +34,7 @@ Future<void> checkConsistent(TestHub t) async {
       expect(g.n, lessThanOrEqualTo(head.n));
       for (final h in g.manifest.blobs) {
         final b = File(t.store.blobs.pathOf(h));
-        expect(b.existsSync(), isTrue, reason: 'blob $h della generazione ${g.n}');
+        expect(b.existsSync(), isTrue, reason: 'blob $h of generation ${g.n}');
         expect(hashOf(b.readAsBytesSync()), h);
       }
     }
@@ -52,7 +52,7 @@ void main() {
     tearDown(() => t.close());
 
     test(
-      'lock e push aperti sopravvivono a un riavvio; l\'upload riprende e il commit passa',
+      'open lock and pushes survive a restart; the upload resumes and the commit goes through',
       () async {
         final tok = await t.lock(space);
         final a = bytes('primo'), b = bytes('secondo');
@@ -80,7 +80,7 @@ void main() {
     );
 
     test(
-      'B-GEN-16 head.json illeggibile o incoerente: ricostruito dalla generazione valida più alta',
+      'B-GEN-16 head.json unreadable or inconsistent: rebuilt from the highest valid generation',
       () async {
         for (var i = 0; i < 3; i++) {
           await t.push(space, {'a': bytes('$i')});
@@ -97,27 +97,27 @@ void main() {
           await t.restart();
           expect((await t.head(space)).n, 3, reason: utf8.decode(bad, allowMalformed: true));
           final hj = jsonDecode(headFile.readAsStringSync()) as Map;
-          expect(hj['n'], 3, reason: 'riscritto su disco');
+          expect(hj['n'], 3, reason: 'rewritten on disk');
         }
-        // la generazione più alta è illeggibile: si torna a quella prima
+        // the highest generation is unreadable: we go back to the one before
         headFile.writeAsStringSync('');
         File('${t.data}/spaces/$space/generations/3.json').writeAsStringSync('{"n": 3');
         await t.restart();
         expect((await t.head(space)).n, 2);
-        expect(t.logs.any((l) => l.contains('ricostruita')), isTrue);
-        // il file illeggibile è messo da parte e il prossimo commit è il 3
+        expect(t.logs.any((l) => l.contains('rebuilt')), isTrue);
+        // the unreadable file is set aside and the next commit is 3
         expect(File('${t.data}/spaces/$space/generations/3.json.orphan').existsSync(), isTrue);
         final p = await t.push(space, {'a': bytes('dopo')});
         expect(p.obj['n'], 3);
       },
     );
 
-    test('avvio: delle generazioni sotto la testa si legge solo il riassunto', () async {
+    test('startup: for the generations below the head only the summary is read', () async {
       for (var i = 0; i < 3; i++) {
         await t.push(space, {'a': bytes('$i')});
       }
-      // manifest della 1 rovinato, riassunto intatto: all'avvio non si
-      // verifica, se ne accorgono la lettura e la GC (B-GC-05)
+      // manifest of 1 damaged, summary intact: it is not verified at startup,
+      // reading and the GC notice it (B-GC-05)
       final f = File('${t.data}/spaces/$space/generations/1.json');
       final j = jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
       f.writeAsStringSync(jsonEncode({...j, 'manifest': 'rotto'}));
@@ -128,7 +128,7 @@ void main() {
       expect((await t.store.maintenance()).error, contains('generation 1'));
     });
 
-    test('B-ATOMIC-01 una scrittura fallita lascia la testa vecchia e nessun temporaneo', () async {
+    test('B-ATOMIC-01 a failed write leaves the old head and no temp file', () async {
       await t.push(space, {'a': bytes('1')});
       final gens = Directory('${t.data}/spaces/$space/generations');
       Process.runSync('chmod', ['0500', gens.path]);
@@ -138,12 +138,12 @@ void main() {
       Process.runSync('chmod', ['0700', gens.path]);
       expect((await t.head(space)).n, 1);
       expect(gens.listSync().map((e) => e.uri.pathSegments.last), ['1.json']);
-      // il push si può ritentare
+      // the push can be retried
       final again = await t.req('POST', '/pushes/${t.lastPush}/commit');
       expect(again.obj['n'], 2);
     }, testOn: 'linux || mac-os');
 
-    test('B-ATOMIC-02 cancellare uno spazio con upload in corso non lo ricrea', () async {
+    test('B-ATOMIC-02 deleting a space with an upload in progress does not recreate it', () async {
       final tok = await t.lock(space);
       final big = noise(3 << 20);
       final r = await t.req(
@@ -177,7 +177,7 @@ void main() {
     });
 
     test(
-      'B-ATOMIC-03 all\'avvio: cartelle senza descrittore saltate, cancellazioni completate',
+      'B-ATOMIC-03 at startup: folders without a descriptor skipped, deletions completed',
       () async {
         Directory('${t.data}/spaces/orfana/generations').createSync(recursive: true);
         Directory('${t.data}/spaces/.deleted-vecchio-1234/generations').createSync(recursive: true);
@@ -188,68 +188,71 @@ void main() {
       },
     );
 
-    test('G-01 crash simulato: temporanei, upload a metà e generazione oltre la testa', () async {
-      await t.push(space, {'a': bytes('1')});
-      final tok = t.tokens['$space/alice']!;
-      final h = await t.head(space);
-      final next = bytes('2');
-      final b = await t.req(
-        'POST',
-        '/spaces/$space/pushes',
-        body: PushBegin(
-          parent: h.n,
-          parentDigest: h.digest,
-          lockToken: tok,
-          manifest: manifestOf({'a': next}),
-        ).toJson(),
-      );
-      final pid = b.obj['pushId']! as String;
-      await t.req('PUT', '/pushes/$pid/blobs/${hashOf(next)}', raw: next);
-      await t.hub.close();
-      // quello che resterebbe da un kill a metà commit: la generazione 2
-      // scritta, la testa ancora a 1, temporanei di writeAtomic e un upload
-      final gen2 = Generation(
-        GenerationSummary(
-          n: 2,
-          parent: 1,
-          digest: manifestOf({'a': next}).digest(),
-          authorId: alice.id,
-          author: 'alice',
-          message: '',
-          ts: 0,
-          kind: GenerationKind.push,
-          stats: const GenerationStats(files: 1, size: 1),
-        ),
-        manifestOf({'a': next}),
-      );
-      final gdir = '${t.data}/spaces/$space/generations';
-      File('$gdir/2.json').writeAsStringSync(jsonEncode(gen2.toJson()));
-      File('$gdir/3.json.x1$partSuffix').writeAsStringSync('{"n": 3, "par');
-      File('${t.data}/spaces/$space/head.json.x2$partSuffix').writeAsStringSync('');
-      File('${t.data}/pushes/abc.json.x3$partSuffix').writeAsStringSync('{');
-      File('${t.data}/settings.json.x4$partSuffix').writeAsStringSync('{');
-      File('${t.data}/tmp/${'e' * 64}.zz.up').writeAsBytesSync(noise(1000));
-      await t.restart();
-      final parts = Directory(t.data)
-          .listSync(recursive: true)
-          .map((e) => e.path.substring(t.data.length))
-          .where((p) => p.endsWith(partSuffix) || p.startsWith('/tmp/'));
-      expect(parts, isEmpty);
-      expect((await t.head(space)).n, 1);
-      expect(File('$gdir/2.json').existsSync(), isFalse);
-      // il commit non risposto si ritenta e crea la generazione 2
-      final c = await t.req('POST', '/pushes/$pid/commit');
-      expect(c.status, 200);
-      expect(c.obj['n'], 2);
-      await checkConsistent(t);
-    });
+    test(
+      'G-01 simulated crash: temp files, half-done upload and generation beyond the head',
+      () async {
+        await t.push(space, {'a': bytes('1')});
+        final tok = t.tokens['$space/alice']!;
+        final h = await t.head(space);
+        final next = bytes('2');
+        final b = await t.req(
+          'POST',
+          '/spaces/$space/pushes',
+          body: PushBegin(
+            parent: h.n,
+            parentDigest: h.digest,
+            lockToken: tok,
+            manifest: manifestOf({'a': next}),
+          ).toJson(),
+        );
+        final pid = b.obj['pushId']! as String;
+        await t.req('PUT', '/pushes/$pid/blobs/${hashOf(next)}', raw: next);
+        await t.hub.close();
+        // what a kill halfway through a commit would leave: generation 2
+        // written, the head still at 1, writeAtomic temp files and an upload
+        final gen2 = Generation(
+          GenerationSummary(
+            n: 2,
+            parent: 1,
+            digest: manifestOf({'a': next}).digest(),
+            authorId: alice.id,
+            author: 'alice',
+            message: '',
+            ts: 0,
+            kind: GenerationKind.push,
+            stats: const GenerationStats(files: 1, size: 1),
+          ),
+          manifestOf({'a': next}),
+        );
+        final gdir = '${t.data}/spaces/$space/generations';
+        File('$gdir/2.json').writeAsStringSync(jsonEncode(gen2.toJson()));
+        File('$gdir/3.json.x1$partSuffix').writeAsStringSync('{"n": 3, "par');
+        File('${t.data}/spaces/$space/head.json.x2$partSuffix').writeAsStringSync('');
+        File('${t.data}/pushes/abc.json.x3$partSuffix').writeAsStringSync('{');
+        File('${t.data}/settings.json.x4$partSuffix').writeAsStringSync('{');
+        File('${t.data}/tmp/${'e' * 64}.zz.up').writeAsBytesSync(noise(1000));
+        await t.restart();
+        final parts = Directory(t.data)
+            .listSync(recursive: true)
+            .map((e) => e.path.substring(t.data.length))
+            .where((p) => p.endsWith(partSuffix) || p.startsWith('/tmp/'));
+        expect(parts, isEmpty);
+        expect((await t.head(space)).n, 1);
+        expect(File('$gdir/2.json').existsSync(), isFalse);
+        // the unanswered commit is retried and creates generation 2
+        final c = await t.req('POST', '/pushes/$pid/commit');
+        expect(c.status, 200);
+        expect(c.obj['n'], 2);
+        await checkConsistent(t);
+      },
+    );
 
-    test('G-01 crash dopo lo spostamento della testa: il ritentativo è un replay', () async {
+    test('G-01 crash after moving the head: the retry is a replay', () async {
       final c1 = await t.push(space, {'a': bytes('1')});
       final pid = t.lastPush!;
       await t.hub.close();
-      // la sessione su disco è ancora "aperta" come se il crash fosse
-      // arrivato prima di segnarla committata
+      // the on-disk session is still "open", as if the crash had come
+      // before marking it committed
       final f = File('${t.data}/pushes/$pid.json');
       final j = jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
       j
@@ -267,13 +270,13 @@ void main() {
   });
 
   group('upload', () {
-    test('blob da 200 MiB generato al volo: in streaming, senza tenerlo in memoria', () async {
+    test('200 MiB blob generated on the fly: streamed, without holding it in memory', () async {
       final t = await TestHub.start();
       addTearDown(t.close);
       final space = await t.createSpace('Big');
       const size = 200 << 20;
       const piece = 1 << 20;
-      // hash calcolato mentre si genera, senza mai avere il blob intero
+      // hash computed while generating, never having the whole blob
       final ctx = backend.newCtx();
       for (var i = 0; i < size ~/ piece; i++) {
         ctx.update(noise(piece, i));
@@ -307,15 +310,11 @@ void main() {
       sampler.cancel();
       expect(up.status, 201, reason: '$up');
       expect(File(t.store.blobs.pathOf(h)).lengthSync(), size);
-      // client e hub stanno nello stesso processo: la crescita resta molto
-      // sotto la dimensione del blob
-      expect(
-        peak - rss0,
-        lessThan(120 << 20),
-        reason: 'RSS cresciuta di ${(peak - rss0) >> 20} MiB',
-      );
+      // client and hub are in the same process: the growth stays well below
+      // the size of the blob
+      expect(peak - rss0, lessThan(120 << 20), reason: 'RSS grew by ${(peak - rss0) >> 20} MiB');
       expect((await t.req('POST', '/pushes/$pid/commit')).status, 200);
-      // e si rilegge in streaming con lo stesso hash
+      // and it is read back in streaming with the same hash
       final r = await t.client('alice').getUrl(t.uri('/blobs/$h'));
       final res = await r.close();
       final c2 = backend.newCtx();
@@ -329,7 +328,7 @@ void main() {
       c2.dispose();
     });
 
-    test('al più MINESYNC_MAX_UPLOADS upload leggono il corpo; gli altri in coda', () async {
+    test('at most MINESYNC_MAX_UPLOADS uploads read the body; the others queue', () async {
       final t = await TestHub.start(
         config: (d) => HubConfig(
           dataDir: d,
@@ -380,7 +379,7 @@ void main() {
     });
   });
 
-  test('bin/hub.dart: SIGTERM spegne in modo pulito (uscita 0)', () async {
+  test('bin/hub.dart: SIGTERM shuts down cleanly (exit 0)', () async {
     final dir = await Directory.systemTemp.createTemp('minesync-hub-term-');
     addTearDown(() => dir.delete(recursive: true));
     final p = await Process.start(
@@ -392,16 +391,16 @@ void main() {
     final ready = Completer<void>();
     p.stderr.transform(utf8.decoder).transform(const LineSplitter()).listen((l) {
       lines.add(l);
-      if (l.contains('in ascolto') && !ready.isCompleted) ready.complete();
+      if (l.contains('listening on') && !ready.isCompleted) ready.complete();
     });
     p.stdout.drain<void>().ignore();
     await ready.future.timeout(const Duration(seconds: 60));
     p.kill(ProcessSignal.sigterm);
     expect(await p.exitCode.timeout(const Duration(seconds: 20)), 0);
-    expect(lines.any((l) => l.contains('spegnimento')), isTrue);
+    expect(lines.any((l) => l.contains('shutting down')), isTrue);
   }, testOn: 'linux || mac-os');
 
-  test('G-01 kill -9 di un hub vero durante i push: al riavvio tutto coerente', () async {
+  test('G-01 kill -9 of a real hub during pushes: everything consistent on restart', () async {
     final dir = await Directory.systemTemp.createTemp('minesync-hub-kill-');
     addTearDown(() => dir.delete(recursive: true));
     final env = {
@@ -421,7 +420,7 @@ void main() {
       ], environment: env);
       final port = Completer<int>();
       p.stderr.transform(utf8.decoder).transform(const LineSplitter()).listen((l) {
-        final m = RegExp(r'in ascolto su .*:(\d+),').firstMatch(l);
+        final m = RegExp(r'listening on .*:(\d+),').firstMatch(l);
         if (m != null && !port.isCompleted) port.complete(int.parse(m[1]!));
       });
       p.stdout.drain<void>().ignore();
@@ -445,7 +444,7 @@ void main() {
       if (round == 0) {
         await call('POST', '/spaces', {'name': 'Kill'});
       }
-      // forza il lock (anche quello del giro precedente, sopravvissuto al kill)
+      // force the lock (also the previous round's, which survived the kill)
       final l = await call('POST', '/spaces/kill/lock', {'force': true});
       final tok = (l['body']! as Map)['token'] as String;
       var stop = false;
@@ -470,7 +469,7 @@ void main() {
           final c = await call('POST', '/pushes/${body['pushId']}/commit');
           if (c['status'] == 200) generations++;
         }
-      }().catchError((Object _) {}); // il kill interrompe le richieste in volo
+      }().catchError((Object _) {}); // the kill cuts in-flight requests
       await Future<void>.delayed(Duration(milliseconds: 400 + rng.nextInt(600)));
       p.kill(ProcessSignal.sigkill);
       await p.exitCode;
@@ -478,7 +477,7 @@ void main() {
       await pushing;
     }
     expect(generations, greaterThan(0));
-    // riavvio in-process e verifica completa
+    // in-process restart and full check
     final t = await TestHub.start(dir: dir);
     await checkConsistent(t);
     expect((await t.head('kill')).n, greaterThan(0));

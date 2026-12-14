@@ -1,29 +1,29 @@
-// Stato di esecuzione che altre parti dell'hub (DNS, /dl, interfaccia web)
-// impostano mentre girano, letto da GET /hub, GET /spaces e GET /system.
+// Runtime state that other parts of the hub (DNS, /dl, web UI) set while
+// running, read by GET /hub, GET /spaces and GET /system.
 import 'package:ms_protocol/ms_protocol.dart';
 
-/// Stato del server DNS integrato. Il server DNS lo aggiorna quando si mette
-/// in ascolto (o non ci riesce); finché [running] è falso l'hub non espone
-/// né `dnsZone` né `dnsName`.
+/// State of the built-in DNS server. The DNS server updates it when it
+/// starts listening (or fails to); while [running] is false the hub exposes
+/// neither `dnsZone` nor `dnsName`.
 final class DnsRuntime {
   DnsRuntime({this.zone, this.addr});
 
-  /// Il server risponde sulla porta.
+  /// The server answers on the port.
   bool running = false;
 
-  /// Zona servita (MINESYNC_DNS_ZONE, minuscola).
+  /// Zone served (MINESYNC_DNS_ZONE, lowercase).
   String? zone;
 
-  /// Indirizzo di ascolto (MINESYNC_DNS_ADDR o `:53`).
+  /// Listen address (MINESYNC_DNS_ADDR or `:53`).
   String? addr;
 
-  /// Perché non è partito (es. porta occupata).
+  /// Why it did not start (e.g. port in use).
   String? error;
 
-  /// La zona, solo con il server in ascolto.
+  /// The zone, only with the server listening.
   String? get activeZone => running && zone != null && zone!.isNotEmpty ? zone : null;
 
-  /// `zerotier.<id>.<zona>` (B-DNS-01), solo con il server in ascolto.
+  /// `zerotier.<id>.<zone>` (B-DNS-01), only with the server listening.
   String? nameOf(String spaceId) {
     final z = activeZone;
     return z == null ? null : 'zerotier.$spaceId.$z';
@@ -32,14 +32,14 @@ final class DnsRuntime {
   DnsStatus toStatus() => DnsStatus(on: running, zone: zone, addr: addr, error: error);
 }
 
-/// Dati che vengono da /dl e dalla build web, forniti da chi li serve.
+/// Data coming from /dl and the web build, supplied by whoever serves them.
 final class HubExtras {
-  /// Piattaforme con l'aggiornamento automatico pubblicato su /dl.
+  /// Platforms with auto-update published on /dl.
   Future<List<UpdateChannel>> Function() updates = () async => const [];
 
-  /// Byte occupati da MINESYNC_DL (per `GET /usage`).
+  /// Bytes used by MINESYNC_DL (for `GET /usage`).
   Future<int> Function() dlBytes = () async => 0;
 
-  /// Id della build web servita, se c'è.
+  /// Id of the web build being served, if any.
   String? Function() webBuild = () => null;
 }

@@ -1,17 +1,16 @@
-// Download dell'app desktop e file dell'aggiornamento automatico, da
-// MINESYNC_DL.
+// Desktop app downloads and automatic-update files, from MINESYNC_DL.
 //
-//   <dl>/<file>                              installer e pacchetti (elencati)
-//   <dl>/SHA256SUMS, SHA256SUMS.sig          somme e loro firma (non elencati)
-//   <dl>/update/<platform>/manifest.json     come li legge apps/launcher
+//   <dl>/<file>                            installers and packages (listed)
+//   <dl>/SHA256SUMS, SHA256SUMS.sig        sums and their signature (unlisted)
+//   <dl>/update/<platform>/manifest.json   as apps/launcher reads them
 //   <dl>/update/<platform>/manifest.json.sig   (UpdateHub, base <hub>/dl/)
 //   <dl>/update/<platform>/<archive.name>
 //
-// Fuori da /api/v1 ma con le stesse guardie (Host e intestazioni le mette il
-// server, l'identità si chiede qui: 401 senza); solo GET/HEAD, Range
-// supportato. Si servono solo nomi `[A-Za-z0-9._+-]+` senza punto iniziale,
-// file regolari il cui percorso reale resta dentro la cartella: tutto il
-// resto è 404.
+// Outside /api/v1 but with the same guards (Host and headers are set by the
+// server, the identity is asked for here: 401 without); GET/HEAD only, Range
+// supported. Only names `[A-Za-z0-9._+-]+` without a leading dot are served,
+// regular files whose real path stays inside the folder: everything else is
+// 404.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -20,15 +19,15 @@ import 'package:ms_protocol/ms_protocol.dart';
 
 final _name = RegExp(r'^[A-Za-z0-9._+-]+$');
 
-/// Nome servibile: una sola parte di percorso, niente file nascosti né `..`.
+/// Servable name: a single path part, no hidden files nor `..`.
 bool dlNameOk(String s) => s.isNotEmpty && !s.startsWith('.') && _name.hasMatch(s);
 
-/// Sistema dal nome del file, o null se il file non è un pacchetto da
-/// elencare.
+/// System from the file name, or null if the file is not a package to
+/// list.
 DlOs? dlOsOf(String name) {
   final n = name.toLowerCase();
-  // gli archivi della CLI non sono l'app: la pagina dei download li ignora
-  // (restano nella release su GitHub)
+  // the CLI archives are not the app: the downloads page ignores them
+  // (they stay in the GitHub release)
   if (n.contains('-cli.')) return null;
   if (n.endsWith('.exe') || n.endsWith('.msi')) return DlOs.windows;
   if (n.endsWith('.dmg') || n.endsWith('.pkg')) return DlOs.macos;
@@ -47,7 +46,7 @@ final _x64 = RegExp(r'(?<![a-z0-9])(x86_64|x86-64|x64|amd64)(?![a-z0-9])');
 final _arm64 = RegExp(r'(?<![a-z0-9])(arm64|aarch64)(?![a-z0-9])');
 final _universal = RegExp(r'(?<![a-z0-9])universal(?![a-z0-9])');
 
-/// `x64`, `arm64`, `universal` dal nome, o null.
+/// `x64`, `arm64`, `universal` from the name, or null.
 String? dlArchOf(String name) {
   final n = name.toLowerCase();
   if (_universal.hasMatch(n)) return 'universal';
@@ -61,10 +60,11 @@ final _version = RegExp(
   caseSensitive: false,
 );
 
-/// Versione `x.y.z` (con un eventuale `-rc.1` e simili) dal nome, o null.
+/// Version `x.y.z` (with an optional `-rc.1` and the like) from the name, or
+/// null.
 String? dlVersionOf(String name) => _version.firstMatch(name)?.group(1);
 
-/// Le righe `<hex>  <nome>` (o `<hex> *<nome>`) di SHA256SUMS.
+/// The `<hex>  <name>` (or `<hex> *<name>`) lines of SHA256SUMS.
 Map<String, String> parseSha256Sums(String text) {
   final out = <String, String>{};
   final line = RegExp(r'^([0-9a-fA-F]{64}) [ *]?(\S.*)$');
@@ -75,17 +75,17 @@ Map<String, String> parseSha256Sums(String text) {
   return out;
 }
 
-/// I download e l'aggiornamento automatico; [dir] null = niente /dl.
+/// The downloads and the automatic update; [dir] null = no /dl.
 final class Downloads {
   Downloads(this.dir);
 
-  /// MINESYNC_DL, o null.
+  /// MINESYNC_DL, or null.
   final String? dir;
 
   static const _maxManifest = 1 << 20;
   static const _maxSums = 1 << 20;
 
-  /// La cartella in forma reale (symlink risolti), o null se manca.
+  /// The folder in real form (symlinks resolved), or null if missing.
   Future<String?> _root() async {
     final d = dir;
     if (d == null) return null;
@@ -96,8 +96,8 @@ final class Downloads {
     }
   }
 
-  /// Il file [rel] (relativo, '/'), solo se è un file regolare e il suo
-  /// percorso reale sta dentro [root].
+  /// The file [rel] (relative, '/'), only if it is a regular file and its
+  /// real path is inside [root].
   static Future<File?> _safe(String root, String rel) async {
     final p = '$root/$rel';
     try {
@@ -119,9 +119,9 @@ final class Downloads {
     }
   }
 
-  /// `GET /api/v1/dl` (B-DL-01): i pacchetti in cima alla cartella, ordinati
-  /// per sistema e nome, con le somme di SHA256SUMS e le piattaforme di
-  /// update/.
+  /// `GET /api/v1/dl` (B-DL-01): the packages at the top of the folder,
+  /// sorted by system and name, with the sums from SHA256SUMS and the
+  /// platforms in update/.
   Future<DlListing> listing() async {
     final root = await _root();
     if (root == null) return const DlListing(files: []);
@@ -150,7 +150,7 @@ final class Downloads {
         );
       }
     } on FileSystemException {
-      // cartella sparita a metà: si elenca quello che c'è
+      // folder vanished midway: list what is there
     }
     files.sort((a, b) {
       final c = a.os.index.compareTo(b.os.index);
@@ -163,7 +163,7 @@ final class Downloads {
     );
   }
 
-  /// Piattaforme con l'aggiornamento automatico pubblicato (per GET /system).
+  /// Platforms with the automatic update published (for GET /system).
   Future<List<UpdateChannel>> updates() async {
     final root = await _root();
     return root == null ? const [] : _updates(root);
@@ -198,16 +198,16 @@ final class Downloads {
         );
       }
     } on FileSystemException {
-      // come sopra
+      // as above
     }
     out.sort((a, b) => a.platform.compareTo(b.platform));
     return out;
   }
 
-  /// Serve `/dl/<file>` e `/dl/update/<platform>/<name>`. False per `/dl`
-  /// e `/dl/` (la pagina della SPA) e per i percorsi fuori da /dl; lancia
-  /// [ApiError] `unauthenticated` se [identify] non riconosce chi chiama e
-  /// `not_found` per tutto ciò che non si serve.
+  /// Serves `/dl/<file>` and `/dl/update/<platform>/<name>`. False for `/dl`
+  /// and `/dl/` (the SPA page) and for paths outside /dl; throws
+  /// [ApiError] `unauthenticated` if [identify] does not recognize the caller
+  /// and `not_found` for everything that is not served.
   Future<bool> handle(HttpRequest req, Future<Object?> Function() identify) async {
     final segs = req.uri.pathSegments;
     if (segs.isEmpty || segs.first != 'dl') return false;
@@ -254,8 +254,8 @@ final class Downloads {
   }
 }
 
-/// Manda [f] con `Cache-Control: no-cache`, ETag (dimensione e data),
-/// If-None-Match → 304 e `Range` → 206/416.
+/// Sends [f] with `Cache-Control: no-cache`, ETag (size and date),
+/// If-None-Match -> 304 and `Range` -> 206/416.
 Future<void> serveFile(HttpRequest req, File f, {required String type, String? attachment}) async {
   final res = req.response;
   final stat = await f.stat();
@@ -275,7 +275,7 @@ Future<void> serveFile(HttpRequest req, File f, {required String type, String? a
     res.statusCode = HttpStatus.notModified;
     return res.close();
   }
-  var start = 0, end = len - 1; // estremi inclusi
+  var start = 0, end = len - 1; // inclusive bounds
   final range = req.headers.value(HttpHeaders.rangeHeader);
   final ifRange = req.headers.value('If-Range');
   if (range != null && (ifRange == null || ifRange.trim() == etag)) {
@@ -283,7 +283,7 @@ Future<void> serveFile(HttpRequest req, File f, {required String type, String? a
     var ok = m != null && (m[1]!.isNotEmpty || m[2]!.isNotEmpty);
     if (ok) {
       if (m[1]!.isEmpty) {
-        start = max(0, len - int.parse(m[2]!)); // suffisso: ultimi n byte
+        start = max(0, len - int.parse(m[2]!)); // suffix: last n bytes
       } else {
         start = int.parse(m[1]!);
         if (m[2]!.isNotEmpty) end = min(int.parse(m[2]!), len - 1);

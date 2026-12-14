@@ -1,4 +1,4 @@
-// Impostazioni del bot: file telegram.json, validazione, topic (B-TG-23…27).
+// Bot settings: telegram.json file, validation, topics (B-TG-23…27).
 import 'dart:convert';
 import 'dart:io';
 
@@ -13,7 +13,7 @@ void main() {
   setUp(() async => dir = await Directory.systemTemp.createTemp('minesync-tg-'));
   tearDown(() => dir.delete(recursive: true));
 
-  test('B-TG-23 file assente: spento, notifiche accese; salvato 0600 e riletto uguale', () async {
+  test('B-TG-23 missing file: off, notifications on; saved 0600 and reread equal', () async {
     final f = TelegramConfigFile('${dir.path}/telegram.json');
     final c = await f.load();
     expect(c.enabled, isFalse);
@@ -30,7 +30,7 @@ void main() {
     expect(jsonEncode(again.toJson()), jsonEncode(want.toJson()));
   });
 
-  test('B-TG-23 flag di notifica mancanti nel file valgono accesi', () async {
+  test('B-TG-23 missing notification flags in the file count as on', () async {
     final p = '${dir.path}/telegram.json';
     await File(p).writeAsString(
       jsonEncode({
@@ -46,7 +46,7 @@ void main() {
     expect(c.active, isTrue);
   });
 
-  group('B-TG-24 validazione: bad_request, niente salvato', () {
+  group('B-TG-24 validation: bad_request, nothing saved', () {
     const cur = TelegramConfig();
     final spaces = {'survival'};
     String? field(Map<String, Object?> b, [TelegramConfig c = cur]) {
@@ -59,12 +59,12 @@ void main() {
       }
     }
 
-    test('acceso senza token o chat', () {
+    test('enabled without token or chat', () {
       expect(field({'enabled': true}), 'token');
       expect(field({'enabled': true, 'token': tgToken}), 'chat');
       expect(field({'enabled': true, 'token': tgToken, 'chat': tgChat}), isNull);
     });
-    test('token malformato, chat non valida, lingua sconosciuta, intervalli', () {
+    test('malformed token, invalid chat, unknown language, ranges', () {
       expect(field({'token': '123:abc'}), 'token');
       for (final c in ['-123456', 'gruppo', '@ab', '-100']) {
         expect(field({'chat': c}), 'chat', reason: c);
@@ -83,7 +83,7 @@ void main() {
       );
       expect(field({'boh': 1}), 'boh');
     });
-    test('il file non viene creato da una modifica rifiutata', () async {
+    test('the file is not created by a rejected change', () async {
       final f = TelegramConfigFile('${dir.path}/telegram.json');
       await f.load();
       await expectLater(
@@ -94,7 +94,7 @@ void main() {
     });
   });
 
-  test('B-TG-26 lettura dei topic', () {
+  test('B-TG-26 reading topics', () {
     expect(parseTopic('', tgChat), isNull);
     expect(parseTopic('  ', tgChat), isNull);
     expect(parseTopic('1', tgChat), isNull);
@@ -105,7 +105,7 @@ void main() {
     expect(parseTopic('telegram.me/c/1234567890/42?single', tgChat), 42);
     expect(parseTopic('https://t.me/c/1234567890/42?thread=42#x', tgChat), 42);
     expect(parseTopic('https://t.me/canale_mc/7/99', '@canale_mc'), 7);
-    expect(parseTopic('https://t.me/canale_mc/7', tgChat), 7); // non confrontabili
+    expect(parseTopic('https://t.me/canale_mc/7', tgChat), 7); // not comparable
     for (final bad in [
       '0',
       '-5',
@@ -129,13 +129,13 @@ void main() {
     );
   });
 
-  test('B-TG-27 la mappa dei topic è una copia; una modifica rifiutata non cambia nulla', () async {
+  test('B-TG-27 the topic map is a copy; a rejected change changes nothing', () async {
     final f = TelegramConfigFile('${dir.path}/telegram.json');
     await f.load();
     await f.update((_) async => (tgConfig(topics: {'survival': 42}), null));
     final before = await File(f.path).readAsString();
     final v = f.config.view().topics;
-    v['creativo'] = 5; // la vista è una copia
+    v['creativo'] = 5; // the view is a copy
     expect(f.config.topics, {'survival': 42});
     final reread = await f.load();
     expect(() => reread.topics['creativo'] = 5, throwsUnsupportedError);

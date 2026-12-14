@@ -1,4 +1,4 @@
-// Download e aggiornamento automatico da MINESYNC_DL (protocol.md,
+// Downloads and automatic update from MINESYNC_DL (protocol.md,
 // "Downloads (/dl) and self-update"; B-DL-01).
 import 'dart:convert';
 import 'dart:io';
@@ -21,7 +21,7 @@ void main() {
   const appimage = 'minesync-0.1.0-rc.2-aarch64.AppImage';
   final exeBytes = List.generate(1000, (i) => i % 251);
   final exeSum = 'ab' * 32;
-  // byte esatti firmati: spazi e a capo devono restare quelli
+  // exact signed bytes: spaces and newlines must stay as they are
   const manifest = '{\n  "schema": 1,\n  "app": "minesync-desktop",\n  "version": "0.1.1"\n}';
   final archive = List.generate(4096, (i) => i % 7);
 
@@ -55,8 +55,8 @@ void main() {
     await outside.delete(recursive: true);
   });
 
-  group('elenco', () {
-    test('B-DL-01 GET /api/v1/dl: solo i pacchetti, ordinati, con somme e aggiornamenti', () async {
+  group('listing', () {
+    test('B-DL-01 GET /api/v1/dl: only the packages, sorted, with sums and updates', () async {
       final r = await t.get('/dl');
       expect(r.status, 200);
       final l = DlListing.fromJson(r.json);
@@ -83,12 +83,12 @@ void main() {
       }
     });
 
-    test('il servizio per GET /system: piattaforme firmate o no', () async {
+    test('the service for GET /system: platforms signed or not', () async {
       final u = await t.hub.downloads.updates();
       expect({for (final c in u) c.platform: c.signed}, {'linux-x64': true, 'windows-x64': false});
     });
 
-    test('nomi: sistema, architettura e versione', () {
+    test('names: system, architecture and version', () {
       expect(dlOsOf('a.MSI'), DlOs.windows);
       expect(dlOsOf('a.pkg'), DlOs.macos);
       expect(dlOsOf('a.rpm'), DlOs.linux);
@@ -108,7 +108,7 @@ void main() {
       }
     });
 
-    test('senza MINESYNC_DL: elenco vuoto e /dl/* 404', () async {
+    test('without MINESYNC_DL: empty list and /dl/* 404', () async {
       final h = await startHub();
       addTearDown(h.close);
       final l = DlListing.fromJson((await h.get('/dl')).json);
@@ -118,8 +118,8 @@ void main() {
     });
   });
 
-  group('file', () {
-    test('B-DL-01 pacchetto come allegato; SHA256SUMS in chiaro senza allegato', () async {
+  group('files', () {
+    test('B-DL-01 package as attachment; SHA256SUMS in plain text without attachment', () async {
       final r = await fetch(t, '/dl/$exe');
       expect(r.status, 200);
       expect(r.bytes, exeBytes);
@@ -133,7 +133,7 @@ void main() {
       expect((await fetch(t, '/dl/SHA256SUMS.sig')).status, 200);
     });
 
-    test('aggiornamento come lo legge il launcher: byte esatti, tipi, no-cache + ETag', () async {
+    test('update as the launcher reads it: exact bytes, types, no-cache + ETag', () async {
       final m = await fetch(t, '/dl/update/linux-x64/manifest.json');
       expect(m.status, 200);
       expect(utf8.decode(m.bytes), manifest);
@@ -156,7 +156,7 @@ void main() {
       expect(a.headers.value('content-disposition'), isNull);
     });
 
-    test('Range: 206 con Content-Range, suffisso, 416 fuori misura; HEAD', () async {
+    test('Range: 206 with Content-Range, suffix, 416 out of range; HEAD', () async {
       const path = '/dl/update/linux-x64/minesync-0.1.1-linux-x64.tar.gz';
       final r = await fetch(t, path, headers: {'Range': 'bytes=100-199'});
       expect(r.status, 206);
@@ -173,14 +173,14 @@ void main() {
       expect(h.headers.value('accept-ranges'), 'bytes');
     });
 
-    test('chi non è membro: 401', () async {
+    test('a non-member: 401', () async {
       final r = await fetch(t, '/dl/$exe', from: '127.0.0.9');
       expect(r.status, 401);
       expect(r.code, 'unauthenticated');
       expect((await fetch(t, '/dl/update/linux-x64/manifest.json', from: '127.0.0.9')).status, 401);
     });
 
-    test('symlink fuori dalla cartella, cartelle, nomi non validi, traversal: 404', () async {
+    test('symlink outside the folder, folders, invalid names, traversal: 404', () async {
       for (final p in [
         '/dl/evil.exe',
         '/dl/update/linux-x64/leak.tar.gz',
@@ -196,7 +196,7 @@ void main() {
         expect(r.status, 404, reason: p);
         expect(utf8.decode(r.bytes), isNot(contains('segreto')), reason: p);
       }
-      // il symlink che resta dentro si serve
+      // the symlink that stays inside is served
       expect((await fetch(t, '/dl/inside.deb')).status, 200);
       for (final p in [
         '/dl/..%2F..%2Fetc%2Fpasswd',
@@ -210,7 +210,7 @@ void main() {
       }
     });
 
-    test('solo GET/HEAD, senza bisogno di X-MineSync', () async {
+    test('GET/HEAD only, without needing X-MineSync', () async {
       final p = await fetch(t, '/dl/$exe', method: 'DELETE', headers: {'X-MineSync': '1'});
       expect(p.status, 404);
       expect(File('${dl.path}/$exe').existsSync(), isTrue);

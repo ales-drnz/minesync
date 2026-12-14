@@ -1,20 +1,20 @@
-// Orologio dell'hub: ora di parete per i timestamp e orologio monotono per
-// le scadenze (lock, push). I test usano [FakeClock] per viaggiare nel tempo.
+// Hub clock: wall time for timestamps and a monotonic clock for deadlines
+// (lock, push). Tests use [FakeClock] to travel in time.
 
-/// Sorgente del tempo.
+/// Time source.
 abstract interface class Clock {
-  /// Ora di parete in millisecondi dall'epoch (UTC).
+  /// Wall time in milliseconds since the epoch (UTC).
   int wallMs();
 
-  /// Millisecondi monotoni: non tornano mai indietro, anche se l'ora di
-  /// sistema cambia. Utili solo come differenze.
+  /// Monotonic milliseconds: they never go back, even if the system time
+  /// changes. Only useful as differences.
   int monoMs();
 
-  /// Ora di parete come [DateTime] locale (per i giorni di calendario).
+  /// Wall time as a local [DateTime] (for calendar days).
   DateTime now();
 }
 
-/// Orologio reale.
+/// Real clock.
 final class SystemClock implements Clock {
   SystemClock() : _sw = Stopwatch()..start();
   final Stopwatch _sw;
@@ -29,8 +29,8 @@ final class SystemClock implements Clock {
   DateTime now() => DateTime.now();
 }
 
-/// Orologio manuale per i test: parte da [start] e avanza solo con
-/// [advance]. [setWall] sposta solo l'ora di parete (orologio cambiato).
+/// Manual clock for tests: starts at [start] and only advances with
+/// [advance]. [setWall] moves only the wall time (clock changed).
 final class FakeClock implements Clock {
   FakeClock([DateTime? start]) : _wall = (start ?? DateTime.now()).millisecondsSinceEpoch;
   int _wall;

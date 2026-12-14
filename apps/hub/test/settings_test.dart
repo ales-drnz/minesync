@@ -1,5 +1,5 @@
-// Impostazioni dell'area Admin: sezioni, validazione, applicazione
-// a caldo, «Ultima modifica», eventi e sovrascritture per spazio.
+// Admin area settings: sections, validation, live application, "last
+// change", events and per-space overrides.
 import 'dart:io';
 
 import 'package:minesync_hub/minesync_hub.dart';
@@ -16,8 +16,8 @@ void main() {
   Future<Res> patch(String section, Object body, {String as = 'carol'}) =>
       t.req('PATCH', '/settings/$section', as: as, body: body);
 
-  group('sezioni', () {
-    test('GET /settings: sections, defaults di fabbrica, nessuna modifica', () async {
+  group('sections', () {
+    test('GET /settings: sections, factory defaults, no changes', () async {
       final hs = HubSettings.fromJson((await t.get('/settings', as: 'carol')).json);
       expect(hs.sections.toJson(), const SettingsSections().toJson());
       expect(hs.defaults.toJson(), const SettingsSections().toJson());
@@ -26,7 +26,7 @@ void main() {
       expect((await t.get('/settings')).code, 'forbidden');
     });
 
-    test('ogni sezione accetta un aggiornamento parziale e risponde con tutto', () async {
+    test('every section accepts a partial update and answers with everything', () async {
       final ok = <String, Map<String, Object>>{
         'general': {'name': 'Casa', 'language': 'en'},
         'members': {'trustHours': 0, 'refreshSeconds': 60},
@@ -60,11 +60,11 @@ void main() {
       }
       final hs = HubSettings.fromJson((await t.get('/settings', as: 'carol')).json);
       expect(hs.sections.history.keepLast, 5);
-      expect(hs.sections.history.keepDays, 7, reason: 'i campi non mandati restano');
+      expect(hs.sections.history.keepDays, 7, reason: 'fields not sent stay');
       expect(hs.defaults.history.keepLast, 30);
     });
 
-    test('valori non validi: 400 con details.field e niente salvato', () async {
+    test('invalid values: 400 with details.field and nothing saved', () async {
       final bad = <String, Map<String, Object?>>{
         'general.name': {'name': 'x' * 41},
         'general.language': {'language': 'fr'},
@@ -93,32 +93,32 @@ void main() {
         expect(r.code, 'bad_request');
         expect(r.details['field'], e.key);
       }
-      // un campo valido e uno no: niente salvato
+      // one valid field and one not: nothing saved
       final mixed = await patch('history', {'keepLast': 3, 'keepDays': -1});
       expect(mixed.details['field'], 'history.keepDays');
       final hs = HubSettings.fromJson((await t.get('/settings', as: 'carol')).json);
       expect(hs.sections.toJson(), const SettingsSections().toJson());
     });
 
-    test('sezione ignota e telegram: 404 (telegram ha i suoi endpoint)', () async {
+    test('unknown section and telegram: 404 (telegram has its own endpoints)', () async {
       expect((await patch('telegram', {'enabled': true})).status, 404);
       expect((await patch('nope', {})).status, 404);
       expect((await patch('history', {'keepLast': 3}, as: 'alice')).status, 403);
     });
 
-    test('nome dell\'hub al più 40 caratteri, lingua in GET /hub', () async {
+    test('hub name at most 40 characters, language in GET /hub', () async {
       expect((await patch('general', {'name': 'x' * 40})).status, 200);
       expect((await patch('general', {'name': 'a\u0007b'})).status, 400);
       await patch('general', {'language': 'it'});
       final h = HubInfo.fromJson((await t.get('/hub')).json);
       expect(h.name, 'x' * 40);
       expect(h.language, 'it');
-      expect(h.dnsZone, isNull, reason: 'DNS integrato spento');
+      expect(h.dnsZone, isNull, reason: 'built-in DNS off');
     });
   });
 
-  group('modifiche', () {
-    test('«Ultima modifica» e evento settings con campi e valori, salvati al riavvio', () async {
+  group('changes', () {
+    test('"last change" and settings event with fields and values, saved across restart', () async {
       t.clock.advance(const Duration(minutes: 3));
       await patch('history', {'keepLast': 9, 'keepHours': 1});
       final hs = HubSettings.fromJson((await t.get('/settings', as: 'carol')).json);
@@ -138,7 +138,7 @@ void main() {
       expect(after.changed!.section, 'history');
     });
 
-    test('l\'evento settings delle esclusioni ha solo i nomi dei campi', () async {
+    test('the settings event for exclusions has only the field names', () async {
       await patch('exclusions', {
         'minecraft': ['logs/**', 'bluemap/**'],
       });
@@ -148,8 +148,8 @@ void main() {
     });
   });
 
-  group('esclusioni', () {
-    test('i pattern di sistema non fanno parte della lista e valgono sempre', () async {
+  group('exclusions', () {
+    test('the system patterns are not part of the list and always apply', () async {
       final r = await patch('exclusions', {
         'minecraft': ['.minesync*', ' logs/** ', '', 'bluemap/**'],
       });
@@ -159,7 +159,7 @@ void main() {
       expect(Exclusions(d.exclusions).excludes('.minesync/base.json'), isTrue);
     });
 
-    test('gli spazi ereditano dal vivo la lista del loro profilo', () async {
+    test('spaces inherit their profile\'s list live', () async {
       final space = await t.createSpace('Survival');
       await t.req(
         'PATCH',
@@ -180,17 +180,17 @@ void main() {
       expect(d.ownExclusions, ['mods/cache/**']);
     });
 
-    test('usercache.json e usernamecache.json si sincronizzano di default', () {
+    test('usercache.json and usernamecache.json sync by default', () {
       final ex = Exclusions(minecraftExclusions);
       expect(ex.excludes('usercache.json'), isFalse);
       expect(ex.excludes('usernamecache.json'), isFalse);
     });
   });
 
-  group('disco', () {
-    test('B-GUARD-09 soglia = max(GiB, % del volume), applicata subito', () async {
+  group('disk', () {
+    test('B-GUARD-09 threshold = max(GiB, % of the volume), applied immediately', () async {
       Future<int> minFree() async => HubInfo.fromJson((await t.get('/hub')).json).disk.minFree;
-      expect(await minFree(), 4 << 30, reason: '2 % di 200 GiB');
+      expect(await minFree(), 4 << 30, reason: '2 % of 200 GiB');
       await patch('disk', {'minFreeGiB': 10});
       expect(await minFree(), 10 << 30);
       await patch('disk', {'minFreeGiB': 0, 'minFreePercent': 0});
@@ -200,7 +200,7 @@ void main() {
       expect((await t.req('POST', '/spaces/$space/lock', body: {})).status, 200);
     });
 
-    test('MINESYNC_MIN_FREE vince sulle impostazioni', () async {
+    test('MINESYNC_MIN_FREE wins over the settings', () async {
       await t.close();
       t = await TestHub.start(
         options: const StoreOptions(maintenanceDelay: Duration(days: 1), minFreeOverride: 7 << 30),
@@ -210,14 +210,14 @@ void main() {
     });
   });
 
-  group('sovrascritture per spazio', () {
+  group('per-space overrides', () {
     late String space;
     setUp(() async => space = await t.createSpace('Survival'));
 
     Future<SpaceDetails> details() async =>
         SpaceDetails.fromJson((await t.get('/spaces/$space')).json);
 
-    test('sessions, history e protection parziali; {} torna a ereditare', () async {
+    test('partial sessions, history and protection; {} goes back to inheriting', () async {
       final r = await t.req(
         'PATCH',
         '/spaces/$space',
@@ -233,17 +233,17 @@ void main() {
       var d = await details();
       expect(d.settings!.sessions.autostopMinutes, 90);
       expect(d.settings!.sessions.portTest, isFalse);
-      expect(d.settings!.sessions.autosaveMinutes, 5, reason: 'campo non sovrascritto');
+      expect(d.settings!.sessions.autosaveMinutes, 5, reason: 'field not overridden');
       expect(d.settings!.history.keepLast, 3);
       expect(d.inherited!.sessions.autostopMinutes, 30);
       expect(d.overrides.keys, unorderedEquals(['sessions', 'history']));
-      // il globale cambia: lo spazio eredita i campi non sovrascritti
+      // the global one changes: the space inherits the fields not overridden
       await patch('sessions', {'autosaveMinutes': 15, 'autostopMinutes': 45});
       d = await details();
       expect(d.settings!.sessions.autosaveMinutes, 15);
       expect(d.settings!.sessions.autostopMinutes, 90);
       expect(d.inherited!.sessions.autostopMinutes, 45);
-      // solo history torna a ereditare; sessions resta
+      // only history goes back to inheriting; sessions stays
       await t.req(
         'PATCH',
         '/spaces/$space',
@@ -263,7 +263,7 @@ void main() {
       );
     });
 
-    test('sezioni non sovrascrivibili o valori non validi: 400 con il campo', () async {
+    test('non-overridable sections or invalid values: 400 with the field', () async {
       Future<Res> ov(Object o) =>
           t.req('PATCH', '/spaces/$space', as: 'carol', body: {'overrides': o});
       var r = await ov({
@@ -278,7 +278,7 @@ void main() {
       expect((await details()).overrides, isEmpty);
     });
 
-    test('B-GUARD-01 la protezione sovrascritta vale subito per i push', () async {
+    test('B-GUARD-01 the overridden protection applies to pushes immediately', () async {
       expect((await t.push(space, manyFiles(30))).status, 200);
       await t.req(
         'PATCH',

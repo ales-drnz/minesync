@@ -1,5 +1,5 @@
-// Area Admin: pulizia e anteprima, uso del disco, prova delle
-// esclusioni, membri e ZTNET, sistema, eventi, DNS e punti di estensione.
+// Admin area: cleanup and preview, disk usage, exclusion probe, members and
+// ZTNET, system, events, DNS and extension points.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -14,7 +14,7 @@ import 'support.dart';
 void main() {
   String hashOf(List<int> b) => sha256Hex(Uint8List.fromList(b));
 
-  group('pulizia', () {
+  group('cleanup', () {
     late TestHub t;
     late String a, b;
     setUp(() async {
@@ -29,7 +29,7 @@ void main() {
       return [for (final g in r.obj['generations']! as List) (g as Map)['n'] as int];
     }
 
-    test('anteprima keep: niente cancellato; poi POST /gc keep con evento e chi', () async {
+    test('keep preview: nothing deleted; then POST /gc keep with event and actor', () async {
       final bs = [for (var i = 0; i < 5; i++) bytes('blob $i')];
       for (final x in bs) {
         await t.push(a, {'f': x});
@@ -44,7 +44,7 @@ void main() {
       expect(row.bytes, bs[0].length + bs[1].length + bs[2].length);
       expect(p.spaces.firstWhere((r) => r.id == b).after, 1);
       expect(p.bytes, row.bytes);
-      expect(await history(a), [5, 4, 3, 2, 1], reason: 'l\'anteprima non cancella');
+      expect(await history(a), [5, 4, 3, 2, 1], reason: 'the preview does not delete');
       final r = GcReport.fromJson(
         (await t.req('POST', '/gc', as: 'carol', body: {'keep': 2})).json,
       );
@@ -57,17 +57,17 @@ void main() {
       expect(e.data['generations'], 3);
     });
 
-    test('B-GC-08 keep non numerico, zero, negativo o troppo grande: 400', () async {
+    test('B-GC-08 keep non-numeric, zero, negative or too large: 400', () async {
       for (final k in [0, -1, 'x', 10001, 1.5]) {
         final r = await t.req('POST', '/gc', as: 'carol', body: {'keep': k});
         expect(r.status, 400, reason: '$k');
         expect(r.details['field'], 'keep');
       }
-      expect((await t.req('POST', '/gc', as: 'carol')).status, 200, reason: 'senza keep');
+      expect((await t.req('POST', '/gc', as: 'carol')).status, 200, reason: 'without keep');
       expect((await t.req('POST', '/gc', body: {'keep': 1})).status, 403);
     });
 
-    test('anteprima con regole in bozza: chi ha regole proprie le tiene (ownRules)', () async {
+    test('preview with draft rules: whoever has own rules keeps them (ownRules)', () async {
       for (var i = 0; i < 4; i++) {
         await t.push(a, {'f': bytes('a$i')});
         await t.push(b, {'f': bytes('b$i')});
@@ -90,8 +90,8 @@ void main() {
       final rb = p.spaces.firstWhere((r) => r.id == b);
       expect((ra.after, ra.ownRules), (1, false));
       expect(rb.ownRules, isTrue);
-      expect(rb.after, 4, reason: 'keepLast 3 ma le 24 h di default tengono tutto');
-      // anteprima di uno spazio: la bozza vale per lui
+      expect(rb.after, 4, reason: 'keepLast 3 but the default 24 h keep everything');
+      // preview of one space: the draft applies to it
       final ps = GcPreview.fromJson(
         (await t.req('POST', '/spaces/$b/gc/preview', as: 'carol', body: {'history': draft})).json,
       );
@@ -107,7 +107,7 @@ void main() {
       expect(bad.details['field'], 'history.keepLast');
     });
 
-    test('pulizia di uno spazio: gli altri restano; la testa resta sempre', () async {
+    test('cleanup of one space: the others stay; the head always stays', () async {
       for (var i = 0; i < 3; i++) {
         await t.push(a, {'f': bytes('a$i')});
         await t.push(b, {'f': bytes('b$i')});
@@ -119,7 +119,7 @@ void main() {
       expect(t.hub.events.after(0).lastWhere((e) => e.type == EventType.gc).space, a);
     });
 
-    test('uso del disco: logico, referenziato, esclusivo, blob', () async {
+    test('disk usage: logical, referenced, exclusive, blobs', () async {
       final shared = noise(1000, 1), onlyA = noise(500, 2);
       await t.push(a, {'s': shared, 'x': onlyA});
       await t.push(a, {'s': shared});
@@ -143,7 +143,7 @@ void main() {
     });
   });
 
-  group('prova delle esclusioni', () {
+  group('exclusion probe', () {
     late TestHub t;
     late String s;
     setUp(() async {
@@ -164,7 +164,7 @@ void main() {
       (await t.req('POST', '/exclusions/test', as: 'carol', body: b)).json,
     );
 
-    test('sorgente: sistema, profilo, spazio, bozza; cartelle con la barra finale', () async {
+    test('source: system, profile, space, draft; folders with the trailing slash', () async {
       var r = await probe({'path': 'logs/', 'spaceId': s});
       expect((r.excluded, r.pattern, r.source), (true, 'logs/**', ExclusionSource.profile));
       r = await probe({'path': 'bluemap/web/x.png', 'spaceId': s});
@@ -185,7 +185,7 @@ void main() {
     });
   });
 
-  group('membri e ZTNET', () {
+  group('members and ZTNET', () {
     late TestHub t;
     late List<Map<String, Object?>> roster;
     late bool fail;
@@ -213,7 +213,7 @@ void main() {
         resolver: (base) => ChainResolver([
           base,
           z = ZtnetResolver.roster(() async {
-            if (fail) throw const SocketException('irraggiungibile');
+            if (fail) throw const SocketException('unreachable');
             return parseZtnetRoster(jsonDecode(jsonEncode(roster)));
           }, clock: FakeClock()),
         ]),
@@ -224,11 +224,11 @@ void main() {
     Future<MemberList> list() async =>
         MemberList.fromJson((await t.get('/members', as: 'carol')).json);
 
-    test('elenco unito: visti e ZTNET, non autorizzati, admin per primi', () async {
+    test('merged list: seen and ZTNET, unauthorized, admins first', () async {
       await t.get('/hub', as: 'bob');
       var l = await list();
       expect(l.ztnet.state, ZtnetState.ok);
-      expect(l.ztnet.lastRefresh, isNull, reason: 'ZTNET non ancora letto');
+      expect(l.ztnet.lastRefresh, isNull, reason: 'ZTNET not read yet');
       final st = ZtnetStatus.fromJson((await t.req('POST', '/members/refresh', as: 'carol')).json);
       expect(st.members, 3);
       expect(st.lastRefresh, isNotNull);
@@ -239,16 +239,16 @@ void main() {
       final by = {for (final m in l.members) m.name: m};
       expect(by['mallory']!.authorized, isFalse);
       expect(by['dave']!.lastSeen, isNull);
-      expect(by['bob']!.authorized, isFalse, reason: 'visto ma non in ZTNET');
+      expect(by['bob']!.authorized, isFalse, reason: 'seen but not in ZTNET');
       expect(by['alice']!.ip, '192.0.2.1');
       expect((await t.get('/members')).status, 403);
     });
 
-    test('ruoli: promozione, from_config, evento member.role, 404', () async {
+    test('roles: promotion, from_config, member.role event, 404', () async {
       await t.get('/hub', as: 'alice');
       var r = await t.req('PUT', '/members/${alice.id}/role', as: 'carol', body: {'role': 'admin'});
       expect(MemberInfo.fromJson(r.json).role, MemberRole.admin);
-      expect((await t.get('/members', as: 'alice')).status, 200, reason: 'vale subito');
+      expect((await t.get('/members', as: 'alice')).status, 200, reason: 'applies immediately');
       final e = t.hub.events.after(0).lastWhere((e) => e.type == EventType.memberRole);
       expect(e.data, {'memberId': alice.id, 'member': 'alice', 'role': 'admin'});
       expect(e.actor, 'carol');
@@ -266,10 +266,10 @@ void main() {
         'bad_request',
       );
       await t.restart();
-      expect((await t.get('/members', as: 'alice')).status, 403, reason: 'salvato');
+      expect((await t.get('/members', as: 'alice')).status, 403, reason: 'saved');
     });
 
-    test('last_admin: non si declassa l\'ultimo admin', () async {
+    test('last_admin: the last admin cannot be demoted', () async {
       await t.close();
       t = await TestHub.start(admins: const []);
       await t.get('/hub', as: 'alice');
@@ -285,12 +285,12 @@ void main() {
       expect(st.state, ZtnetState.off);
     });
 
-    test('stato ZTNET: errore e ripresa pubblicano ztnet, l\'ultimo errore resta', () async {
+    test('ZTNET state: error and recovery publish ztnet, the last error stays', () async {
       await t.req('POST', '/members/refresh', as: 'carol');
       fail = true;
       var st = ZtnetStatus.fromJson((await t.req('POST', '/members/refresh', as: 'carol')).json);
       expect(st.state, ZtnetState.error);
-      expect(st.lastError, contains('irraggiungibile'));
+      expect(st.lastError, contains('unreachable'));
       fail = false;
       st = ZtnetStatus.fromJson((await t.req('POST', '/members/refresh', as: 'carol')).json);
       expect(st.state, ZtnetState.ok);
@@ -299,7 +299,7 @@ void main() {
       expect([for (final e in evs) e.data['state']], ['error', 'ok']);
     });
 
-    test('Admin › Membri si applica subito al resolver', () async {
+    test('Admin > Members applies to the resolver immediately', () async {
       await t.req(
         'PATCH',
         '/settings/members',
@@ -311,7 +311,7 @@ void main() {
     });
   });
 
-  group('sistema, eventi, DNS, estensioni', () {
+  group('system, events, DNS, extensions', () {
     late TestHub t;
     late String s;
     setUp(() async {
@@ -320,7 +320,7 @@ void main() {
     });
     tearDown(() => t.close());
 
-    test('GET /system: versione, disco, http, DNS, update da /dl', () async {
+    test('GET /system: version, disk, http, DNS, updates from /dl', () async {
       var si = SystemInfo.fromJson((await t.get('/system', as: 'carol')).json);
       expect(si.version, hubVersion);
       expect(si.dataDir, t.data);
@@ -342,7 +342,7 @@ void main() {
       expect((await t.get('/system')).status, 403);
     });
 
-    test('B-DNS-01 dnsZone e dnsName solo con il server DNS in ascolto', () async {
+    test('B-DNS-01 dnsZone and dnsName only with the DNS server listening', () async {
       t.hub.dns.zone = 'mc.example';
       expect(HubInfo.fromJson((await t.get('/hub')).json).dnsZone, isNull);
       t.hub.dns.running = true;
@@ -351,7 +351,7 @@ void main() {
       expect(SpaceSummary.fromJson(l.single).dnsName, 'zerotier.$s.mc.example');
     });
 
-    test('eventi più vecchi, dal più recente, con filtri per spazio e tipo', () async {
+    test('older events, newest first, with filters by space and type', () async {
       final o = await t.createSpace('Creativo');
       for (var i = 0; i < 5; i++) {
         await t.push(s, {'f': bytes('$i')});
@@ -376,7 +376,7 @@ void main() {
       expect(r.obj['oldest'], 1);
     });
 
-    test('il registro su disco: before legge i file oltre la memoria', () async {
+    test('the on-disk log: before reads the files beyond memory', () async {
       final dir = await Directory.systemTemp.createTemp('minesync-events-');
       addTearDown(() => dir.delete(recursive: true));
       final log = EventLog(dir.path, clock: FakeClock(), memory: 5, segmentEvents: 4);
@@ -392,14 +392,14 @@ void main() {
       expect(r.more, isFalse);
       expect(log.oldestSeq, 1);
       await log.close();
-      // dopo un riavvio, dal disco
+      // after a restart, from disk
       final again = EventLog(dir.path, clock: FakeClock(), memory: 5, segmentEvents: 4);
       await again.open();
       expect((await again.before(4)).events.map((e) => e.seq), [3, 2, 1]);
       await again.close();
     });
 
-    test('unlock e force con durationMs; stale una volta per silenzio', () async {
+    test('unlock and force with durationMs; stale once per silence', () async {
       Future<String> play(String who) async {
         final r = await t.req(
           'POST',
@@ -444,8 +444,8 @@ void main() {
       ]);
     });
 
-    test('disk: warn sotto il doppio della soglia (al più ogni 6 h), full al rifiuto', () async {
-      t.disk.free = 6 << 30; // soglia 4 GiB
+    test('disk: warn below twice the threshold (at most every 6 h), full on refusal', () async {
+      t.disk.free = 6 << 30; // threshold 4 GiB
       await t.lock(s);
       await t.req('POST', '/spaces/$s/lock', as: 'bob', body: {});
       var d = t.hub.events.after(0).where((e) => e.type == EventType.disk).toList();
@@ -456,7 +456,7 @@ void main() {
       expect([for (final e in d) e.data['level']], ['warn', 'full']);
     });
 
-    test('estensioni: endpoint in /api/v1, percorsi fuori, decoratori', () async {
+    test('extensions: endpoints in /api/v1, paths outside, decorators', () async {
       t.hub.apiRoutes.add((req, who, admin, segs) async {
         if (segs case ['spaces', final id, 'hello']) {
           await t.hub.sendJson(req, {'id': id, 'who': who.name, 'admin': admin});

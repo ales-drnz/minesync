@@ -1,6 +1,6 @@
-// Registro degli eventi: file JSON lines in sola aggiunta sotto events/,
-// con seq crescente anche dopo un riavvio. Gli ultimi eventi restano in
-// memoria per GET /events e per riprendere uno stream SSE.
+// Event log: append-only JSON lines files under events/, with a seq that
+// keeps growing across restarts. The latest events stay in memory for
+// GET /events and to resume an SSE stream.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -22,13 +22,13 @@ final class EventLog {
   final String dir;
   final Clock _clock;
 
-  /// Eventi tenuti in memoria.
+  /// Events kept in memory.
   final int memory;
 
-  /// Eventi per file prima di passare al successivo.
+  /// Events per file before moving to the next.
   final int segmentEvents;
 
-  /// File conservati (i più vecchi si cancellano).
+  /// Files kept (the oldest are deleted).
   final int keepSegments;
 
   final _ring = <HubEvent>[];
@@ -40,17 +40,18 @@ final class EventLog {
 
   int get lastSeq => _seq;
 
-  /// Primo seq di ogni file su disco, in ordine (dal nome del file).
+  /// First seq of each file on disk, in order (from the file name).
   final _segFirst = <int>[];
 
-  /// Eventi nuovi, appena pubblicati.
+  /// New events, just published.
   Stream<HubEvent> get live => _live.stream;
 
   Future<void> open() async {
     await Directory(dir).create(recursive: true);
     final segs = await _segments();
     _segFirst.addAll(segs.map(_firstOf));
-    // ricarica gli ultimi eventi; righe rovinate (scrittura interrotta) si saltano
+    // reload the latest events; damaged lines (interrupted write) are
+    // skipped
     final loaded = <HubEvent>[];
     for (final f in segs.reversed) {
       final evs = <HubEvent>[];
@@ -58,7 +59,7 @@ final class EventLog {
         try {
           evs.add(HubEvent.fromJson(jsonDecode(line)));
         } catch (_) {
-          // riga parziale o illeggibile
+          // partial or unreadable line
         }
       }
       if (f == segs.last) _inSegment = evs.length;
@@ -89,7 +90,7 @@ final class EventLog {
     return out;
   }
 
-  /// Pubblica un evento: subito in memoria e agli stream, poi su disco.
+  /// Publishes an event: first in memory and to the streams, then on disk.
   HubEvent publish(
     String type, {
     String? space,
@@ -138,8 +139,8 @@ final class EventLog {
   static bool _match(HubEvent e, String? space, Set<String>? types) =>
       (space == null || e.space == space) && (types == null || types.contains(e.type));
 
-  /// Eventi con seq > [after], al più [limit], in ordine; solo dello spazio
-  /// [space] e dei tipi [types], se dati.
+  /// Events with seq > [after], at most [limit], in order; only of the space
+  /// [space] and of the types [types], if given.
   List<HubEvent> after(int after, {int limit = 1000, String? space, Set<String>? types}) {
     final out = <HubEvent>[];
     for (final e in _ring) {
@@ -151,8 +152,8 @@ final class EventLog {
     return out;
   }
 
-  /// Eventi con seq < [before], dal più recente, al più [limit]: prima dalla
-  /// memoria, poi dai file su disco. [more] dice se ce ne sono di più vecchi.
+  /// Events with seq < [before], newest first, at most [limit]: first from
+  /// memory, then from the files on disk. [more] says whether older ones exist.
   Future<({List<HubEvent> events, bool more})> before(
     int before, {
     int limit = 100,
@@ -164,7 +165,7 @@ final class EventLog {
       final e = _ring[i];
       if (e.seq < before && _match(e, space, types)) out.add(e);
     }
-    // sotto il più vecchio in memoria si legge da disco
+    // below the oldest in memory, read from disk
     var bound = _ring.isEmpty ? before : (_ring.first.seq < before ? _ring.first.seq : before);
     if (out.length <= limit) {
       final segs = await _segments();
@@ -178,11 +179,11 @@ final class EventLog {
               final e = HubEvent.fromJson(jsonDecode(line));
               if (e.seq < bound && _match(e, space, types)) evs.add(e);
             } catch (_) {
-              // riga parziale o illeggibile
+              // partial or unreadable line
             }
           }
         } on FileSystemException {
-          continue; // file appena cancellato dalla rotazione
+          continue; // file just deleted by the rotation
         }
         evs.sort((a, b) => b.seq.compareTo(a.seq));
         out.addAll(evs);
@@ -193,8 +194,8 @@ final class EventLog {
     return (events: more ? out.sublist(0, limit) : out, more: more);
   });
 
-  /// Il seq più vecchio ancora conservato (su disco o in memoria; 0 se
-  /// nessuno).
+  /// The oldest seq still kept (on disk or in memory; 0 if there is
+  /// none).
   int get oldestSeq {
     if (_segFirst.isNotEmpty && _segFirst.first > 0) {
       final r = _ring.isEmpty ? _segFirst.first : _ring.first.seq;

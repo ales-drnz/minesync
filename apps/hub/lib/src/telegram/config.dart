@@ -1,6 +1,6 @@
-// Configurazione del bot Telegram: il documento salvato in telegram.json
-// (token compreso, permessi 0600), la validazione di PATCH /telegram e la
-// lettura dei topic (numeri o link t.me, B-TG-26).
+// Telegram bot configuration: the document saved in telegram.json (token
+// included, 0600 permissions), the validation of PATCH /telegram and the
+// reading of topics (numbers or t.me links, B-TG-26).
 import 'package:ms_protocol/ms_protocol.dart';
 
 import '../jsonfile.dart';
@@ -9,13 +9,13 @@ import '../mutex.dart';
 final _reToken = RegExp(r'^\d+:[A-Za-z0-9_-]{30,}$');
 final _reChat = RegExp(r'^(-100\d{1,20}|\d{1,20}|@[A-Za-z][A-Za-z0-9_]{3,31})$');
 
-/// Token nel formato di @BotFather.
+/// Token in the @BotFather format.
 bool validToken(String s) => _reToken.hasMatch(s);
 
-/// Chat: `-100…` (supergruppo o canale), cifre, `@canale`.
+/// Chat: `-100…` (supergroup or channel), digits, `@channel`.
 bool validChat(String s) => _reChat.hasMatch(s);
 
-/// Configurazione completa del bot, token compreso. Immutabile.
+/// Full bot configuration, token included. Immutable.
 final class TelegramConfig {
   const TelegramConfig({
     this.enabled = false,
@@ -28,8 +28,8 @@ final class TelegramConfig {
     this.topics = const {},
   });
 
-  /// Dal file: campi mancanti ai valori predefiniti (B-TG-23), valori
-  /// estranei ignorati.
+  /// From the file: missing fields get the defaults (B-TG-23), foreign
+  /// values are ignored.
   factory TelegramConfig.fromJson(Object? j) {
     if (j is! Map<String, Object?>) return const TelegramConfig();
     bool flag(Map<String, Object?> m, String k) => m[k] is bool ? m[k]! as bool : true;
@@ -67,19 +67,19 @@ final class TelegramConfig {
   final String? token;
   final String? chat;
 
-  /// `hub`, `it` o `en`.
+  /// `hub`, `it` or `en`.
   final String language;
   final TelegramNotify notify;
   final int coalesceMinutes;
   final int pushWarnMinutes;
 
-  /// Spazio → thread (> 1).
+  /// Space -> thread (> 1).
   final Map<String, int> topics;
 
-  /// Il bot può davvero inviare (B-TG-07).
+  /// The bot can really send (B-TG-07).
   bool get active => enabled && token != null && chat != null;
 
-  /// Thread dello spazio; null = chat principale (B-TG-19).
+  /// The space's thread; null = main chat (B-TG-19).
   int? topicOf(String space) {
     final t = topics[space];
     return t != null && t > 1 ? t : null;
@@ -105,7 +105,7 @@ final class TelegramConfig {
     topics: Map.unmodifiable(topics ?? this.topics),
   );
 
-  /// Forma su disco (con il token).
+  /// On-disk form (with the token).
   Map<String, Object?> toJson() => {
     'enabled': enabled,
     'token': ?token,
@@ -117,8 +117,8 @@ final class TelegramConfig {
     'topics': topics,
   };
 
-  /// Vista pubblica (senza token, B-TG-28); [spaces] filtra i topic degli
-  /// spazi che non esistono più.
+  /// Public view (without the token, B-TG-28); [spaces] filters out the
+  /// topics of spaces that no longer exist.
   TelegramSettings view({Set<String>? spaces}) => TelegramSettings(
     enabled: enabled,
     tokenSet: token != null,
@@ -137,7 +137,7 @@ final class TelegramConfig {
 
 // ---------------------------------------------------------------- topic
 
-/// Topic non valido; con [linkChat] il link è di un'altra chat.
+/// Invalid topic; with [linkChat] the link belongs to another chat.
 final class TopicError implements Exception {
   const TopicError([this.linkChat]);
   final String? linkChat;
@@ -157,11 +157,11 @@ final _reTopicPublic = RegExp(
 );
 final _reDigits = RegExp(r'^\d{1,20}$');
 
-/// Legge un topic (B-TG-26): vuoto o `1` = chat principale (null); numero
-/// intero > 1; link `t.me/c/<chat>/<thread>[/<msg>]` o
-/// `t.me/<username>/<thread>[/<msg>]` (anche `telegram.me`, con query).
-/// Lancia [TopicError] se non valido o, quando [chat] è confrontabile, se il
-/// link è di un'altra chat.
+/// Reads a topic (B-TG-26): empty or `1` = main chat (null); integer > 1;
+/// link `t.me/c/<chat>/<thread>[/<msg>]` or
+/// `t.me/<username>/<thread>[/<msg>]` (also `telegram.me`, with query).
+/// Throws [TopicError] if invalid or, when [chat] is comparable, if the link
+/// belongs to another chat.
 int? parseTopic(String raw, String? chat) {
   var v = raw.trim();
   final q = v.indexOf(RegExp('[?#]'));
@@ -196,9 +196,9 @@ int? parseTopic(String raw, String? chat) {
 ApiError _bad(String field, String message) =>
     ApiError(ErrorCode.badRequest, message, details: {'field': field});
 
-/// Applica il corpo di `PATCH /telegram` a [cur] (B-TG-24/28/30). Restituisce
-/// la nuova configurazione e i nomi dei campi cambiati. Lancia [ApiError]
-/// `bad_request` con `details.field`; [cur] non cambia mai.
+/// Applies the body of `PATCH /telegram` to [cur] (B-TG-24/28/30). Returns
+/// the new configuration and the names of the changed fields. Throws
+/// [ApiError] `bad_request` with `details.field`; [cur] never changes.
 (TelegramConfig, List<String>) applyPatch(
   TelegramConfig cur,
   Map<String, Object?> b, {
@@ -305,7 +305,7 @@ ApiError _bad(String field, String message) =>
     if (tp is! Map<String, Object?>) throw _bad('topics', 'topics: expected an object');
     final next = <String, int>{};
     for (final e in tp.entries) {
-      if (!spaces.contains(e.key)) continue; // spazi sconosciuti: si scartano
+      if (!spaces.contains(e.key)) continue; // unknown spaces: discarded
       final v = e.value;
       final s = v is int ? '$v' : (v is String ? v : null);
       if (s == null) throw _bad('topics.${e.key}', 'topic of ${e.key}: expected a string');
@@ -366,7 +366,7 @@ bool _sameMap(Map<String, int> a, Map<String, int> b) =>
 
 // ---------------------------------------------------------------- file
 
-/// `telegram.json` sotto /data: scritture atomiche, permessi 0600.
+/// `telegram.json` under /data: atomic writes, 0600 permissions.
 final class TelegramConfigFile {
   TelegramConfigFile(this.path);
 
@@ -376,14 +376,14 @@ final class TelegramConfigFile {
 
   TelegramConfig get config => _cfg;
 
-  /// Legge il file; assente o illeggibile = valori predefiniti.
+  /// Reads the file; missing or unreadable = defaults.
   Future<TelegramConfig> load() async {
     _cfg = TelegramConfig.fromJson(await tryReadJsonFile(path));
     return _cfg;
   }
 
-  /// Calcola, salva e adotta la configurazione restituita da [change]. Se
-  /// [change] lancia, nulla cambia né in memoria né su disco (B-TG-27).
+  /// Computes, saves and adopts the configuration returned by [change]. If
+  /// [change] throws, nothing changes in memory or on disk (B-TG-27).
   Future<T> update<T>(Future<(TelegramConfig, T)> Function(TelegramConfig cur) change) =>
       _io.run(() async {
         final (next, out) = await change(_cfg);

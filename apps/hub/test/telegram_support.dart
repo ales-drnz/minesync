@@ -1,5 +1,5 @@
-// Supporto ai test del bot Telegram: un Telegram finto in memoria (nessuna
-// rete) e un "mondo" finto di spazi e lock che pubblica gli eventi dell'hub.
+// Support for the Telegram bot tests: a fake in-memory Telegram (no network)
+// and a fake "world" of spaces and locks that publishes the hub's events.
 import 'dart:async';
 import 'dart:collection';
 import 'dart:io';
@@ -13,7 +13,7 @@ const tgToken2 = '987654321:BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB';
 const tgChat = '-1001234567890';
 const tgChat2 = '-1009876543210';
 
-/// Un messaggio arrivato al Telegram finto.
+/// A message that reached the fake Telegram.
 final class Sent {
   Sent(this.token, this.chat, this.text, this.thread);
   final String token;
@@ -25,24 +25,24 @@ final class Sent {
   String toString() => 'Sent($chat#$thread: $text)';
 }
 
-/// Telegram finto: registra le chiamate, può fallire a comando.
+/// Fake Telegram: records the calls, can fail on command.
 final class FakeTelegram implements TelegramTransport {
   final sent = <Sent>[];
   final calls = <String>[];
 
-  /// Risposte programmate per i prossimi sendMessage (null = successo).
+  /// Scripted replies for the next sendMessage calls (null = success).
   final plan = ListQueue<TgReply?>();
 
-  /// Thread che non esistono più.
+  /// Threads that no longer exist.
   final deletedThreads = <int>{};
 
-  /// Se impostato, sendMessage lancia un errore di rete con l'URL completo.
+  /// If set, sendMessage throws a network error with the full URL.
   bool networkDown = false;
 
-  /// Se impostato, sendMessage aspetta questo cancello.
+  /// If set, sendMessage waits on this gate.
   Completer<void>? gate;
 
-  /// Aggiornamenti in arrivo per getUpdates.
+  /// Incoming updates for getUpdates.
   final updates = <Map<String, Object?>>[];
   int getUpdatesCalls = 0;
   int _nextUpdate = 1;
@@ -123,7 +123,7 @@ final class FakeTelegram implements TelegramTransport {
   void close() {}
 }
 
-/// Spazi e lock finti; pubblica gli eventi come farebbe l'hub.
+/// Fake spaces and locks; publishes events as the hub would.
 final class FakeWorld {
   FakeWorld(this.clock);
 
@@ -161,7 +161,7 @@ final class FakeWorld {
 
   LockHolder? lockOf(String id) => _spaces[id]?.lock;
 
-  /// [who] prende il lock di gioco (o di push con [action]).
+  /// [who] takes the play lock (or a push one with [action]).
   void play(
     String id,
     String who, {
@@ -180,7 +180,7 @@ final class FakeWorld {
         since: clock.wallMs(),
         lastBeat: clock.wallMs(),
         stale: false,
-        // il LAN c'è nel lock in memoria ma il bot non deve mai usarlo
+        // the LAN is in the in-memory lock but the bot must never use it
         info: LockInfo(
           client: 'test',
           action: action,
@@ -195,7 +195,7 @@ final class FakeWorld {
     if (event) emit(EventType.lock, space: id);
   }
 
-  /// Il server dell'host è pronto (heartbeat con `ready`).
+  /// The host's server is ready (heartbeat with `ready`).
   void setReady(String id, bool ready) {
     final l = lockOf(id)!;
     final i = l.info;
@@ -221,8 +221,8 @@ final class FakeWorld {
     emit(EventType.lock, space: id);
   }
 
-  /// Heartbeat con il conto dei salvataggi riusciti ([LockInfo.saves]),
-  /// senza evento: lo legge la sorveglianza.
+  /// Heartbeat with the count of successful saves ([LockInfo.saves]),
+  /// without an event: the periodic watch reads it.
   void setSaves(String id, int saves) {
     final l = lockOf(id)!;
     final i = l.info;
@@ -297,7 +297,7 @@ TelegramConfig tgConfig({
   topics: topics,
 );
 
-/// Bot, Telegram finto e mondo finto collegati.
+/// Bot, fake Telegram and fake world wired together.
 final class BotRig {
   BotRig({
     TelegramConfig? config,
@@ -338,7 +338,7 @@ final class BotRig {
   final published = <(String, Map<String, Object?>)>[];
   String hubLang = 'it';
 
-  /// Messaggi inviati finora (dopo aver svuotato la coda).
+  /// Messages sent so far (after draining the queue).
   Future<List<Sent>> sent() async {
     await bot.idle();
     return tg.sent;
@@ -346,7 +346,7 @@ final class BotRig {
 
   Future<List<String>> texts() async => [for (final s in await sent()) s.text];
 
-  /// Avanza l'orologio e fa girare la sorveglianza.
+  /// Advances the clock and runs the periodic watch.
   Future<void> after(Duration d) async {
     clock.advance(d);
     bot.tick();
@@ -359,7 +359,7 @@ final class BotRig {
   }
 }
 
-/// Aspetta che [cond] diventi vero (al più 3 s).
+/// Waits until [cond] becomes true (3 s at most).
 Future<void> until(bool Function() cond) async {
   for (var i = 0; i < 300 && !cond(); i++) {
     await Future<void>.delayed(const Duration(milliseconds: 10));

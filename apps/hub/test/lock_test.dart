@@ -1,5 +1,5 @@
-// Lock, ciclo di vita degli spazi ed eventi (regole LOCK, SPACE, EVENTS,
-// G-08, G-20, G-22).
+// Lock, space lifecycle and events (LOCK, SPACE, EVENTS rules, G-08, G-20,
+// G-22).
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -36,49 +36,52 @@ void main() {
   );
 
   group('LOCK', () {
-    test('B-LOCK-17 forzatura con expect: se il lock è passato a un altro non si toglie', () async {
-      final b = await acquire(as: 'bob');
-      final shown = LockHolder.fromJson(b.obj['lock']);
-      // bob chiude, alice prende il lock mentre carol conferma la forzatura
-      expect((await release(token: b.obj['token']! as String, as: 'bob')).status, 200);
-      expect((await acquire()).status, 200);
-      final r = await t.req(
-        'DELETE',
-        '/spaces/$space/lock',
-        as: 'carol',
-        body: {'force': true, 'expect': shown.expectJson()},
-      );
-      expect(r.status, 409);
-      expect(r.code, 'locked');
-      expect(LockHolder.fromJson(r.details['lock']).name, 'alice');
-      expect(t.store.lockSnapshot(space)?.name, 'alice');
-      final f = await t.req(
-        'POST',
-        '/spaces/$space/lock',
-        as: 'carol',
-        body: {'force': true, 'expect': shown.expectJson()},
-      );
-      expect(f.code, 'locked');
-      // con il titolare giusto la forzatura passa
-      final now = t.store.lockSnapshot(space)!;
-      final ok = await t.req(
-        'DELETE',
-        '/spaces/$space/lock',
-        as: 'carol',
-        body: {'force': true, 'expect': now.expectJson()},
-      );
-      expect(ok.status, 200);
-      expect(t.store.lockSnapshot(space), isNull);
-      final bad = await t.req(
-        'DELETE',
-        '/spaces/$space/lock',
-        as: 'carol',
-        body: {'force': true, 'expect': 'x'},
-      );
-      expect(bad.code, 'bad_request');
-    });
+    test(
+      'B-LOCK-17 forcing with expect: if the lock passed to someone else it is not removed',
+      () async {
+        final b = await acquire(as: 'bob');
+        final shown = LockHolder.fromJson(b.obj['lock']);
+        // bob closes, alice takes the lock while carol confirms the forcing
+        expect((await release(token: b.obj['token']! as String, as: 'bob')).status, 200);
+        expect((await acquire()).status, 200);
+        final r = await t.req(
+          'DELETE',
+          '/spaces/$space/lock',
+          as: 'carol',
+          body: {'force': true, 'expect': shown.expectJson()},
+        );
+        expect(r.status, 409);
+        expect(r.code, 'locked');
+        expect(LockHolder.fromJson(r.details['lock']).name, 'alice');
+        expect(t.store.lockSnapshot(space)?.name, 'alice');
+        final f = await t.req(
+          'POST',
+          '/spaces/$space/lock',
+          as: 'carol',
+          body: {'force': true, 'expect': shown.expectJson()},
+        );
+        expect(f.code, 'locked');
+        // with the right holder the forcing goes through
+        final now = t.store.lockSnapshot(space)!;
+        final ok = await t.req(
+          'DELETE',
+          '/spaces/$space/lock',
+          as: 'carol',
+          body: {'force': true, 'expect': now.expectJson()},
+        );
+        expect(ok.status, 200);
+        expect(t.store.lockSnapshot(space), isNull);
+        final bad = await t.req(
+          'DELETE',
+          '/spaces/$space/lock',
+          as: 'carol',
+          body: {'force': true, 'expect': 'x'},
+        );
+        expect(bad.code, 'bad_request');
+      },
+    );
 
-    test('B-LOCK-18 chi prende il lock durante un commit parte dalla testa nuova', () async {
+    test('B-LOCK-18 whoever takes the lock during a commit starts from the new head', () async {
       final tok = await t.lock(space);
       final files = {for (var i = 0; i < 4000; i++) 'f/$i': bytes('file $i')};
       final m = manifestOf(files);
@@ -93,19 +96,19 @@ void main() {
       }
       final c = t.store.commit(alice, pid);
       await t.store.acquire(carol, admin: true, id: space, info: const LockInfo(), force: true);
-      // nel momento in cui carol ha il lock la testa è già quella del commit
+      // by the time carol has the lock the head is already the commit's
       expect(t.store.summary(space).headN, 1);
       await c;
     });
 
     test(
-      'B-LOCK-01 lock libero concesso; il secondo riceve locked con il titolare, senza token',
+      'B-LOCK-01 free lock granted; the second gets locked with the holder, without token',
       () async {
         final a = await acquire();
         expect(a.status, 200);
         final g = LockGrant.fromJson(a.json);
         expect(g.token, matches(RegExp(r'^[0-9a-f]{64}$')));
-        // G-08: TTL 90 s e heartbeat 20 s restituiti con la concessione
+        // G-08: TTL 90 s and heartbeat 20 s returned with the grant
         expect(g.ttlMs, 90000);
         expect(g.heartbeatMs, 20000);
         final b = await acquire(as: 'bob');
@@ -118,7 +121,7 @@ void main() {
     );
 
     test(
-      'B-LOCK-02 heartbeat e rilascio con il token sbagliato falliscono; quello giusto libera',
+      'B-LOCK-02 heartbeat and release with the wrong token fail; the right one frees',
       () async {
         final tok = LockGrant.fromJson((await acquire()).json).token;
         expect((await beat('0' * 64)).code, 'lock_lost');
@@ -130,20 +133,23 @@ void main() {
       },
     );
 
-    test('B-LOCK-03 lo sblocco di un lock per caricare dice l\'azione, senza durata', () async {
-      final r = await acquire(info: const {'action': 'push'});
-      await release(token: r.obj['token']! as String);
-      final e = t.hub.events.after(0).lastWhere((e) => e.type == EventType.unlock);
-      expect(e.data['action'], 'push');
-      expect(e.data.containsKey('durationMs'), isFalse);
-      final play = await acquire(info: const {'action': 'play'});
-      await release(token: play.obj['token']! as String);
-      final p2 = t.hub.events.after(0).lastWhere((e) => e.type == EventType.unlock);
-      expect(p2.data.containsKey('action'), isFalse);
-      expect(p2.data['durationMs'], isA<int>());
-    });
+    test(
+      'B-LOCK-03 unlocking a lock taken for uploading states the action, without duration',
+      () async {
+        final r = await acquire(info: const {'action': 'push'});
+        await release(token: r.obj['token']! as String);
+        final e = t.hub.events.after(0).lastWhere((e) => e.type == EventType.unlock);
+        expect(e.data['action'], 'push');
+        expect(e.data.containsKey('durationMs'), isFalse);
+        final play = await acquire(info: const {'action': 'play'});
+        await release(token: play.obj['token']! as String);
+        final p2 = t.hub.events.after(0).lastWhere((e) => e.type == EventType.unlock);
+        expect(p2.data.containsKey('action'), isFalse);
+        expect(p2.data['durationMs'], isA<int>());
+      },
+    );
 
-    test('B-LOCK-03 lock scaduto: chiunque lo prende, l\'evento dice chi aveva', () async {
+    test('B-LOCK-03 expired lock: anyone takes it, the event says who had it', () async {
       await acquire();
       t.clock.advance(const Duration(seconds: 89));
       expect((await acquire(as: 'bob')).code, 'locked');
@@ -157,7 +163,7 @@ void main() {
       expect(e.data['tookOver'], 'alice');
     });
 
-    test('B-LOCK-04 il lock sopravvive a un riavvio dell\'hub', () async {
+    test('B-LOCK-04 the lock survives a hub restart', () async {
       final tok = LockGrant.fromJson(
         (await acquire(info: {'client': '0.1.0', 'port': 25565})).json,
       ).token;
@@ -171,11 +177,11 @@ void main() {
       expect((await beat(tok)).status, 200);
       final m = jsonDecode(File('${t.data}/spaces/$space/lock.json').readAsStringSync()) as Map;
       expect(m['token'], tok);
-      // 0600: solo il processo dell'hub legge il token
+      // 0600: only the hub process reads the token
       expect(File('${t.data}/spaces/$space/lock.json').statSync().mode & 0x3f, 0);
     });
 
-    test('B-LOCK-04 un lock che non rispondeva resta così dopo il riavvio', () async {
+    test('B-LOCK-04 a lock that was not responding stays so after the restart', () async {
       final tok = LockGrant.fromJson((await acquire()).json).token;
       final lastBeat = t.clock.wallMs();
       t.clock.advance(const Duration(seconds: 91));
@@ -190,28 +196,31 @@ void main() {
       t.clock.advance(const Duration(hours: 5));
       await t.restart();
       final l = LockHolder.fromJson((await t.get('/spaces/$space')).obj['lock']);
-      expect(l.stale, isTrue, reason: 'nessuna nuova grazia per chi taceva già');
-      expect(l.lastBeat, lastBeat, reason: 'il silenzio si conta dall\'ultimo battito vero');
+      expect(l.stale, isTrue, reason: 'no new grace for one that was already silent');
+      expect(l.lastBeat, lastBeat, reason: 'silence is counted from the last real heartbeat');
       t.hub.store.checkStaleLocks();
-      expect(staleEvents(), 1, reason: 'nessun nuovo annuncio');
+      expect(staleEvents(), 1, reason: 'no new announcement');
       expect((await acquire(as: 'bob', info: {'action': 'play'})).status, 200);
       expect((await beat(tok)).code, 'lock_lost');
     });
 
-    test('B-LOCK-04 chi riprende dopo il silenzio torna vivo anche dopo un riavvio', () async {
-      final tok = LockGrant.fromJson((await acquire()).json).token;
-      t.clock.advance(const Duration(seconds: 91));
-      t.hub.store.checkStaleLocks();
-      expect((await beat(tok)).status, 200);
-      final file = File('${t.data}/spaces/$space/lock.json');
-      expect((jsonDecode(file.readAsStringSync()) as Map).containsKey('stale'), isFalse);
-      await t.restart();
-      final l = LockHolder.fromJson((await t.get('/spaces/$space')).obj['lock']);
-      expect(l.stale, isFalse);
-      expect((await acquire(as: 'bob')).code, 'locked');
-    });
+    test(
+      'B-LOCK-04 whoever resumes after the silence is alive again even after a restart',
+      () async {
+        final tok = LockGrant.fromJson((await acquire()).json).token;
+        t.clock.advance(const Duration(seconds: 91));
+        t.hub.store.checkStaleLocks();
+        expect((await beat(tok)).status, 200);
+        final file = File('${t.data}/spaces/$space/lock.json');
+        expect((jsonDecode(file.readAsStringSync()) as Map).containsKey('stale'), isFalse);
+        await t.restart();
+        final l = LockHolder.fromJson((await t.get('/spaces/$space')).obj['lock']);
+        expect(l.stale, isFalse);
+        expect((await acquire(as: 'bob')).code, 'locked');
+      },
+    );
 
-    test('B-LOCK-05 il token è l\'autorità, il nome un\'etichetta', () async {
+    test('B-LOCK-05 the token is the authority, the name a label', () async {
       final tok = LockGrant.fromJson((await acquire()).json).token;
       t.resolver.byIp[ipOf['alice']!] = const Identity('a1a1a1a1a1', 'alice-renamed');
       final r = await beat(tok);
@@ -220,12 +229,12 @@ void main() {
       expect((await beat('1' * 64)).code, 'lock_lost');
     });
 
-    test('B-LOCK-06 B-LOCK-07 istanti in millisecondi UTC; scadenza sul tempo monotono', () async {
+    test('B-LOCK-06 B-LOCK-07 instants in UTC milliseconds; expiry on monotonic time', () async {
       final r = await acquire();
       final l = LockHolder.fromJson(r.obj['lock']);
       expect(l.since, t.clock.wallMs());
-      // l'ora di sistema torna indietro di un giorno: il lock non scade e non
-      // diventa "dal futuro"
+      // the system time goes back a day: the lock does not expire and does
+      // not become "from the future"
       t.clock.setWall(DateTime.fromMillisecondsSinceEpoch(t.clock.wallMs() - 86400000));
       final b = await beat(LockGrant.fromJson(r.json).token);
       final h = LockHolder.fromJson(b.obj['lock']);
@@ -235,7 +244,7 @@ void main() {
       expect(LockHolder.fromJson((await t.get('/spaces/$space')).obj['lock']).stale, isFalse);
     });
 
-    test('B-LOCK-08 B-LOCK-10 lo stato del lock è una copia e si legge senza il mutex', () async {
+    test('B-LOCK-08 B-LOCK-10 the lock state is a copy and is read without the mutex', () async {
       final tok = LockGrant.fromJson(
         (await acquire(
           info: {
@@ -246,9 +255,9 @@ void main() {
       final snap = t.store.lockSnapshot(space)!;
       snap.info.players.clear();
       expect(t.store.lockSnapshot(space)!.info.players, ['steve']);
-      // lockSnapshot è sincrona: non aspetta il mutex dello spazio. Un begin
-      // con un manifest grande tiene il mutex mentre scrive la sessione; il
-      // heartbeat in parallelo risponde lo stesso.
+      // lockSnapshot is synchronous: it does not wait for the space mutex. A
+      // begin with a large manifest holds the mutex while it writes the
+      // session; the parallel heartbeat answers all the same.
       final big = {for (var i = 0; i < 20000; i++) 'f/$i.dat': bytes('stesso')};
       final pending = t.push(space, big, token: tok);
       final r = await beat(tok).timeout(const Duration(seconds: 5));
@@ -259,7 +268,7 @@ void main() {
     });
 
     test(
-      'B-LOCK-09 forzare il rilascio di un lock vivo è solo admin; uno scaduto chiunque',
+      'B-LOCK-09 forcing the release of a live lock is admin only; an expired one anyone',
       () async {
         await acquire();
         final m = await release(as: 'bob', force: true);
@@ -273,7 +282,7 @@ void main() {
       },
     );
 
-    test('forzare l\'acquisizione: admin sì, membro no, il proprio lock sì', () async {
+    test('forcing the acquisition: admin yes, member no, one\'s own lock yes', () async {
       await acquire();
       expect((await acquire(as: 'bob', force: true)).code, 'forbidden');
       expect((await acquire(force: true)).status, 200);
@@ -283,20 +292,17 @@ void main() {
       expect(t.hub.events.after(0).last.data['from'], 'alice');
     });
 
-    test(
-      'B-LOCK-11 heartbeat su uno spazio cancellato: space_gone, diverso da lock_lost',
-      () async {
-        final tok = LockGrant.fromJson((await acquire()).json).token;
-        t.clock.advance(const Duration(seconds: 100));
-        expect((await t.req('DELETE', '/spaces/$space', as: 'carol')).status, 200);
-        final r = await beat(tok);
-        expect(r.status, 404);
-        expect(r.code, 'space_gone');
-        expect((r.obj['error']! as Map)['message'], isNotEmpty);
-      },
-    );
+    test('B-LOCK-11 heartbeat on a deleted space: space_gone, different from lock_lost', () async {
+      final tok = LockGrant.fromJson((await acquire()).json).token;
+      t.clock.advance(const Duration(seconds: 100));
+      expect((await t.req('DELETE', '/spaces/$space', as: 'carol')).status, 200);
+      final r = await beat(tok);
+      expect(r.status, 404);
+      expect(r.code, 'space_gone');
+      expect((r.obj['error']! as Map)['message'], isNotEmpty);
+    });
 
-    test('heartbeat aggiorna info', () async {
+    test('heartbeat updates info', () async {
       final tok = LockGrant.fromJson((await acquire()).json).token;
       await beat(
         tok,
@@ -316,7 +322,7 @@ void main() {
 
   group('SPACE', () {
     test(
-      'B-SPACE-01 B-SPACE-02 cancellare con un lock vivo: locked; scaduto: ok, lock sparito',
+      'B-SPACE-01 B-SPACE-02 deleting with a live lock: locked; expired: ok, lock gone',
       () async {
         await acquire();
         final r = await t.req('DELETE', '/spaces/$space', as: 'carol');
@@ -330,7 +336,7 @@ void main() {
       },
     );
 
-    test('G-22 id dal nome: slug, collisioni, nomi non validi come cartella', () async {
+    test('G-22 id from the name: slug, collisions, names not valid as a folder', () async {
       expect(space, 'world-a');
       expect(await t.createSpace('World A'), 'world-a-2');
       expect(await t.createSpace('  Ünïcode!! Server  '), 'n-code-server');
@@ -346,49 +352,43 @@ void main() {
       );
     });
 
-    test(
-      'dettagli: esclusioni effettive = profilo + proprie; rinomina e override (admin)',
-      () async {
-        final p = await t.req(
-          'PATCH',
-          '/spaces/$space',
-          as: 'carol',
-          body: {
-            'name': 'World B',
-            'exclusions': ['mods/cache/**'],
-            'overrides': {
-              'history': {'keepLast': 5},
-            },
+    test('details: effective exclusions = profile + own; rename and overrides (admin)', () async {
+      final p = await t.req(
+        'PATCH',
+        '/spaces/$space',
+        as: 'carol',
+        body: {
+          'name': 'World B',
+          'exclusions': ['mods/cache/**'],
+          'overrides': {
+            'history': {'keepLast': 5},
           },
-        );
-        expect(p.status, 200, reason: '$p');
-        final d = SpaceDetails.fromJson((await t.get('/spaces/$space')).json);
-        expect(d.summary.name, 'World B');
-        expect(d.ownExclusions, ['mods/cache/**']);
-        expect(d.exclusions, [...minecraftExclusions, 'mods/cache/**']);
-        final s = (await t.get('/spaces/$space')).obj['settings']! as Map;
-        expect((s['history']! as Map)['keepLast'], 5);
-        expect((s['history']! as Map)['keepDays'], 7);
-        final bad = await t.req(
-          'PATCH',
-          '/spaces/$space',
-          as: 'carol',
-          body: {
-            'overrides': {
-              'disk': {'minFreeBytes': 1},
-            },
+        },
+      );
+      expect(p.status, 200, reason: '$p');
+      final d = SpaceDetails.fromJson((await t.get('/spaces/$space')).json);
+      expect(d.summary.name, 'World B');
+      expect(d.ownExclusions, ['mods/cache/**']);
+      expect(d.exclusions, [...minecraftExclusions, 'mods/cache/**']);
+      final s = (await t.get('/spaces/$space')).obj['settings']! as Map;
+      expect((s['history']! as Map)['keepLast'], 5);
+      expect((s['history']! as Map)['keepDays'], 7);
+      final bad = await t.req(
+        'PATCH',
+        '/spaces/$space',
+        as: 'carol',
+        body: {
+          'overrides': {
+            'disk': {'minFreeBytes': 1},
           },
-        );
-        expect(bad.code, 'bad_request');
-        final g = await t.createSpace('Files', profile: 'generic');
-        expect(
-          SpaceDetails.fromJson((await t.get('/spaces/$g')).json).exclusions,
-          genericExclusions,
-        );
-      },
-    );
+        },
+      );
+      expect(bad.code, 'bad_request');
+      final g = await t.createSpace('Files', profile: 'generic');
+      expect(SpaceDetails.fromJson((await t.get('/spaces/$g')).json).exclusions, genericExclusions);
+    });
 
-    test('G-07 il profilo minecraft esclude session.lock, log e backup', () async {
+    test('G-07 the minecraft profile excludes session.lock, logs and backups', () async {
       final ex = Exclusions(SpaceDetails.fromJson((await t.get('/spaces/$space')).json).exclusions);
       for (final p in [
         'world/session.lock',
@@ -405,7 +405,7 @@ void main() {
   });
 
   group('EVENTS', () {
-    test('B-EVENTS-03 prendere il lock pubblica un evento con il nome del membro', () async {
+    test('B-EVENTS-03 taking the lock publishes an event with the member name', () async {
       await acquire();
       final r = await t.get('/events?after=0');
       final evs = [for (final e in r.obj['events']! as List) HubEvent.fromJson(e)];
@@ -414,7 +414,7 @@ void main() {
       expect(l.space, space);
     });
 
-    test('seq crescente anche dopo un riavvio; after filtra', () async {
+    test('seq increases even after a restart; after filters', () async {
       await acquire();
       final last = t.hub.events.lastSeq;
       await t.restart();
@@ -427,13 +427,13 @@ void main() {
       for (var i = 1; i < seqs.length; i++) {
         expect(seqs[i], seqs[i - 1] + 1);
       }
-      // su disco: JSON lines in sola aggiunta
+      // on disk: append-only JSON lines
       final files = Directory('${t.data}/events').listSync().whereType<File>().toList();
       final lines = [for (final f in files) ...f.readAsLinesSync()];
       expect(lines.length, t.hub.events.lastSeq);
     });
 
-    test('G-20 SSE: ordine, keep-alive, ripresa con Last-Event-ID', () async {
+    test('G-20 SSE: order, keep-alive, resume with Last-Event-ID', () async {
       Future<(HttpClientResponse, StreamIterator<String>)> open({String? lastId}) async {
         final r = await t.client('alice').getUrl(t.uri('/events/stream'));
         if (lastId != null) r.headers.set('Last-Event-ID', lastId);
@@ -461,7 +461,7 @@ void main() {
       expect(types.take(2), ['lock', 'unlock']);
       expect(ids[1], ids[0] + 1);
       await it.cancel();
-      // ripresa: arrivano gli eventi dopo l'ultimo visto
+      // resume: the events after the last one seen arrive
       await acquire(as: 'bob');
       final (_, it2) = await open(lastId: '${ids[0]}');
       final resumed = <int>[];

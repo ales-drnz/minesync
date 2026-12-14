@@ -1,14 +1,14 @@
-// Dati del mondo nella HEAD di uno spazio: level.dat, server.properties,
-// giocatori, mod e icone, letti dai blob dello store. Una generazione è
-// immutabile, quindi il risultato si tiene per (spazio, digest): in memoria
-// (LRU piccola) e su disco sotto cache/world/<spazio>/<digest>.json, così un
-// riavvio non rilegge tutti i jar. Un digest nuovo invalida da solo.
+// World data in a space's HEAD: level.dat, server.properties, players, mods
+// and icons, read from the store's blobs. A generation is immutable, so the
+// result is kept per (space, digest): in memory (small LRU) and on disk
+// under cache/world/<space>/<digest>.json, so a restart does not reread all
+// the jars. A new digest invalidates by itself.
 //
-// Il calcolo gira nell'isolate dell'hub con I/O asincrono, un solo calcolo
-// per chiave alla volta; il solo level.dat grande si decodifica in un
-// isolate a parte (Isolate.run) per non fermare il ciclo degli eventi.
-// Ogni file ha un tetto di dimensione; i jar si leggono ad accesso casuale
-// (directory centrale e poche voci), mai interi.
+// The computation runs in the hub's isolate with async I/O, one computation
+// per key at a time; only the large level.dat is decoded in a separate
+// isolate (Isolate.run) so as not to stall the event loop. Every file has a
+// size cap; jars are read with random access (central directory and a few
+// entries), never whole.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -22,7 +22,7 @@ import '../jsonfile.dart';
 import '../store.dart';
 import 'blob_source.dart';
 
-/// Tetti di lettura.
+/// Read caps.
 const _maxLevelDat = 16 << 20;
 const _maxSmallFile = 4 << 20;
 const _maxStatsFile = 1 << 20;
@@ -30,13 +30,13 @@ const _maxStatsFiles = 5000;
 const _maxMods = 2000;
 const _maxIcon = 512 << 10;
 const _maxHistory = 100;
-// 2: fabric.mod.json con a capo grezzi nelle stringhe ora si legge
+// 2: fabric.mod.json with raw newlines in strings is now readable
 const _cacheVersion = 2;
 
-/// Un'icona PNG pronta da servire.
+/// A PNG icon ready to serve.
 typedef Icon = ({Uint8List bytes, String etag});
 
-/// Il calcolo per una generazione.
+/// The computation for one generation.
 final class _Snap {
   _Snap({
     required this.n,
@@ -54,7 +54,7 @@ final class _Snap {
 
   factory _Snap.fromJson(Object? j) {
     final m = j! as Map<String, Object?>;
-    if (m['v'] != _cacheVersion) throw const FormatException('cache: versione diversa');
+    if (m['v'] != _cacheVersion) throw const FormatException('cache: different version');
     return _Snap(
       n: m['n']! as int,
       ts: m['ts']! as int,
@@ -78,14 +78,14 @@ final class _Snap {
   final ServerProperties? properties;
   final int modsBytes;
 
-  /// Blob di server-icon.png, se è un PNG accettabile.
+  /// Blob of server-icon.png, if it is an acceptable PNG.
   final String? iconHash;
 
-  /// Senza `online` (dipende dal lock vivo, si calcola a ogni richiesta).
+  /// Without `online` (it depends on the live lock, computed per request).
   final List<PlayerInfo> players;
   final List<ModInfo> mods;
 
-  /// File del jar → percorso dell'icona dentro il jar.
+  /// Jar file -> path of the icon inside the jar.
   final Map<String, String> modIcons;
 
   Map<String, Object?> toJson() => {
@@ -104,7 +104,7 @@ final class _Snap {
   };
 }
 
-/// Metadati del mondo per gli spazi dell'hub.
+/// World metadata for the hub's spaces.
 final class WorldMeta {
   WorldMeta(this._store, {int cacheEntries = 32, void Function(String)? log})
     : _max = cacheEntries,
@@ -116,23 +116,24 @@ final class WorldMeta {
   final _lru = <String, _Snap>{};
   final _running = <String, Future<_Snap>>{};
 
-  /// Ultimo riassunto calcolato per spazio: risponde mentre quello della
-  /// HEAD nuova è in calcolo.
-  /// Con il numero della versione: un calcolo vecchio che finisce dopo non
-  /// sostituisce quello di una versione più nuova.
+  /// Last summary computed per space: answers while the new HEAD's one is
+  /// being computed.
+  /// Keyed with the version number: an old computation finishing later does
+  /// not replace that of a newer version.
   final _lastChip = <String, (int, WorldChip)>{};
   final _icons = <String, Icon>{};
 
-  // jar delle mod (percorso → hash) di ogni generazione già letta: le
-  // generazioni non cambiano, così a ogni testa nuova si legge un solo
-  // manifest invece di tenerne in memoria fino a cento interi
+  // mod jars (path -> hash) of every generation already read: generations
+  // do not change, so each new head reads a single manifest instead of
+  // keeping up to a hundred whole ones in memory
   final _modHashes = <String, Map<String, String>>{};
 
   bool _closed = false;
 
   String get cacheDir => '${_store.root}/cache/world';
 
-  /// Aspetta i calcoli in corso; dopo non ne parte nessuno in sottofondo.
+  /// Waits for the running computations; afterwards none starts in the
+  /// background.
   Future<void> close() async {
     _closed = true;
     await Future.wait([for (final f in _running.values) f.then<void>((_) {}, onError: (_) {})]);
@@ -155,7 +156,7 @@ final class WorldMeta {
     );
   }
 
-  /// `GET /spaces/{id}/players`: `online` dal lock vivo, per nome.
+  /// `GET /spaces/{id}/players`: `online` from the live lock, by name.
   Future<PlayerList> players(String space) async {
     final s = await _current(space);
     if (s == null) return const PlayerList(n: 0, ts: 0, players: []);
@@ -183,7 +184,7 @@ final class WorldMeta {
     return ModList(n: s.n, chip: s.chip, bytes: s.modsBytes, mods: s.mods);
   }
 
-  /// `server-icon.png` della HEAD, se è un PNG accettabile.
+  /// The HEAD's `server-icon.png`, if it is an acceptable PNG.
   Future<Icon?> icon(String space) async {
     final s = await _current(space);
     final h = s?.iconHash;
@@ -199,7 +200,7 @@ final class WorldMeta {
     return _remember(key, (bytes: b, etag: h));
   }
 
-  /// L'icona della mod [file] (nome del jar in `mods/`).
+  /// The icon of the mod [file] (jar name in `mods/`).
   Future<Icon?> modIcon(String space, String file) async {
     final s = await _current(space);
     final path = s?.modIcons[file];
@@ -220,10 +221,10 @@ final class WorldMeta {
     }
   }
 
-  /// Riassunto per le card: dalla cache, senza aspettare. Se manca avvia il
-  /// calcolo in sottofondo e intanto restituisce quello dell'ultima versione
-  /// calcolata (null solo se non ce n'è nessuna): dopo un salvataggio le card
-  /// non perdono versione di Minecraft e numero di mod.
+  /// Summary for the cards: from the cache, without waiting. If missing it
+  /// starts the computation in the background and meanwhile returns that of
+  /// the last computed version (null only if there is none): after a save
+  /// the cards do not lose the Minecraft version and the mod count.
   WorldChip? chip(String space, String digest) {
     if (digest == emptyDigest) return null;
     final key = '$space/$digest';
@@ -233,24 +234,24 @@ final class WorldMeta {
     return _lastChip[space]?.$2;
   }
 
-  /// Vero se il riassunto di [digest] non è ancora in cache: [chip] sta
-  /// restituendo quello di una versione precedente.
+  /// True if the summary of [digest] is not in the cache yet: [chip] is
+  /// returning that of a previous version.
   bool pending(String space, String digest) =>
       digest != emptyDigest && !_lru.containsKey('$space/$digest');
 
-  /// Avvia in sottofondo il calcolo per la HEAD di [space] (dopo un
-  /// salvataggio, così è pronto per la prossima lettura).
+  /// Starts the computation for [space]'s HEAD in the background (after a
+  /// save, so it is ready for the next read).
   void warm(String space) {
     if (_closed) return;
     unawaited(
-      _current(space).then<void>((_) {}, onError: (Object e) => _log('hub: mondo di $space: $e')),
+      _current(space).then<void>((_) {}, onError: (Object e) => _log('hub: world of $space: $e')),
     );
   }
 
-  /// Per i test: registra il riassunto calcolato per la versione [n].
+  /// For tests: records the summary computed for version [n].
   void debugKeepChip(String space, int n, WorldChip chip) => _keepChip(space, n, chip);
 
-  /// Il riassunto di riserva di [space] (per i test).
+  /// The fallback summary of [space] (for tests).
   WorldChip? debugLastChip(String space) => _lastChip[space]?.$2;
 
   void _keepChip(String space, int n, WorldChip chip) {
@@ -258,14 +259,14 @@ final class WorldMeta {
     if (old == null || n >= old.$1) _lastChip[space] = (n, chip);
   }
 
-  /// Dimentica uno spazio cancellato (memoria e cache su disco).
+  /// Forgets a deleted space (memory and on-disk cache).
   Future<void> forget(String space) async {
     _lru.removeWhere((k, _) => k.startsWith('$space/'));
     _lastChip.remove(space);
     try {
       await Directory('$cacheDir/$space').delete(recursive: true);
     } on FileSystemException {
-      // già assente
+      // already gone
     }
   }
 
@@ -279,8 +280,8 @@ final class WorldMeta {
     return v;
   }
 
-  /// Il calcolo per la HEAD attuale di [space]; null se lo spazio non ha
-  /// ancora generazioni. `not_found` se lo spazio non esiste.
+  /// The computation for [space]'s current HEAD; null if the space has no
+  /// generations yet. `not_found` if the space does not exist.
   Future<_Snap?> _current(String space) async {
     final head = await _store.generation(space, null);
     if (head.n == 0) return null;
@@ -291,7 +292,7 @@ final class WorldMeta {
       return _lru[key] = hit;
     }
     final run = _running[key] ??= _load(space, head).whenComplete(() {
-      // senza graffe whenComplete aspetterebbe il future rimosso: se stesso
+      // without braces whenComplete would wait on the removed future: itself
       _running.remove(key);
     });
     final s = await run;
@@ -311,7 +312,7 @@ final class WorldMeta {
       try {
         return _Snap.fromJson(cached);
       } on Object {
-        // cache vecchia o rovinata: si ricalcola
+        // old or damaged cache: recompute
       }
     }
     final s = await _compute(space, head);
@@ -319,17 +320,17 @@ final class WorldMeta {
       final dir = Directory('$cacheDir/$space');
       await dir.create(recursive: true);
       await writeJsonAtomic(path, s.toJson());
-      // le generazioni vecchie non servono più
+      // old generations are no longer needed
       await for (final f in dir.list()) {
         if (f is File && f.path != path && f.path.endsWith('.json')) await f.delete();
       }
     } on FileSystemException catch (e) {
-      _log('hub: cache del mondo di $space non scritta: $e');
+      _log('hub: world cache of $space not written: $e');
     }
     return s;
   }
 
-  // ---------------------------------------------------------------- calcolo
+  // ---------------------------------------------------------------- computation
 
   Future<Uint8List?> _file(Manifest m, String path, int max) =>
       readManifestFile(_store.blobs, m[path], max: max);
@@ -362,7 +363,7 @@ final class WorldMeta {
       if (b != null && isPng(b)) iconHash = ie.h;
     }
 
-    // giocatori: unione di stats/, ops.json e whitelist.json
+    // players: union of stats/, ops.json and whitelist.json
     final stats = <String, PlayerStats>{};
     final prefix = '$levelDir/stats/';
     for (final e in m.files.entries) {
@@ -378,7 +379,7 @@ final class WorldMeta {
     final names = <String, String>{};
     final lastSeen = <String, int>{};
     for (final e in [...whitelist, ...ops, ...cache]) {
-      if (e.name != null) names[e.uuid] = e.name!; // usercache vince, poi ops
+      if (e.name != null) names[e.uuid] = e.name!; // usercache wins, then ops
       if (e.expiresOn != null) lastSeen[e.uuid] = lastSeenFromExpiry(e.expiresOn!);
     }
     final opOf = {for (final o in ops) o.uuid: o};
@@ -428,7 +429,7 @@ final class WorldMeta {
     if (b == null) return null;
     LevelInfo l;
     try {
-      // un level.dat grande (registri delle mod) si decodifica a parte
+      // a large level.dat (mod registries) is decoded separately
       l = b.length > (256 << 10) ? await Isolate.run(() => parseLevelDat(b)) : parseLevelDat(b);
     } on Object {
       return null;
@@ -440,7 +441,7 @@ final class WorldMeta {
     return LevelInfo.fromJson({...l.toJson(), 'seed': seed});
   }
 
-  /// Mod della HEAD e percorsi delle loro icone valide.
+  /// Mods of the HEAD and the paths of their valid icons.
   Future<(List<ModInfo>, Map<String, String>)> _mods(String space, Generation head) async {
     final jars = [
       for (final e in head.manifest.files.entries)
@@ -449,8 +450,8 @@ final class WorldMeta {
     if (jars.isEmpty) return (const <ModInfo>[], const <String, String>{});
     if (jars.length > _maxMods) jars.removeRange(_maxMods, jars.length);
 
-    // changed: rispetto alla generazione precedente; since/updated sulle
-    // generazioni conservate, dalla più recente all'indietro
+    // changed: against the previous generation; since/updated over the kept
+    // generations, from the most recent backwards
     final parent = await _modsOf(space, head.summary.parent);
     final older = <(int, Map<String, String>)>[];
     final hist = _store.history(space, before: head.n, limit: _maxHistory);
@@ -527,7 +528,7 @@ final class WorldMeta {
       !path.substring(5).contains('/') &&
       path.toLowerCase().endsWith('.jar');
 
-  /// Jar delle mod della generazione [n] (null se non c'è o è illeggibile).
+  /// Mod jars of generation [n] (null if missing or unreadable).
   Future<Map<String, String>?> _modsOf(String space, int n) async {
     final k = '$space/$n';
     final hit = _modHashes[k];
@@ -538,7 +539,7 @@ final class WorldMeta {
       for (final e in g.manifest.files.entries)
         if (_isModJar(e.key)) e.key: e.value.h,
     };
-    // tetto: qualche spazio con cento generazioni ciascuno
+    // cap: a few spaces with a hundred generations each
     if (_modHashes.length >= 2000) _modHashes.remove(_modHashes.keys.first);
     return _modHashes[k] = m;
   }

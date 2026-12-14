@@ -1,6 +1,6 @@
-// Identità di chi chiama. La rete ZeroTier è l'autenticazione: l'indirizzo
-// sorgente del socket (mai le intestazioni inoltrate) si risolve in un
-// membro tramite ZTNET. Gli admin vengono da MINESYNC_ADMINS e dai ruoli di
+// Identity of the caller. The ZeroTier network is the authentication: the
+// socket's source address (never forwarded headers) is resolved to a member
+// through ZTNET. Admins come from MINESYNC_ADMINS and from the roles in
 // members.json.
 import 'dart:async';
 import 'dart:convert';
@@ -12,11 +12,11 @@ import 'clock.dart';
 import 'jsonfile.dart';
 import 'mutex.dart';
 
-/// Un membro della rete.
+/// A member of the network.
 final class Identity {
   const Identity(this.id, this.name);
 
-  /// Node id ZeroTier (o un id di sviluppo).
+  /// ZeroTier node id (or a development id).
   final String id;
   final String name;
 
@@ -30,33 +30,33 @@ final class Identity {
   String toString() => '$name ($id)';
 }
 
-/// Risolve l'indirizzo sorgente in un membro; null = sconosciuto. [local] è
-/// l'indirizzo del socket in ascolto che ha accettato la connessione: lo usa
-/// solo [DevUsersResolver].
+/// Resolves the source address to a member; null = unknown. [local] is the
+/// address of the listening socket that accepted the connection: only
+/// [DevUsersResolver] uses it.
 abstract interface class IdentityResolver {
   Future<Identity?> resolve(InternetAddress remote, {InternetAddress? local});
 }
 
-/// Forma canonica di un indirizzo: gli IPv4 mappati in IPv6 (`::ffff:a.b.c.d`,
-/// tipici di un socket in ascolto su `::`) tornano IPv4.
+/// Canonical form of an address: IPv4 mapped into IPv6 (`::ffff:a.b.c.d`,
+/// typical of a socket listening on `::`) turns back into IPv4.
 String canonicalIp(InternetAddress a) {
   final s = a.address.toLowerCase();
   if (s.startsWith('::ffff:') && s.contains('.')) return s.substring(7);
   return s;
 }
 
-/// Vero se l'indirizzo è di loopback (anche IPv4 mappato).
+/// True if the address is loopback (including mapped IPv4).
 bool isLoopback(InternetAddress a) {
   if (a.isLoopback) return true;
   final s = canonicalIp(a);
   return s.startsWith('127.') || s == '::1';
 }
 
-/// Mappa fissa indirizzo → membro (test, configurazioni statiche).
+/// Fixed address -> member map (tests, static configurations).
 final class StaticResolver implements IdentityResolver {
   StaticResolver(Map<String, Identity> byIp) : byIp = Map.of(byIp);
 
-  /// Modificabile dai test.
+  /// Mutable by tests.
   final Map<String, Identity> byIp;
 
   @override
@@ -64,8 +64,8 @@ final class StaticResolver implements IdentityResolver {
       byIp[canonicalIp(remote)];
 }
 
-/// Identità di sviluppo (MINESYNC_DEV_USER): vale solo per chi chiama dal
-/// loopback; chiunque altro resta sconosciuto.
+/// Development identity (MINESYNC_DEV_USER): valid only for callers on
+/// loopback; anyone else stays unknown.
 final class DevResolver implements IdentityResolver {
   const DevResolver(this.name);
   final String name;
@@ -75,15 +75,15 @@ final class DevResolver implements IdentityResolver {
       isLoopback(remote) ? devIdentity(name) : null;
 }
 
-/// Identità di sviluppo per [name]: id `dev-<nome minuscolo>`.
+/// Development identity for [name]: id `dev-<lowercase name>`.
 Identity devIdentity(String name) => Identity('dev-${name.toLowerCase()}', name);
 
-/// Più identità di sviluppo (MINESYNC_DEV_USERS): il giocatore dipende
-/// dall'indirizzo di loopback a cui il client si è collegato, perché su Linux
-/// la sorgente di una connessione verso 127.0.0.2 resta 127.0.0.1. Vale solo
-/// se anche chi chiama è sul loopback; chiunque altro resta sconosciuto.
+/// Several development identities (MINESYNC_DEV_USERS): the player depends
+/// on the loopback address the client connected to, because on Linux the
+/// source of a connection to 127.0.0.2 stays 127.0.0.1. Valid only if the
+/// caller is on loopback too; anyone else stays unknown.
 final class DevUsersResolver implements IdentityResolver {
-  /// [byLocal]: indirizzo locale canonico → nome.
+  /// [byLocal]: canonical local address -> name.
   DevUsersResolver(Map<String, String> byLocal)
     : _byLocal = {for (final e in byLocal.entries) e.key: devIdentity(e.value)};
   final Map<String, Identity> _byLocal;
@@ -95,7 +95,7 @@ final class DevUsersResolver implements IdentityResolver {
   }
 }
 
-/// Prova i resolver in ordine; vince il primo che riconosce l'indirizzo.
+/// Tries the resolvers in order; the first to recognize the address wins.
 final class ChainResolver implements IdentityResolver {
   const ChainResolver(this.resolvers);
   final List<IdentityResolver> resolvers;
@@ -110,10 +110,10 @@ final class ChainResolver implements IdentityResolver {
   }
 }
 
-/// Elenco dei membri: indirizzo IP → identità.
+/// Member list: IP address -> identity.
 typedef MemberFetch = Future<Map<String, Identity>> Function();
 
-/// Un membro come lo elenca ZTNET (anche non autorizzato).
+/// A member as ZTNET lists it (even if not authorized).
 final class ZtMember {
   const ZtMember({
     required this.id,
@@ -122,10 +122,10 @@ final class ZtMember {
     this.ips = const [],
   });
 
-  /// Node id, minuscolo.
+  /// Node id, lowercase.
   final String id;
 
-  /// Nome in ZTNET; vuoto se non ne ha.
+  /// Name in ZTNET; empty if it has none.
   final String name;
   final bool authorized;
   final List<String> ips;
@@ -133,14 +133,14 @@ final class ZtMember {
   Identity get identity => Identity(id, name.isEmpty ? id : name);
 }
 
-/// Resolver ZTNET con cache. La prima richiesta aspetta l'elenco; poi si
-/// risponde sempre dalla cache e un solo aggiornamento alla volta gira in
-/// background ogni [ttl]. Con ZTNET irraggiungibile i membri già noti restano
-/// riconosciuti per [grace] (≤ 0 = senza limite); un membro tolto sparisce
-/// solo dopo un aggiornamento riuscito. [ttl] e [grace] si possono cambiare
-/// mentre gira (Admin › Membri).
+/// ZTNET resolver with a cache. The first request waits for the list; after
+/// that it always answers from the cache and a single refresh at a time runs
+/// in the background every [ttl]. With ZTNET unreachable, already known
+/// members stay recognized for [grace] (<= 0 = no limit); a removed member
+/// disappears only after a successful refresh. [ttl] and [grace] can be
+/// changed while running (Admin > Members).
 final class ZtnetResolver implements IdentityResolver {
-  /// Resolver da un elenco indirizzo → identità (tutti autorizzati).
+  /// Resolver from an address -> identity list (all authorized).
   factory ZtnetResolver(
     MemberFetch fetch, {
     required Clock clock,
@@ -167,7 +167,7 @@ final class ZtnetResolver implements IdentityResolver {
     log: log,
   );
 
-  /// Resolver dall'elenco completo dei membri di ZTNET.
+  /// Resolver from the full list of ZTNET members.
   ZtnetResolver.roster(
     this._fetch, {
     required Clock clock,
@@ -177,7 +177,7 @@ final class ZtnetResolver implements IdentityResolver {
     this.log,
   }) : _clock = clock;
 
-  /// Resolver che legge i membri dall'API di ZTNET.
+  /// Resolver that reads the members from the ZTNET API.
   factory ZtnetResolver.http({
     required String url,
     required String token,
@@ -213,7 +213,7 @@ final class ZtnetResolver implements IdentityResolver {
   final Duration retryEvery;
   final void Function(String)? log;
 
-  /// Chiamata a ogni passaggio ok ↔ errore (evento `ztnet`).
+  /// Called on every ok <-> error transition (`ztnet` event).
   void Function(bool down, String? error)? onChange;
 
   Map<String, Identity> _byIp = const {};
@@ -223,23 +223,23 @@ final class ZtnetResolver implements IdentityResolver {
   Future<void>? _refreshing;
   bool _down = false;
 
-  /// ZTNET non risponde (l'ultimo aggiornamento è fallito).
+  /// ZTNET is not responding (the last refresh failed).
   bool get down => _down;
 
-  /// Aggiornamenti tentati (per i test).
+  /// Refreshes attempted (for tests).
   int fetches = 0;
 
-  /// Ultimo aggiornamento riuscito (ora di parete).
+  /// Last successful refresh (wall clock).
   int? lastRefresh;
 
-  /// Ultimo errore, anche dopo che è rientrato, e quando.
+  /// Last error, even after it recovered, and when.
   String? lastError;
   int? lastErrorAt;
 
-  /// L'ultimo elenco completo ricevuto (null finché non ne arriva uno).
+  /// The last full list received (null until one arrives).
   List<ZtMember>? get roster => _roster;
 
-  /// Membri autorizzati nell'ultimo elenco.
+  /// Authorized members in the last list.
   int get authorizedCount => _roster?.where((m) => m.authorized).length ?? 0;
 
   @override
@@ -256,7 +256,7 @@ final class ZtnetResolver implements IdentityResolver {
     return _byIp[canonicalIp(remote)];
   }
 
-  /// Un aggiornamento subito («Controlla ora»), unito a quello in corso.
+  /// An immediate refresh ("Check now"), merged with the one in progress.
   Future<void> refreshNow() {
     final running = _refreshing;
     if (running != null) return running;
@@ -289,7 +289,7 @@ final class ZtnetResolver implements IdentityResolver {
         }
       }
       final was = _down;
-      if (was) log?.call('ztnet: di nuovo raggiungibile (${byIp.length} indirizzi)');
+      if (was) log?.call('ztnet: reachable again (${byIp.length} addresses)');
       _byIp = byIp;
       _roster = List.unmodifiable(fresh);
       _fetchedAt = _clock.monoMs();
@@ -301,7 +301,7 @@ final class ZtnetResolver implements IdentityResolver {
       lastError = msg.length > 300 ? msg.substring(0, 300) : msg;
       lastErrorAt = _clock.wallMs();
       if (!_down) {
-        log?.call('ztnet: irraggiungibile ($e), resto sui ${_byIp.length} indirizzi noti');
+        log?.call('ztnet: unreachable ($e), staying on the ${_byIp.length} known addresses');
         _down = true;
         onChange?.call(true, lastError);
       }
@@ -309,14 +309,14 @@ final class ZtnetResolver implements IdentityResolver {
   }
 }
 
-/// Il primo [ZtnetResolver] dentro [r] (anche in una catena), o null.
+/// The first [ZtnetResolver] inside [r] (also in a chain), or null.
 ZtnetResolver? findZtnet(IdentityResolver r) => switch (r) {
   final ZtnetResolver z => z,
   final ChainResolver c => c.resolvers.map(findZtnet).nonNulls.firstOrNull,
   _ => null,
 };
 
-/// Decodifica l'elenco dei membri di ZTNET, anche quelli non autorizzati.
+/// Decodes the ZTNET member list, including unauthorized members.
 List<ZtMember> parseZtnetRoster(Object? json) {
   if (json is! List<Object?>) throw const FormatException('ZTNET: attesa una lista di membri');
   final out = <ZtMember>[];
@@ -340,18 +340,18 @@ List<ZtMember> parseZtnetRoster(Object? json) {
   return out;
 }
 
-/// Decodifica l'elenco dei membri di ZTNET: solo i membri autorizzati, ogni
-/// indirizzo assegnato porta all'identità (node id, nome o id se senza nome).
+/// Decodes the ZTNET member list: only authorized members, each assigned
+/// address leads to the identity (node id, name or id if nameless).
 Map<String, Identity> parseZtnetMembers(Object? json) => {
   for (final m in parseZtnetRoster(json))
     if (m.authorized)
       for (final ip in m.ips) ip: m.identity,
 };
 
-/// Ruolo di un membro.
+/// Role of a member.
 enum Role { member, admin }
 
-/// Registro dei membri visti (members.json) e regola degli admin.
+/// Registry of the members seen (members.json) and the admin rule.
 final class Members {
   Members(
     this.path, {
@@ -365,8 +365,8 @@ final class Members {
   final String path;
   final void Function(String) _log;
 
-  /// L'ultima scrittura è fallita (disco pieno, EIO): si riprova alla
-  /// prossima modifica e [setRole] lo segnala al chiamante.
+  /// The last write failed (disk full, EIO): it is retried on the next
+  /// change and [setRole] reports it to the caller.
   Object? _writeError;
   final Set<String> _admins;
   final Clock _clock;
@@ -375,7 +375,7 @@ final class Members {
   bool _dirty = false;
   Future<void>? _pending;
 
-  /// Ogni quanto si salva solo un "visto alle".
+  /// How often a mere "last seen" is saved.
   static const _seenEvery = Duration(minutes: 10);
 
   Future<void> load() async {
@@ -393,26 +393,26 @@ final class Members {
   bool isAdmin(Identity who) =>
       fromConfig(who.id, who.name) || _records[who.id]?['role'] == Role.admin.name;
 
-  /// Admin da MINESYNC_ADMINS (nome o node id, senza maiuscole).
+  /// Admins from MINESYNC_ADMINS (name or node id, case-insensitive).
   bool fromConfig(String id, String name) =>
       _admins.contains(name.toLowerCase()) || _admins.contains(id.toLowerCase());
 
-  /// MINESYNC_ADMINS come configurato (minuscolo).
+  /// MINESYNC_ADMINS as configured (lowercase).
   List<String> get configAdmins => _admins.toList();
 
-  /// Cambia il ruolo di [id] e lo salva subito. Un membro elencato da ZTNET
-  /// ma mai visto dall'hub viene registrato con [name].
+  /// Changes the role of [id] and saves it right away. A member listed by
+  /// ZTNET but never seen by the hub is registered with [name].
   Future<void> setRole(String id, String name, Role role) async {
     final r = _records.putIfAbsent(id, () => {'name': name});
     r['role'] = role.name;
     _schedule();
     await flush();
     final e = _writeError;
-    if (e != null) throw FileSystemException('membri non salvati: $e', path);
+    if (e != null) throw FileSystemException('members not saved: $e', path);
   }
 
-  /// Registra che [who] ha fatto una richiesta. Salva subito i membri nuovi
-  /// e i cambi di nome, il resto al più ogni dieci minuti.
+  /// Records that [who] made a request. New members and name changes are
+  /// saved right away, the rest at most every ten minutes.
   void seen(Identity who) {
     final now = _clock.wallMs();
     final r = _records[who.id];
@@ -441,19 +441,19 @@ final class Members {
       _dirty = false;
       try {
         await writeJsonAtomic(path, {'members': _records}, mode: 0x180);
-        if (_writeError != null) _log('hub: members.json di nuovo salvato');
+        if (_writeError != null) _log('hub: members.json saved again');
         _writeError = null;
       } on Object catch (e) {
-        // mai un errore non gestito: con il disco pieno l'hub uscirebbe e
-        // ripartirebbe in ciclo. I dati restano in memoria e si riprova.
-        if (_writeError == null) _log('hub: members.json non salvato: $e');
+        // never an unhandled error: with a full disk the hub would exit and
+        // restart in a loop. The data stays in memory and is retried.
+        if (_writeError == null) _log('hub: members.json not saved: $e');
         _writeError = e;
         _dirty = true;
       }
     });
   }
 
-  /// Aspetta la scrittura in corso (spegnimento, test).
+  /// Waits for the write in progress (shutdown, tests).
   Future<void> flush() async {
     await _pending;
     await _io.run(() {});
@@ -461,8 +461,8 @@ final class Members {
 
   Map<String, Map<String, Object?>> get records => Map.unmodifiable(_records);
 
-  /// I membri visti uniti all'elenco di ZTNET [roster] (anche i non
-  /// autorizzati). Ordine: admin, poi i visti più di recente, poi per nome.
+  /// The members seen merged with the ZTNET list [roster] (including
+  /// unauthorized ones). Order: admins, then most recently seen, then by name.
   List<MemberInfo> list(List<ZtMember>? roster) {
     final byId = {for (final z in roster ?? const <ZtMember>[]) z.id: z};
     final out = <MemberInfo>[];
@@ -476,8 +476,8 @@ final class Members {
         ip: z?.ips.firstOrNull,
         lastSeen: lastSeen,
         fromConfig: fromConfig(id, name),
-        // con l'elenco di ZTNET in mano, chi non c'è (o non è autorizzato)
-        // non può entrare
+        // with the ZTNET list in hand, whoever is not on it (or not
+        // authorized) cannot get in
         authorized: roster == null || (z?.authorized ?? false),
       );
     }

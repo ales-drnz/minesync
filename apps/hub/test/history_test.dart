@@ -1,5 +1,5 @@
-// Storia: file danneggiati, differenze, export ZIP,
-// eliminazione di una generazione, ripristino di un file.
+// History: damaged files, differences, ZIP export, deleting a generation,
+// restoring a file.
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
@@ -23,7 +23,7 @@ void main() {
 
   String hashOf(List<int> b) => sha256Hex(Uint8List.fromList(b));
 
-  /// Push con file danneggiati segnalati.
+  /// Push with damaged files reported.
   Future<Res> pushDamaged(Map<String, List<int>> files, List<DamagedFile> damaged) async {
     final tok = t.tokens['$space/alice'] ?? await t.lock(space);
     final h = await t.head(space);
@@ -52,8 +52,8 @@ void main() {
     if (tok != null) await t.req('DELETE', '/spaces/$space/lock', body: {'token': tok});
   }
 
-  group('file danneggiati', () {
-    test('B-GEN-11 restano nella generazione e nel riassunto', () async {
+  group('damaged files', () {
+    test('B-GEN-11 they stay in the generation and in the summary', () async {
       final r = await pushDamaged(
         {'world/region/r.0.0.mca': bytes('rotto'), 'level.dat': bytes('ok')},
         [const DamagedFile(path: 'world/region/r.0.0.mca', bad: 3, total: 1024)],
@@ -69,15 +69,15 @@ void main() {
       expect(g.summary.damaged, hasLength(1));
     });
 
-    test('un percorso danneggiato che non è nel manifest è bad_path', () async {
+    test('a damaged path that is not in the manifest is bad_path', () async {
       final r = await pushDamaged({'a': bytes('a')}, [const DamagedFile(path: 'b')]);
       expect(r.code, 'bad_path');
       expect(r.details['path'], 'b');
     });
   });
 
-  group('differenze', () {
-    test('aggiunti, modificati, rimossi con totale, limite e ordine di percorso', () async {
+  group('differences', () {
+    test('added, modified, removed with total, limit and path order', () async {
       await t.push(space, {'a': bytes('1'), 'b': bytes('2'), 'c': bytes('3')});
       await t.push(space, {
         'a': bytes('1'),
@@ -104,7 +104,7 @@ void main() {
       expect((await t.get('/spaces/$space/generations/1/diff?limit=1001')).status, 400);
     });
 
-    test('precedente eliminata: confronto con la più recente conservata', () async {
+    test('previous deleted: comparison with the most recent one kept', () async {
       await t.push(space, {'a': bytes('1')});
       await t.push(space, {'a': bytes('2')});
       await t.push(space, {'a': bytes('2'), 'b': bytes('3')});
@@ -115,7 +115,7 @@ void main() {
       expect(d.added.items.single.path, 'b');
     });
 
-    test('file danneggiati con l\'ultima generazione integra', () async {
+    test('damaged files with the last intact generation', () async {
       await t.push(space, {'r.mca': bytes('v1')});
       await pushDamaged({'r.mca': bytes('v2')}, [const DamagedFile(path: 'r.mca')]);
       await pushDamaged({'r.mca': bytes('v3')}, [const DamagedFile(path: 'r.mca')]);
@@ -126,7 +126,7 @@ void main() {
   });
 
   group('export ZIP', () {
-    test('B-SPACE-03 generazione intatta: ZIP con contenuto, file a pezzi ed eseguibili', () async {
+    test('B-SPACE-03 intact generation: ZIP with content, chunked files and executables', () async {
       final c1 = noise(3000, 3), c2 = noise(2000, 4);
       final whole = [...c1, ...c2];
       final tok = await t.lock(space);
@@ -171,7 +171,7 @@ void main() {
       }
     });
 
-    test('B-SPACE-03 un blob mancante: 409 blobs_missing prima di qualunque byte ZIP', () async {
+    test('B-SPACE-03 a missing blob: 409 blobs_missing before any ZIP byte', () async {
       final lost = bytes('perso');
       await t.push(space, {'a': bytes('ok'), 'b': lost});
       File(t.store.blobs.pathOf(hashOf(lost))).deleteSync();
@@ -183,7 +183,7 @@ void main() {
     });
 
     test(
-      'export fermo (il client non legge più): connessione chiusa, blob di nuovo alla GC',
+      'stalled export (the client no longer reads): connection closed, blobs back to the GC',
       () async {
         final h = await TestHub.start(
           config: (data) => HubConfig(
@@ -196,7 +196,7 @@ void main() {
         );
         addTearDown(h.close);
         final sp = await h.createSpace('Grande');
-        // più dei buffer del kernel su loopback, così la scrittura si ferma
+        // more than the kernel buffers on loopback, so the write stalls
         final big = {for (var i = 0; i < 12; i++) 'f$i': noise(4 << 20, i)};
         expect((await h.push(sp, big)).status, 200);
         expect((await h.push(sp, {'a': bytes('poco')})).status, 200);
@@ -223,14 +223,14 @@ void main() {
         for (final b in big.values) {
           expect(h.store.blobs.has(hashOf(b)), isFalse);
         }
-        expect(h.logs.any((l) => l.contains('fermo')), isTrue, reason: '${h.logs}');
+        expect(h.logs.any((l) => l.contains('stalled')), isTrue, reason: '${h.logs}');
         sub.resume();
         await closed.future.timeout(const Duration(seconds: 10));
-        expect(got, lessThan(48 << 20), reason: 'risposta troncata');
+        expect(got, lessThan(48 << 20), reason: 'truncated response');
       },
     );
 
-    test('ZIP64 (forzato) letto da un decoder indipendente; CRC-32 corretto', () async {
+    test('ZIP64 (forced) read by an independent decoder; CRC-32 correct', () async {
       final dir = await Directory.systemTemp.createTemp('minesync-zip-');
       addTearDown(() => dir.delete(recursive: true));
       final a = noise(70000, 9), b = bytes('secondo');
@@ -257,8 +257,8 @@ void main() {
     });
   });
 
-  group('eliminare una generazione', () {
-    test('B-GEN-15 la testa no (409 is_head); le altre sì, con i blob solo loro', () async {
+  group('deleting a generation', () {
+    test('B-GEN-15 not the head (409 is_head); the others yes, with their own blobs', () async {
       final only1 = bytes('solo nella 1'), shared = bytes('condiviso');
       await t.push(space, {'a': only1, 's': shared});
       await t.push(space, {'a': bytes('due'), 's': shared});
@@ -279,7 +279,7 @@ void main() {
       expect(e.actor, 'carol');
     });
 
-    test('B-GC-05 una generazione illeggibile: 500 e niente cancellato', () async {
+    test('B-GC-05 an unreadable generation: 500 and nothing deleted', () async {
       final b1 = bytes('uno');
       await t.push(space, {'a': b1});
       await t.push(space, {'a': bytes('due')});
@@ -292,7 +292,7 @@ void main() {
       expect(t.store.blobs.has(hashOf(b1)), isTrue);
     });
 
-    test('B-GC-04 i blob di un push aperto sopravvivono all\'eliminazione', () async {
+    test('B-GC-04 the blobs of an open push survive the deletion', () async {
       final old = bytes('dedup');
       await t.push(space, {'a': old});
       await t.push(space, {'a': bytes('altro')});
@@ -315,8 +315,8 @@ void main() {
     });
   });
 
-  group('ripristinare un file', () {
-    test('B-GEN-12 sorgente auto: solo quel file, dall\'ultima versione integra', () async {
+  group('restoring a file', () {
+    test('B-GEN-12 auto source: only that file, from the last intact version', () async {
       await t.push(space, {'r.mca': bytes('integro'), 'x': bytes('x1')});
       await pushDamaged(
         {'r.mca': bytes('rotto'), 'x': bytes('x2'), 'y': bytes('y')},
@@ -342,12 +342,16 @@ void main() {
       expect([for (final d in s.damaged) d.path], ['y']);
       final g = Generation.fromJson((await t.get('/spaces/$space/generations/head')).json);
       expect(g.manifest['r.mca']!.h, hashOf(bytes('integro')));
-      expect(g.manifest['x']!.h, hashOf(bytes('x3')), reason: 'gli altri file restano della testa');
+      expect(
+        g.manifest['x']!.h,
+        hashOf(bytes('x3')),
+        reason: 'the other files stay as in the head',
+      );
       final e = t.hub.events.after(0).lastWhere((e) => e.type == EventType.restoreFile);
       expect(e.data, {'n': 4, 'restoredFrom': 1, 'path': 'r.mca'});
     });
 
-    test('sorgente esplicita; nessuna sorgente → 404; percorso non valido → bad_path', () async {
+    test('explicit source; no source → 404; invalid path → bad_path', () async {
       await t.push(space, {'a': bytes('1')});
       await t.push(space, {'a': bytes('2')});
       await unlock();
@@ -362,7 +366,7 @@ void main() {
       expect((await t.req('POST', '/spaces/$space/restore-file', body: {'path': 'a'})).status, 403);
     });
 
-    test('B-GEN-14 rifiutato con un lock vivo, anche dello stesso admin', () async {
+    test('B-GEN-14 refused with a live lock, even the same admin\'s', () async {
       await t.push(space, {'a': bytes('1')});
       await t.push(space, {'a': bytes('2')});
       await unlock();

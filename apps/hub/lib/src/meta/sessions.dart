@@ -1,22 +1,22 @@
-// Sessioni di gioco registrate dall'hub dal lock `play` e statistiche.
+// Play sessions the hub records from the `play` lock, and statistics.
 //
-// Una sessione comincia quando si prende un lock con `info.action = play` e
-// finisce al rilascio (`released`), alla presa forzata (`forced`) o quando
-// il lock diventa stale e nessuno lo rinnova più (`stale`, fine = ultimo
-// heartbeat). Uno stale rinnovato da un heartbeat continua la stessa
-// sessione. I lock solo di push non sono sessioni.
+// A session starts when a lock with `info.action = play` is taken and ends
+// at release (`released`), at a forced takeover (`forced`) or when the lock
+// goes stale and nobody renews it any more (`stale`, end = last heartbeat).
+// A stale lock renewed by a heartbeat continues the same session. Push-only
+// locks are not sessions.
 //
-// Fonte: `HubStore.lockListeners`, chiamati in modo sincrono a ogni
-// cambiamento del lock (presa, heartbeat, rilascio, forzatura, stale) con il
-// motivo esatto: nessun timer né euristica decide come è finita una
-// sessione. A ogni heartbeat il tempo trascorso (al più 2 × l'intervallo) va
-// a ogni nome in `info.players`. [SessionRecorder.sample] riallinea con lo
-// stato del lock solo all'apertura (sessione adottata dopo un riavvio).
+// Source: `HubStore.lockListeners`, called synchronously on every lock
+// change (acquire, heartbeat, release, force, stale) with the exact reason:
+// no timer or heuristic decides how a session ended. On every heartbeat the
+// elapsed time (at most 2 x the interval) goes to each name in
+// `info.players`. [SessionRecorder.sample] realigns with the lock state only
+// on open (session adopted after a restart).
 //
-// Su disco: spaces/<id>/sessions.json, dalla più recente, al più
-// `stats.sessionsKept` voci, quella in corso per prima (con il suo ultimo
-// heartbeat, per adottarla dopo un riavvio). Scritto all'inizio e alla fine
-// di una sessione e al più una volta al minuto nel mezzo.
+// On disk: spaces/<id>/sessions.json, most recent first, at most
+// `stats.sessionsKept` entries, the ongoing one first (with its last
+// heartbeat, to adopt it after a restart). Written at the start and end of a
+// session and at most once a minute in between.
 import 'dart:async';
 import 'dart:io';
 
@@ -26,7 +26,7 @@ import '../events.dart';
 import '../jsonfile.dart';
 import '../store.dart';
 
-/// La sessione in corso di uno spazio.
+/// The ongoing session of a space.
 final class _Live {
   _Live(this.memberId, this.name, this.start, this.lastBeat, [Map<String, int>? players])
     : players = players ?? {};
@@ -37,7 +37,7 @@ final class _Live {
   int lastBeat;
   final Map<String, int> players;
 
-  /// Il lock è stale: la sessione risulta finita così, salvo un heartbeat.
+  /// The lock is stale: the session counts as ended so, barring a heartbeat.
   bool stale = false;
 
   bool isOf(LockHolder h) => h.memberId == memberId && h.since == start;
@@ -57,13 +57,13 @@ final class _Track {
   final String space;
   _Live? live;
 
-  /// Finite, dalla più recente.
+  /// Ended, most recent first.
   final ended = <SessionRecord>[];
   bool dirty = false;
   int lastWrite = 0;
 }
 
-/// Registro delle sessioni di tutti gli spazi.
+/// Registry of the sessions of all spaces.
 final class SessionRecorder {
   SessionRecorder(
     this._store,
@@ -78,7 +78,7 @@ final class SessionRecorder {
   final HubStore _store;
   final EventLog _events;
 
-  /// Quante sessioni conservare (`stats.sessionsKept`), letto a ogni uso.
+  /// How many sessions to keep (`stats.sessionsKept`), read on every use.
   int Function() sessionsKeptOf;
   final Duration _every;
   final void Function(String) _log;
@@ -95,7 +95,7 @@ final class SessionRecorder {
 
   String _path(String space) => '${_store.spacesDir}/$space/sessions.json';
 
-  /// Carica le sessioni salvate e comincia ad ascoltare.
+  /// Loads the saved sessions and starts listening.
   Future<void> open() async {
     for (final s in _store.listSpaces()) {
       final t = _tracks[s.id] = _Track(s.id);
@@ -105,8 +105,8 @@ final class SessionRecorder {
         try {
           final r = SessionRecord.fromJson(e);
           if (r.ended == SessionEnd.ongoing) {
-            // in corso al momento dello spegnimento: si adotta al primo
-            // campionamento, o finisce stale all'ultimo heartbeat
+            // ongoing at shutdown: adopted at the first sampling, or it ends
+            // stale at the last heartbeat
             final beat = (e! as Map<String, Object?>)['beat'];
             t.live ??= _Live(
               r.memberId,
@@ -119,7 +119,7 @@ final class SessionRecorder {
             t.ended.add(r);
           }
         } on Object {
-          // voce illeggibile: si salta
+          // unreadable entry: skipped
         }
       }
     }
@@ -128,7 +128,7 @@ final class SessionRecorder {
         .listen((e) => _tracks.remove(e.space));
     _store.lockListeners.add(_onLock);
     sample();
-    // gli heartbeat segnano solo «da scrivere»: si salva al più una volta al minuto
+    // heartbeats only mark "to write": saved at most once a minute
     _timer = Timer.periodic(_every, (_) => _flushDirty());
   }
 
@@ -138,10 +138,10 @@ final class SessionRecorder {
     }
   }
 
-  /// Aspetta che le scritture accodate siano su disco.
+  /// Waits until the queued writes are on disk.
   Future<void> flush() => _io;
 
-  /// Ferma il campionamento e salva.
+  /// Stops the sampling and saves.
   Future<void> close() async {
     _timer?.cancel();
     _store.lockListeners.remove(_onLock);
@@ -152,10 +152,9 @@ final class SessionRecorder {
     await _io;
   }
 
-  // ---------------------------------------------------------------- lettura
+  // ---------------------------------------------------------------- reading
 
-  /// Sessioni conservate di [space], dalla più recente (quella in corso
-  /// prima).
+  /// Kept sessions of [space], most recent first (the ongoing one first).
   List<SessionRecord> sessions(String space) {
     final t = _tracks[space];
     if (t == null) return const [];
@@ -163,7 +162,7 @@ final class SessionRecorder {
     return out.length > keep ? out.sublist(0, keep) : out;
   }
 
-  /// L'ultima sessione finita di [space].
+  /// The last ended session of [space].
   SessionRecord? lastSession(String space) {
     final t = _tracks[space];
     if (t == null) return null;
@@ -171,7 +170,7 @@ final class SessionRecorder {
     return t.ended.firstOrNull;
   }
 
-  /// `GET /spaces/{id}/stats`: classifiche sulle sessioni conservate.
+  /// `GET /spaces/{id}/stats`: rankings over the kept sessions.
   SpaceStats stats(String space) {
     final list = sessions(space);
     final now = _store.clock.wallMs();
@@ -182,7 +181,7 @@ final class SessionRecorder {
       s.players.forEach((k, v) => play[k] = (play[k] ?? 0) + v);
       final end = s.end ?? now;
       host[s.memberId] = (host[s.memberId] ?? 0) + (end > s.start ? end - s.start : 0);
-      hostName.putIfAbsent(s.memberId, () => s.name); // il nome più recente
+      hostName.putIfAbsent(s.memberId, () => s.name); // the most recent name
     }
     List<RankEntry> top(Map<String, int> m, RankEntry Function(String, int) f) {
       final e = m.entries.toList()
@@ -198,7 +197,7 @@ final class SessionRecorder {
     );
   }
 
-  // ---------------------------------------------------------------- registrazione
+  // ---------------------------------------------------------------- recording
 
   void _onLock(LockChange c) {
     final t = _tracks.putIfAbsent(c.space, () => _Track(c.space));
@@ -207,15 +206,16 @@ final class SessionRecorder {
     final mine = live != null && live.isOf(h);
     switch (c.kind) {
       case LockChangeKind.acquired:
-        // presa senza forzare: quello di prima era stale (o non c'era). Una
-        // presa forzata arriva dopo `forced`, che ha già chiuso la sessione.
+        // taken without forcing: the previous one was stale (or absent). A
+        // forced takeover comes after `forced`, which already closed the
+        // session.
         if (live != null && !mine) _end(t, SessionEnd.stale, live.lastBeat);
         if (h.info.action == 'play' && t.live == null) _start(t, h);
       case LockChangeKind.renewed:
         if (mine) {
           _beat(t, live, h);
         } else if (h.info.action == 'play') {
-          // un lock di push diventato di gioco, o mai visto (adozione)
+          // a push lock turned into a play lock, or never seen (adoption)
           if (live != null) _end(t, SessionEnd.stale, live.lastBeat);
           _start(t, h);
         }
@@ -250,7 +250,7 @@ final class SessionRecorder {
       t.dirty = true;
     }
     if (live.stale && !h.stale) {
-      // rinnovato: è la stessa sessione
+      // renewed: it is the same session
       live.stale = false;
       _write(t);
     } else if (t.dirty && _store.clock.wallMs() - t.lastWrite >= 60000) {
@@ -258,9 +258,9 @@ final class SessionRecorder {
     }
   }
 
-  /// Riallinea con lo stato attuale dei lock (all'apertura, e nei test):
-  /// adotta la sessione in corso, chiude quelle il cui lock non c'è più,
-  /// segna gli stale. Gli heartbeat li conta solo [_onLock].
+  /// Realigns with the current lock state (on open, and in tests): adopts
+  /// the ongoing session, closes those whose lock is gone, marks the stale
+  /// ones. Only [_onLock] counts heartbeats.
   void sample() {
     final seen = <String>{};
     for (final s in _store.listSpaces()) {
@@ -275,11 +275,11 @@ final class SessionRecorder {
         }
         continue;
       }
-      // il lock della sessione non c'è più (spento durante un riavvio)
+      // the session's lock is gone (shut down during a restart)
       if (live != null) _end(t, SessionEnd.stale, live.lastBeat);
       if (h != null && h.info.action == 'play') {
-        // una sessione stale è salvata già come finita: se il suo lock c'è
-        // ancora si riprende quella, invece di contarla una seconda volta
+        // a stale session is already saved as ended: if its lock is still
+        // there it is resumed, instead of counting it a second time
         final r = t.ended.firstOrNull;
         if (r != null &&
             r.ended == SessionEnd.stale &&
@@ -318,17 +318,17 @@ final class SessionRecorder {
     if (body.length > keep) body.removeRange(keep, body.length);
     final space = t.space;
     _io = _io.then((_) async {
-      // lo spazio può essere stato cancellato nel frattempo
+      // the space may have been deleted in the meantime
       if (!_tracks.containsKey(space) || !Directory('${_store.spacesDir}/$space').existsSync()) {
         return;
       }
       try {
         await writeJsonAtomic(_path(space), body);
       } on Object catch (e) {
-        // anche errori diversi da FileSystemException: una scrittura persa
-        // non deve far uscire l'hub; si riscrive al prossimo cambio
+        // also errors other than FileSystemException: a lost write must not
+        // bring the hub down; it is rewritten at the next change
         t.dirty = true;
-        _log('hub: sessioni di $space non scritte: $e');
+        _log('hub: sessions of $space not written: $e');
       }
     });
   }

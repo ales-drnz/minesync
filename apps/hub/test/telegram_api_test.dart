@@ -1,5 +1,5 @@
-// Endpoint /telegram sull'hub vero (B-TG-28…30, B-EVENTS-04), con il
-// Telegram finto al posto della rete.
+// The /telegram endpoint on the real hub (B-TG-28…30, B-EVENTS-04), with the
+// fake Telegram in place of the network.
 import 'dart:convert';
 import 'dart:io';
 
@@ -48,8 +48,8 @@ void main() {
   Future<Res> testMsg([Map<String, Object?> b = const {}]) =>
       t.req('POST', '/telegram/test', as: 'carol', body: b);
 
-  test('B-TG-28 GET senza token, solo tokenSet e tokenHint; PATCH parziale', () async {
-    expect((await t.get('/telegram')).status, 403); // alice non è admin
+  test('B-TG-28 GET without token, only tokenSet and tokenHint; partial PATCH', () async {
+    expect((await t.get('/telegram')).status, 403); // alice is not an admin
     var r = await t.get('/telegram', as: 'carol');
     expect(r.status, 200);
     var st = TelegramStatus.fromJson(r.json);
@@ -68,26 +68,26 @@ void main() {
     expect(st.settings.tokenSet, isTrue);
     expect(st.settings.tokenHint, tgToken.substring(tgToken.length - 4));
 
-    // token vuoto = invariato, chiavi assenti tenute
+    // empty token = unchanged, absent keys kept
     r = await patch({'token': '', 'language': 'en'});
     st = TelegramStatus.fromJson(r.json);
     expect(st.settings.tokenSet, isTrue);
     expect(st.settings.chat, tgChat);
     expect(st.settings.language, 'en');
 
-    // togliere il token a bot acceso no, insieme allo spegnimento sì
+    // removing the token with the bot on is refused; with turning it off, fine
     r = await patch({'removeToken': true});
     expect(r.status, 400);
     r = await patch({'removeToken': true, 'enabled': false});
     expect(r.status, 200);
     expect(TelegramStatus.fromJson(r.json).settings.tokenSet, isFalse);
 
-    // il file ha il token (0600), nessuna risposta ed evento sì
+    // the file has the token (0600), no response or event does
     final all = (await t.get('/events', as: 'carol')).bytes;
     expect(utf8.decode(all), isNot(contains(tgToken)));
   });
 
-  test('B-EVENTS-04 PATCH pubblica settings con la sezione e i soli nomi dei campi', () async {
+  test('B-EVENTS-04 PATCH publishes settings with the section and only the field names', () async {
     await patch({'enabled': true, 'token': tgToken, 'chat': tgChat});
     final evs = (await t.get('/events', as: 'carol')).obj['events']! as List<Object?>;
     final e = HubEvent.fromJson(evs.last);
@@ -100,14 +100,14 @@ void main() {
     expect(e.data.containsKey('values'), isFalse);
   });
 
-  test('B-TG-29 prova: 400 senza config, dati del corpo non salvati, 429, 502', () async {
+  test('B-TG-29 test: 400 without config, body data not saved, 429, 502', () async {
     var r = await testMsg();
     expect(r.status, 400);
     r = await testMsg({'token': tgToken, 'chat': tgChat, 'language': 'en'});
     expect(r.status, 200);
     expect(TelegramTestResult.fromJson(r.json).chat, tgChat);
     expect(tg.sent.single.text, contains('test message'));
-    expect(file.config.token, isNull); // non salvato
+    expect(file.config.token, isNull); // not saved
     r = await testMsg({'token': tgToken, 'chat': tgChat});
     expect(r.status, 429);
     expect(r.code, 'rate_limited');
@@ -121,33 +121,30 @@ void main() {
     expect(utf8.decode(r.bytes), isNot(contains(tgToken)));
   });
 
-  test(
-    'B-TG-29 prova nel topic: salvato o dal corpo, link di altra chat 400, spazio 404',
-    () async {
-      await patch({
-        'enabled': true,
-        'token': tgToken,
-        'chat': tgChat,
-        'topics': {survival: '42'},
-      });
-      var r = await testMsg({'spaceId': survival});
-      expect(r.status, 200);
-      expect(tg.sent.last.thread, 42);
-      expect(tg.sent.last.text, contains('Survival'));
-      t.clock.advance(const Duration(seconds: 4));
-      r = await testMsg({'spaceId': survival, 'topic': 'https://t.me/c/1234567890/77'});
-      expect(r.status, 200);
-      expect(tg.sent.last.thread, 77);
-      expect(file.config.topics[survival], 42); // il topic del corpo non si salva
-      t.clock.advance(const Duration(seconds: 4));
-      r = await testMsg({'spaceId': survival, 'topic': 'https://t.me/c/555/77'});
-      expect(r.status, 400);
-      r = await testMsg({'spaceId': 'nessuno'});
-      expect(r.status, 404);
-    },
-  );
+  test('B-TG-29 test in the topic: saved or from body, other chat link 400, space 404', () async {
+    await patch({
+      'enabled': true,
+      'token': tgToken,
+      'chat': tgChat,
+      'topics': {survival: '42'},
+    });
+    var r = await testMsg({'spaceId': survival});
+    expect(r.status, 200);
+    expect(tg.sent.last.thread, 42);
+    expect(tg.sent.last.text, contains('Survival'));
+    t.clock.advance(const Duration(seconds: 4));
+    r = await testMsg({'spaceId': survival, 'topic': 'https://t.me/c/1234567890/77'});
+    expect(r.status, 200);
+    expect(tg.sent.last.thread, 77);
+    expect(file.config.topics[survival], 42); // the body's topic is not saved
+    t.clock.advance(const Duration(seconds: 4));
+    r = await testMsg({'spaceId': survival, 'topic': 'https://t.me/c/555/77'});
+    expect(r.status, 400);
+    r = await testMsg({'spaceId': 'nessuno'});
+    expect(r.status, 404);
+  });
 
-  test('B-TG-30 topic via PATCH: numeri e link, mappa sostituita, errori per spazio', () async {
+  test('B-TG-30 topics via PATCH: numbers and links, map replaced, per-space errors', () async {
     final creativo = await t.createSpace('Creativo');
     await patch({'enabled': true, 'token': tgToken, 'chat': tgChat});
     var r = await patch({
@@ -155,10 +152,10 @@ void main() {
     });
     expect(r.status, 200);
     expect(TelegramStatus.fromJson(r.json).settings.topics, {survival: 42, creativo: 43});
-    // assente = invariata
+    // absent = unchanged
     r = await patch({'language': 'it'});
     expect(TelegramStatus.fromJson(r.json).settings.topics, {survival: 42, creativo: 43});
-    // presente = sostituita; "" e "1" = chat principale
+    // present = replaced; "" and "1" = main chat
     r = await patch({
       'topics': {survival: '1', creativo: ''},
     });
@@ -173,14 +170,14 @@ void main() {
     });
     expect(r.status, 400);
     expect(r.obj.toString(), allOf(contains('-100555'), contains(tgChat)));
-    // cambiando chat e link insieme vale la chat nuova
+    // changing chat and link together, the new chat applies
     r = await patch({
       'chat': '-100555',
       'topics': {survival: 'https://t.me/c/555/42'},
     });
     expect(r.status, 200);
     expect(TelegramStatus.fromJson(r.json).settings.topics, {survival: 42});
-    // spazio cancellato: sparisce dal GET e dal file al salvataggio successivo
+    // deleted space: disappears from GET and from the file at the next save
     await t.req('DELETE', '/spaces/$survival', as: 'carol');
     r = await t.get('/telegram', as: 'carol');
     expect(TelegramStatus.fromJson(r.json).settings.topics, isEmpty);
@@ -189,7 +186,7 @@ void main() {
     expect(disk['topics'], isEmpty);
   });
 
-  test('find-chat: dal corpo o salvato, 400 senza token, chat degli aggiornamenti', () async {
+  test('find-chat: from body or saved, 400 without token, chats from the updates', () async {
     var r = await t.req('POST', '/telegram/find-chat', as: 'carol', body: <String, Object?>{});
     expect(r.status, 400);
     tg.say('ciao', thread: 42);
@@ -200,7 +197,7 @@ void main() {
     expect(chats.single.thread, 42);
   });
 
-  test('il lock vero dell\'hub viene annunciato con l\'IP del socket', () async {
+  test('the hub\'s real lock is announced with the socket IP', () async {
     await patch({'enabled': true, 'token': tgToken, 'chat': tgChat});
     await t.req(
       'POST',

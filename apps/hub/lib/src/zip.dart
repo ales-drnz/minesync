@@ -1,24 +1,24 @@
-// Esportazione di una generazione come ZIP in streaming (B-SPACE-03).
+// Export of a generation as a streamed ZIP (B-SPACE-03).
 //
-// Le voci sono "stored" (non compresse): la lunghezza dell'archivio si
-// conosce in anticipo dalle dimensioni del manifest e va in Content-Length.
-// Il CRC-32 si calcola mentre i byte passano, quindi ogni voce ha il bit 3
-// (data descriptor dopo i dati); le dimensioni vere sono comunque già
-// nell'intestazione locale. ZIP64 solo dove serve (file ≥ 4 GiB, offset
-// oltre 4 GiB, più di 65534 voci). Nomi in UTF-8 (bit 11), bit eseguibile
-// negli attributi esterni Unix.
+// Entries are "stored" (uncompressed): the archive length is known in
+// advance from the manifest sizes and goes into Content-Length. The CRC-32
+// is computed as the bytes flow by, so every entry has bit 3 (data
+// descriptor after the data); the real sizes are nonetheless already in the
+// local header. ZIP64 only where needed (files >= 4 GiB, offsets beyond
+// 4 GiB, more than 65534 entries). Names in UTF-8 (bit 11), executable bit
+// in the Unix external attributes.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-/// Una voce dell'archivio: il file [name] ricomposto dai blob [blobs] in
-/// ordine (uno solo per i file non a pezzi).
+/// An archive entry: the file [name] reassembled from the blobs [blobs] in
+/// order (a single one for files that are not chunked).
 final class ZipItem {
   const ZipItem({required this.name, required this.size, required this.blobs, this.exec = false})
     : data = null;
 
-  /// Voce con i byte già in memoria (file generati, es. l'indice di un
-  /// `.mrpack`).
+  /// Entry with the bytes already in memory (generated files, e.g. the
+  /// index of a `.mrpack`).
   ZipItem.bytes({required this.name, required Uint8List this.data})
     : size = data.length,
       blobs = const [],
@@ -49,9 +49,9 @@ final class _Layout {
   int get centralLength => 46 + name.length + centralExtra;
 }
 
-/// Disposizione dell'archivio: [length] è esatta prima di scrivere un byte.
+/// Archive layout: [length] is exact before a single byte is written.
 final class ZipPlan {
-  /// [force64] usa ZIP64 per ogni voce e per la fine dell'archivio (test).
+  /// [force64] uses ZIP64 for every entry and for the archive end (tests).
   ZipPlan(List<ZipItem> items, {DateTime? time, bool force64 = false}) : _force64 = force64 {
     final t = time ?? DateTime(1980);
     final y = t.year < 1980 ? 1980 : (t.year > 2107 ? 2107 : t.year);
@@ -82,17 +82,17 @@ final class ZipPlan {
   late final int _cdSize;
   late final bool _end64;
 
-  /// Byte totali dell'archivio.
+  /// Total bytes of the archive.
   late final int length;
 
-  /// Vero se l'archivio usa ZIP64 da qualche parte.
+  /// True if the archive uses ZIP64 anywhere.
   bool get usesZip64 => _end64 || _entries.any((l) => l.zip64 || l.offset64);
 
-  /// Scrive l'archivio su [out] leggendo i blob da [pathOf]. Lancia
-  /// [FileSystemException] o [StateError] se un blob manca o cambia
-  /// dimensione a metà (la risposta resta troncata: Content-Length lo dice).
-  /// [progress] si chiama a ogni pezzo letto: con la contropressione di
-  /// [out], un client che non legge più ferma anche le chiamate.
+  /// Writes the archive to [out], reading the blobs from [pathOf]. Throws
+  /// [FileSystemException] or [StateError] if a blob is missing or changes
+  /// size midway (the response stays truncated: Content-Length says so).
+  /// [progress] is called for every chunk read: with the backpressure of
+  /// [out], a client that stops reading also stops the calls.
   Future<void> write(
     IOSink out,
     String Function(String hash) pathOf, {
@@ -118,7 +118,7 @@ final class ZipPlan {
         );
       }
       if (n != l.item.size) {
-        throw StateError('${l.item.name}: ${l.item.size} byte attesi, $n letti');
+        throw StateError('${l.item.name}: ${l.item.size} bytes expected, $n read');
       }
       l.crc = crc.value;
       out.add(_descriptor(l));
@@ -143,7 +143,7 @@ final class ZipPlan {
       ..setUint16(8, 0, Endian.little) // stored
       ..setUint16(10, _dosTime, Endian.little)
       ..setUint16(12, _dosDate, Endian.little)
-      ..setUint32(14, 0, Endian.little) // crc nel data descriptor
+      ..setUint32(14, 0, Endian.little) // crc in the data descriptor
       ..setUint32(18, l.zip64 ? _max32 : size, Endian.little)
       ..setUint32(22, l.zip64 ? _max32 : size, Endian.little)
       ..setUint16(26, l.name.length, Endian.little)
@@ -193,9 +193,9 @@ final class ZipPlan {
       ..setUint32(24, l.zip64 ? _max32 : size, Endian.little)
       ..setUint16(28, l.name.length, Endian.little)
       ..setUint16(30, l.centralExtra, Endian.little)
-      ..setUint16(32, 0, Endian.little) // commento
-      ..setUint16(34, 0, Endian.little) // disco
-      ..setUint16(36, 0, Endian.little) // attributi interni
+      ..setUint16(32, 0, Endian.little) // comment
+      ..setUint16(34, 0, Endian.little) // disk
+      ..setUint16(36, 0, Endian.little) // internal attributes
       ..setUint32(38, mode << 16, Endian.little)
       ..setUint32(42, l.offset64 ? _max32 : l.offset, Endian.little);
     final u = b.buffer.asUint8List()..setRange(46, 46 + l.name.length, l.name);
@@ -253,7 +253,7 @@ final class ZipPlan {
   }
 }
 
-/// CRC-32 (IEEE 802.3, quello di ZIP e gzip), a otto tabelle.
+/// CRC-32 (IEEE 802.3, the one of ZIP and gzip), eight-table.
 final class Crc32 {
   int _c = 0xFFFFFFFF;
 

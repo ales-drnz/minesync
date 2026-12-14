@@ -1,6 +1,6 @@
-// Id della richiesta (X-Request-Id): l'hub tiene quello del client se
-// valido, altrimenti ne sceglie uno; lo rimanda sempre e lo mette nel corpo
-// degli errori, così un errore incollato da un amico si ritrova nei log.
+// Request id (X-Request-Id): the hub keeps the client's one if valid,
+// otherwise picks one; it always sends it back and puts it in the error
+// body, so an error pasted by a friend can be found in the logs.
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:test/test.dart';
 
@@ -11,7 +11,7 @@ void main() {
   setUp(() async => t = await TestHub.start());
   tearDown(() => t.close());
 
-  test('quello del client torna nell\'header e nell\'errore', () async {
+  test('the client\'s one comes back in the header and in the error', () async {
     final r = await t.req('GET', '/nope', headers: {requestIdHeader: 'abcdef0123456789'});
     expect(r.status, 404);
     expect(r.headers.value(requestIdHeader), 'abcdef0123456789');
@@ -19,7 +19,7 @@ void main() {
     expect(ApiError.fromJson(r.json, status: r.status).requestId, 'abcdef0123456789');
   });
 
-  test('senza id, o con uno non valido, l\'hub ne sceglie uno', () async {
+  test('with no id, or an invalid one, the hub picks one', () async {
     for (final h in [
       <String, String>{},
       {requestIdHeader: 'NON VALIDO!'},

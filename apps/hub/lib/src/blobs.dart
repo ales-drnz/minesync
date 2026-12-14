@@ -1,11 +1,11 @@
-// Store globale dei blob, indirizzati per SHA-256: blobs/<h[0:2]>/<h>.
+// Global blob store, addressed by SHA-256: blobs/<h[0:2]>/<h>.
 //
-// Un upload scorre in tmp/ calcolando l'hash mentre scrive, rifiuta i byte
-// oltre la dimensione dichiarata e va al nome definitivo solo se hash e
-// dimensione tornano. Il corpo non sta mai tutto in memoria: `await for`
-// tiene in pausa il socket finché il pezzo corrente non è scritto, quindi in
-// memoria c'è al più un pezzo (≤ ~6 MiB, misurato) per upload
-// attivo, e gli upload attivi sono al più [maxUploads].
+// An upload streams into tmp/ computing the hash while writing, rejects
+// bytes beyond the declared size and moves to the final name only if hash
+// and size match. The body is never entirely in memory: `await for` keeps
+// the socket paused until the current chunk is written, so at most one
+// chunk (<= ~6 MiB, measured) is in memory per active upload, and active
+// uploads are at most [maxUploads].
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
@@ -20,8 +20,8 @@ final class BlobStore {
 
   final String root;
 
-  /// Upload che leggono il corpo in parallelo; gli altri aspettano in coda
-  /// senza leggere dal socket.
+  /// Uploads reading the body in parallel; the others wait in a queue
+  /// without reading from the socket.
   final Semaphore uploads;
 
   final _rng = Random.secure();
@@ -29,10 +29,10 @@ final class BlobStore {
   String get blobsDir => '$root/blobs';
   String get tmpDir => '$root/tmp';
 
-  /// Percorso del blob [h] (già validato con [isHash]).
+  /// Path of blob [h] (already validated with [isHash]).
   String pathOf(String h) => '$blobsDir/${h.substring(0, 2)}/$h';
 
-  /// Crea le cartelle e svuota tmp/ (upload interrotti da un crash).
+  /// Creates the folders and empties tmp/ (uploads interrupted by a crash).
   Future<int> open() async {
     await Directory(blobsDir).create(recursive: true);
     final tmp = Directory(tmpDir);
@@ -50,10 +50,10 @@ final class BlobStore {
 
   bool has(String h) => File(pathOf(h)).existsSync();
 
-  /// Riceve il blob [h] di [size] byte da [body]. Lancia [ApiError]
-  /// `too_large` al primo byte oltre [size], `bad_hash` se dimensione o
-  /// hash non tornano; gli errori dello stream (client caduto) passano. In
-  /// ogni caso di errore non resta niente su disco.
+  /// Receives blob [h] of [size] bytes from [body]. Throws [ApiError]
+  /// `too_large` at the first byte beyond [size], `bad_hash` if size or
+  /// hash do not match; stream errors (client dropped) pass through. In
+  /// every error case nothing is left on disk.
   Future<void> put(String h, int size, Stream<List<int>> body) async {
     final tmp = '$tmpDir/$h.${_rng.nextInt(1 << 32).toRadixString(36)}.up';
     final raf = await File(tmp).open(mode: FileMode.writeOnly);
@@ -85,13 +85,13 @@ final class BlobStore {
       if (got != h) {
         throw ApiError(ErrorCode.badHash, 'blob $h: content hashes to $got', details: {'got': got});
       }
-      await raf.flush(); // fsync(2) del file
+      await raf.flush(); // fsync(2) of the file
       await raf.close();
       closed = true;
       final dir = Directory('$blobsDir/${h.substring(0, 2)}');
       if (!dir.existsSync()) {
         await dir.create();
-        await fsyncDir(blobsDir); // la nuova cartella è durevole
+        await fsyncDir(blobsDir); // the new folder is durable
       }
       await commitTemp(tmp, pathOf(h));
       ok = true;
@@ -101,20 +101,20 @@ final class BlobStore {
         try {
           await raf.close();
         } catch (_) {
-          // già chiuso
+          // already closed
         }
       }
       if (!ok) {
         try {
           await File(tmp).delete();
         } on FileSystemException {
-          // già sparito
+          // already gone
         }
       }
     }
   }
 
-  /// Tutti i blob presenti.
+  /// All the blobs present.
   Future<Set<String>> list() async {
     final out = <String>{};
     await for (final d in Directory(blobsDir).list()) {
@@ -127,7 +127,7 @@ final class BlobStore {
     return out;
   }
 
-  /// Cancella il blob [h], in modo sincrono (vedi la GC). Vero se c'era.
+  /// Deletes blob [h], synchronously (see the GC). True if it was there.
   bool deleteSync(String h) {
     try {
       File(pathOf(h)).deleteSync();

@@ -1,6 +1,6 @@
-// Lettura di un file del manifest dai blob dello store: un file può essere
-// un blob unico o una lista di chunk. Si legge solo ciò che serve, a pezzi,
-// senza ricomporre il file su disco.
+// Reading a manifest file from the store's blobs: a file can be a single
+// blob or a list of chunks. Only what is needed is read, piece by piece,
+// without reassembling the file on disk.
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -10,7 +10,7 @@ import 'package:ms_protocol/ms_protocol.dart';
 
 import '../blobs.dart';
 
-/// Il file [entry] come sorgente ad accesso casuale.
+/// The file [entry] as a random-access source.
 final class ManifestFileSource implements ByteSource {
   ManifestFileSource(this._blobs, this.entry) {
     final c = entry.chunks;
@@ -54,8 +54,8 @@ final class ManifestFileSource implements ByteSource {
   }
 }
 
-/// L'intero file [entry] se al più [max] byte; null se più grande o se un
-/// blob manca o è illeggibile.
+/// The whole file [entry] if at most [max] bytes; null if larger or if a
+/// blob is missing or unreadable.
 Future<Uint8List?> readManifestFile(BlobStore blobs, FileEntry? entry, {required int max}) async {
   if (entry == null || entry.size > max) return null;
   try {

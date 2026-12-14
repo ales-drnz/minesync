@@ -1,7 +1,7 @@
-// Spazio su disco e permessi dei file.
+// Disk space and file permissions.
 //
-// La lettura dello spazio libero passa da un [DiskProbe] iniettabile: i test
-// di disk_full usano un valore finto, [systemDiskProbe] quello vero di ms_core.
+// Free space is read through an injectable [DiskProbe]: the disk_full tests
+// use a fake value, [systemDiskProbe] is the real one from ms_core.
 import 'dart:ffi';
 import 'dart:io';
 import 'dart:math' as math;
@@ -9,15 +9,15 @@ import 'dart:math' as math;
 import 'package:ffi/ffi.dart';
 import 'package:ms_core/ms_core.dart' show diskSpace;
 
-/// Spazio di un volume, in byte.
+/// Space of a volume, in bytes.
 typedef DiskUsage = ({int free, int total});
 
-/// Legge lo spazio del volume che contiene [path]; null se non si sa.
+/// Reads the space of the volume containing [path]; null if unknown.
 typedef DiskProbe = DiskUsage? Function(String path);
 
 const int _gib = 1 << 30;
 
-/// Soglia minima predefinita: max(1 GiB, 2 % del volume).
+/// Default minimum threshold: max(1 GiB, 2 % of the volume).
 int defaultMinFree(int total) => math.max(_gib, total ~/ 50);
 
 typedef _ChmodC = Int32 Function(Pointer<Utf8>, Uint32);
@@ -26,7 +26,7 @@ typedef _ChmodD = int Function(Pointer<Utf8>, int);
 final DynamicLibrary _libc = DynamicLibrary.process();
 final _ChmodD? _chmod = Platform.isWindows ? null : _libc.lookupFunction<_ChmodC, _ChmodD>('chmod');
 
-/// Spazio del volume che contiene [path]; null se il sistema non risponde.
+/// Space of the volume containing [path]; null if the system does not answer.
 DiskUsage? systemDiskProbe(String path) {
   try {
     final d = diskSpace(path);
@@ -36,13 +36,13 @@ DiskUsage? systemDiskProbe(String path) {
   }
 }
 
-/// chmod(2) del file [path]; no-op su Windows.
+/// chmod(2) of the file [path]; no-op on Windows.
 void chmodSync(String path, int mode) {
   final fn = _chmod;
   if (fn == null) return;
   final p = path.toNativeUtf8();
   try {
-    if (fn(p, mode) != 0) throw FileSystemException('chmod fallito', path);
+    if (fn(p, mode) != 0) throw FileSystemException('chmod failed', path);
   } finally {
     malloc.free(p);
   }
@@ -50,8 +50,8 @@ void chmodSync(String path, int mode) {
 
 final _sizeRe = RegExp(r'^\s*([0-9]+(?:\.[0-9]+)?)\s*([a-zA-Z]*)\s*$');
 
-/// Interpreta una dimensione come `5GiB`, `500MB`, `1024`, `1.5 GiB`.
-/// Lancia [FormatException] se manca il numero o l'unità è sconosciuta.
+/// Parses a size such as `5GiB`, `500MB`, `1024`, `1.5 GiB`.
+/// Throws [FormatException] if the number is missing or the unit is unknown.
 int parseBytes(String v) {
   final m = _sizeRe.firstMatch(v);
   if (m == null) throw FormatException('dimensione non valida: "$v"');

@@ -1,5 +1,5 @@
-// Guardie dell'hub: cancellazione di massa e disco pieno (regole GUARD lato
-// hub) e impostazioni applicate subito.
+// Hub guards: mass delete and full disk (GUARD rules on the hub side) and
+// settings applied immediately.
 import 'dart:io';
 
 import 'package:minesync_hub/minesync_hub.dart';
@@ -22,7 +22,7 @@ void main() {
       Map.fromEntries(m.entries.take(n));
 
   group('mass delete', () {
-    test('B-GUARD-01 togliere più di metà dei file è rifiutato; esattamente metà no', () async {
+    test('B-GUARD-01 removing more than half the files is rejected; exactly half is not', () async {
       final all = manyFiles(30);
       expect((await t.push(space, all)).status, 200);
       final r = await t.push(space, keepFirst(all, 10));
@@ -32,14 +32,14 @@ void main() {
       expect((await t.push(space, keepFirst(all, 15))).status, 200);
     });
 
-    test('B-GUARD-02 la guardia vale solo da 20 file in su', () async {
+    test('B-GUARD-02 the guard only applies from 20 files up', () async {
       expect((await t.push(space, manyFiles(10))).status, 200);
       expect((await t.push(space, {})).status, 200);
       expect((await t.push(space, manyFiles(19))).status, 200);
       expect((await t.push(space, {})).status, 200);
     });
 
-    test('B-GUARD-03 confirmMassDelete nel corpo del begin: admin sì, membro 403', () async {
+    test('B-GUARD-03 confirmMassDelete in the begin body: admin yes, member 403', () async {
       await t.push(space, manyFiles(30));
       final m = await t.push(space, {}, confirmMassDelete: true);
       expect(m.status, 403);
@@ -50,7 +50,7 @@ void main() {
       expect(a.obj['stats'], containsPair('removed', 30));
     });
 
-    test('soglie dalle impostazioni e dagli override dello spazio, applicate subito', () async {
+    test('thresholds from settings and space overrides, applied immediately', () async {
       await t.push(space, manyFiles(10));
       final s = await t.req(
         'PATCH',
@@ -76,7 +76,7 @@ void main() {
 
   group('disk', () {
     test(
-      'B-GUARD-09 soglia predefinita max(1 GiB, 2 %); sotto: lock, begin, upload e restore rifiutati',
+      'B-GUARD-09 default threshold max(1 GiB, 2 %); below it: lock, begin, upload and restore rejected',
       () async {
         expect(defaultMinFree(10 << 30), 1 << 30);
         expect(defaultMinFree(1000 << 30), (1000 << 30) ~/ 50);
@@ -96,7 +96,7 @@ void main() {
         final pid = b.obj['pushId']! as String;
         t.disk
           ..total = 100 << 30
-          ..free = (2 << 30) - 1; // 2 % di 100 GiB = 2 GiB
+          ..free = (2 << 30) - 1; // 2 % of 100 GiB = 2 GiB
         final begin = await t.req(
           'POST',
           '/spaces/$space/pushes',
@@ -123,13 +123,13 @@ void main() {
           body: {'generation': 0},
         );
         expect(rs.code, 'disk_full');
-        // con spazio sufficiente si riparte
+        // with enough space it starts again
         t.disk.free = 2 << 30;
         expect((await t.req('POST', '/spaces/$space/lock', as: 'bob', body: {})).status, 200);
       },
     );
 
-    test('B-GUARD-09 dimensioni: 5GiB, 500MB, 1024, 1.5 GiB; senza numero errore', () {
+    test('B-GUARD-09 sizes: 5GiB, 500MB, 1024, 1.5 GiB; no number is an error', () {
       expect(parseBytes('5GiB'), 5 << 30);
       expect(parseBytes('500MB'), 500000000);
       expect(parseBytes('1024'), 1024);
@@ -141,7 +141,7 @@ void main() {
     });
 
     test(
-      'B-GUARD-10 disco pieno: 507 disk_full con messaggio, un solo evento disk all\'ora, /hub espone il disco',
+      'B-GUARD-10 full disk: 507 disk_full with message, a single disk event per hour, /hub exposes the disk',
       () async {
         t.disk.free = 1 << 20;
         final r1 = await t.req('POST', '/spaces/$space/lock', body: {});
@@ -160,14 +160,14 @@ void main() {
       },
     );
 
-    test('la soglia delle impostazioni vince sul default', () async {
-      t.disk.free = 5 << 30; // sopra il default (2 % di 200 GiB = 4 GiB)
+    test('the settings threshold beats the default', () async {
+      t.disk.free = 5 << 30; // above the default (2 % of 200 GiB = 4 GiB)
       expect((await t.req('POST', '/spaces/$space/lock', body: {})).status, 200);
       await t.req('PATCH', '/settings/disk', as: 'carol', body: {'minFreeGiB': 6});
       expect((await t.req('POST', '/spaces/$space/lock', as: 'bob', body: {})).code, 'disk_full');
     });
 
-    test('provvisoria: systemDiskProbe legge il volume dei dati su Linux', () {
+    test('provisional: systemDiskProbe reads the data volume on Linux', () {
       final u = systemDiskProbe(Directory.systemTemp.path);
       if (!Platform.isLinux) return;
       expect(u, isNotNull);

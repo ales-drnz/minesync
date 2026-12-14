@@ -1,4 +1,4 @@
-// Retention automatica e GC dei blob (regole RET e GC).
+// Automatic retention and blob GC (RET and GC rules).
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -37,7 +37,7 @@ void main() {
     expect(r.status, 200, reason: '$r');
   }
 
-  test('B-RET-01 la retention non cancella mai le generazioni più giovani di 24 h', () async {
+  test('B-RET-01 retention never deletes generations younger than 24 h', () async {
     await boot();
     await t.req('PATCH', '/settings/history', as: 'carol', body: {'keepLast': 3});
     final world = noise(5000);
@@ -55,7 +55,7 @@ void main() {
   });
 
   test(
-    'B-RET-02 oltre 24 h: ultime keepLast più la più recente di ogni giorno per 7 giorni',
+    'B-RET-02 beyond 24 h: the last keepLast plus the most recent of each day for 7 days',
     () async {
       final now = DateTime(2026, 6, 15, 12);
       await boot(start: now.subtract(const Duration(days: 20)));
@@ -66,7 +66,7 @@ void main() {
         expect((await t.push(space, {'f': blobs.last})).status, 200);
       }
 
-      // 20 g, 20 g, 3 g, 3 g, 2 g, 1 g, adesso, adesso
+      // 20 d, 20 d, 3 d, 3 d, 2 d, 1 d, now, now
       await gen(1);
       await gen(2);
       t.clock.advance(const Duration(days: 17));
@@ -86,7 +86,7 @@ void main() {
       expect(stored(blobs[0]), isFalse);
       expect(stored(blobs[2]), isFalse);
       expect(stored(blobs[3]), isTrue);
-      // calcolo puro: stessa risposta
+      // pure computation: same answer
       final ts = <int, int>{};
       for (final g in t.store.listSpaces()) {
         expect(g.head!.n, 8);
@@ -107,7 +107,7 @@ void main() {
   );
 
   test(
-    'B-RET-03 la retention gira da sola dopo i commit e non blocca heartbeat e commit',
+    'B-RET-03 retention runs on its own after commits and does not block heartbeat and commit',
     () async {
       await boot(options: const StoreOptions(maintenanceDelay: Duration(milliseconds: 20)));
       await history0(1);
@@ -115,7 +115,7 @@ void main() {
       await t.push(space, {'a': old});
       await t.push(space, {'a': bytes('nuovo')});
       final tok = t.tokens['$space/alice']!;
-      // heartbeat e push mentre la manutenzione può girare
+      // heartbeat and push while maintenance may run
       for (var i = 0; i < 5; i++) {
         final hb = await t.req('POST', '/spaces/$space/lock/heartbeat', body: {'token': tok});
         expect(hb.status, 200);
@@ -123,8 +123,8 @@ void main() {
       }
       await eventually(() => !stored(old));
       await eventually(() => t.hub.events.after(0).any((e) => e.type == 'gc'));
-      // l'ultima manutenzione programmata (dopo il commit 7) può essere
-      // ancora in corso
+      // the last scheduled maintenance (after commit 7) may still be
+      // running
       final end = DateTime.now().add(const Duration(seconds: 5));
       while ((await history()).length > 1 && DateTime.now().isBefore(end)) {
         await Future<void>.delayed(const Duration(milliseconds: 20));
@@ -133,7 +133,7 @@ void main() {
     },
   );
 
-  test('B-GC-01 keepLast 2 su 5 generazioni: ne restano 2 e solo i loro blob', () async {
+  test('B-GC-01 keepLast 2 out of 5 generations: 2 remain and only their blobs', () async {
     await boot();
     final bs = [for (var i = 0; i < 5; i++) bytes('blob $i')];
     for (final b in bs) {
@@ -148,7 +148,7 @@ void main() {
     expect(File('${t.data}/spaces/$space/generations/1.json').existsSync(), isFalse);
   });
 
-  test('B-GC-03 i chunk referenziati non si cancellano mai', () async {
+  test('B-GC-03 referenced chunks are never deleted', () async {
     await boot();
     final c1 = noise(1000, 3), c2 = noise(1000, 4);
     final whole = [...c1, ...c2];
@@ -178,7 +178,7 @@ void main() {
   });
 
   test(
-    'B-GC-04 i blob di un push aperto (caricati o deduplicati) sopravvivono a GC e retention',
+    'B-GC-04 the blobs of an open push (uploaded or deduplicated) survive GC and retention',
     () async {
       await boot();
       final old = bytes('dedup');
@@ -201,11 +201,11 @@ void main() {
       await t.req('PUT', '/pushes/$pid/blobs/${hashOf(fresh)}', raw: fresh);
       await history0(1);
       final rep = await t.store.maintenance();
-      expect(rep.generationsDeleted, 1); // la generazione 1, l'unica con "dedup"
+      expect(rep.generationsDeleted, 1); // generation 1, the only one with "dedup"
       expect(stored(old), isTrue);
       expect(stored(fresh), isTrue);
       expect((await t.req('POST', '/pushes/$pid/commit')).status, 200);
-      // anche dopo un riavvio la sessione aperta protegge i suoi blob
+      // even after a restart the open session protects its blobs
       final h2 = await t.head(space);
       final keep = bytes('dopo il riavvio');
       final b2 = await t.req(
@@ -226,7 +226,7 @@ void main() {
     },
   );
 
-  test('B-GC-05 una generazione illeggibile ferma la GC: non si cancella niente', () async {
+  test('B-GC-05 an unreadable generation stops the GC: nothing is deleted', () async {
     await boot();
     final bs = [for (var i = 0; i < 4; i++) bytes('b$i')];
     for (final b in bs) {
@@ -245,9 +245,9 @@ void main() {
     expect(t.hub.events.after(0).any((e) => e.type == 'gc.error'), isTrue);
   });
 
-  test('B-GC-06 B-GC-07 un push che riusa un blob orfano mentre la GC gira lo tiene', () async {
+  test('B-GC-06 B-GC-07 a push reusing an orphan blob while the GC runs keeps it', () async {
     await boot();
-    // molti orfani per allungare la GC (lista e cancellazione cedono il turno)
+    // many orphans to lengthen the GC (list and delete yield the turn)
     final orphans = [for (var i = 0; i < 1500; i++) bytes('orfano $i')];
     final tok = await t.lock(space);
     final b = await t.req(
@@ -265,7 +265,7 @@ void main() {
       await t.req('PUT', '/pushes/$pid/blobs/${hashOf(o)}', raw: o);
     }
     await t.req('DELETE', '/pushes/$pid');
-    // la GC parte; nel frattempo un push riusa l'orfano 0 e committa
+    // the GC starts; meanwhile a push reuses orphan 0 and commits
     final gc = t.store.maintenance();
     final r = await t.push(space, {'kept': orphans[0], 'new': bytes('nuovo')});
     expect(r.status, 200);
@@ -273,17 +273,17 @@ void main() {
     expect(rep.error, isNull);
     final head = Generation.fromJson((await t.get('/spaces/$space/generations/head')).json);
     for (final h in head.manifest.blobs) {
-      expect(t.store.blobs.has(h), isTrue, reason: 'blob della testa $h');
+      expect(t.store.blobs.has(h), isTrue, reason: 'blob of the head $h');
     }
-    // gli altri orfani spariscono (subito o alla GC successiva)
+    // the other orphans disappear (immediately or at the next GC)
     await t.store.maintenance();
     expect(stored(orphans[1]), isFalse);
     expect(stored(orphans[0]), isTrue);
   });
 
-  test('B-GC-06 un commit iniziato prima della GC tiene i blob della testa nuova', () async {
+  test('B-GC-06 a commit begun before the GC keeps the blobs of the new head', () async {
     await boot();
-    // un altro spazio con molte generazioni allunga il piano della GC
+    // another space with many generations lengthens the GC plan
     final other = await t.createSpace('World B');
     for (var g = 0; g < 4; g++) {
       final r = await t.push(other, {for (var i = 0; i < 1000; i++) 'f/$i': bytes('b $g $i')});
@@ -311,7 +311,7 @@ void main() {
     expect(stored(fresh), isTrue);
   });
 
-  test('B-GC-06 un ripristino iniziato prima della GC tiene i blob della generazione', () async {
+  test('B-GC-06 a restore begun before the GC keeps the blobs of the generation', () async {
     await boot();
     await history0(1);
     final old = bytes('versione vecchia');
@@ -319,7 +319,7 @@ void main() {
     for (var i = 0; i < 3; i++) {
       await t.push(space, {'w': bytes('versione $i')});
     }
-    // la retention da sola cancellerebbe la generazione 1 e il suo blob
+    // retention alone would delete generation 1 and its blob
     t.clock.advance(const Duration(days: 2));
     final other = await t.createSpace('World B');
     for (var g = 0; g < 4; g++) {
@@ -337,18 +337,18 @@ void main() {
   });
 
   test(
-    'B-GC-09 dopo un salvataggio, senza orfani possibili, la manutenzione non rilegge le generazioni',
+    'B-GC-09 after a save, with no possible orphans, maintenance does not reread the generations',
     () async {
       await boot();
       for (var i = 0; i < 3; i++) {
         await t.push(space, {'f': bytes('v$i')});
       }
       expect((await t.store.maintenance()).error, isNull);
-      // una generazione rovinata si vedrebbe solo rileggendole tutte
+      // a spoiled generation would only be seen by rereading them all
       File('${t.data}/spaces/$space/generations/1.json').writeAsStringSync('{rotto');
       await t.push(space, {'f': bytes('v3')});
       expect((await t.store.maintenance()).error, isNull);
-      // un push abbandonato può lasciare blob orfani: allora si rilegge tutto
+      // an abandoned push can leave orphan blobs: then everything is reread
       final tok = t.tokens['$space/alice']!;
       final hd = await t.head(space);
       final b = await t.req(

@@ -1,4 +1,4 @@
-// `hub healthcheck`: il controllo dell'HEALTHCHECK dell'immagine Docker.
+// `hub healthcheck`: the check behind the Docker image's HEALTHCHECK.
 import 'dart:io';
 
 import 'package:minesync_hub/minesync_hub.dart';
@@ -9,7 +9,7 @@ import 'support.dart';
 void main() {
   HubConfig cfg(String addr) => HubConfig.fromEnv({'MINESYNC_ADDR': addr, 'MINESYNC_DATA': '/x'});
 
-  test('su tutti gli indirizzi si interroga il loopback, altrimenti quello d\'ascolto', () {
+  test('on all addresses the loopback is queried, otherwise the listen one', () {
     expect(healthCheckAddress(cfg(':8084')), InternetAddress.loopbackIPv4);
     expect(healthCheckAddress(cfg('0.0.0.0:8084')), InternetAddress.loopbackIPv4);
     expect(healthCheckAddress(cfg('[::]:8084')), InternetAddress.loopbackIPv4);
@@ -17,17 +17,17 @@ void main() {
     expect(healthCheckAddress(cfg('[::1]:8084')).address, '::1');
   });
 
-  test('un hub vero senza web UI è sano (404 su /, senza identità)', () async {
+  test('a real hub without web UI is healthy (404 on /, no identity)', () async {
     final t = await TestHub.start();
     addTearDown(t.close);
     expect(await healthCheck(cfg('127.0.0.1:${t.hub.port}')), isNull);
     expect(await healthCheck(cfg(':${t.hub.port}')), isNull);
-    // nessun membro visto, nessuna riga di log
+    // no member seen, no log line
     expect(t.hub.members.records, isEmpty);
     expect(t.logs.where((l) => !l.startsWith('hub: web')), isEmpty);
   });
 
-  test('un 5xx o una porta chiusa non sono sani', () async {
+  test('a 5xx or a closed port are not healthy', () async {
     final s = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => s.close(force: true));
     s.listen(
@@ -43,10 +43,10 @@ void main() {
     expect(await healthCheck(cfg('127.0.0.1:$port')), isNotNull);
   });
 
-  test('un server che non risponde scade', () async {
+  test('a server that does not answer times out', () async {
     final s = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(s.close);
-    s.listen((_) {}); // accetta e tace
+    s.listen((_) {}); // accepts and stays silent
     final r = await healthCheck(
       cfg('127.0.0.1:${s.port}'),
       timeout: const Duration(milliseconds: 300),

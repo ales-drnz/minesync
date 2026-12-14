@@ -1,16 +1,17 @@
-// Prova della porta di gioco di chi ospita (`sessions.portTest`).
+// Test of the hosting player's game port (`sessions.portTest`).
 //
-// Per un lock `play` vivo l'hub apre una connessione TCP verso l'indirizzo
-// che vede sul socket di chi ospita (LockState.ip) e la porta pubblicata
-// (info.port, 25565 se manca): timeout 3 s, una prova ogni 10 s finché è
-// `pending`, per al massimo 3 minuti dalla presa del lock o dal cambio di
-// porta (o di indirizzo). Il primo successo dà `reachable`, la finestra
-// scaduta `blocked`; spenta o lock di solo push `off`. Il bersaglio non
-// arriva mai dalla richiesta (niente SSRF): POST .../lock/port-check fa solo
-// ripartire la finestra.
+// For a live `play` lock the hub opens a TCP connection to the address it
+// sees on the host's socket (LockState.ip) and the published port
+// (info.port, 25565 if missing): 3 s timeout, one probe every 10 s while
+// `pending`, for at most 3 minutes from taking the lock or from a change of
+// port (or address). The first success gives `reachable`, an expired window
+// `blocked`; switched off or push-only lock `off`. The target never comes
+// from the request (no SSRF): POST .../lock/port-check only restarts the
+// window.
 //
-// Il servizio non tocca lo store: legge i lock da [PortChecker.locks] a ogni
-// giro e scrive l'esito in LockState.portCheck, che finisce nel LockHolder.
+// The service does not touch the store: it reads the locks from
+// [PortChecker.locks] on every round and writes the outcome to
+// LockState.portCheck, which ends up in the LockHolder.
 import 'dart:async';
 import 'dart:io';
 
@@ -19,11 +20,11 @@ import 'package:ms_protocol/ms_protocol.dart';
 import 'clock.dart';
 import 'state.dart';
 
-/// Apre una connessione TCP verso [host]:[port] entro [timeout]: true se
-/// riesce. Iniettabile nei test.
+/// Opens a TCP connection to [host]:[port] within [timeout]: true if it
+/// succeeds. Injectable in tests.
 typedef PortConnector = Future<bool> Function(String host, int port, Duration timeout);
 
-/// Connessione TCP vera, chiusa subito.
+/// A real TCP connection, closed immediately.
 Future<bool> tcpConnect(String host, int port, Duration timeout) async {
   try {
     final s = await Socket.connect(host, port, timeout: timeout);
@@ -34,7 +35,7 @@ Future<bool> tcpConnect(String host, int port, Duration timeout) async {
   }
 }
 
-/// Porta di Minecraft quando il lock non ne pubblica una.
+/// Minecraft port when the lock does not publish one.
 const defaultGamePort = 25565;
 
 final class _Probe {
@@ -44,15 +45,15 @@ final class _Probe {
   final String? ip;
   final int port;
 
-  /// Inizio della finestra (tempo monotono).
+  /// Start of the window (monotonic time).
   final int start;
 
-  /// Prossima prova (tempo monotono).
+  /// Next probe (monotonic time).
   late int next = start;
   bool inFlight = false;
 }
 
-/// La prova della porta di tutti gli spazi.
+/// The port test of all spaces.
 final class PortChecker {
   PortChecker({
     required this.clock,
@@ -70,33 +71,33 @@ final class PortChecker {
 
   final Clock clock;
 
-  /// I lock in memoria per spazio (vivi o scaduti).
+  /// The locks in memory per space (live or expired).
   final Iterable<(String, LockState)> Function() locks;
   final Duration lockTtl;
 
-  /// `sessions.portTest` effettivo dello spazio (override compreso).
+  /// The effective `sessions.portTest` of the space (override included).
   final bool Function(String spaceId) enabled;
   final PortConnector connect;
 
-  /// Pubblica l'evento `port` (`{state, port}`) di uno spazio.
+  /// Publishes the `port` event (`{state, port}`) of a space.
   final void Function(String spaceId, Map<String, Object?> data) publish;
 
   final Duration timeout;
   final Duration interval;
   final Duration window;
 
-  /// Distanza minima tra due partenze della finestra per POST port-check.
+  /// Minimum distance between two window restarts for POST port-check.
   final Duration rateLimit;
 
   final _probes = <String, _Probe>{};
 
-  /// Ultima partenza della finestra per spazio (tempo monotono), anche
-  /// quando il lock cambia: il limite vale per lo spazio.
+  /// Last window restart per space (monotonic time), also when the lock
+  /// changes: the limit applies to the space.
   final _lastStart = <String, int>{};
   Timer? _timer;
   bool _closed = false;
 
-  /// Fa un giro ogni [every] finché non si chiama [close].
+  /// Runs one round every [every] until [close] is called.
   void start({Duration every = const Duration(seconds: 1)}) {
     _timer ??= Timer.periodic(every, (_) => tick().ignore());
   }
@@ -122,8 +123,8 @@ final class PortChecker {
     return p;
   }
 
-  /// Un giro: allinea lo stato ai lock e lancia le prove dovute. Il Future
-  /// finisce quando sono finite le prove lanciate in questo giro.
+  /// One round: aligns the state with the locks and launches the due probes.
+  /// The Future completes when the probes launched in this round are done.
   Future<void> tick() async {
     if (_closed) return;
     final seen = <String>{};
@@ -138,8 +139,8 @@ final class PortChecker {
         }
         continue;
       }
-      // server che parte o riparte dopo un crash: la finestra comincia quando
-      // è in ascolto (un client vecchio non lo dice: si prova subito)
+      // server starting or restarting after a crash: the window begins when
+      // it is listening (an old client does not say so: probe at once)
       if (l.info.ready == false) {
         _probes.remove(id);
         if (l.portCheck?.state != PortState.pending) {
@@ -148,12 +149,12 @@ final class PortChecker {
         continue;
       }
       var p = _probes[id];
-      // lock nuovo, porta o indirizzo cambiati: la finestra riparte
+      // new lock, port or address changed: the window restarts
       if (p == null || !identical(p.lock, l) || p.port != port || p.ip != l.ip) {
         p = _begin(id, l, port);
       }
       if (l.portCheck?.state != PortState.pending || p.inFlight) continue;
-      // lock scaduto: nessuna prova finché non torna vivo
+      // expired lock: no probe until it is live again
       if (l.isStale(clock, lockTtl)) continue;
       if (_now - p.start >= window.inMilliseconds) {
         _finish(id, p, PortState.blocked);
@@ -185,7 +186,7 @@ final class PortChecker {
     } finally {
       p.inFlight = false;
     }
-    // il lock è cambiato mentre si provava: l'esito non vale più
+    // the lock changed while probing: the outcome no longer applies
     if (_closed || !identical(_probes[id], p)) return;
     if (ok) {
       _finish(id, p, PortState.reachable);
@@ -199,9 +200,10 @@ final class PortChecker {
     publish(id, {'state': s.name, 'port': p.port});
   }
 
-  /// `POST /spaces/{id}/lock/port-check`: fa ripartire la finestra del lock
-  /// `play` vivo di [spaceId]. `not_locked` senza, `feature_off` con la prova
-  /// spenta, `rate_limited` entro [rateLimit] dall'ultima partenza.
+  /// `POST /spaces/{id}/lock/port-check`: restarts the window of the live
+  /// `play` lock of [spaceId]. `not_locked` without one, `feature_off` with
+  /// the test switched off, `rate_limited` within [rateLimit] of the last
+  /// restart.
   PortCheck restart(String spaceId) {
     LockState? l;
     for (final (id, x) in locks()) {
@@ -226,8 +228,8 @@ final class PortChecker {
     return p.lock.portCheck!;
   }
 
-  /// Stato attuale della prova di [spaceId] (null senza lock o prima del
-  /// primo giro).
+  /// Current state of the test of [spaceId] (null without a lock or before
+  /// the first round).
   PortCheck? stateOf(String spaceId) {
     for (final (id, l) in locks()) {
       if (id == spaceId) return l.portCheck;

@@ -1,5 +1,5 @@
-// Server DNS della zona dell'hub (B-DNS-01…07): query vere su UDP (e TCP)
-// verso 127.0.0.1, porta scelta dal sistema.
+// The hub zone's DNS server (B-DNS-01…07): real queries over UDP (and TCP)
+// to 127.0.0.1, port chosen by the system.
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
@@ -12,7 +12,7 @@ import 'support.dart';
 const zone = 'mc.test';
 const tA = 1, tSOA = 6, tSRV = 33, tAAAA = 28;
 
-/// Query con id fisso; [flags] permette di forgiare risposte o altri opcode.
+/// Query with a fixed id; [flags] allows forging responses or other opcodes.
 Uint8List query(String name, int type, {int flags = 0x0100, int id = 0x1234}) {
   final b = BytesBuilder()
     ..add([id >> 8, id & 0xff, flags >> 8, flags & 0xff, 0, 1, 0, 0, 0, 0, 0, 0]);
@@ -73,7 +73,7 @@ final class Msg {
   }
 }
 
-/// Manda [q] da [from] e aspetta la risposta (null se non arriva).
+/// Sends [q] from [from] and waits for the reply (null if none arrives).
 Future<Msg?> ask(int port, Uint8List q, {String from = '127.0.0.1'}) async {
   final s = await RawDatagramSocket.bind(InternetAddress(from), 0);
   final c = Completer<Msg?>();
@@ -104,9 +104,9 @@ void main() {
       'creativo': (exists: true, host: null),
       'local': (exists: true, host: const DnsHost(ip: '127.0.0.1', lan: '198.51.100.8')),
     };
-    // con la porta 0 l'UDP sceglie una porta libera, ma la stessa porta TCP
-    // può essere occupata da un altro test in parallelo: allora il server
-    // parte solo in UDP (voluto). Qui servono entrambe: si riprova.
+    // with port 0 UDP picks a free port, but the same TCP port may be taken
+    // by another test running in parallel: then the server starts UDP-only
+    // (by design). Here both are needed: retry.
     for (var attempt = 0; ; attempt++) {
       dns = DnsServer(
         zone: zone,
@@ -123,7 +123,7 @@ void main() {
   });
   tearDown(() => dns.stop());
 
-  test('B-DNS-01 A di zerotier.<spazio>.<zona> con un host vivo: un record', () async {
+  test('B-DNS-01 A of zerotier.<space>.<zone> with a live host: one record', () async {
     final m = (await ask(dns.port!, query('zerotier.survival.$zone', tA)))!;
     expect(m.id, 0x1234);
     expect(m.rcode, 0);
@@ -131,19 +131,19 @@ void main() {
     expect(m.answers.map((r) => r.ip), ['192.0.2.10']);
   });
 
-  test('B-DNS-01 i nomi sono senza maiuscole', () async {
+  test('B-DNS-01 names are case-insensitive', () async {
     final m = (await ask(dns.port!, query('ZeroTier.Survival.MC.Test', tA)))!;
     expect(m.answers.single.ip, '192.0.2.10');
   });
 
-  test('B-DNS-02 orizzonte diviso: a chi ospita il suo indirizzo LAN', () async {
+  test('B-DNS-02 split horizon: the host gets its LAN address', () async {
     final host = (await ask(dns.port!, query('zerotier.local.$zone', tA), from: '127.0.0.1'))!;
     expect(host.answers.single.ip, '198.51.100.8');
     final other = (await ask(dns.port!, query('zerotier.local.$zone', tA), from: '127.0.0.2'))!;
     expect(other.answers.single.ip, '127.0.0.1');
   });
 
-  test('B-DNS-03 SRV _minecraft._tcp: porta pubblicata più glue A', () async {
+  test('B-DNS-03 SRV _minecraft._tcp: published port plus glue A', () async {
     final m = (await ask(dns.port!, query('_minecraft._tcp.zerotier.survival.$zone', tSRV)))!;
     expect(m.rcode, 0);
     expect(m.answers, hasLength(1));
@@ -155,7 +155,7 @@ void main() {
     expect(m.authority, isEmpty);
   });
 
-  test('B-DNS-04 nessuno ospita: NOERROR vuoto con SOA; spazio ignoto: NXDOMAIN con SOA', () async {
+  test('B-DNS-04 nobody hosts: empty NOERROR with SOA; unknown space: NXDOMAIN with SOA', () async {
     final off = (await ask(dns.port!, query('zerotier.creativo.$zone', tA)))!;
     expect(off.rcode, 0);
     expect(off.answers, isEmpty);
@@ -165,12 +165,12 @@ void main() {
     expect(nx.authority.map((r) => r.type), [tSOA]);
     final bad = (await ask(dns.port!, query('www.$zone', tA)))!;
     expect(bad.rcode, 3);
-    // risposta positiva: niente SOA
+    // positive answer: no SOA
     final on = (await ask(dns.port!, query('zerotier.survival.$zone', tA)))!;
     expect(on.authority, isEmpty);
   });
 
-  test('B-DNS-05 fuori zona REFUSED senza SOA; AAAA NOERROR vuoto', () async {
+  test('B-DNS-05 out of zone REFUSED without SOA; AAAA empty NOERROR', () async {
     final out = (await ask(dns.port!, query('example.org', tA)))!;
     expect(out.rcode, 5);
     expect(out.authority, isEmpty);
@@ -180,18 +180,18 @@ void main() {
     expect(aaaa.answers, isEmpty);
   });
 
-  test('B-DNS-06 risposte (QR=1) e opcode diversi da QUERY si scartano', () async {
+  test('B-DNS-06 responses (QR=1) and opcodes other than QUERY are dropped', () async {
     expect(await ask(dns.port!, query('zerotier.survival.$zone', tA, flags: 0x8100)), isNull);
-    // opcode 2 (STATUS) e 4 (NOTIFY)
+    // opcode 2 (STATUS) and 4 (NOTIFY)
     expect(await ask(dns.port!, query('zerotier.survival.$zone', tA, flags: 0x1000)), isNull);
     expect(await ask(dns.port!, query('zerotier.survival.$zone', tA, flags: 0x2000)), isNull);
-    // malformato
+    // malformed
     expect(await ask(dns.port!, Uint8List.fromList([1, 2, 3])), isNull);
-    // il server risponde ancora
+    // the server still answers
     expect(await ask(dns.port!, query('zerotier.survival.$zone', tA)), isNotNull);
   });
 
-  test('B-DNS-07 le risposte seguono subito la tabella (nessuna cache)', () async {
+  test('B-DNS-07 answers follow the table immediately (no cache)', () async {
     table['creativo'] = (exists: true, host: const DnsHost(ip: '192.0.2.20'));
     expect(
       (await ask(dns.port!, query('zerotier.creativo.$zone', tA)))!.answers.single.ip,
@@ -202,7 +202,7 @@ void main() {
     expect(lookups, 2);
   });
 
-  test('B-DNS-01 anche su TCP (lunghezza su 2 byte)', () async {
+  test('B-DNS-01 over TCP too (2-byte length)', () async {
     final s = await Socket.connect(InternetAddress.loopbackIPv4, dns.tcpPort!);
     final q = query('zerotier.survival.$zone', tA);
     s.add([q.length >> 8, q.length & 0xff, ...q]);
@@ -218,12 +218,12 @@ void main() {
   });
 
   test(
-    'TCP: client che chiudono con RST a metà risposta non fanno cadere il server',
+    'TCP: clients closing with RST mid-answer do not bring the server down',
     () async {
       final one = query('zerotier.survival.$zone', tA);
       final framed = [one.length >> 8, one.length & 0xff, ...one];
       final many = [for (var i = 0; i < 40; i++) ...framed];
-      // SO_LINGER {1, 0}: destroy() chiude con un reset invece del FIN
+      // SO_LINGER {1, 0}: destroy() closes with a reset instead of FIN
       final linger = ByteData(8)
         ..setInt32(0, 1, Endian.host)
         ..setInt32(4, 0, Endian.host);
@@ -238,16 +238,16 @@ void main() {
       final m = (await ask(dns.port!, query('zerotier.survival.$zone', tA)))!;
       expect(m.answers.map((r) => r.ip), ['192.0.2.10']);
     },
-    // SOL_SOCKET e SO_LINGER hanno questi valori solo su Linux
+    // SOL_SOCKET and SO_LINGER have these values only on Linux
     skip: Platform.isLinux ? false : 'solo Linux',
   );
 
-  test('stato per la pagina Sistema; bind fallito non lancia', () async {
+  test('status for the System page; a failed bind does not throw', () async {
     expect(dns.status.on, isTrue);
     expect(dns.status.zone, zone);
     expect(dns.status.addr, '127.0.0.1:${dns.port}');
     final other = DnsServer(zone: zone, lookup: (_) => (exists: false, host: null), log: (_) {});
-    // stessa porta UDP già occupata
+    // same UDP port already taken
     expect(await other.start(InternetAddress.loopbackIPv4, dns.port!), isFalse);
     expect(other.status.on, isFalse);
     expect(other.status.error, isNotNull);
@@ -255,8 +255,8 @@ void main() {
     expect(dns.status.on, isFalse);
   });
 
-  group('configurazione', () {
-    test('MINESYNC_DNS_ADDR: :53 con la zona, off spegne, niente zona niente DNS', () {
+  group('configuration', () {
+    test('MINESYNC_DNS_ADDR: :53 with the zone, off disables, no zone no DNS', () {
       final on = HubConfig.fromEnv({'MINESYNC_DNS_ZONE': 'MC.Test'});
       expect(on.dnsZone, 'mc.test');
       expect(on.dnsBind!.$2, 53);
@@ -268,7 +268,7 @@ void main() {
       expect(custom.dnsBind!.$2, 5353);
       final off = HubConfig.fromEnv({'MINESYNC_DNS_ZONE': 'mc.test', 'MINESYNC_DNS_ADDR': 'off'});
       expect(off.dnsBind, isNull);
-      expect(off.dnsZone, 'mc.test'); // la zona conta ancora per gli host ammessi
+      expect(off.dnsZone, 'mc.test'); // the zone still counts for the allowed hosts
       expect(HubConfig.fromEnv({}).dnsBind, isNull);
       expect(
         () => HubConfig.fromEnv({'MINESYNC_DNS_ZONE': 'mc.test', 'MINESYNC_DNS_ADDR': 'x'}),
@@ -277,7 +277,7 @@ void main() {
     });
   });
 
-  group('sui lock veri dell\'hub', () {
+  group('on the hub\'s real locks', () {
     late TestHub t;
     late DnsServer live;
     setUp(() async {
@@ -307,14 +307,14 @@ void main() {
           },
         );
 
-    test('B-DNS-07 acquire → risposta, release → vuoto, spazio cancellato → NXDOMAIN', () async {
+    test('B-DNS-07 acquire -> answer, release -> empty, deleted space -> NXDOMAIN', () async {
       final id = await t.createSpace('Survival');
       final name = 'zerotier.$id.$zone';
       expect((await ask(live.port!, query(name, tA)))!.answers, isEmpty);
       final r = await play(id, extra: {'port': 25566, 'lan': '198.51.100.9'});
       expect(r.status, 200);
       final tok = r.obj['token']! as String;
-      // bob vede l'indirizzo dal socket, alice (chi ospita) il suo LAN
+      // bob sees the address from the socket, alice (the host) her LAN one
       expect(
         (await ask(live.port!, query(name, tA), from: '127.0.0.2'))!.answers.single.ip,
         '127.0.0.1',
@@ -322,7 +322,7 @@ void main() {
       expect((await ask(live.port!, query(name, tA)))!.answers.single.ip, '198.51.100.9');
       final srv = (await ask(live.port!, query('_minecraft._tcp.$name', tSRV)))!;
       expect(srv.answers.single.srvPort, 25566);
-      // il lock scaduto non risponde più
+      // the expired lock no longer answers
       t.clock.advance(t.store.options.lockTtl + const Duration(seconds: 1));
       expect((await ask(live.port!, query(name, tA)))!.answers, isEmpty);
       await t.req('POST', '/spaces/$id/lock/heartbeat', body: {'token': tok});
@@ -335,7 +335,7 @@ void main() {
       expect((await ask(live.port!, query(name, tA)))!.rcode, 3);
     });
 
-    test('B-DNS-07 un lock di push non è un server aperto', () async {
+    test('B-DNS-07 a push lock is not an open server', () async {
       final id = await t.createSpace('Creativo');
       await t.req(
         'POST',
@@ -347,7 +347,7 @@ void main() {
       expect((await ask(live.port!, query('zerotier.$id.$zone', tA)))!.answers, isEmpty);
     });
 
-    test('B-DNS-07 il DNS risponde anche mentre il mutex dello spazio è preso', () async {
+    test('B-DNS-07 DNS answers even while the space mutex is held', () async {
       final id = await t.createSpace('Avventura');
       await play(id);
       final st = t.store.peekSpace(id)!;

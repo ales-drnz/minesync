@@ -1,5 +1,5 @@
-// Pacchetto per i giocatori: /pack, /pack.mrpack e /pack-mods.zip
-// costruiti dall'hub dalla HEAD, senza rete.
+// Player pack: /pack, /pack.mrpack and /pack-mods.zip built by the hub from
+// the HEAD, without network.
 import 'dart:convert';
 import 'dart:io';
 
@@ -83,7 +83,7 @@ void main() {
     'client-overrides/options.txt': bytes('fov=90'),
   };
 
-  test('spazio senza HEAD, senza pack, pack non valido: niente da scaricare', () async {
+  test('space without HEAD, without pack, invalid pack: nothing to download', () async {
     var r = await t.get('/spaces/$space/pack');
     expect(r.status, 200);
     expect(r.obj, {'n': 0, 'available': false});
@@ -98,7 +98,7 @@ void main() {
     expect(ClientPack.fromJson((await t.get('/spaces/$space/pack')).json).available, isFalse);
   });
 
-  test('riassunto: conti, mancanti, nomi e dimensioni esatte', () async {
+  test('summary: counts, missing, names and exact sizes', () async {
     await t.push(space, serverFiles());
     final r = await t.get('/spaces/$space/pack');
     expect(r.status, 200);
@@ -124,7 +124,7 @@ void main() {
     expect(mz.bytes.length, s.modsZipSize);
   });
 
-  test('.mrpack: indice per URL, override dai blob, si reimporta', () async {
+  test('.mrpack: index by URL, overrides from blobs, re-imports', () async {
     await t.push(space, serverFiles());
     final mr = await t.get('/spaces/$space/pack.mrpack');
     final imp = readMrpack(mr.bytes);
@@ -147,7 +147,7 @@ void main() {
       files.keys.any((k) => k.contains('towers') || k.contains('chunky') || k.contains('minimap')),
       isFalse,
     );
-    // lo stesso ETag dà 304
+    // the same ETag gives 304
     final etag = mr.headers.value('etag')!;
     final again = await t.req(
       'GET',
@@ -157,19 +157,22 @@ void main() {
     expect(again.status, HttpStatus.notModified);
   });
 
-  test('pack-mods.zip: solo le mod per i giocatori presenti, mai CurseForge vietate', () async {
-    await t.push(space, serverFiles());
-    final r = await t.get('/spaces/$space/pack-mods.zip');
-    expect(r.status, 200);
-    final z = ZipDecoder().decodeBytes(r.bytes);
-    expect(
-      [for (final f in z.files) f.name],
-      ['mods/create.jar', 'mods/iris.jar', 'mods/sodium.jar', 'mods/tweaks.jar'],
-    );
-    expect(utf8.decode(z.findFile('mods/sodium.jar')!.content), 'jar bytes of mods/sodium.jar');
-  });
+  test(
+    'pack-mods.zip: only the mods for players that are present, never forbidden CurseForge ones',
+    () async {
+      await t.push(space, serverFiles());
+      final r = await t.get('/spaces/$space/pack-mods.zip');
+      expect(r.status, 200);
+      final z = ZipDecoder().decodeBytes(r.bytes);
+      expect(
+        [for (final f in z.files) f.name],
+        ['mods/create.jar', 'mods/iris.jar', 'mods/sodium.jar', 'mods/tweaks.jar'],
+      );
+      expect(utf8.decode(z.findFile('mods/sodium.jar')!.content), 'jar bytes of mods/sodium.jar');
+    },
+  );
 
-  test('una generazione nuova cambia il pacchetto; la vecchia resta nella storia', () async {
+  test('a new generation changes the pack; the old one stays in history', () async {
     await t.push(space, serverFiles());
     final first = ClientPack.fromJson((await t.get('/spaces/$space/pack')).json);
     final smaller = pack.withoutKeys([pack.byPath('mods/create.jar')!.key]);
@@ -180,7 +183,7 @@ void main() {
     expect(second.fileName, 'Survival-2.mrpack');
   });
 
-  test('blob mancante: 409 blobs_missing invece di un file troncato', () async {
+  test('missing blob: 409 blobs_missing instead of a truncated file', () async {
     await t.push(space, serverFiles());
     final h = crypto.sha256.convert(jar('mods/tweaks.jar')).toString();
     await File(t.hub.store.blobs.pathOf(h)).delete();

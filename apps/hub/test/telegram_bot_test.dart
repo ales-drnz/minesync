@@ -1,4 +1,4 @@
-// Comportamento del bot Telegram (B-TG-01…22) contro un Telegram finto.
+// Behaviour of the Telegram bot (B-TG-01…22) against a fake Telegram.
 import 'dart:async';
 
 import 'package:minesync_hub/src/telegram/messages.dart';
@@ -10,12 +10,12 @@ import 'telegram_support.dart';
 const minute = Duration(minutes: 1);
 
 void main() {
-  group('apertura e chiusura', () {
+  group('opening and closing', () {
     late BotRig r;
     setUp(() => r = BotRig());
     tearDown(() => r.close());
 
-    test('B-TG-01 un lock di gioco annuncia l\'apertura, il rilascio la chiusura', () async {
+    test('B-TG-01 a play lock announces the opening, the release the closing', () async {
       r.world.play('survival', 'alice');
       var t = await r.texts();
       expect(t, hasLength(1));
@@ -24,7 +24,7 @@ void main() {
       expect(t[0], contains('zerotier.survival.mc.test'));
       expect(t[0], contains('192.0.2.10'));
       for (var i = 0; i < 13; i++) {
-        r.world.emit(EventType.push, space: 'survival'); // salva ogni 5 minuti
+        r.world.emit(EventType.push, space: 'survival'); // saves every 5 minutes
         await r.after(const Duration(minutes: 5));
       }
       r.world.release('survival');
@@ -34,7 +34,7 @@ void main() {
       expect(t[1], contains('sessione di 1h 5m'));
     });
 
-    test('B-TG-02 un lock scaduto dà una sola chiusura «non risponde»', () async {
+    test('B-TG-02 an expired lock gives a single "not responding" close', () async {
       r.world.play('survival', 'alice');
       r.world.setStale('survival', true);
       await r.after(const Duration(seconds: 30));
@@ -46,7 +46,7 @@ void main() {
       expect(t[1], contains('il client di alice non risponde più'));
     });
 
-    test('B-TG-04 ogni riga con emoji, mai il LAN, porta solo se non predefinita', () async {
+    test('B-TG-04 every line with an emoji, never the LAN, port only if not default', () async {
       r.world.play('survival', 'alice', port: 25565);
       r.world.play('creativo', 'bob', port: 25570);
       r.world.play('avventura', 'carol', ip: null);
@@ -59,15 +59,15 @@ void main() {
       }
       expect(t[0], contains('<code>192.0.2.10</code>'));
       expect(t[1], contains('<code>192.0.2.10:25570</code>'));
-      expect(t[2].split('\n'), hasLength(3)); // niente riga dell'indirizzo
+      expect(t[2].split('\n'), hasLength(3)); // no address line
     });
 
-    test('B-TG-04 IPv6 con porta tra parentesi quadre', () {
+    test('B-TG-04 IPv6 with port in square brackets', () {
       expect(hostAddress('2001:db8::1', 25570), '[2001:db8::1]:25570');
       expect(hostAddress('2001:db8::1', null), '2001:db8::1');
     });
 
-    test('B-TG-09 un lock di push non è mai un server aperto', () async {
+    test('B-TG-09 a push lock is never an open server', () async {
       r.world.play('survival', 'alice', action: 'push');
       await r.after(minute);
       r.world.release('survival');
@@ -76,19 +76,19 @@ void main() {
       expect(r.bot.statusText(), contains('<b>Survival</b> — chiuso'));
     });
 
-    test('B-TG-13 sessioni di uno spazio cancellato si dimenticano in silenzio', () async {
+    test('B-TG-13 sessions of a deleted space are forgotten silently', () async {
       r.world.play('survival', 'alice');
       r.world.play('creativo', 'bob');
       await r.bot.idle();
-      r.world.delete('survival'); // con l'evento
-      r.world.delete('creativo', event: false); // trovato dalla sorveglianza
+      r.world.delete('survival'); // with the event
+      r.world.delete('creativo', event: false); // found by the periodic watch
       await r.after(minute);
       await r.after(minute);
-      expect(await r.texts(), hasLength(2)); // solo le due aperture
+      expect(await r.texts(), hasLength(2)); // only the two openings
       expect(r.bot.tracked, isEmpty);
     });
 
-    test('B-TG-14 un evento disk diventa un avviso con spazio libero e soglia', () async {
+    test('B-TG-14 a disk event becomes a warning with free space and threshold', () async {
       r.world.emit(
         EventType.disk,
         data: {'free': 512 << 20, 'total': 100 << 30, 'minFree': 1 << 30, 'level': 'warn'},
@@ -104,22 +104,19 @@ void main() {
     });
   });
 
-  test(
-    'B-TG-03 al riavvio i lock tenuti si adottano in silenzio, la chiusura si annuncia',
-    () async {
-      final r = BotRig(before: [(w) => w.play('survival', 'alice', event: false)]);
-      addTearDown(r.close);
-      await r.after(minute);
-      expect(await r.texts(), isEmpty);
-      expect(r.bot.tracked, {'survival'});
-      r.world.release('survival');
-      final t = await r.texts();
-      expect(t.single, contains('è chiuso'));
-      expect(t.single, contains('sessione di 1m'));
-    },
-  );
+  test('B-TG-03 on restart held locks are adopted silently, the close is announced', () async {
+    final r = BotRig(before: [(w) => w.play('survival', 'alice', event: false)]);
+    addTearDown(r.close);
+    await r.after(minute);
+    expect(await r.texts(), isEmpty);
+    expect(r.bot.tracked, {'survival'});
+    r.world.release('survival');
+    final t = await r.texts();
+    expect(t.single, contains('è chiuso'));
+    expect(t.single, contains('sessione di 1m'));
+  });
 
-  test('B-TG-05 /status: aperti con host, giocatori e nome DNS, chiusi come chiusi', () async {
+  test('B-TG-05 /status: open ones with host, players and DNS name, closed as closed', () async {
     final r = BotRig();
     addTearDown(r.close);
     r.world.play('survival', 'alice', players: ['bob', 'carol']);
@@ -132,8 +129,8 @@ void main() {
     expect(s, contains('<b>Avventura</b> — chiuso'));
   });
 
-  group('watchdog dei salvataggi', () {
-    test('B-TG-06 un avviso dopo 30 minuti senza push, il push successivo lo riarma', () async {
+  group('save watchdog', () {
+    test('B-TG-06 one warning after 30 minutes without a push, the next push re-arms it', () async {
       final r = BotRig();
       addTearDown(r.close);
       r.world.play('survival', 'alice');
@@ -144,35 +141,35 @@ void main() {
       expect(t, hasLength(2));
       expect(t[1], contains('non salva sull\'hub da 30m'));
       await r.after(const Duration(minutes: 30));
-      expect(await r.texts(), hasLength(2)); // una volta sola
+      expect(await r.texts(), hasLength(2)); // only once
       r.world.emit(EventType.push, space: 'survival');
       await r.after(const Duration(minutes: 30));
       t = await r.texts();
       expect(t, hasLength(3));
     });
 
-    test('B-TG-06 salvataggi senza niente da caricare (server vuoto): nessun avviso', () async {
+    test('B-TG-06 saves with nothing to upload (empty server): no warning', () async {
       final r = BotRig();
       addTearDown(r.close);
       r.world
         ..play('survival', 'alice')
         ..setSaves('survival', 0);
-      // un salvataggio ogni 5 minuti, il mondo fermo: nessuna generazione
+      // a save every 5 minutes, the world idle: no generation
       for (var i = 1; i <= 12; i++) {
         await r.after(const Duration(minutes: 5));
         r.world.setSaves('survival', i);
       }
-      // la sorveglianza (ogni 5 s) vede l'ultimo salvataggio
+      // the periodic watch (every 5 s) sees the last save
       await r.after(const Duration(seconds: 5));
       expect(await r.texts(), hasLength(1), reason: 'solo «è aperto»');
-      // i salvataggi si fermano davvero: l'avviso arriva
+      // saves really stop: the warning arrives
       await r.after(const Duration(minutes: 31));
       final t = await r.texts();
       expect(t, hasLength(2));
       expect(t[1], contains('non salva'));
     });
 
-    test('B-TG-06 salvataggi ogni ora: l\'avviso aspetta tre salvataggi mancati', () async {
+    test('B-TG-06 hourly saves: the warning waits for three missed saves', () async {
       final r = BotRig(autosaveMinutes: 60);
       addTearDown(r.close);
       r.world.play('survival', 'alice');
@@ -184,10 +181,10 @@ void main() {
       expect(t[1], contains('non salva'));
     });
 
-    test('aperto solo a server pronto: il download non conta', () async {
+    test('opened only when the server is ready: the download does not count', () async {
       final r = BotRig();
       addTearDown(r.close);
-      // Gioca premuto: lock preso, l'host scarica gli aggiornamenti per 40 minuti
+      // 'Gioca' pressed: lock taken, the host downloads updates for 40 minutes
       r.world.play('survival', 'alice', ready: false);
       await r.after(const Duration(minutes: 40));
       expect(await r.texts(), isEmpty, reason: 'né aperto né «non salva»');
@@ -195,10 +192,10 @@ void main() {
       var t = await r.texts();
       expect(t, hasLength(1));
       expect(t[0], contains('è aperto'));
-      // il conto dei 30 minuti parte da qui
+      // the 30-minute count starts here
       await r.after(const Duration(minutes: 29));
       expect(await r.texts(), hasLength(1));
-      // riavvio dopo un crash: l'attesa riparte
+      // restart after a crash: the wait starts over
       r.world.setReady('survival', false);
       await r.after(const Duration(minutes: 10));
       r.world.setReady('survival', true);
@@ -210,7 +207,7 @@ void main() {
       expect(t[1], contains('non salva sull\'hub'));
     });
 
-    test('un lock rilasciato prima che il server sia pronto non dà messaggi', () async {
+    test('a lock released before the server is ready gives no messages', () async {
       final r = BotRig();
       addTearDown(r.close);
       r.world.play('survival', 'alice', ready: false);
@@ -220,7 +217,7 @@ void main() {
       expect(await r.texts(), isEmpty);
     });
 
-    test('B-TG-06 ad avvisi spenti niente e la sessione non si marca', () async {
+    test('B-TG-06 with warnings off nothing is sent and the session is not marked', () async {
       final r = BotRig(config: tgConfig(notify: const TelegramNotify(alerts: false)));
       addTearDown(r.close);
       r.world.play('survival', 'alice');
@@ -234,7 +231,7 @@ void main() {
     });
   });
 
-  test('B-TG-07 il bot è attivo solo con enabled, token e chat', () async {
+  test('B-TG-07 the bot is active only with enabled, token and chat', () async {
     for (final c in [tgConfig(enabled: false), tgConfig(token: null), tgConfig(chat: null)]) {
       final r = BotRig(config: c);
       r.world.play('survival', 'alice');
@@ -247,15 +244,15 @@ void main() {
     expect(r.bot.status().state, TelegramState.active);
   });
 
-  test('B-TG-08 durate: vuoto sotto il minuto, 5m, 1h 30m, 3h 0m', () {
+  test('B-TG-08 durations: empty under a minute, 5m, 1h 30m, 3h 0m', () {
     expect(dur(const Duration(seconds: 59)), '');
     expect(dur(const Duration(minutes: 5)), '5m');
     expect(dur(const Duration(minutes: 90)), '1h 30m');
     expect(dur(const Duration(hours: 3)), '3h 0m');
   });
 
-  group('invii', () {
-    test('B-TG-10 su 429 aspetta retry_after invece del backoff', () async {
+  group('sending', () {
+    test('B-TG-10 on 429 waits retry_after instead of the backoff', () async {
       final r = BotRig();
       addTearDown(r.close);
       r.tg.plan.add(FakeTelegram.fail(429, 'Too Many Requests: retry after 7', retryAfter: 7));
@@ -265,7 +262,7 @@ void main() {
       expect(r.bot.status().lastError, isNull);
     });
 
-    test('B-TG-10 retry_after oltre il budget: un solo tentativo e l\'errore resta', () async {
+    test('B-TG-10 retry_after beyond the budget: a single attempt and the error stays', () async {
       final r = BotRig();
       addTearDown(r.close);
       r.tg.plan.add(FakeTelegram.fail(429, 'Too Many Requests: retry after 600', retryAfter: 600));
@@ -279,7 +276,7 @@ void main() {
       expect(r.published.single.$1, EventType.telegramError);
     });
 
-    test('B-TG-10 errori 5xx: backoff crescente, al più 3 tentativi', () async {
+    test('B-TG-10 5xx errors: growing backoff, at most 3 attempts', () async {
       final r = BotRig();
       addTearDown(r.close);
       r.tg.plan
@@ -292,12 +289,12 @@ void main() {
     });
   });
 
-  group('coalescenza', () {
+  group('coalescing', () {
     late BotRig r;
     setUp(() => r = BotRig(config: tgConfig(coalesce: 1)));
     tearDown(() => r.close());
 
-    test('B-TG-11 chiuso e riaperto dallo stesso host: silenzio, durata vera', () async {
+    test('B-TG-11 closed and reopened by the same host: silence, real duration', () async {
       r.world.play('survival', 'alice');
       await r.after(const Duration(minutes: 10));
       r.world.release('survival');
@@ -308,14 +305,14 @@ void main() {
       await r.after(const Duration(minutes: 10));
       r.world.release('survival');
       await r.after(const Duration(seconds: 30));
-      expect(await r.texts(), hasLength(1)); // ancora nella finestra
+      expect(await r.texts(), hasLength(1)); // still within the window
       await r.after(const Duration(seconds: 30));
       final t = await r.texts();
       expect(t, hasLength(2));
       expect(t[1], contains('sessione di 21m'));
     });
 
-    test('B-TG-11 riaperto da un altro: la chiusura parte subito, prima dell\'apertura', () async {
+    test('B-TG-11 reopened by another: the close goes out at once, before the opening', () async {
       r.world.play('survival', 'alice');
       await r.after(const Duration(minutes: 5));
       r.world.release('survival');
@@ -326,13 +323,13 @@ void main() {
       expect(t[2], contains('hosta <b>bob</b>'));
     });
 
-    test('B-TG-12 scaduto, annunciato chiuso, poi tornato vivo: riaperto e chiuso', () async {
+    test('B-TG-12 expired, announced closed, then back alive: reopened and closed', () async {
       r.world.play('survival', 'alice');
       r.world.setStale('survival', true);
       await r.after(const Duration(seconds: 10));
       await r.after(minute);
       expect(await r.texts(), hasLength(2));
-      r.world.setStale('survival', false); // heartbeat dopo una lunga pausa
+      r.world.setStale('survival', false); // heartbeat after a long pause
       await r.after(const Duration(seconds: 10));
       await r.after(const Duration(seconds: 10));
       var t = await r.texts();
@@ -345,7 +342,7 @@ void main() {
       expect(t[3], contains('è chiuso'));
     });
 
-    test('B-TG-12 tornato vivo dentro la finestra: nessun messaggio, resta seguito', () async {
+    test('B-TG-12 back alive within the window: no message, stays tracked', () async {
       r.world.play('survival', 'alice');
       r.world.setStale('survival', true);
       await r.after(const Duration(seconds: 10));
@@ -357,20 +354,23 @@ void main() {
     });
   });
 
-  group('riconfigurazione', () {
-    test('B-TG-15 seguito a bot spento; riacceso su un\'altra chat la chiusura va lì', () async {
-      final r = BotRig(config: tgConfig(enabled: false));
-      addTearDown(r.close);
-      r.world.play('survival', 'alice');
-      await r.after(const Duration(minutes: 20));
-      r.bot.apply(tgConfig(chat: tgChat2));
-      r.world.release('survival');
-      final s = await r.sent();
-      expect(s.single.chat, tgChat2);
-      expect(s.single.text, contains('sessione di 20m'));
-    });
+  group('reconfiguration', () {
+    test(
+      'B-TG-15 tracked while the bot is off; turned on for another chat, the close goes there',
+      () async {
+        final r = BotRig(config: tgConfig(enabled: false));
+        addTearDown(r.close);
+        r.world.play('survival', 'alice');
+        await r.after(const Duration(minutes: 20));
+        r.bot.apply(tgConfig(chat: tgChat2));
+        r.world.release('survival');
+        final s = await r.sent();
+        expect(s.single.chat, tgChat2);
+        expect(s.single.text, contains('sessione di 20m'));
+      },
+    );
 
-    test('B-TG-15 i flag di apertura e chiusura tolgono i rispettivi messaggi', () async {
+    test('B-TG-15 the open and close flags remove the respective messages', () async {
       final r = BotRig(config: tgConfig(notify: const TelegramNotify(open: false)));
       addTearDown(r.close);
       r.world.play('survival', 'alice');
@@ -384,16 +384,16 @@ void main() {
       expect(t[1], contains('aperto'));
     });
 
-    test('B-TG-17 messaggi in coda prima dello spegnimento si scartano', () async {
+    test('B-TG-17 messages queued before turning off are discarded', () async {
       final r = BotRig();
       addTearDown(r.close);
       r.tg.gate = Completer<void>();
-      r.world.play('survival', 'alice'); // in invio, fermo al cancello
-      r.world.play('creativo', 'bob'); // in coda
-      r.world.play('avventura', 'carol'); // in coda
+      r.world.play('survival', 'alice'); // sending, held at the gate
+      r.world.play('creativo', 'bob'); // queued
+      r.world.play('avventura', 'carol'); // queued
       await Future<void>.delayed(Duration.zero);
       r.bot.apply(tgConfig(enabled: false));
-      r.world.release('survival'); // a bot spento: niente in coda
+      r.world.release('survival'); // with the bot off: nothing queued
       r.tg.gate!.complete();
       final s = await r.sent();
       expect(s.length, lessThanOrEqualTo(1));
@@ -403,7 +403,7 @@ void main() {
       expect(r.tg.sent.length, s.length);
     });
 
-    test('B-TG-16 senza /status nessun polling; acceso risponde solo nella chat giusta', () async {
+    test('B-TG-16 without /status no polling; on, it answers only in the right chat', () async {
       final r = BotRig(config: tgConfig(notify: const TelegramNotify(status: false)));
       addTearDown(r.close);
       await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -437,8 +437,8 @@ void main() {
     });
   });
 
-  group('messaggio di prova', () {
-    test('B-TG-18 errore di Telegram testuale con l\'ora; un successo lo cancella', () async {
+  group('test message', () {
+    test('B-TG-18 Telegram error verbatim with the time; a success clears it', () async {
       final r = BotRig();
       addTearDown(r.close);
       r.tg.plan.add(FakeTelegram.fail(400, 'Bad Request: chat not found'));
@@ -457,7 +457,7 @@ void main() {
       expect(st.lastSent, startsWith('✅ MineSync'));
     });
 
-    test('B-TG-18 un errore di rete non contiene mai il token', () async {
+    test('B-TG-18 a network error never contains the token', () async {
       final r = BotRig();
       addTearDown(r.close);
       r.tg.networkDown = true;
@@ -477,8 +477,8 @@ void main() {
     });
   });
 
-  group('topic per server', () {
-    test('B-TG-19 spazio con topic nel suo thread, gli altri nella chat principale', () async {
+  group('per-server topics', () {
+    test('B-TG-19 space with a topic in its thread, the others in the main chat', () async {
       final r = BotRig(config: tgConfig(topics: {'survival': 42}));
       addTearDown(r.close);
       r.world.play('survival', 'alice');
@@ -488,14 +488,14 @@ void main() {
       expect(s[1].thread, isNull);
     });
 
-    test('B-TG-19 un thread ≤ 1 non si manda mai', () async {
+    test('B-TG-19 a thread <= 1 is never sent', () async {
       final r = BotRig(config: tgConfig(topics: {'survival': 1}));
       addTearDown(r.close);
       r.world.play('survival', 'alice');
       expect((await r.sent()).single.thread, isNull);
     });
 
-    test('B-TG-20 /status nel topic di uno spazio risponde solo per quello', () async {
+    test('B-TG-20 /status in a space\'s topic answers only for that one', () async {
       final r = BotRig(config: tgConfig(topics: {'survival': 42, 'creativo': 43}));
       addTearDown(r.close);
       await until(() => r.tg.calls.contains('getMe'));
@@ -517,7 +517,7 @@ void main() {
       expect(s[2].text, allOf(contains('Survival'), contains('Creativo')));
     });
 
-    test('B-TG-21 topic eliminato: una volta nella chat principale, lo stato lo nomina', () async {
+    test('B-TG-21 deleted topic: once in the main chat, the status names it', () async {
       final r = BotRig(config: tgConfig(topics: {'survival': 42}));
       addTearDown(r.close);
       r.tg.deletedThreads.add(42);
@@ -528,13 +528,13 @@ void main() {
       var st = r.bot.status();
       expect(st.missingTopics, ['survival']);
       expect(st.lastError, contains('Survival'));
-      // la mappa cambia: il topic mancante sparisce
+      // the map changes: the missing topic disappears
       r.bot.apply(tgConfig(topics: {'survival': 50}));
       st = r.bot.status();
       expect(st.missingTopics, isEmpty);
     });
 
-    test('B-TG-21 una prova verso un topic eliminato: errore chiaro, stato pulito', () async {
+    test('B-TG-21 a test to a deleted topic: clear error, clean status', () async {
       final r = BotRig();
       addTearDown(r.close);
       r.tg.deletedThreads.add(42);
@@ -550,7 +550,7 @@ void main() {
     });
   });
 
-  test('B-TG-22 i messaggi seguono la lingua configurata', () async {
+  test('B-TG-22 messages follow the configured language', () async {
     final r = BotRig(config: tgConfig(language: 'en'));
     addTearDown(r.close);
     r.world.play('survival', 'alice', players: ['bob']);
@@ -562,7 +562,7 @@ void main() {
     r.world.play('survival', 'alice');
     expect(r.bot.statusText(), contains('Server status'));
     expect(r.bot.statusText(), contains('<b>Creativo</b> — closed'));
-    // `hub` segue la lingua dell'hub
+    // `hub` follows the hub's language
     r.bot.apply(tgConfig(language: 'hub'));
     r.hubLang = 'en';
     expect(r.bot.statusText(), contains('Server status'));

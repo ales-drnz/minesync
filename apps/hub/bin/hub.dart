@@ -1,17 +1,17 @@
-// Avvio dell'hub: configurazione dall'ambiente, spegnimento pulito su
-// SIGTERM e SIGINT. `hub healthcheck` controlla un hub già avviato (per
-// l'HEALTHCHECK dell'immagine Docker, che non ha una shell).
+// Hub startup: configuration from the environment, clean shutdown on
+// SIGTERM and SIGINT. `hub healthcheck` checks an already running hub (for
+// the Docker image's HEALTHCHECK, which has no shell).
 import 'dart:async';
 import 'dart:io';
 
 import 'package:minesync_hub/minesync_hub.dart';
 
 Future<void> main(List<String> args) async {
-  // un errore asincrono sfuggito a una richiesta o a un timer non deve
-  // spegnere l'hub (e farlo ripartire in ciclo, con il disco pieno):
-  // si scrive nel log con lo stack e si continua
+  // an async error escaping from a request or a timer must not shut the hub
+  // down (and make it restart in a loop, with the disk full): write it to
+  // the log with the stack and carry on
   await runZonedGuarded(() => _main(args), (e, st) {
-    stderr.writeln('hub: errore non gestito: $e\n$st');
+    stderr.writeln('hub: unhandled error: $e\n$st');
   });
 }
 
@@ -20,7 +20,7 @@ Future<void> _main(List<String> args) async {
   try {
     config = HubConfig.fromEnv(Platform.environment);
   } on FormatException catch (e) {
-    stderr.writeln('hub: configurazione non valida: ${e.message}');
+    stderr.writeln('hub: invalid configuration: ${e.message}');
     exit(2);
   }
   if (args.isNotEmpty) {
@@ -29,11 +29,11 @@ Future<void> _main(List<String> args) async {
       if (problem != null) stderr.writeln('hub: healthcheck: $problem');
       exit(problem == null ? 0 : 1);
     }
-    stderr.writeln('uso: hub [healthcheck]');
+    stderr.writeln('usage: hub [healthcheck]');
     exit(64);
   }
-  // cartella dei dati non scrivibile: un messaggio chiaro e uscita con 78
-  // (EX_CONFIG), non uno stack trace a ogni riavvio del container
+  // data folder not writable: a clear message and exit with 78 (EX_CONFIG),
+  // not a stack trace at every container restart
   final problem = dataDirProblem(config.dataDir);
   if (problem != null) {
     stderr.writeln(problem);
@@ -47,12 +47,12 @@ Future<void> _main(List<String> args) async {
     if (!Platform.isWindows)
       ProcessSignal.sigterm.watch().listen((s) => stop.isCompleted ? null : stop.complete(s)),
   ];
-  // il messaggio dopo i gestori dei segnali: chi lo legge può già fermarci
+  // the message after the signal handlers: whoever reads it can already stop us
   stderr.writeln(
-    'hub: MineSync $hubVersion in ascolto su ${config.address.address}:${hub.port}, dati in ${config.dataDir}',
+    'hub: MineSync $hubVersion listening on ${config.address.address}:${hub.port}, data in ${config.dataDir}',
   );
   final sig = await stop.future;
-  stderr.writeln('hub: $sig, spegnimento');
+  stderr.writeln('hub: $sig, shutting down');
   for (final s in subs) {
     await s.cancel();
   }
@@ -61,8 +61,8 @@ Future<void> _main(List<String> args) async {
   exit(0);
 }
 
-/// DNS e bot Telegram: partono solo nel processo vero dell'hub, non nei test
-/// che avviano [Hub] da soli.
+/// DNS and Telegram bot: they start only in the real hub process, not in
+/// tests that start [Hub] on their own.
 Future<({Future<void> Function() stop})> _startExtras(Hub hub) async {
   final cfg = hub.config, store = hub.store;
   DnsServer? dns;
@@ -73,9 +73,9 @@ Future<({Future<void> Function() stop})> _startExtras(Hub hub) async {
       lookup: lockLookup(store.peekSpace, (l) => l.isStale(store.clock, store.options.lockTtl)),
     );
     if (await dns.start(bind.$1, bind.$2)) {
-      stderr.writeln('hub: DNS della zona ${dns.zone} su ${dns.status.addr}');
+      stderr.writeln('hub: DNS of zone ${dns.zone} on ${dns.status.addr}');
     }
-    // stato per GET /hub (dnsZone), i nomi dei server e Admin › Sistema
+    // state for GET /hub (dnsZone), the server names and Admin › System
     hub.dns
       ..running = dns.running
       ..zone = dns.zone
@@ -95,7 +95,7 @@ Future<({Future<void> Function() stop})> _startExtras(Hub hub) async {
       try {
         return store.effectiveSettingsOf(id).sections.sessions.autosaveMinutes;
       } on Object {
-        return null; // spazio appena eliminato
+        return null; // space just deleted
       }
     },
     publish: hub.events.publish,
@@ -118,8 +118,8 @@ Future<({Future<void> Function() stop})> _startExtras(Hub hub) async {
   );
 }
 
-/// Lingua dei messaggi del bot: quella di Admin › Generale; «automatica»
-/// segue la lingua del sistema dell'hub.
+/// Language of the bot messages: the one of Admin › General; "automatic"
+/// follows the hub's system language.
 String _botLanguage(String setting) => switch (setting) {
   'it' || 'en' => setting,
   _ => Platform.localeName.toLowerCase().startsWith('it') ? 'it' : 'en',

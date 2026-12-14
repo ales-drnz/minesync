@@ -1,10 +1,10 @@
-// Pacchetto per i giocatori: l'hub lo costruisce al volo dalla
-// HEAD, partendo da minesync-pack.json e dai file della generazione, senza
-// rete (gli URL dei download sono nel file del pack). Tre rotte:
-//   GET /spaces/{id}/pack          → riassunto ClientPack
-//   GET /spaces/{id}/pack.mrpack   → il .mrpack in streaming
-//   GET /spaces/{id}/pack-mods.zip → solo le mod per i giocatori, in streaming
-// Una generazione è immutabile: il piano si tiene per (spazio, digest).
+// Player pack: the hub builds it on the fly from the HEAD, starting from
+// minesync-pack.json and the generation's files, without network (the
+// download URLs are in the pack file). Three routes:
+//   GET /spaces/{id}/pack          -> ClientPack summary
+//   GET /spaces/{id}/pack.mrpack   -> the .mrpack, streamed
+//   GET /spaces/{id}/pack-mods.zip -> only the mods for players, streamed
+// A generation is immutable: the plan is kept per (space, digest).
 import 'dart:convert';
 import 'dart:io';
 
@@ -16,10 +16,10 @@ import '../store.dart';
 import '../zip.dart';
 import 'blob_source.dart';
 
-/// Tetto al file del pack letto dalla HEAD.
+/// Cap on the pack file read from the HEAD.
 const int packFileMax = 4 << 20;
 
-/// Tipo MIME dei `.mrpack` (quello di Modrinth).
+/// MIME type of `.mrpack` files (Modrinth's).
 const String mrpackMime = 'application/x-modrinth-modpack+zip';
 
 final class _Built {
@@ -44,7 +44,7 @@ final class _Built {
   final String? modsZipName;
 }
 
-/// Le rotte del pacchetto per i giocatori.
+/// The routes of the player pack.
 final class PackRoutes {
   PackRoutes(this._store, {void Function(String)? log, this.cacheEntries = 16})
     : _log = log ?? ((m) => stderr.writeln(m));
@@ -54,7 +54,7 @@ final class PackRoutes {
   final int cacheEntries;
   final _lru = <String, _Built>{};
 
-  /// Gestisce le rotte; false se [segs] (dopo /api/v1) non sono sue.
+  /// Handles the routes; false if [segs] (after /api/v1) are not its own.
   Future<bool> handle(HttpRequest req, Identity who, bool admin, List<String> segs) async {
     if (req.method != 'GET' || segs.length != 3 || segs[0] != 'spaces') return false;
     final id = segs[1];
@@ -80,7 +80,7 @@ final class PackRoutes {
     return true;
   }
 
-  /// Dimentica uno spazio (cancellato).
+  /// Forgets a space (deleted).
   void forget(String space) => _lru.removeWhere((k, _) => k.startsWith('$space/'));
 
   Future<_Built> _build(String id) async {
@@ -109,14 +109,14 @@ final class PackRoutes {
     if (entry == null) return none;
     final bytes = await readManifestFile(_store.blobs, entry, max: packFileMax);
     if (bytes == null) {
-      _log('hub: $id #${g.n}: $packFileName illeggibile o troppo grande');
+      _log('hub: $id #${g.n}: $packFileName unreadable or too large');
       return none;
     }
     final Pack pack;
     try {
       pack = Pack.decode(utf8.decode(bytes, allowMalformed: false));
     } on FormatException catch (e) {
-      _log('hub: $id #${g.n}: $packFileName non valido: ${e.message}');
+      _log('hub: $id #${g.n}: $packFileName invalid: ${e.message}');
       return none;
     }
     final spaceName = _store.summary(id).name;
@@ -179,7 +179,7 @@ final class PackRoutes {
       }
       final plan = ZipPlan(items, time: DateTime.fromMillisecondsSinceEpoch(b.ts));
       final res = req.response;
-      // stesso digest e stesso file = stessi byte
+      // same digest and same file = same bytes
       final etag = '"${b.digest}-${items.length}-${plan.length}"';
       res.headers
         ..set(HttpHeaders.etagHeader, etag)
@@ -198,12 +198,12 @@ final class PackRoutes {
       try {
         await plan.write(res, _store.blobs.pathOf);
       } catch (e) {
-        _log('hub: pacchetto $fileName interrotto: $e');
+        _log('hub: pack $fileName interrupted: $e');
       }
       try {
         await res.close();
       } catch (_) {
-        // connessione chiusa o corpo più corto del dichiarato
+        // connection closed or body shorter than declared
       }
     } finally {
       release();
@@ -211,8 +211,8 @@ final class PackRoutes {
   }
 }
 
-/// Nome di file sicuro per Content-Disposition: lettere, cifre, `.`, `_`,
-/// `-` e spazi; il resto diventa `_`.
+/// Safe file name for Content-Disposition: letters, digits, `.`, `_`, `-`
+/// and spaces; the rest becomes `_`.
 String _safeName(String s) {
   final t = s.replaceAll(RegExp(r'[^A-Za-z0-9 ._-]'), '_').trim();
   return t.isEmpty ? 'pack' : (t.length > 60 ? t.substring(0, 60) : t);

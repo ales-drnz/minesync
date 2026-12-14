@@ -1,4 +1,4 @@
-// Lo stream SSE dell'hub letto dal client di ms_core (usato dall'app).
+// The hub's SSE stream read by the ms_core client (used by the app).
 import 'dart:async';
 
 import 'package:ms_core/ms_core.dart';
@@ -8,7 +8,7 @@ import 'package:test/test.dart';
 import 'support.dart';
 
 void main() {
-  test('HubClient.eventStream riceve gli eventi e riprende da Last-Event-ID', () async {
+  test('HubClient.eventStream receives events and resumes from Last-Event-ID', () async {
     final h = await TestHub.start();
     addTearDown(h.close);
     final c = HubClient(Uri.parse('http://127.0.0.1:${h.hub.port}/'), http: h.client('carol'));
@@ -25,7 +25,7 @@ void main() {
     expect(got.first.type, 'space.create');
     expect(got.first.space, 'survival');
 
-    // ripresa: solo gli eventi dopo l'ultimo visto
+    // resume: only the events after the last one seen
     await c.createSpace('Creativo', Profile.generic);
     final resumed = await c
         .eventStream(after: got.first.seq)

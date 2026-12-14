@@ -4,7 +4,7 @@ import 'package:minesync_hub/minesync_hub.dart';
 import 'package:test/test.dart';
 
 void main() {
-  test('cartella dei dati scrivibile: nessun problema, nessun file lasciato', () {
+  test('writable data folder: no problem, no file left behind', () {
     final d = Directory.systemTemp.createTempSync('ms-data');
     addTearDown(() => d.deleteSync(recursive: true));
     expect(dataDirProblem('${d.path}/nuova'), isNull);
@@ -12,7 +12,7 @@ void main() {
   });
 
   test(
-    'cartella non scrivibile: messaggio con utente e comando',
+    'unwritable folder: message with user and command',
     () {
       final d = Directory.systemTemp.createTempSync('ms-data');
       addTearDown(() {
@@ -26,7 +26,7 @@ void main() {
       expect(m, contains('sudo chown -R 65532:65532'));
     },
     skip: Platform.isWindows || Process.runSync('id', ['-u']).stdout.toString().trim() == '0'
-        ? 'chmod non vale su Windows o da root'
+        ? 'chmod does not apply on Windows or as root'
         : false,
   );
 }

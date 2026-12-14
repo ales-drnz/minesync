@@ -1,10 +1,10 @@
-// Server HTTP dell'hub su dart:io (niente shelf: servono il controllo
-// diretto dello stream della richiesta per la backpressure, bufferOutput
-// spento per SSE e lo stream della risposta per i Range).
+// The hub's HTTP server on dart:io (no shelf: it needs direct control of
+// the request stream for backpressure, bufferOutput off for SSE and the
+// response stream for Range).
 //
-// Ogni richiesta passa, in ordine: intestazioni di sicurezza, controllo di
-// Host (DNS rebinding), guardia CSRF sulle richieste che cambiano stato,
-// identità dall'indirizzo del socket, instradamento sotto /api/v1.
+// Every request goes through, in order: security headers, Host check (DNS
+// rebinding), CSRF guard on state-changing requests, identity from the
+// socket address, routing under /api/v1.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -34,10 +34,10 @@ const _apiBase = ['api', 'v1'];
 
 const _smallJson = 1 << 20;
 
-/// Da quanti byte una generazione si manda compressa.
+/// From how many bytes a generation is sent compressed.
 const _gzipFrom = 64 << 10;
 
-/// Una generazione già codificata.
+/// A generation already encoded.
 final class _EncodedGen {
   _EncodedGen(this.n, this.digest, this.json);
   final int n;
@@ -48,19 +48,19 @@ final class _EncodedGen {
   String get etag => '"$n-$digest"';
 }
 
-/// Endpoint aggiunto da un'altra parte dell'hub sotto /api/v1: riceve i
-/// segmenti dopo `api/v1`; restituisce vero se ha risposto. Le guardie
-/// (Host, CSRF, identità) sono già passate; un [ApiError] lanciato diventa la
-/// risposta di errore.
+/// Endpoint added by another part of the hub under /api/v1: it receives the
+/// segments after `api/v1`; returns true if it replied. The guards (Host,
+/// CSRF, identity) have already passed; a thrown [ApiError] becomes the error
+/// response.
 typedef ApiRoute =
     Future<bool> Function(HttpRequest req, Identity who, bool admin, List<String> segs);
 
-/// Gestore di un percorso fuori da /api/v1 (interfaccia web, /dl): gira dopo
-/// le intestazioni di sicurezza, il controllo di Host e la guardia CSRF, senza
-/// identità (si usa [Hub.identify] se serve). Restituisce vero se ha risposto.
+/// Handler for a path outside /api/v1 (web interface, /dl): runs after the
+/// security headers, the Host check and the CSRF guard, without identity (use
+/// [Hub.identify] if needed). Returns true if it replied.
 typedef RawRoute = Future<bool> Function(HttpRequest req);
 
-/// L'hub in esecuzione.
+/// The running hub.
 final class Hub {
   Hub._(
     this.config,
@@ -75,7 +75,7 @@ final class Hub {
     this.startedAt,
   );
 
-  /// Apre /data, carica lo stato e si mette in ascolto.
+  /// Opens /data, loads the state and starts listening.
   static Future<Hub> start(
     HubConfig config, {
     IdentityResolver? resolver,
@@ -98,7 +98,7 @@ final class Hub {
     final extras = HubExtras();
     final blobs = BlobStore(root, maxUploads: config.maxUploads);
     final swept = await blobs.open();
-    if (swept > 0) lg('hub: tolti $swept upload interrotti da tmp/');
+    if (swept > 0) lg('hub: removed $swept interrupted uploads from tmp/');
     final store = HubStore(
       root: root,
       clock: c,
@@ -111,7 +111,7 @@ final class Hub {
       log: lg,
     );
     await store.open();
-    // mondo, giocatori, mod e sessioni dai blob della testa
+    // world, players, mods and sessions from the head blobs
     final world = WorldExtras(
       store,
       events,
@@ -128,8 +128,8 @@ final class Hub {
     final res = resolver ?? defaultResolver(config, c, lg);
     final ss = await ServerSocket.bind(config.address, config.port, v6Only: false);
     final sockets = [ss];
-    // MINESYNC_DEV_USERS: un socket per indirizzo di loopback, sulla stessa
-    // porta, per sapere a quale indirizzo si è collegato il client
+    // MINESYNC_DEV_USERS: one socket per loopback address, on the same port,
+    // to know which address the client connected to
     for (final ip in config.devUsers.keys) {
       final a = InternetAddress(ip);
       if (a.address == canonicalIp(ss.address)) continue;
@@ -153,12 +153,12 @@ final class Hub {
     ];
     if (config.devUsers.isNotEmpty) {
       lg(
-        'hub: giocatori di sviluppo ${[for (final e in config.devUsers.entries) '${e.value}@${e.key}'].join(', ')} '
-        '(porta ${ss.port}, solo loopback)',
+        'hub: development users ${[for (final e in config.devUsers.entries) '${e.value}@${e.key}'].join(', ')} '
+        '(port ${ss.port}, loopback only)',
       );
     }
     final hub = Hub._(config, store, events, members, res, servers, lg, dns, extras, c.wallMs());
-    // web UI, /dl e prova della porta
+    // web UI, /dl and port check
     hub.web = await _loadWeb(config.webDir, lg);
     hub.downloads = Downloads(config.dlDir);
     hub.portChecks = PortChecker(
@@ -170,15 +170,15 @@ final class Hub {
       publish: (id, data) => events.publish('port', space: id, data: data),
     )..start();
     hub._world = world;
-    // pacchetto per i giocatori dal minesync-pack.json della HEAD
+    // players' pack from the HEAD's minesync-pack.json
     hub.apiRoutes.add(PackRoutes(store, log: lg).handle);
     hub._wire();
     hub._listen();
     return hub;
   }
 
-  /// Resolver dalle variabili d'ambiente: identità di sviluppo (solo
-  /// loopback) e/o ZTNET. Senza nessuno dei due nessuno è riconosciuto.
+  /// Resolver from the environment variables: development identity
+  /// (loopback only) and/or ZTNET. With neither, nobody is recognized.
   static IdentityResolver defaultResolver(
     HubConfig config,
     Clock clock,
@@ -197,7 +197,7 @@ final class Hub {
         ),
     ];
     if (list.isEmpty) {
-      log('hub: né ZTNET né MINESYNC_DEV_USER(S) configurati: nessuno può entrare');
+      log('hub: neither ZTNET nor MINESYNC_DEV_USER(S) configured: nobody can get in');
     }
     return ChainResolver(list);
   }
@@ -208,48 +208,48 @@ final class Hub {
   final Members members;
   final IdentityResolver _resolver;
 
-  /// I server in ascolto: quello di MINESYNC_ADDR e, con MINESYNC_DEV_USERS,
-  /// uno per ogni altro indirizzo di loopback.
+  /// The servers listening: the MINESYNC_ADDR one and, with
+  /// MINESYNC_DEV_USERS, one for every other loopback address.
   final List<_Listener> _servers;
 
-  /// Indirizzo del socket che ha accettato la richiesta.
+  /// Address of the socket that accepted the request.
   final _localOf = Expando<InternetAddress>('local');
   final void Function(String) _log;
   final _sse = <HttpResponse>{};
 
-  // compressioni dei blob scaricati in corso: oltre, si manda il blob com'è
-  // invece di accodarsi (la CPU di un NAS non deve rallentare la rete locale)
+  // downloaded-blob compressions in progress: beyond that, the blob is sent
+  // as is instead of queueing (a NAS CPU must not slow down the local net)
   var _gzipping = 0;
   static const _gzipSlots = 2;
 
-  /// Stato del DNS integrato: lo imposta il server DNS.
+  /// State of the built-in DNS: set by the DNS server.
   final DnsRuntime dns;
 
-  /// Dati di /dl e della build web: li impostano i rispettivi gestori.
+  /// Data of /dl and of the web build: set by the respective handlers.
   final HubExtras extras;
 
-  /// Avvio dell'hub (ora di parete).
+  /// Hub start time (wall clock).
   final int startedAt;
 
-  /// Endpoint in più sotto /api/v1, provati in ordine dopo quelli propri.
+  /// Extra endpoints under /api/v1, tried in order after the hub's own.
   final apiRoutes = <ApiRoute>[];
 
-  /// Gestori dei percorsi fuori da /api/v1, provati in ordine.
+  /// Handlers for paths outside /api/v1, tried in order.
   final rawRoutes = <RawRoute>[];
 
-  /// Il resolver ZTNET, se configurato.
+  /// The ZTNET resolver, if configured.
   ZtnetResolver? get ztnet => findZtnet(_resolver);
 
   late final WorldExtras _world;
 
-  /// Mondo, giocatori, mod, sessioni e statistiche.
+  /// World, players, mods, sessions and statistics.
   WorldExtras get world => _world;
   Timer? _keepAlive;
   bool _closing = false;
 
   int get port => _servers.first.http.port;
 
-  /// Impostazioni applicate a caldo e stato di ZTNET negli eventi.
+  /// Settings applied live and ZTNET state in the events.
   void _wire() {
     void apply(Settings s) {
       final z = ztnet;
@@ -270,7 +270,7 @@ final class Hub {
       ..webBuild = () => w?.buildId;
   }
 
-  /// Build di hub_web in memoria (MINESYNC_WEB), o null.
+  /// In-memory hub_web build (MINESYNC_WEB), or null.
   WebStatic? web;
   late final Downloads downloads;
   late final PortChecker portChecks;
@@ -279,10 +279,10 @@ final class Hub {
     if (dir == null) return null;
     try {
       final w = await WebStatic.load(dir);
-      log('hub: web UI ${w.buildId} da $dir (${w.fileCount} file, ${w.bytes >> 10} KiB)');
+      log('hub: web UI ${w.buildId} from $dir (${w.fileCount} files, ${w.bytes >> 10} KiB)');
       return w;
     } on Object catch (e) {
-      log('hub: MINESYNC_WEB non caricata: $e');
+      log('hub: MINESYNC_WEB not loaded: $e');
       return null;
     }
   }
@@ -302,15 +302,15 @@ final class Hub {
           try {
             req.response.close().ignore();
           } catch (_) {
-            // risposta già chiusa
+            // response already closed
           }
         });
       });
     }
   }
 
-  /// Spegnimento pulito: niente nuove connessioni, stream SSE chiusi, stato
-  /// su disco.
+  /// Clean shutdown: no new connections, SSE streams closed, state saved
+  /// to disk.
   Future<void> close() async {
     if (_closing) return;
     _closing = true;
@@ -320,13 +320,13 @@ final class Hub {
       try {
         await r.close();
       } catch (_) {
-        // client già andato
+        // client already gone
       }
     }
     _sse.clear();
     for (final l in _servers) {
       await l.http.close(force: true);
-      // HttpServer.listenOn non chiude il socket da solo
+      // HttpServer.listenOn does not close the socket by itself
       await l.socket.close();
     }
     await _world.close();
@@ -335,10 +335,10 @@ final class Hub {
     await events.close();
   }
 
-  // ---------------------------------------------------------------- guardie
+  // ---------------------------------------------------------------- guards
 
-  /// Host ammesso: un IP letterale, localhost, un nome nella zona DNS
-  /// dell'hub o in MINESYNC_HOSTS (porta ignorata, senza maiuscole).
+  /// Allowed Host: a literal IP, localhost, a name in the hub's DNS zone or
+  /// in MINESYNC_HOSTS (port ignored, case-insensitive).
   bool hostAllowed(String? raw) {
     if (raw == null) return false;
     var h = raw.trim().toLowerCase();
@@ -364,9 +364,9 @@ final class Hub {
 
   static bool _changesState(String m) => m == 'POST' || m == 'PUT' || m == 'PATCH' || m == 'DELETE';
 
-  // ---------------------------------------------------------------- richiesta
+  // ---------------------------------------------------------------- request
 
-  /// Id della richiesta: quello del client se valido, altrimenti nuovo.
+  /// Request id: the client's one if valid, otherwise a new one.
   final _ridOf = Expando<String>('rid');
   final _ridRandom = Random.secure();
 
@@ -401,7 +401,7 @@ final class Hub {
         }
       }
       final segs = req.uri.pathSegments;
-      // /dl/<file> e web UI: fuori da /api/v1, prima delle rotte aggiunte
+      // /dl/<file> and web UI: outside /api/v1, before the added routes
       if (segs.isEmpty || segs[0] != _apiBase[0]) {
         if (await downloads.handle(req, () => _identify(req))) return;
         if (await web?.handle(req) ?? false) return;
@@ -434,12 +434,12 @@ final class Hub {
     } on FormatException catch (e) {
       await _error(req, ApiError(ErrorCode.badRequest, 'bad request: ${e.message}'));
     } on HttpException catch (e) {
-      // client caduto a metà richiesta
-      _log('hub: [$rid] ${req.method} ${req.uri.path}: connessione interrotta ($e)');
+      // client dropped mid-request
+      _log('hub: [$rid] ${req.method} ${req.uri.path}: connection interrupted ($e)');
       try {
         await res.close();
       } catch (_) {
-        // già chiusa
+        // already closed
       }
     } catch (e, st) {
       _log('hub: [$rid] ${req.method} ${req.uri.path}: $e\n$st');
@@ -447,8 +447,8 @@ final class Hub {
     }
   }
 
-  /// Il membro che chiama, solo dall'indirizzo del socket (X-Forwarded-For e
-  /// simili non contano mai); null se sconosciuto. Lo registra come visto.
+  /// The calling member, only from the socket address (X-Forwarded-For and
+  /// the like never count); null if unknown. Records it as seen.
   Future<Identity?> identify(HttpRequest req) async {
     final remote = req.connectionInfo?.remoteAddress;
     final who = remote == null ? null : await _resolver.resolve(remote, local: _localOf[req]);
@@ -456,14 +456,14 @@ final class Hub {
     return who;
   }
 
-  /// Risposta JSON (per [apiRoutes]).
+  /// JSON response (for [apiRoutes]).
   Future<void> sendJson(HttpRequest req, Object? body, {int status = 200}) =>
       _json(req, body, status: status);
 
-  /// Risposta di errore nella forma dell'API (per [rawRoutes]).
+  /// Error response in the API's shape (for [rawRoutes]).
   Future<void> sendError(HttpRequest req, ApiError e) => _error(req, e);
 
-  /// Corpo JSON oggetto entro [limit] byte (per [apiRoutes]).
+  /// JSON object body within [limit] bytes (for [apiRoutes]).
   Future<Map<String, Object?>> readObject(
     HttpRequest req, {
     int limit = _smallJson,
@@ -476,15 +476,15 @@ final class Hub {
       res
         ..statusCode = e.httpStatus
         ..headers.contentType = ContentType.json
-        // il corpo della richiesta potrebbe non essere stato letto tutto
+        // the request body may not have been fully read
         ..persistentConnection = false
         ..write(jsonEncode(e.withRequestId(_ridOf[req]).toJson()));
       await res.close();
     } on StateError {
-      // intestazioni già inviate (stream): si chiude e basta
+      // headers already sent (stream): just close
       await res.close();
     } on HttpException {
-      // client già andato
+      // client already gone
     }
   }
 
@@ -509,7 +509,7 @@ final class Hub {
     return _gzip(req) ? gzip.decoder.bind(req) : req;
   }
 
-  /// Corpo JSON entro [limit] byte (dopo la decompressione gzip).
+  /// JSON body within [limit] bytes (after gzip decompression).
   Future<Object?> _readJson(HttpRequest req, {int limit = _smallJson}) async {
     if (!_gzip(req) && req.contentLength > limit) {
       throw ApiError(
@@ -567,7 +567,7 @@ final class Hub {
   static String _hash(String h) =>
       isHash(h) ? h : throw const ApiError(ErrorCode.badRequest, 'invalid blob hash');
 
-  /// Indirizzo del socket di chi chiama, in forma canonica.
+  /// Address of the caller's socket, in canonical form.
   static String? _remoteIp(HttpRequest req) {
     final a = req.connectionInfo?.remoteAddress;
     return a == null ? null : canonicalIp(a);
@@ -577,7 +577,7 @@ final class Hub {
     if (!admin) throw const ApiError(ErrorCode.forbidden, 'admin only');
   }
 
-  // ---------------------------------------------------------------- instradamento
+  // ---------------------------------------------------------------- routing
 
   static int _genParam(String n) {
     final k = int.tryParse(n);
@@ -587,7 +587,7 @@ final class Hub {
     return k;
   }
 
-  /// `keep` di una pulizia: 1–10000 (B-GC-08); null se assente.
+  /// `keep` of a cleanup: 1-10000 (B-GC-08); null if absent.
   static int? _keepParam(Map<String, Object?> b) {
     if (!b.containsKey('keep') || b['keep'] == null) return null;
     final k = b['keep'];
@@ -686,13 +686,13 @@ final class Hub {
     webBuild: extras.webBuild(),
   );
 
-  /// La testa di ogni spazio già codificata in JSON (e in gzip quando
-  /// serve): dopo ogni nuova testa la chiedono tutti i client collegati.
+  /// Each space's head already encoded in JSON (and in gzip when
+  /// needed): after every new head all connected clients request it.
   final _headBody = <String, _EncodedGen>{};
 
-  /// `GET /spaces/{id}/generations/{n|head}`: ETag = numero e digest (una
-  /// generazione non cambia più), If-None-Match → 304, gzip se il client lo
-  /// accetta. Solo la testa resta in memoria.
+  /// `GET /spaces/{id}/generations/{n|head}`: ETag = number and digest (a
+  /// generation never changes again), If-None-Match -> 304, gzip if the
+  /// client accepts it. Only the head stays in memory.
   Future<void> _generation(HttpRequest req, String id, int? n) async {
     final g = await store.generation(id, n);
     final head = n == null || g.n == (await store.generation(id, null)).n;
@@ -744,14 +744,14 @@ final class Hub {
         ..headers.contentType = ContentType('application', 'zip')
         ..headers.set('Content-Disposition', 'attachment; filename="${z.fileName}"')
         ..contentLength = z.plan.length;
-      // il corpo va direttamente sul socket: se il client smette di leggere
-      // per più di exportIdle la connessione si chiude e i blob tornano
-      // alla GC (una risposta HTTP in corso non ha timeout propri)
+      // the body goes straight onto the socket: if the client stops reading
+      // for more than exportIdle the connection is closed and the blobs go
+      // back to the GC (an ongoing HTTP response has no timeouts of its own)
       final socket = await res.detachSocket();
       var moved = true;
       watch = Timer.periodic(config.exportIdle, (_) {
         if (!moved) {
-          _log('hub: export ZIP di $id fermo da ${config.exportIdle.inSeconds} s, chiuso');
+          _log('hub: ZIP export of $id stalled for ${config.exportIdle.inSeconds} s, closed');
           socket.destroy();
         }
         moved = false;
@@ -760,9 +760,9 @@ final class Hub {
         await z.plan.write(socket, store.blobs.pathOf, progress: () => moved = true);
         await socket.close();
       } catch (e) {
-        // intestazioni già inviate: la risposta resta corta e la connessione
-        // si chiude (Content-Length dice al client che è incompleta)
-        _log('hub: export ZIP di $id interrotto: $e');
+        // headers already sent: the response stays short and the connection
+        // is closed (Content-Length tells the client it is incomplete)
+        _log('hub: ZIP export of $id interrupted: $e');
       } finally {
         socket.destroy();
       }
@@ -1066,7 +1066,7 @@ final class Hub {
     } on FileSystemException {
       throw ApiError(ErrorCode.notFound, 'blob $h: not found');
     }
-    var start = 0, end = len - 1; // estremi inclusi
+    var start = 0, end = len - 1; // inclusive bounds
     res.headers
       ..set(HttpHeaders.acceptRangesHeader, 'bytes')
       ..contentType = ContentType.binary;
@@ -1076,7 +1076,7 @@ final class Hub {
       var ok = m != null && (m[1]!.isNotEmpty || m[2]!.isNotEmpty);
       if (ok) {
         if (m[1]!.isEmpty) {
-          start = max(0, len - int.parse(m[2]!)); // suffisso: ultimi n byte
+          start = max(0, len - int.parse(m[2]!)); // suffix: last n bytes
         } else {
           start = int.parse(m[1]!);
           if (m[2]!.isNotEmpty) end = min(int.parse(m[2]!), len - 1);
@@ -1117,8 +1117,8 @@ final class Hub {
     }
     res.contentLength = end - start + 1;
     if (req.method == 'HEAD' || len == 0) return res.close();
-    // openRead legge a blocchi da 64 KiB e addStream rispetta la
-    // backpressure del socket: la memoria non cresce con il blob
+    // openRead reads in 64 KiB blocks and addStream respects the socket's
+    // backpressure: memory does not grow with the blob
     await res.addStream(f.openRead(start, end + 1));
     await res.close();
   }
@@ -1135,8 +1135,8 @@ final class Hub {
       ..headers.contentType = ContentType('text', 'event-stream', charset: 'utf-8')
       ..headers.set('X-Accel-Buffering', 'no');
     res.write(': hello\n\n');
-    // gli eventi arretrati e poi quelli nuovi, nello stesso turno: nessuno
-    // può infilarsi in mezzo
+    // the backlog events and then the new ones, in the same turn: nobody
+    // can slip in between
     if (after != null) {
       for (final e in events.after(after, limit: 1 << 30)) {
         res.write(_frame(e));
@@ -1146,7 +1146,7 @@ final class Hub {
       try {
         res.write(_frame(e));
       } catch (_) {
-        // client andato: lo toglie done
+        // client gone: done removes it
       }
     });
     _sse.add(res);
@@ -1170,16 +1170,16 @@ final class Hub {
     }
   }
 
-  /// Client SSE collegati (test e diagnostica).
+  /// Connected SSE clients (tests and diagnostics).
   int get sseClients => _sse.length;
 }
 
-/// ServerSocket che limita SO_RCVBUF su ogni connessione accettata: dart:io
-/// legge dal socket tutto ciò che è disponibile (fino a ~4 MiB) in un colpo,
-/// e con l'autotuning del kernel i pezzi del corpo crescono con il ritmo del
-/// mittente (misurato). Un buffer di ricezione piccolo tiene piccoli i
-/// pezzi e fa lavorare la backpressure a grana fine.
-/// Un server HTTP e il socket su cui ascolta.
+/// ServerSocket that limits SO_RCVBUF on every accepted connection: dart:io
+/// reads everything available from the socket (up to ~4 MiB) in one go, and
+/// with kernel autotuning the body chunks grow with the sender's pace
+/// (measured). A small receive buffer keeps chunks small and makes
+/// backpressure work at a fine grain.
+/// An HTTP server and the socket it listens on.
 final class _Listener {
   const _Listener(this.http, this.socket);
   final HttpServer http;
@@ -1190,7 +1190,8 @@ final class _TunedServerSocket extends StreamView<Socket> implements ServerSocke
   _TunedServerSocket(this._ss, int bytes)
     : super(
         _ss.map((s) {
-          // SOL_SOCKET = 1, SO_RCVBUF = 8 su Linux (asm-generic, x86_64 e arm64)
+          // SOL_SOCKET = 1, SO_RCVBUF = 8 on Linux (asm-generic, x86_64 and
+          // arm64)
           if (Platform.isLinux) {
             final v = ByteData(4)..setInt32(0, bytes, Endian.host);
             s.setRawOption(RawSocketOption(1, 8, v.buffer.asUint8List()));

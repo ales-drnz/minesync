@@ -1,12 +1,12 @@
-// Controllo della cartella dei dati all'avvio: se l'utente del processo non
-// può scriverci (tipico con un bind mount di un altro utente sul NAS),
-// l'hub si ferma con un messaggio solo e il comando per sistemare, invece di
-// uno stack trace ripetuto a ogni riavvio del container.
+// Data folder check at startup: if the process user cannot write to it
+// (typical with a bind mount owned by another user on the NAS), the hub
+// stops with a single message and the command to fix it, instead of a stack
+// trace repeated at every container restart.
 import 'dart:io';
 
-/// Null se [dir] esiste (o si può creare) e ci si può scrivere; altrimenti
-/// il messaggio da stampare. [uid] e [gid] servono solo al messaggio
-/// (predefinito: quelli del processo, letti da /proc su Linux).
+/// Null if [dir] exists (or can be created) and is writable; otherwise the
+/// message to print. [uid] and [gid] are only used for the message (default:
+/// those of the process, read from /proc on Linux).
 String? dataDirProblem(String dir, {String? uid, String? gid}) {
   try {
     Directory(dir).createSync(recursive: true);
@@ -25,7 +25,7 @@ String? dataDirProblem(String dir, {String? uid, String? gid}) {
   }
 }
 
-/// uid e gid effettivi da /proc/self/status (solo Linux).
+/// Effective uid and gid from /proc/self/status (Linux only).
 (String, String)? _processIds() {
   try {
     String? uid, gid;

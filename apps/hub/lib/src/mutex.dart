@@ -1,8 +1,8 @@
-// Primitive di concorrenza dell'event loop: mutex asincrono e semaforo FIFO.
+// Event loop concurrency primitives: async mutex and FIFO semaphore.
 import 'dart:async';
 
-/// Mutex asincrono: le sezioni critiche girano una alla volta, in ordine di
-/// arrivo. Non è rientrante.
+/// Async mutex: critical sections run one at a time, in order of arrival.
+/// Not reentrant.
 final class Mutex {
   Future<void> _tail = Future.value();
 
@@ -20,7 +20,7 @@ final class Mutex {
   }
 }
 
-/// Semaforo contato con coda FIFO.
+/// Counting semaphore with a FIFO queue.
 final class Semaphore {
   Semaphore(this.permits);
   final int permits;
@@ -42,7 +42,7 @@ final class Semaphore {
 
   void release() {
     if (_queue.isNotEmpty) {
-      // il posto passa al primo in coda: il contatore resta uguale
+      // the slot goes to the first in the queue: the counter stays the same
       _queue.removeAt(0).complete();
     } else {
       _used--;

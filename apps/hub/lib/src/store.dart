@@ -1,13 +1,13 @@
-// Cuore dell'hub: spazi, generazioni, lock, sessioni di push, guardie,
-// retention e GC, impostazioni. Tutto ciò che è durevole passa da
-// writeAtomic; lo stato in memoria è la verità finché l'hub gira e si
-// ricostruisce da /data all'avvio.
+// Heart of the hub: spaces, generations, locks, push sessions, guards,
+// retention and GC, settings. Everything durable goes through writeAtomic;
+// the in-memory state is the truth while the hub runs and is rebuilt from
+// /data at startup.
 //
-// Concorrenza: un solo isolate. Le operazioni che spostano la testa di uno
-// spazio girano sotto il suo mutex; lock e heartbeat cambiano lo stato in
-// modo sincrono e non aspettano il mutex (un commit o una GC lunghi non li
-// bloccano). Tutto ciò che cancella generazioni o blob (retention, pulizia
-// manuale, eliminazione di una generazione) gira sotto un unico mutex.
+// Concurrency: a single isolate. Operations that move the head of a space
+// run under its mutex; lock and heartbeat change the state synchronously
+// and do not wait for the mutex (a long commit or GC does not block them).
+// Everything that deletes generations or blobs (retention, manual cleanup,
+// deleting a generation) runs under one single mutex.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -28,7 +28,7 @@ import 'state.dart';
 import 'system.dart';
 import 'zip.dart';
 
-/// Parametri del comportamento dello store (i test li accorciano).
+/// Parameters of the store's behaviour (tests shorten them).
 final class StoreOptions {
   const StoreOptions({
     this.lockTtl = const Duration(seconds: 90),
@@ -45,92 +45,93 @@ final class StoreOptions {
   final Duration lockTtl;
   final Duration heartbeat;
 
-  /// Inattività dopo cui una sessione di push scade.
+  /// Inactivity after which a push session expires.
   final Duration pushIdle;
 
-  /// Per quanto un push committato resta ripetibile (commit idempotente).
+  /// How long a committed push stays repeatable (idempotent commit).
   final Duration committedKeep;
   final int maxPushesPerMember;
 
-  /// Attesa tra un commit e retention + GC (raggruppa i commit vicini).
+  /// Wait between a commit and retention + GC (groups nearby commits).
   final Duration maintenanceDelay;
 
-  /// Soglia di spazio libero da MINESYNC_MIN_FREE: se c'è vince su
-  /// Admin › Disco.
+  /// Free-space threshold from MINESYNC_MIN_FREE: when set, it wins over
+  /// Admin › Disk.
   final int? minFreeOverride;
 
-  /// Ogni quanto al più si ricalcola l'uso del disco per spazio.
+  /// At most how often the disk usage per space is recomputed.
   final Duration usageEvery;
 
-  /// Silenzio massimo nel corpo di un upload. Un client fermo (portatile in
-  /// sospensione, rete caduta senza FIN) altrimenti tiene per sempre uno dei
-  /// posti di [BlobStore.uploads] e dopo pochi casi nessuno salva più.
+  /// Maximum silence in an upload body. A stalled client (laptop asleep,
+  /// network dropped without FIN) would otherwise hold one of the
+  /// [BlobStore.uploads] slots forever, and after a few cases nobody could
+  /// save any more.
   final Duration uploadIdle;
 }
 
-/// Esito di una manutenzione (retention + GC).
+/// Outcome of a maintenance run (retention + GC).
 final class MaintenanceReport {
   MaintenanceReport({this.error});
   int generationsDeleted = 0;
   int blobsDeleted = 0;
   int bytesFreed = 0;
 
-  /// Se valorizzato la GC si è fermata senza cancellare niente.
+  /// When set, the GC stopped without deleting anything.
   final String? error;
 
   GcReport toReport() =>
       GcReport(generations: generationsDeleted, blobs: blobsDeleted, bytes: bytesFreed);
 }
 
-/// Che cosa è successo a un lock (per chi registra le sessioni di gioco).
+/// What happened to a lock (for whoever records the play sessions).
 enum LockChangeKind {
-  /// Preso (anche al posto di uno stale: [LockChange.previous]).
+  /// Taken (also in place of a stale one: [LockChange.previous]).
   acquired,
 
   /// Heartbeat.
   renewed,
 
-  /// Rilasciato da chi lo teneva.
+  /// Released by whoever held it.
   released,
 
-  /// Tolto a forza (rilascio forzato o presa di un lock vivo):
-  /// [LockChange.holder] è il lock tolto.
+  /// Taken away by force (forced release or takeover of a live lock):
+  /// [LockChange.holder] is the lock that was removed.
   forced,
 
-  /// Ha appena superato il TTL senza heartbeat (una volta per silenzio).
+  /// Just went past the TTL without a heartbeat (once per silence).
   stale,
 }
 
-/// Un cambiamento del lock di uno spazio. [holder] è la vista pubblica del
-/// lock interessato (senza token né indirizzo LAN).
+/// A change to the lock of a space. [holder] is the public view of the
+/// lock concerned (without token or LAN address).
 final class LockChange {
   const LockChange(this.space, this.kind, this.holder, {this.previous, this.lan});
   final String space;
   final LockChangeKind kind;
   final LockHolder holder;
 
-  /// Con [LockChangeKind.acquired]: il lock sostituito, se c'era.
+  /// With [LockChangeKind.acquired]: the lock that was replaced, if any.
   final LockHolder? previous;
 
-  /// Indirizzo LAN dichiarato da chi ospita (solo per il DNS, mai da
-  /// esporre).
+  /// LAN address declared by the host (for the DNS only, never to be
+  /// exposed).
   final String? lan;
 }
 
-/// Piano di una pulizia: che cosa resta e che cosa si cancellerebbe.
+/// Plan of a cleanup: what stays and what would be deleted.
 final class _GcPlan {
-  /// Per spazio: generazioni su disco e quelle da cancellare.
+  /// Per space: generations on disk and those to delete.
   final rows = <SpaceState, ({List<int> ns, List<int> del})>{};
 
-  /// Blob usati da qualcosa che resta (generazioni, push aperti, export).
+  /// Blobs used by something that stays (generations, open pushes, exports).
   final referenced = <String>{};
 
-  /// Per spazio: blob delle generazioni da cancellare, con la dimensione.
+  /// Per space: blobs of the generations to delete, with their size.
   final doomed = <SpaceState, Map<String, int>>{};
 
   String? error;
 
-  /// Byte liberati per [st] (blob che nient'altro usa).
+  /// Bytes freed for [st] (blobs nothing else uses).
   int bytesOf(SpaceState st) {
     var n = 0;
     for (final e in (doomed[st] ?? const {}).entries) {
@@ -139,7 +140,7 @@ final class _GcPlan {
     return n;
   }
 
-  /// Byte liberati in tutto (un blob conta una volta).
+  /// Bytes freed overall (a blob counts once).
   int get bytes {
     final seen = <String>{};
     var n = 0;
@@ -152,7 +153,7 @@ final class _GcPlan {
   }
 }
 
-/// Generazioni da conservare di uno spazio, dati i numeri presenti.
+/// Generations of a space to keep, given the numbers present.
 typedef _KeepFn = Set<int> Function(SpaceState st, List<int> ns);
 
 final class HubStore {
@@ -177,65 +178,65 @@ final class HubStore {
   final DiskProbe disk;
   final StoreOptions options;
 
-  /// Stato del DNS integrato (per `dnsName`).
+  /// State of the built-in DNS (for `dnsName`).
   final DnsRuntime dns;
 
-  /// Dati di /dl e della build web.
+  /// Data of /dl and of the web build.
   final HubExtras extras;
   final void Function(String) _log;
 
   Settings settings = Settings.defaults();
 
-  /// Ultima modifica delle impostazioni.
+  /// Last change to the settings.
   SettingsChange? settingsChanged;
 
-  /// Chip del mondo e ultima sessione nei riassunti degli spazi (WorldExtras).
+  /// World chip and last session in the space summaries (WorldExtras).
   WorldChip? Function(String id, String digest)? worldChipOf;
 
-  /// Vero se il riassunto del mondo di [digest] è ancora in calcolo.
+  /// True while the world summary of [digest] is still being computed.
   bool Function(String id, String digest)? worldPendingOf;
   SessionRecord? Function(String id)? lastSessionOf;
   final _settingsIo = Mutex();
 
-  /// Chiamate dopo ogni modifica delle impostazioni (anche all'avvio, da chi
-  /// si registra), per applicarle a caldo.
+  /// Called after every settings change (also at startup, by whoever
+  /// registers), to apply them on the fly.
   final settingsListeners = <void Function(Settings)>[];
 
-  /// Chiamate a ogni cambiamento di un lock, in modo sincrono.
+  /// Called synchronously on every lock change.
   final lockListeners = <void Function(LockChange)>[];
 
-  /// Arricchiscono il riassunto di uno spazio (es. `world`, `lastSession`).
+  /// Enrich the summary of a space (e.g. `world`, `lastSession`).
   final summaryDecorators = <SpaceSummary Function(SpaceSummary)>[];
 
-  /// Arricchisce la vista di un lock (es. `portCheck`) ovunque venga
-  /// restituita.
+  /// Enriches the view of a lock (e.g. `portCheck`) wherever it is
+  /// returned.
   LockHolder Function(String space, LockHolder holder)? lockDecorator;
 
   final _spaces = <String, SpaceState>{};
-  // spazi cancellati (`space_gone`), anche dopo un riavvio: gone.json
+  // deleted spaces (`space_gone`), also after a restart: gone.json
   final _gone = <String>{};
   final _goneIo = Mutex();
   final _pushes = <String, PushSession>{};
   final _expired = <String>{};
   final _rng = Random.secure();
 
-  // GC: mentre gira, ogni operazione che fa riferimento a blob li "appunta"
-  // qui in modo sincrono; la GC non cancella un blob appuntato.
+  // GC: while it runs, every operation that refers to blobs "pins" them
+  // here synchronously; the GC does not delete a pinned blob.
   bool _gcRunning = false;
   final _pinned = <String>{};
 
-  // blob di un commit o di un ripristino in corso, dal controllo dei blob
-  // fino alla nuova testa in memoria: valgono anche per una GC partita a
-  // metà, che non vede ancora la generazione nuova (conteggio per hash)
+  // blobs of a commit or restore in progress, from the blob check until the
+  // new head is in memory: they also hold for a GC that started halfway and
+  // does not see the new generation yet (counted per hash)
   final _held = <String, int>{};
 
-  // un commit non lascia mai blob orfani: li lasciano solo i push abbandonati
-  // o scaduti, le generazioni cancellate, gli spazi cancellati e un riavvio
-  // (upload a metà). Finché niente di questo succede, la manutenzione dopo
-  // un salvataggio non rilegge tutte le generazioni
+  // a commit never leaves orphan blobs: only abandoned or expired pushes,
+  // deleted generations, deleted spaces and a restart (half-done uploads)
+  // do. As long as none of this happens, the maintenance after a save does
+  // not reread all the generations
   bool _sweepNeeded = true;
 
-  // blob in lettura da un export ZIP: nessuna GC li tocca
+  // blobs being read by a ZIP export: no GC touches them
   final _leases = <Set<String>>[];
   final _maint = Mutex();
   Timer? _maintTimer;
@@ -254,7 +255,7 @@ final class HubStore {
   String get settingsPath => '$root/settings.json';
   String get gonePath => '$root/gone.json';
 
-  // ---------------------------------------------------------------- apertura
+  // ---------------------------------------------------------------- opening
 
   Future<void> open() async {
     await Directory(spacesDir).create(recursive: true);
@@ -267,7 +268,7 @@ final class HubStore {
       try {
         if (s['changed'] != null) settingsChanged = SettingsChange.fromJson(s['changed']);
       } on FormatException {
-        // solo informativo
+        // informational only
       }
     }
     final gone = await tryReadJsonFile(gonePath);
@@ -277,7 +278,7 @@ final class HubStore {
       if (e is! Directory) continue;
       final name = e.uri.pathSegments.where((p) => p.isNotEmpty).last;
       if (name.startsWith('.deleted-')) {
-        // cancellazione interrotta: si completa (.deleted-<id>-<casuale>)
+        // interrupted deletion: it is completed (.deleted-<id>-<random>)
         final cut = name.lastIndexOf('-');
         if (cut > '.deleted-'.length) _gone.add(name.substring('.deleted-'.length, cut));
         await e.delete(recursive: true);
@@ -300,8 +301,8 @@ final class HubStore {
     try {
       meta = SpaceMeta.fromJson(await readJsonFile('$dir/space.json'));
     } catch (e) {
-      // cartella senza descrittore valido: non è uno spazio
-      _log('hub: salto $dir: $e');
+      // folder without a valid descriptor: not a space
+      _log('hub: skipping $dir: $e');
       return null;
     }
     final st = SpaceState(meta, dir);
@@ -314,13 +315,13 @@ final class HubStore {
       try {
         st.lock = LockState.fromJson(lock, clock, options.lockTtl);
       } on FormatException catch (e) {
-        _log('hub: ${meta.id}: lock.json illeggibile ($e), ignorato');
+        _log('hub: ${meta.id}: lock.json unreadable ($e), ignored');
       }
     }
     return st;
   }
 
-  /// Numeri delle generazioni presenti su disco, in ordine.
+  /// Numbers of the generations present on disk, in order.
   Future<List<int>> _genNumbers(SpaceState st) async {
     final out = <int>[];
     try {
@@ -337,30 +338,30 @@ final class HubStore {
     return out;
   }
 
-  /// Legge e verifica la generazione [n]: numero coerente e digest uguale a
-  /// quello del manifest. Lancia [FormatException] o [FileSystemException].
+  /// Reads and verifies generation [n]: consistent number and a digest equal
+  /// to the manifest's. Throws [FormatException] or [FileSystemException].
   Future<StoredGeneration> _readGen(SpaceState st, int n) async {
     final j = await readJsonFile(st.genPath(n));
     final gen = Generation.fromJson(j);
-    if (gen.n != n) throw FormatException('generazione $n: il file dice ${gen.n}');
+    if (gen.n != n) throw FormatException('generation $n: the file says ${gen.n}');
     if (gen.manifest.digest() != gen.digest) {
-      throw FormatException('generazione $n: digest diverso dal manifest');
+      throw FormatException('generation $n: digest differs from the manifest');
     }
     final pid = (j! as Map<String, Object?>)['pushId'];
     return (gen: gen, pushId: pid is String ? pid : null);
   }
 
-  /// Solo il riassunto della generazione [n], senza verificare il manifest.
+  /// Only the summary of generation [n], without verifying the manifest.
   Future<GenerationSummary> _readSummary(SpaceState st, int n) async {
     final s = GenerationSummary.fromJson(await readJsonFile(st.genPath(n)));
-    if (s.n != n) throw FormatException('generazione $n: il file dice ${s.n}');
+    if (s.n != n) throw FormatException('generation $n: the file says ${s.n}');
     return s;
   }
 
-  /// Testa da head.json; se illeggibile o incoerente si ricostruisce dalla
-  /// generazione valida più alta. Le generazioni oltre la testa (commit
-  /// interrotto prima di spostarla, o file illeggibili) si mettono da parte
-  /// come `<n>.json.orphan`.
+  /// Head from head.json; if unreadable or inconsistent it is rebuilt from
+  /// the highest valid generation. Generations beyond the head (commit
+  /// interrupted before moving it, or unreadable files) are set aside as
+  /// `<n>.json.orphan`.
   Future<void> _loadHead(SpaceState st) async {
     final ns = await _genNumbers(st);
     int? n;
@@ -389,11 +390,11 @@ final class HubStore {
           head = await _readGen(st, k);
           break;
         } catch (e) {
-          _log('hub: ${st.id}: generazione $k illeggibile ($e)');
+          _log('hub: ${st.id}: generation $k unreadable ($e)');
         }
       }
       n = head?.gen.n ?? 0;
-      _log('hub: ${st.id}: head.json non valido, testa ricostruita dalla generazione $n');
+      _log('hub: ${st.id}: head.json invalid, head rebuilt from generation $n');
     }
     final headN = n!;
     for (final k in ns.where((k) => k > headN)) {
@@ -408,10 +409,10 @@ final class HubStore {
         ..headPushId = head.pushId;
     }
     if (!valid) await _writeHead(st);
-    // riassunti per la cronologia (i file illeggibili restano fuori: la GC
-    // se ne accorge e si ferma). Delle generazioni sotto la testa si legge
-    // solo il riassunto: manifest e digest si verificano quando servono
-    // (lettura, restore, GC), così l'avvio non dipende dalla storia conservata.
+    // summaries for the history (unreadable files stay out: the GC notices
+    // and stops). For the generations below the head only the summary is
+    // read: manifest and digest are verified when needed (read, restore,
+    // GC), so startup does not depend on the history kept.
     for (final k in ns.where((k) => k <= headN)) {
       if (k == headN && head != null) {
         st.summaries[k] = head.gen.summary;
@@ -420,7 +421,7 @@ final class HubStore {
       try {
         st.summaries[k] = await _readSummary(st, k);
       } catch (e) {
-        _log('hub: ${st.id}: generazione $k illeggibile ($e)');
+        _log('hub: ${st.id}: generation $k unreadable ($e)');
       }
     }
   }
@@ -439,7 +440,7 @@ final class HubStore {
         }
         _pushes[p.id] = p;
       } catch (e) {
-        _log('hub: sessione di push illeggibile ${f.path}: $e');
+        _log('hub: push session unreadable ${f.path}: $e');
         await f.delete();
       }
     }
@@ -454,7 +455,7 @@ final class HubStore {
     await _maint.run(() {});
   }
 
-  // ---------------------------------------------------------------- utilità
+  // ---------------------------------------------------------------- utilities
 
   String _randomId(int bytes) {
     final sb = StringBuffer();
@@ -477,9 +478,9 @@ final class HubStore {
 
   bool _leased(String h) => _leases.any((s) => s.contains(h));
 
-  /// Tiene [hashes] al riparo da ogni GC finché non si chiama la funzione
-  /// restituita; se una GC gira in quel momento restano appuntati fino alla
-  /// sua fine (la prossima vedrà la testa nuova).
+  /// Keeps [hashes] safe from any GC until the returned function is called;
+  /// if a GC is running at that moment they stay pinned until it ends (the
+  /// next one will see the new head).
   void Function() _hold(Iterable<String> hashes) {
     final hs = hashes.toList(growable: false);
     for (final h in hs) {
@@ -498,8 +499,8 @@ final class HubStore {
     };
   }
 
-  /// Protegge [hashes] da ogni GC finché non si chiama la funzione
-  /// restituita (export ZIP in corso).
+  /// Protects [hashes] from any GC until the returned function is called
+  /// (ZIP export in progress).
   void Function() leaseBlobs(Set<String> hashes) {
     _leases.add(hashes);
     var done = false;
@@ -512,13 +513,13 @@ final class HubStore {
 
   Settings effectiveSettings(SpaceState st) => settings.withOverrides(st.meta.overrides);
 
-  /// Impostazioni effettive dello spazio [id]; quelle globali se non esiste.
+  /// Effective settings of space [id]; the global ones if it does not exist.
   Settings effectiveSettingsOf(String id) {
     final st = _spaces[id];
     return st == null ? settings : effectiveSettings(st);
   }
 
-  /// Generazione [n] dello spazio, dalla memoria se è la testa.
+  /// Generation [n] of the space, from memory if it is the head.
   Future<StoredGeneration> _gen(SpaceState st, int n) async {
     if (n == st.headN && st.headSummary != null) {
       return (gen: Generation(st.headSummary!, st.headManifest), pushId: st.headPushId);
@@ -526,7 +527,7 @@ final class HubStore {
     try {
       return await _readGen(st, n);
     } on FormatException catch (e) {
-      // file rovinato sull'hub, non una richiesta sbagliata
+      // file damaged on the hub, not a wrong request
       throw ApiError(ErrorCode.internal, 'generation $n unreadable (${e.message})');
     }
   }
@@ -545,12 +546,12 @@ final class HubStore {
       try {
         f(c);
       } catch (e, s) {
-        _log('hub: ascoltatore del lock: $e\n$s');
+        _log('hub: lock listener: $e\n$s');
       }
     }
   }
 
-  // ---------------------------------------------------------------- disco
+  // ---------------------------------------------------------------- disk
 
   DiskInfo diskInfo() {
     final u = disk(root);
@@ -558,12 +559,12 @@ final class HubStore {
     return DiskInfo(free: u.free, total: u.total, minFree: minFreeFor(u.total));
   }
 
-  /// Soglia effettiva: MINESYNC_MIN_FREE se c'è, altrimenti Admin › Disco.
+  /// Effective threshold: MINESYNC_MIN_FREE if set, otherwise Admin › Disk.
   int minFreeFor(int total) => options.minFreeOverride ?? settings.disk.thresholdFor(total);
 
-  /// Lancia `disk_full` se lo spazio libero è sotto la soglia. Al più un
-  /// evento `disk` `full` all'ora; sotto il doppio della soglia un `warn` al
-  /// più ogni 6 ore.
+  /// Throws `disk_full` if the free space is below the threshold. At most one
+  /// `disk` `full` event per hour; below twice the threshold, one `warn` at
+  /// most every 6 hours.
   void checkDisk() {
     final u = disk(root);
     if (u == null) return;
@@ -598,7 +599,7 @@ final class HubStore {
     );
   }
 
-  /// Controllo periodico dello spazio (solo l'avviso, niente rifiuti).
+  /// Periodic space check (only the warning, no refusals).
   void diskTick() {
     final u = disk(root);
     if (u == null) return;
@@ -606,7 +607,7 @@ final class HubStore {
     if (u.free >= min) _warnDisk(u, min);
   }
 
-  // ---------------------------------------------------------------- impostazioni
+  // ---------------------------------------------------------------- settings
 
   /// `GET /settings`.
   HubSettings hubSettings() => HubSettings(
@@ -625,12 +626,13 @@ final class HubStore {
       try {
         f(settings);
       } catch (e, s) {
-        _log('hub: applicazione delle impostazioni: $e\n$s');
+        _log('hub: applying the settings: $e\n$s');
       }
     }
   }
 
-  /// `PATCH /settings/{section}`: valida tutto, salva, applica e pubblica.
+  /// `PATCH /settings/{section}`: validates everything, saves, applies and
+  /// publishes.
   Future<HubSettings> patchSettings(Identity who, String section, Object? body) => _settingsIo.run(
     () async {
       if (!isSettingsSection(section)) {
@@ -651,15 +653,15 @@ final class HubStore {
   SettingsChange _change(Identity who, String section) =>
       SettingsChange(by: who.name, byId: who.id, at: clock.wallMs(), section: section);
 
-  /// Registra una modifica fatta altrove (Telegram) come «Ultima modifica».
-  /// Non pubblica eventi: li pubblica chi ha fatto la modifica.
+  /// Records a change made elsewhere (Telegram) as «Last change».
+  /// Publishes no events: whoever made the change does.
   Future<void> noteSettingsChange(Identity who, String section) => _settingsIo.run(() async {
     final c = _change(who, section);
     await _saveSettings(settings, c);
     settingsChanged = c;
   });
 
-  // ---------------------------------------------------------------- spazi
+  // ---------------------------------------------------------------- spaces
 
   SpaceSummary _summary(SpaceState st) {
     var s = SpaceSummary(
@@ -678,7 +680,7 @@ final class HubStore {
       try {
         s = d(s);
       } catch (e, stack) {
-        _log('hub: ${st.id}: riassunto: $e\n$stack');
+        _log('hub: ${st.id}: summary: $e\n$stack');
       }
     }
     return s;
@@ -706,19 +708,19 @@ final class HubStore {
 
   Map<String, Object?> details(String id) => _details(_space(id)).toJson();
 
-  /// Riassunto di uno spazio (per chi aggiunge endpoint).
+  /// Summary of a space (for whoever adds endpoints).
   SpaceSummary summary(String id) => _summary(_space(id));
 
-  /// Id degli spazi presenti.
+  /// Ids of the spaces present.
   Iterable<String> get spaceIds => _spaces.keys;
 
-  /// Id di uno spazio dal nome: minuscole, cifre e trattini; univoco.
+  /// Id of a space from its name: lowercase, digits and dashes; unique.
   String slugFor(String name) {
     var s = name.toLowerCase().replaceAll(RegExp('[^a-z0-9]+'), '-');
     s = s.replaceAll(RegExp(r'^-+|-+$'), '');
     if (s.length > 48) s = s.substring(0, 48).replaceAll(RegExp(r'-+$'), '');
     if (s.isEmpty) s = 'space';
-    // un nome di dispositivo di Windows (con, aux, ...) non è una cartella valida
+    // a Windows device name (con, aux, ...) is not a valid folder
     if (checkPath(s) != null) s = 'space-$s';
     var id = s;
     for (var i = 2; _spaces.containsKey(id) || _gone.contains(id); i++) {
@@ -745,7 +747,7 @@ final class HubStore {
       exclusions: ex,
     );
     final st = SpaceState(meta, dir);
-    _spaces[id] = st; // riserva l'id subito
+    _spaces[id] = st; // reserves the id right away
     final existed = await Directory(dir).exists();
     try {
       await Directory(st.generationsDir).create(recursive: true);
@@ -754,8 +756,8 @@ final class HubStore {
       await fsyncDir(spacesDir);
     } catch (_) {
       _spaces.remove(id);
-      // senza space.json la cartella non diventa uno spazio al riavvio; una
-      // cartella che c'era già (non caricata) si lascia com'è
+      // without space.json the folder does not become a space on restart; a
+      // folder that was already there (not loaded) is left as it is
       try {
         if (existed) {
           await File('$dir/space.json').delete();
@@ -763,7 +765,7 @@ final class HubStore {
           await Directory(dir).delete(recursive: true);
         }
       } on FileSystemException catch (e) {
-        _log('hub: $id: creazione annullata, pulizia non riuscita: $e');
+        _log('hub: $id: creation cancelled, cleanup failed: $e');
       }
       rethrow;
     }
@@ -771,8 +773,8 @@ final class HubStore {
     return _details(st).toJson();
   }
 
-  /// Nome, esclusioni proprie e sovrascritture di uno spazio. Le
-  /// sovrascritture aggiornano anche «Ultima modifica» (sezione `spaces`).
+  /// Name, own exclusions and overrides of a space. The overrides also
+  /// update «Last change» (section `spaces`).
   Future<Map<String, Object?>> patchSpace(Identity who, String id, Map<String, Object?> body) {
     final st = _space(id);
     return st.mutex.run(() async {
@@ -853,18 +855,18 @@ final class HubStore {
     });
   }
 
-  /// Scrive gli id degli spazi cancellati. Un errore non annulla la
-  /// cancellazione: dopo un riavvio lo spazio risponderebbe `not_found`.
+  /// Writes the ids of the deleted spaces. An error does not undo the
+  /// deletion: after a restart the space would answer `not_found`.
   Future<void> _saveGone() => _goneIo.run(() async {
     try {
       await writeJsonAtomic(gonePath, _gone.toList()..sort());
     } catch (e) {
-      _log('hub: gone.json non scritto: $e');
+      _log('hub: gone.json not written: $e');
     }
   });
 
-  /// `POST /exclusions/test`: [path] contro le esclusioni di uno spazio, di
-  /// un profilo o di una lista non salvata ([patterns]).
+  /// `POST /exclusions/test`: [path] against the exclusions of a space, of a
+  /// profile or of an unsaved list ([patterns]).
   ExclusionTest testExclusions({
     required String path,
     String? spaceId,
@@ -904,7 +906,7 @@ final class HubStore {
     return ExclusionTest(path: path, excluded: true, pattern: hit, source: src);
   }
 
-  // ---------------------------------------------------------------- generazioni
+  // ---------------------------------------------------------------- generations
 
   GenerationSummary _genZero(SpaceState st) => GenerationSummary(
     n: 0,
@@ -918,7 +920,7 @@ final class HubStore {
     stats: const GenerationStats(files: 0, size: 0),
   );
 
-  /// Cronologia, dalla più recente: generazioni con n < [before].
+  /// History, most recent first: generations with n < [before].
   Map<String, Object?> history(String id, {int? before, int limit = 50}) {
     final st = _space(id);
     final out = <GenerationSummary>[];
@@ -934,7 +936,7 @@ final class HubStore {
     };
   }
 
-  /// Una generazione completa; [n] null = la testa.
+  /// A complete generation; null [n] = the head.
   Future<Generation> generation(String id, int? n) async {
     final st = _space(id);
     final k = n ?? st.headN;
@@ -958,7 +960,8 @@ final class HubStore {
     );
   }
 
-  /// Scrive la generazione e poi sposta la testa. Va chiamata sotto il mutex.
+  /// Writes the generation and then moves the head. Must be called under the
+  /// mutex.
   Future<GenerationSummary> _commitGeneration(
     SpaceState st, {
     required Identity who,
@@ -1007,8 +1010,8 @@ final class HubStore {
     final st = _space(id);
     return st.mutex.run(() async {
       _space(id);
-      // B-GEN-14: con un lock vivo, anche dello stesso admin, una sessione
-      // può essere in corso sulla testa attuale e il suo push finirebbe in
+      // B-GEN-14: with a live lock, even the same admin's, a session may be
+      // in progress on the current head and its push would end up in
       // stale_base
       final l = st.lock;
       if (l != null && !l.isStale(clock, options.lockTtl)) throw _lockedBy(st, l);
@@ -1055,9 +1058,9 @@ final class HubStore {
     });
   }
 
-  /// La generazione più recente prima di [below] in cui [path] c'è e non è
-  /// segnato danneggiato, con la sua voce; null se nessuna. Le generazioni
-  /// illeggibili si saltano.
+  /// The most recent generation before [below] in which [path] exists and is
+  /// not marked damaged, with its entry; null if none. Unreadable
+  /// generations are skipped.
   Future<(int, FileEntry)?> _lastIntact(SpaceState st, String path, int below) async {
     for (final k in st.summaries.keys.toList().reversed) {
       if (k >= below) continue;
@@ -1073,9 +1076,9 @@ final class HubStore {
     return null;
   }
 
-  /// Ripristina un solo file (B-GEN-12, B-GEN-14): nuova generazione uguale
-  /// alla testa con [req.path] preso da [req.from] (0 = la più recente
-  /// integra prima della testa). Rifiutato con qualunque lock vivo.
+  /// Restores a single file (B-GEN-12, B-GEN-14): a new generation equal to
+  /// the head with [req.path] taken from [req.from] (0 = the most recent
+  /// intact one before the head). Refused with any live lock.
   Future<GenerationSummary> restoreFile(Identity who, String id, RestoreFileRequest req) {
     final st = _space(id);
     final problem = checkPath(req.path);
@@ -1172,7 +1175,7 @@ final class HubStore {
     });
   }
 
-  /// Differenze della generazione [n] con la precedente conservata.
+  /// Differences of generation [n] with the previous one kept.
   Future<GenerationChanges> diff(String id, int n, {int limit = diffDefaultLimit}) async {
     final st = _space(id);
     if (n == 0) {
@@ -1228,9 +1231,9 @@ final class HubStore {
     );
   }
 
-  /// Prepara l'export ZIP della generazione [n] (null = la testa): controlla
-  /// che ci siano tutti i blob (`blobs_missing` altrimenti, B-SPACE-03) e li
-  /// protegge dalla GC finché non si chiama `release`.
+  /// Prepares the ZIP export of generation [n] (null = the head): checks
+  /// that all the blobs are there (`blobs_missing` otherwise, B-SPACE-03)
+  /// and protects them from the GC until `release` is called.
   Future<({ZipPlan plan, String fileName, void Function() release})> exportZip(
     String id,
     int? n, {
@@ -1285,21 +1288,21 @@ final class HubStore {
         await File(path).delete();
         await fsyncDir(st.dir);
       } on FileSystemException {
-        // già assente
+        // already gone
       }
     }
   });
 
   int _duration(LockState l) => max(0, clock.wallMs() - l.since);
 
-  /// Prende il lock. Lancia `locked` se un altro lo tiene vivo (o lo stesso
-  /// membro senza force), `forbidden` se si forza il lock vivo di un altro
-  /// senza essere admin, `disk_full` col disco pieno.
+  /// Takes the lock. Throws `locked` if another holds it alive (or the same
+  /// member without force), `forbidden` if forcing another's live lock
+  /// without being an admin, `disk_full` when the disk is full.
   ///
-  /// Gira sotto il mutex dello spazio: un commit o un ripristino che ha già
-  /// controllato il lock finisce di spostare la testa prima che un altro lo
-  /// prenda, così chi lo prende parte sempre dalla testa giusta. Con
-  /// [expect] (forzatura) prende il lock solo se è ancora quello indicato.
+  /// Runs under the space mutex: a commit or restore that has already
+  /// checked the lock finishes moving the head before another takes it, so
+  /// whoever takes it always starts from the right head. With [expect]
+  /// (forcing) it takes the lock only if it is still the one indicated.
   Future<(LockGrant, LockHolder)> acquire(
     Identity who, {
     required bool admin,
@@ -1353,7 +1356,7 @@ final class HubStore {
     try {
       await _persistLock(st);
     } catch (_) {
-      // il client non riceve il token: il lock non deve restare in memoria
+      // the client does not receive the token: the lock must not stay in memory
       if (identical(st.lock, l)) st.lock = prev;
       rethrow;
     }
@@ -1385,8 +1388,8 @@ final class HubStore {
     );
   }
 
-  /// Rinnova il lock e aggiorna `info`. `space_gone` se lo spazio è stato
-  /// cancellato, `lock_lost` se il token non è più quello del lock.
+  /// Renews the lock and updates `info`. `space_gone` if the space was
+  /// deleted, `lock_lost` if the token is no longer the lock's.
   Future<LockHolder> heartbeat(
     Identity who,
     String id,
@@ -1403,18 +1406,18 @@ final class HubStore {
     l
       ..beat(clock)
       ..name = who.name;
-    // tornato dopo un silenzio: il lock.json non deve più dirlo scaduto
+    // back after a silence: lock.json must no longer say it is expired
     var changed =
         wasStale || info != null && jsonEncode(info.toJson()) != jsonEncode(l.info.toJson());
     if (info != null) l.info = info;
-    // chi ospita può cambiare indirizzo (rete ZeroTier riconnessa)
+    // the host may change address (ZeroTier network reconnected)
     if (ip != null && ip != l.ip) {
       l.ip = ip;
       changed = true;
     }
     if (changed) {
       await _persistLock(st);
-      // durante la scrittura un altro può aver preso il lock (presa forzata)
+      // during the write another may have taken the lock (forced takeover)
       if (!identical(st.lock, l)) {
         throw const ApiError(ErrorCode.lockLost, 'the lock is no longer held by this session');
       }
@@ -1424,8 +1427,8 @@ final class HubStore {
     return h;
   }
 
-  /// Rilascia il lock con il proprio token, oppure con [force]: un lock
-  /// scaduto lo può togliere chiunque, uno vivo solo un admin.
+  /// Releases the lock with one's own token, or with [force]: anyone can
+  /// remove an expired lock, only an admin a live one.
   Future<void> release(
     Identity who, {
     required bool admin,
@@ -1442,8 +1445,8 @@ final class HubStore {
       if (!force) {
         throw const ApiError(ErrorCode.lockLost, 'the lock is no longer held by this session');
       }
-      // il lock non è più quello confermato dall'utente: lo ha preso un
-      // altro nel frattempo, e quello non si toglie alla cieca
+      // the lock is no longer the one the user confirmed: another took it in
+      // the meantime, and that one is not removed blindly
       if (expect != null && !expect.matches(l)) throw _lockedBy(st, l);
       if (!l.isStale(clock, options.lockTtl) && !admin) {
         throw const ApiError(ErrorCode.forbidden, 'only an admin can release a live lock');
@@ -1461,7 +1464,7 @@ final class HubStore {
         if (forced) 'from': l.name,
         if (forced) 'released': true,
         if (l.isPlay) 'durationMs': _duration(l),
-        // lock per un caricamento: l'attività non lo mostra come una partita
+        // lock for a load: the activity does not show it as a game
         if (!l.isPlay && l.info.action != null) 'action': l.info.action,
       },
     );
@@ -1474,20 +1477,20 @@ final class HubStore {
     return st == null || l == null ? null : _holder(st, l);
   }
 
-  /// Indirizzo LAN dichiarato da chi ospita (solo per il DNS a orizzonte
-  /// diviso: non va mai restituito).
+  /// LAN address declared by the host (only for the split-horizon DNS: it
+  /// must never be returned).
   String? lockLan(String id) => _spaces[id]?.lock?.info.lan;
 
-  /// Pubblica `stale` una volta per ogni lock che ha appena superato il TTL
-  /// (gira ogni 5 secondi; un heartbeat successivo azzera).
+  /// Publishes `stale` once for each lock that has just gone past the TTL
+  /// (runs every 5 seconds; a later heartbeat resets it).
   void checkStaleLocks() {
     for (final st in _spaces.values.toList()) {
       final l = st.lock;
       if (l == null || l.staleNotified || !l.isStale(clock, options.lockTtl)) continue;
       l.staleNotified = true;
-      // il riavvio dell'hub non deve rimetterlo vivo né riannunciarlo
+      // restarting the hub must neither make it live again nor announce it again
       unawaited(
-        _persistLock(st).catchError((Object e) => _log('hub: ${st.id}: lock.json non scritto: $e')),
+        _persistLock(st).catchError((Object e) => _log('hub: ${st.id}: lock.json not written: $e')),
       );
       events.publish(
         EventType.stale,
@@ -1498,13 +1501,14 @@ final class HubStore {
     }
   }
 
-  /// I lock in memoria per spazio, per la prova della porta.
+  /// The in-memory locks per space, for the port check.
   Iterable<(String, LockState)> lockStates() => [
     for (final s in _spaces.values)
       if (!s.deleted && s.lock != null) (s.id, s.lock!),
   ];
 
-  /// Stato in memoria di uno spazio, senza mutex (DNS); null se non esiste.
+  /// In-memory state of a space, without mutex (DNS); null if it does not
+  /// exist.
   SpaceState? peekSpace(String id) => _spaces[id]?.deleted == false ? _spaces[id] : null;
 
   // ---------------------------------------------------------------- push
@@ -1542,28 +1546,28 @@ final class HubStore {
     try {
       await File('$pushesDir/${p.id}.json').delete();
     } on FileSystemException {
-      // già assente
+      // already gone
     }
   }
 
-  /// Toglie le sessioni scadute (gira ogni minuto).
+  /// Removes the expired sessions (runs every minute).
   Future<void> expirePushes() async {
     for (final p in _pushes.values.where(_isExpired).toList()) {
       await _dropPush(p, expired: true);
     }
   }
 
-  /// Sessioni aperte (test e diagnostica).
-  /// Hash di blob tenuti in memoria da tutte le sessioni di push (test e
-  /// diagnostica): solo quelle aperte devono pesare.
+  /// Open sessions (tests and diagnostics).
+  /// Blob hashes held in memory by all the push sessions (tests and
+  /// diagnostics): only the open ones should weigh.
   int get pushHashesInMemory => _pushes.values.fold(0, (n, p) => n + p.sizes.length);
 
   int get openPushes => _pushes.values.where((p) => p.status == PushStatus.open).length;
 
-  /// Inizia un push. Controlli in ordine: lo spazio esiste, percorsi validi
-  /// (già fatti dal decoder del manifest, e i file danneggiati devono essere
-  /// nel manifest), il token è del lock, parent e parentDigest sono la testa,
-  /// guardia della cancellazione di massa, spazio su disco.
+  /// Starts a push. Checks in order: the space exists, valid paths (already
+  /// done by the manifest decoder, and damaged files must be in the
+  /// manifest), the token is the lock's, parent and parentDigest are the
+  /// head, mass-delete guard, disk space.
   Future<PushStarted> begin(
     Identity who, {
     required bool admin,
@@ -1619,7 +1623,7 @@ final class HubStore {
         );
       }
       checkDisk();
-      // al più N sessioni aperte per membro: si chiude la più vecchia
+      // at most N open sessions per member: the oldest is closed
       final mine =
           _pushes.values.where((p) => p.memberId == who.id && p.status == PushStatus.open).toList()
             ..sort((a, c) => a.lastActivity.compareTo(c.lastActivity));
@@ -1641,7 +1645,7 @@ final class HubStore {
         manifest: b.manifest,
         damaged: b.damaged,
       );
-      // prima si registra (la GC la vede), poi si guarda cosa manca
+      // first it is registered (the GC sees it), then we look at what is missing
       _pushes[p.id] = p;
       _pin(p.sizes.keys);
       final missing = [
@@ -1649,7 +1653,7 @@ final class HubStore {
           if (!blobs.has(h)) h,
       ];
       try {
-        // contiene il token del lock: 0600 come lock.json
+        // it contains the lock token: 0600 like lock.json
         await writeJsonAtomic('$pushesDir/${p.id}.json', p.toJson(), mode: 0x180);
       } catch (_) {
         _pushes.remove(p.id);
@@ -1660,7 +1664,8 @@ final class HubStore {
     });
   }
 
-  /// Riceve un blob di un push. Vero se è stato scritto, falso se c'era già.
+  /// Receives a blob of a push. True if it was written, false if it was
+  /// already there.
   Future<bool> upload(
     Identity who,
     String pushId,
@@ -1670,8 +1675,8 @@ final class HubStore {
   }) async {
     final p = _push(who, pushId);
     if (p.status == PushStatus.committed) {
-      // già nella generazione: niente da fare. Le dimensioni non si tengono
-      // più dopo il commit: il corpo si scarta con il tetto di un blocco
+      // already in the generation: nothing to do. Sizes are no longer kept
+      // after the commit: the body is discarded with a one-block cap
       await _drain(
         body,
         contentLength >= 0 && contentLength <= chunkMax ? contentLength : chunkMax,
@@ -1718,13 +1723,13 @@ final class HubStore {
     return true;
   }
 
-  /// [body] che fallisce dopo [StoreOptions.uploadIdle] senza dati.
+  /// [body] that fails after [StoreOptions.uploadIdle] without data.
   Stream<List<int>> _idleLimited(Stream<List<int>> body, String hash) {
     final idle = options.uploadIdle;
     return body.timeout(
       idle,
       onTimeout: (sink) {
-        _log('hub: upload di $hash fermo da ${idle.inSeconds} s, interrotto');
+        _log('hub: upload of $hash stalled for ${idle.inSeconds} s, aborted');
         sink
           ..addError(ApiError(ErrorCode.badRequest, 'upload stalled for ${idle.inSeconds} s'))
           ..close();
@@ -1742,8 +1747,8 @@ final class HubStore {
     }
   }
 
-  /// Commit atomico; idempotente: lo stesso push restituisce la stessa
-  /// generazione (con `replay` vero) senza crearne un'altra.
+  /// Atomic commit; idempotent: the same push returns the same generation
+  /// (with `replay` true) without creating another.
   Future<(GenerationSummary, bool)> commit(Identity who, String pushId) {
     final p = _push(who, pushId);
     final st = _spaces[p.space];
@@ -1755,7 +1760,7 @@ final class HubStore {
       p.touch(clock);
       if (p.status == PushStatus.committed) return (p.result!, true);
       if (st.headPushId == p.id && st.headSummary != null) {
-        // la testa è già questo push: risposta persa dopo un crash
+        // the head is already this push: response lost after a crash
         await _markCommitted(p, st.headSummary!);
         return (st.headSummary!, true);
       }
@@ -1797,12 +1802,12 @@ final class HubStore {
       } finally {
         release();
       }
-      // la generazione è già la testa: un errore qui non annulla il commit, e
-      // dopo un riavvio headPushId basta a riconoscere il push
+      // the generation is already the head: an error here does not undo the
+      // commit, and after a restart headPushId is enough to recognize the push
       try {
         await _markCommitted(p, s);
       } catch (e) {
-        _log('hub: push ${p.id}: stato del commit non scritto: $e');
+        _log('hub: push ${p.id}: commit state not written: $e');
       }
       l.name = who.name;
       events.publish(
@@ -1831,9 +1836,9 @@ final class HubStore {
     await _dropPush(p, expired: false);
   }
 
-  // ---------------------------------------------------------------- manutenzione
+  // ---------------------------------------------------------------- maintenance
 
-  /// Programma retention + GC dopo [StoreOptions.maintenanceDelay].
+  /// Schedules retention + GC after [StoreOptions.maintenanceDelay].
   void scheduleMaintenance() {
     _maintTimer?.cancel();
     _maintTimer = Timer(options.maintenanceDelay, () {
@@ -1844,9 +1849,9 @@ final class HubStore {
     });
   }
 
-  /// Generazioni da conservare (retention): la testa, le ultime keepLast,
-  /// tutte quelle più giovani di keepHours e la più recente di ciascuno
-  /// degli ultimi keepDays giorni di calendario (ora locale).
+  /// Generations to keep (retention): the head, the last keepLast, all those
+  /// younger than keepHours and the most recent of each of the last keepDays
+  /// calendar days (local time).
   static Set<int> retained(
     Map<int, int> tsByN, {
     required int head,
@@ -1864,7 +1869,7 @@ final class HubStore {
       if (ts > young) keep.add(n);
       final t = DateTime.fromMillisecondsSinceEpoch(ts);
       final d = DateTime(t.year, t.month, t.day);
-      // giorni di calendario indietro da oggi (DST: arrotondato)
+      // calendar days back from today (DST: rounded)
       final back = (day0.difference(d).inHours / 24).round();
       if (back >= 0 && back < s.keepDays) {
         final prev = daily[back];
@@ -1875,8 +1880,8 @@ final class HubStore {
     return keep;
   }
 
-  /// Regole di retention di [st] secondo le impostazioni [s] (già con le
-  /// sovrascritture dello spazio).
+  /// Retention rules of [st] according to settings [s] (already with the
+  /// space's overrides).
   Set<int> _retainedBy(SpaceState st, List<int> ns, Settings s) {
     final ts = {for (final n in ns) n: st.summaries[n]?.ts ?? clock.wallMs()};
     return retained(ts, head: st.headN, s: s, now: clock.now());
@@ -1884,7 +1889,7 @@ final class HubStore {
 
   Set<int> _retention(SpaceState st, List<int> ns) => _retainedBy(st, ns, effectiveSettings(st));
 
-  /// Pulizia manuale: la testa e le ultime [keep].
+  /// Manual cleanup: the head and the last [keep].
   Set<int> Function(SpaceState, List<int>) _keepNewest(int keep) =>
       (st, ns) => {
         st.headN,
@@ -1892,8 +1897,8 @@ final class HubStore {
         ...ns.skip(max(0, ns.length - keep)),
       };
 
-  /// Vero se la retention cancellerebbe almeno una generazione: lo dicono i
-  /// soli riassunti in memoria, senza leggere i manifest.
+  /// True if retention would delete at least one generation: the in-memory
+  /// summaries alone say so, without reading the manifests.
   Future<bool> _retentionDeletes() async {
     for (final st in _spaces.values.toList()) {
       if (st.deleted) continue;
@@ -1908,10 +1913,10 @@ final class HubStore {
     return false;
   }
 
-  /// Calcola che cosa resterebbe: legge ogni generazione di ogni spazio (una
-  /// illeggibile ferma tutto, B-GC-05). Le generazioni da cui parte un push
-  /// aperto restano sempre; i blob dei push aperti e degli export contano
-  /// come usati. [only] limita le cancellazioni a quegli spazi.
+  /// Computes what would remain: reads every generation of every space (an
+  /// unreadable one stops everything, B-GC-05). The generations an open push
+  /// starts from always stay; the blobs of open pushes and exports count as
+  /// used. [only] limits the deletions to those spaces.
   Future<_GcPlan> _plan(_KeepFn keepFor, {Set<SpaceState>? only}) async {
     final plan = _GcPlan();
     for (final st in _spaces.values.toList()) {
@@ -1929,7 +1934,7 @@ final class HubStore {
         } catch (e) {
           if (st.deleted) break;
           final msg = 'space ${st.id}: generation $n unreadable ($e)';
-          _log('hub: GC sospesa: $msg');
+          _log('hub: GC suspended: $msg');
           events.publish(EventType.gcError, space: st.id, data: {'generation': n});
           return plan..error = msg;
         }
@@ -1961,9 +1966,9 @@ final class HubStore {
     return plan;
   }
 
-  /// Cancella le generazioni del piano e poi i blob che niente usa più:
-  /// tutti quelli su disco ([sweepAll]) o solo quelli delle generazioni
-  /// cancellate.
+  /// Deletes the plan's generations and then the blobs nothing uses any more:
+  /// all those on disk ([sweepAll]) or only those of the deleted
+  /// generations.
   Future<MaintenanceReport> _apply(_GcPlan plan, {required bool sweepAll}) async {
     final report = MaintenanceReport();
     for (final e in plan.rows.entries) {
@@ -1989,8 +1994,8 @@ final class HubStore {
     var i = 0;
     for (final h in candidates) {
       if (plan.referenced.contains(h)) continue;
-      // controllo e cancellazione nello stesso turno dell'event loop: un
-      // begin non può infilarsi tra i due
+      // check and deletion in the same event-loop turn: a begin cannot slip
+      // in between
       if (_pinned.contains(h) || _held.containsKey(h) || _leased(h)) continue;
       final f = File(blobs.pathOf(h));
       final int len;
@@ -2009,7 +2014,7 @@ final class HubStore {
     return report;
   }
 
-  /// Esegue [body] come GC: appunta i blob usati nel frattempo.
+  /// Runs [body] as a GC: pins the blobs used in the meantime.
   Future<T> _asGc<T>(Future<T> Function() body) => _maint.run(() async {
     _gcRunning = true;
     _pinned.clear();
@@ -2021,8 +2026,8 @@ final class HubStore {
     }
   });
 
-  /// Retention di tutti gli spazi e poi GC dei blob non referenziati. Se una
-  /// generazione qualsiasi è illeggibile non cancella niente.
+  /// Retention of all the spaces and then GC of the unreferenced blobs. If
+  /// any generation is unreadable it deletes nothing.
   Future<MaintenanceReport> maintenance() async {
     final report = await _asGc(() async {
       if (!_sweepNeeded && !await _retentionDeletes()) return MaintenanceReport();
@@ -2059,15 +2064,15 @@ final class HubStore {
     if (keep != null) return _keepNewest(keep);
     if (history == null) return _retention;
     return (st, ns) {
-      // regole in bozza: sulle sovrascritture dello spazio indicato, o al
-      // posto di quelle globali per chi non ha regole proprie
+      // draft rules: on the overrides of the given space, or in place of the
+      // global ones for whoever has no rules of their own
       if (target != null) {
         final ov = Map.of(st.meta.overrides);
         final own = st.meta.overrides['history'];
         ov['history'] = {if (own is Map<String, Object?>) ...own, ...history};
         return _retainedBy(st, ns, settings.withOverrides(ov));
       }
-      // chi ha regole di storia proprie tiene quelle attuali per intero
+      // whoever has history rules of their own keeps the current ones whole
       if (st.meta.overrides['history'] is Map) return _retention(st, ns);
       return _retainedBy(
         st,
@@ -2077,9 +2082,9 @@ final class HubStore {
     };
   }
 
-  /// Anteprima di una pulizia (niente viene cancellato): [keep] = ultime N,
-  /// [history] = regole di retention in bozza, nessuno dei due = le regole
-  /// attuali. [spaceId] limita a uno spazio.
+  /// Preview of a cleanup (nothing is deleted): [keep] = last N, [history] =
+  /// draft retention rules, neither = the current rules. [spaceId] limits it
+  /// to one space.
   Future<GcPreview> gcPreview({int? keep, Map<String, Object>? history, String? spaceId}) async {
     final target = spaceId == null ? null : _space(spaceId);
     return _maint.run(() async {
@@ -2114,8 +2119,8 @@ final class HubStore {
     });
   }
 
-  /// Pulizia adesso (admin): [keep] = ultime N di ogni spazio, altrimenti le
-  /// regole di retention. Pubblica sempre `gc` con chi l'ha chiesta.
+  /// Cleanup now (admin): [keep] = last N of every space, otherwise the
+  /// retention rules. Always publishes `gc` with whoever asked for it.
   Future<GcReport> gc(Identity who, {int? keep, String? spaceId}) async {
     final target = spaceId == null ? null : _space(spaceId);
     final r = await _asGc(() async {
@@ -2148,7 +2153,7 @@ final class HubStore {
   _KeepFn _allBut(SpaceState target, int n) =>
       (st, ns) => st == target ? (ns.toSet()..remove(n)) : ns.toSet();
 
-  /// Byte che si libererebbero eliminando la generazione [n].
+  /// Bytes that would be freed by deleting generation [n].
   Future<int> freedBy(String id, int n) async {
     final st = _space(id);
     _checkDeletable(st, n);
@@ -2159,8 +2164,8 @@ final class HubStore {
     });
   }
 
-  /// Elimina una generazione che non è la testa (B-GEN-15) e i blob che solo
-  /// lei usava. Irreversibile.
+  /// Deletes a generation that is not the head (B-GEN-15) and the blobs only
+  /// it used. Irreversible.
   Future<({int deleted, int bytes})> deleteGeneration(Identity who, String id, int n) async {
     final st = _space(id);
     _checkDeletable(st, n);
@@ -2169,7 +2174,7 @@ final class HubStore {
       final plan = await _plan(_allBut(st, n), only: {st});
       if (plan.error != null) throw ApiError(ErrorCode.internal, plan.error!);
       if (plan.rows[st]?.del.contains(n) != true) {
-        // un push aperto parte da lì: non si tocca
+        // an open push starts from there: it is not touched
         throw ApiError(
           ErrorCode.locked,
           'generation $n is in use by an open push',
@@ -2188,18 +2193,18 @@ final class HubStore {
     return (deleted: n, bytes: r.bytesFreed);
   }
 
-  // ---------------------------------------------------------------- uso del disco
+  // ---------------------------------------------------------------- disk usage
 
   HubUsage _emptyUsage() =>
       HubUsage(disk: diskInfo(), blobs: 0, dl: 0, spaces: const {}, computedAt: 0);
 
   void _refreshUsageSoon({bool force = false}) {
     if (!force && clock.monoMs() - _usageAt < options.usageEvery.inMilliseconds) return;
-    unawaited(_computeUsage().then((_) {}, onError: (Object e) => _log('hub: uso del disco: $e')));
+    unawaited(_computeUsage().then((_) {}, onError: (Object e) => _log('hub: disk usage: $e')));
   }
 
-  /// `GET /usage`: l'ultimo calcolo (con il disco aggiornato); se non c'è
-  /// ancora lo calcola adesso.
+  /// `GET /usage`: the last computation (with the disk refreshed); if there
+  /// is none yet, it computes it now.
   Future<HubUsage> usage() async {
     final u = _usage ?? await _computeUsage();
     return HubUsage(
@@ -2242,7 +2247,7 @@ final class HubStore {
             }
           }
         } catch (_) {
-          // illeggibile: la GC lo segnala, qui si salta
+          // unreadable: the GC reports it, here it is skipped
         }
         await Future<void>.delayed(Duration.zero);
       }
@@ -2260,7 +2265,7 @@ final class HubStore {
       try {
         onDisk += File(blobs.pathOf(h)).lengthSync();
       } on FileSystemException {
-        // cancellato nel frattempo
+        // deleted in the meantime
       }
       if (++i % 500 == 0) await Future<void>.delayed(Duration.zero);
     }
@@ -2288,7 +2293,7 @@ final class HubStore {
     try {
       dl = await extras.dlBytes();
     } catch (_) {
-      // /dl non leggibile: 0
+      // /dl not readable: 0
     }
     final u = HubUsage(disk: diskInfo(), blobs: onDisk, dl: dl, spaces: spaces, computedAt: now);
     _usage = u;
@@ -2296,7 +2301,7 @@ final class HubStore {
   }
 }
 
-/// Nome di uno spazio: 1–64 caratteri, senza caratteri di controllo.
+/// Name of a space: 1–64 characters, without control characters.
 String validateSpaceName(String name) {
   final n = name.trim();
   if (n.isEmpty || n.length > 64) {
@@ -2316,7 +2321,7 @@ String validateSpaceName(String name) {
   return n;
 }
 
-/// Esclusioni proprie: al più 500 righe di al più 256 caratteri.
+/// Own exclusions: at most 500 lines of at most 256 characters.
 List<String> validateExclusions(List<String> ex) {
   if (ex.length > 500) {
     throw const ApiError(
@@ -2340,12 +2345,12 @@ List<String> validateExclusions(List<String> ex) {
   return out;
 }
 
-/// Precondizione di una forzatura: il lock che l'utente ha visto nella
-/// conferma (chi lo tiene e da quando).
+/// Precondition of a forced action: the lock the user saw in the
+/// confirmation (who holds it and since when).
 final class LockExpect {
   const LockExpect(this.memberId, this.since);
 
-  /// `expect` del corpo di una richiesta, o null se manca.
+  /// `expect` of a request body, or null if missing.
   static LockExpect? fromJson(Object? j) {
     if (j == null) return null;
     if (j is! Map || j['memberId'] is! String || j['since'] is! int) {

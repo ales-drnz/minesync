@@ -1,6 +1,6 @@
-// Supporto ai test dei percorsi fuori da /api/v1 (web UI e /dl): richieste
-// senza decompressione automatica e richieste grezze sul socket, per mandare
-// percorsi che Uri normalizzerebbe.
+// Support for tests of the paths outside /api/v1 (web UI and /dl): requests
+// without automatic decompression and raw requests on the socket, to send
+// paths that Uri would normalise.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -9,7 +9,7 @@ import 'package:minesync_hub/minesync_hub.dart';
 
 import 'support.dart';
 
-/// Hub di test con MINESYNC_WEB e/o MINESYNC_DL.
+/// Test hub with MINESYNC_WEB and/or MINESYNC_DL.
 Future<TestHub> startHub({String? web, String? dl}) => TestHub.start(
   config: (data) => HubConfig(
     dataDir: data,
@@ -22,8 +22,8 @@ Future<TestHub> startHub({String? web, String? dl}) => TestHub.start(
   ),
 );
 
-/// GET (o [method]) di [path] dalla radice dell'hub, da [from] (127.0.0.1 =
-/// alice; 127.0.0.9 non è un membro). Niente decompressione automatica.
+/// GET (or [method]) of [path] from the hub root, from [from] (127.0.0.1 =
+/// alice; 127.0.0.9 is not a member). No automatic decompression.
 Future<Res> fetch(
   TestHub t,
   String path, {
@@ -40,7 +40,7 @@ Future<Res> fetch(
     );
   try {
     final r = await c.openUrl(method, Uri.parse('http://127.0.0.1:${t.hub.port}$path'));
-    // senza Accept-Encoding esplicito HttpClient chiederebbe gzip da solo
+    // without an explicit Accept-Encoding HttpClient would ask for gzip itself
     r.headers.removeAll(HttpHeaders.acceptEncodingHeader);
     headers.forEach(r.headers.set);
     final res = await r.close();
@@ -54,8 +54,8 @@ Future<Res> fetch(
   }
 }
 
-/// Stato HTTP e risposta intera di una richiesta scritta a mano: [path]
-/// arriva al server così com'è (`..`, `%2F`, `%2e%2e`).
+/// HTTP status and whole response of a hand-written request: [path] reaches
+/// the server as is (`..`, `%2F`, `%2e%2e`).
 Future<(int, String)> rawGet(TestHub t, String path) async {
   final s = await Socket.connect(InternetAddress.loopbackIPv4, t.hub.port);
   s.write('GET $path HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n');
@@ -66,7 +66,7 @@ Future<(int, String)> rawGet(TestHub t, String path) async {
   return (m == null ? -1 : int.parse(m[1]!), head);
 }
 
-/// Scrive [files] (percorso relativo → contenuto) sotto [dir].
+/// Writes [files] (relative path → content) under [dir].
 Future<void> writeTree(Directory dir, Map<String, Object> files) async {
   for (final e in files.entries) {
     final f = File('${dir.path}/${e.key}');

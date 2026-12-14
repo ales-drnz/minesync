@@ -1,5 +1,5 @@
-// Store dei blob, generazioni e sessioni di push (regole STORE, GEN, PUSH e
-// PATH lato hub).
+// Blob store, generations and push sessions (STORE, GEN, PUSH and PATH
+// rules, hub side).
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -21,7 +21,7 @@ void main() {
   });
   tearDown(() => t.close());
 
-  /// Inizia un push e restituisce (pushId, missing).
+  /// Begins a push and returns (pushId, missing).
   Future<(String, List<String>)> begin(Manifest m, {String as = 'alice', String? token}) async {
     final tok = token ?? t.tokens['$space/$as'] ?? await t.lock(space, as: as);
     final h = await t.head(space);
@@ -38,12 +38,12 @@ void main() {
   String hashOf(List<int> b) => sha256Hex(Uint8List.fromList(b));
 
   group('STORE', () {
-    test('B-STORE-15 motore vero sull\'hub vero: blob compressi in andata e ritorno', () async {
+    test('B-STORE-15 real engine on the real hub: compressed blobs both ways', () async {
       final dir = Directory.systemTemp.createTempSync('ms_gzip');
       addTearDown(() => dir.deleteSync(recursive: true));
       final client = HubClient(Uri.parse('http://127.0.0.1:${t.hub.port}/'));
       addTearDown(() => client.close(force: true));
-      // un file piccolo e uno a chunk, entrambi comprimibili
+      // a small file and a chunked one, both compressible
       final small = utf8.encode('punteggi ' * 20000);
       final big = Uint8List.fromList(
         List.generate(6 << 20, (i) => (i ~/ 4096 * 7 + (i % 13 == 0 ? i : 0)) & 0xff),
@@ -63,7 +63,7 @@ void main() {
       expect(File('${dir.path}/b/world/region/r.0.0.mca').readAsBytesSync(), big);
     });
 
-    test('B-STORE-15 scaricamento in gzip solo se il client lo accetta e conviene', () async {
+    test('B-STORE-15 gzip download only if the client accepts it and it pays off', () async {
       final text = bytes('blocchi e punteggi ' * 5000);
       final rng = Random(3);
       final noise = Uint8List.fromList(List.generate(100000, (_) => rng.nextInt(256)));
@@ -90,7 +90,7 @@ void main() {
       final (plain, plainBody) = await get(text);
       expect(plain.headers.value(HttpHeaders.contentEncodingHeader), isNull);
       expect(plainBody, text);
-      // una ripresa a metà resta in byte del blob, senza compressione
+      // a mid-way resume stays in blob bytes, without compression
       final (part, partBody) = await get(text, enc: 'gzip', range: 'bytes=10-');
       expect(part.statusCode, 206);
       expect(part.headers.value(HttpHeaders.contentEncodingHeader), isNull);
@@ -101,7 +101,7 @@ void main() {
     });
 
     test(
-      'B-STORE-01 un blob con hash sbagliato è rifiutato (422 bad_hash) e non resta niente',
+      'B-STORE-01 a blob with the wrong hash is rejected (422 bad_hash) and nothing is left',
       () async {
         final good = bytes('contenuto vero');
         final (id, missing) = await begin(manifestOf({'a.txt': good}));
@@ -114,36 +114,33 @@ void main() {
       },
     );
 
-    test(
-      'B-STORE-01 byte oltre la dimensione dichiarata: 413 too_large, niente su disco',
-      () async {
-        final good = bytes('dodici byte!');
-        final (id, missing) = await begin(manifestOf({'a.txt': good}));
-        final h = missing.single;
-        // Content-Length già oltre: rifiutato prima di leggere
-        final r = await t.req('PUT', '/pushes/$id/blobs/$h', raw: [...good, 1, 2, 3]);
-        expect(r.status, 413);
-        expect(r.code, 'too_large');
-        // senza Content-Length (chunked): rifiutato al primo byte di troppo
-        final r2 = await t.req(
-          'PUT',
-          '/pushes/$id/blobs/$h',
-          stream: Stream.fromIterable([good, bytes('extra')]),
-        );
-        expect(r2.status, 413);
-        expect(t.store.blobs.has(h), isFalse);
-        expect(Directory('${t.data}/tmp').listSync(), isEmpty);
-        // e un corpo troppo corto è bad_hash
-        final r3 = await t.req('PUT', '/pushes/$id/blobs/$h', raw: good.sublist(0, 5));
-        expect(r3.code, 'bad_hash');
-        // il corpo giusto passa
-        final ok = await t.req('PUT', '/pushes/$id/blobs/$h', raw: good);
-        expect(ok.status, 201);
-        expect(File(t.store.blobs.pathOf(h)).readAsBytesSync(), good);
-      },
-    );
+    test('B-STORE-01 bytes beyond the declared size: 413 too_large, nothing on disk', () async {
+      final good = bytes('dodici byte!');
+      final (id, missing) = await begin(manifestOf({'a.txt': good}));
+      final h = missing.single;
+      // Content-Length already beyond: rejected before reading
+      final r = await t.req('PUT', '/pushes/$id/blobs/$h', raw: [...good, 1, 2, 3]);
+      expect(r.status, 413);
+      expect(r.code, 'too_large');
+      // without Content-Length (chunked): rejected at the first extra byte
+      final r2 = await t.req(
+        'PUT',
+        '/pushes/$id/blobs/$h',
+        stream: Stream.fromIterable([good, bytes('extra')]),
+      );
+      expect(r2.status, 413);
+      expect(t.store.blobs.has(h), isFalse);
+      expect(Directory('${t.data}/tmp').listSync(), isEmpty);
+      // and a body that is too short is bad_hash
+      final r3 = await t.req('PUT', '/pushes/$id/blobs/$h', raw: good.sublist(0, 5));
+      expect(r3.code, 'bad_hash');
+      // the right body goes through
+      final ok = await t.req('PUT', '/pushes/$id/blobs/$h', raw: good);
+      expect(ok.status, 201);
+      expect(File(t.store.blobs.pathOf(h)).readAsBytesSync(), good);
+    });
 
-    test('B-STORE-02 B-STORE-03 upload gzip: verificato sul contenuto decompresso', () async {
+    test('B-STORE-02 B-STORE-03 gzip upload: verified on the decompressed content', () async {
       final data = bytes('ripetuto ' * 1000);
       final (id, missing) = await begin(manifestOf({'a.txt': data}));
       final h = missing.single;
@@ -162,19 +159,19 @@ void main() {
         headers: {'Content-Encoding': 'gzip'},
       );
       expect(ok.status, 201);
-      // il blob si conserva decompresso: GET restituisce i byte originali
+      // the blob is stored decompressed: GET returns the original bytes
       final g = await t.get('/blobs/$h');
       expect(g.bytes, data);
     });
 
-    test('B-STORE-04 contenuto identico salvato una volta sola: zero blob mancanti', () async {
+    test('B-STORE-04 identical content saved only once: zero missing blobs', () async {
       final f = {'a.txt': bytes('uno'), 'b.txt': bytes('due')};
       expect((await t.push(space, f)).status, 200);
       final (_, missing) = await begin(manifestOf({...f, 'copia/a.txt': bytes('uno')}));
       expect(missing, isEmpty);
     });
 
-    test('B-STORE-05 B-GEN-13 file a chunk: si chiedono i chunk, mai il blob intero', () async {
+    test('B-STORE-05 B-GEN-13 chunked files: chunks are requested, never the whole blob', () async {
       final c1 = noise(300 << 10, 1), c2 = noise(200 << 10, 2);
       final whole = [...c1, ...c2];
       final m = Manifest({
@@ -187,7 +184,7 @@ void main() {
       final (id, missing) = await begin(m);
       expect(missing.toSet(), {hashOf(c1), hashOf(c2)});
       expect(missing, isNot(contains(hashOf(whole))));
-      // B-PUSH-02: commit rifiutato con un chunk mancante
+      // B-PUSH-02: commit rejected with a missing chunk
       await t.req('PUT', '/pushes/$id/blobs/${hashOf(c1)}', raw: c1);
       final early = await t.req('POST', '/pushes/$id/commit');
       expect(early.code, 'push_incomplete');
@@ -195,7 +192,7 @@ void main() {
       await t.req('PUT', '/pushes/$id/blobs/${hashOf(c2)}', raw: c2);
       final c = await t.req('POST', '/pushes/$id/commit');
       expect(c.status, 200);
-      // riassemblando i chunk si ottiene l'hash del file intero
+      // reassembling the chunks gives the hash of the whole file
       final g = await t.get('/spaces/$space/generations/1');
       final e = Generation.fromJson(g.json).manifest['world/r.0.0.mca']!;
       final out = <int>[];
@@ -203,7 +200,7 @@ void main() {
         out.addAll((await t.get('/blobs/${ch.h}')).bytes);
       }
       expect(hashOf(out), e.h);
-      // restore di una generazione a chunk
+      // restore of a chunked generation
       await t.push(space, {'x': bytes('y')});
       await t.req('DELETE', '/spaces/$space/lock', body: {'token': t.tokens['$space/alice']});
       final r = await t.req('POST', '/spaces/$space/restore', as: 'carol', body: {'generation': 1});
@@ -212,7 +209,7 @@ void main() {
       expect(hd.manifest['world/r.0.0.mca'], e);
     });
 
-    test('B-STORE-06 somma dei chunk diversa dalla dimensione: begin rifiutato', () async {
+    test('B-STORE-06 sum of chunks different from the size: begin rejected', () async {
       final tok = await t.lock(space);
       final r = await t.req(
         'POST',
@@ -239,7 +236,7 @@ void main() {
       expect(r.code, 'bad_request');
     });
 
-    test('G-10 hash dei blob: solo 64 caratteri esadecimali minuscoli', () async {
+    test('G-10 blob hash: only 64 lowercase hex characters', () async {
       for (final h in ['abc', 'A' * 64, '..%2F..%2Fsettings.json', '${'a' * 63}g']) {
         final r = await t.get('/blobs/$h');
         expect(r.status, 400, reason: h);
@@ -251,7 +248,7 @@ void main() {
       expect((await t.get('/blobs/${'0' * 64}')).code, 'not_found');
     });
 
-    test('GET dei blob con Range (intervallo, suffisso, 416)', () async {
+    test('GET of blobs with Range (interval, suffix, 416)', () async {
       final data = noise(1000);
       await t.push(space, {'a': data});
       final h = hashOf(data);
@@ -278,7 +275,7 @@ void main() {
 
   group('GEN', () {
     test(
-      'B-GEN-01 B-GEN-02 prima generazione 1, statistiche rispetto al padre, storia leggibile',
+      'B-GEN-01 B-GEN-02 first generation 1, stats against the parent, readable history',
       () async {
         final r1 = await t.push(space, {'a': bytes('1'), 'b': bytes('2'), 'c': bytes('3')});
         expect(r1.obj['n'], 1);
@@ -292,7 +289,7 @@ void main() {
       },
     );
 
-    test('B-GEN-03 B-GEN-07 compare-and-swap su parent e parentDigest (stale_base)', () async {
+    test('B-GEN-03 B-GEN-07 compare-and-swap on parent and parentDigest (stale_base)', () async {
       await t.push(space, {'a': bytes('1')});
       final h = await t.head(space);
       final tok = t.tokens['$space/alice']!;
@@ -306,19 +303,19 @@ void main() {
           manifest: manifestOf({'b': bytes('2')}),
         ).toJson(),
       );
-      // padre vecchio
+      // old parent
       final old = await beginWith(0, emptyDigest);
       expect(old.status, 409);
       expect(old.code, 'stale_base');
-      // stesso numero, storia diversa
+      // same number, different history
       final diff = await beginWith(1, emptyDigest);
       expect(diff.code, 'stale_base');
       expect(diff.obj['error'], containsPair('message', contains('generation 1')));
-      // un padre che sull'hub non esiste
+      // a parent that does not exist on the hub
       expect((await beginWith(7, h.digest)).code, 'stale_base');
-      // quello giusto
+      // the right one
       expect((await beginWith(1, h.digest)).status, 201);
-      // spazio vuoto: parent 0 con il digest vuoto
+      // empty space: parent 0 with the empty digest
       final other = await t.createSpace('Other');
       final tok2 = await t.lock(other);
       final e = await t.req(
@@ -335,7 +332,7 @@ void main() {
     });
 
     test(
-      'B-GEN-04 B-GEN-05 B-GEN-09 digest canonico, uguale in commit, generazione e storia',
+      'B-GEN-04 B-GEN-05 B-GEN-09 canonical digest, equal in commit, generation and history',
       () async {
         final g0 = await t.get('/spaces/$space/generations/0');
         expect(g0.obj['digest'], emptyDigest);
@@ -346,7 +343,7 @@ void main() {
         expect(g.obj['digest'], d);
         final hist = await t.get('/spaces/$space/generations');
         expect(((hist.obj['generations']! as List).first as Map)['digest'], d);
-        // il digest non dipende dall'ordine di inserimento e il percorso resta letterale
+        // the digest does not depend on insertion order and the path stays literal
         final m1 = manifestOf({'a&b': bytes('x'), 'b': bytes('y')});
         final m2 = manifestOf({'b': bytes('y'), 'a&b': bytes('x')});
         expect(m1.digest(), m2.digest());
@@ -355,7 +352,7 @@ void main() {
       },
     );
 
-    test('B-GEN-10 il restore crea una nuova generazione uguale a quella vecchia', () async {
+    test('B-GEN-10 restore creates a new generation equal to the old one', () async {
       await t.push(space, {'a': bytes('1')});
       await t.push(space, {'a': bytes('2')});
       await t.req('DELETE', '/spaces/$space/lock', body: {'token': t.tokens['$space/alice']});
@@ -368,16 +365,16 @@ void main() {
       final g3 = await t.get('/spaces/$space/generations/3');
       expect(g3.obj['manifest'], g1.obj['manifest']);
       expect(g3.obj['digest'], g1.obj['digest']);
-      // la storia non è stata riscritta
+      // the history was not rewritten
       expect((await t.get('/spaces/$space/generations/2')).status, 200);
     });
 
-    test('B-GEN-14 restore rifiutato con un lock vivo, anche dello stesso admin', () async {
+    test('B-GEN-14 restore rejected with a live lock, even the same admin\'s', () async {
       await t.push(space, {'a': bytes('1')});
       final r = await t.req('POST', '/spaces/$space/restore', as: 'carol', body: {'generation': 1});
       expect(r.status, 409);
       expect(r.code, 'locked');
-      // nemmeno l'admin che tiene il lock: la sua sessione è sulla testa attuale
+      // not even the admin holding the lock: their session is on the current head
       await t.req('DELETE', '/spaces/$space/lock', body: {'token': t.tokens['$space/alice']});
       final tok = await t.lock(space, as: 'carol');
       final own = await t.req(
@@ -399,7 +396,7 @@ void main() {
       expect(ok.obj['stats'], containsPair('files', 0));
     });
 
-    test('restore di una generazione con blob persi: 409 blobs_missing', () async {
+    test('restore of a generation with lost blobs: 409 blobs_missing', () async {
       final lost = bytes('perso');
       await t.push(space, {'a': lost});
       await t.push(space, {'a': bytes('altro')});
@@ -417,7 +414,7 @@ void main() {
       expect((await t.head(space)).n, 2);
     });
 
-    test('testa: ETag con numero e digest, If-None-Match → 304, gzip se accettato', () async {
+    test('head: ETag with number and digest, If-None-Match → 304, gzip if accepted', () async {
       final files = {for (var i = 0; i < 2000; i++) 'world/region/r.$i.mca': bytes('$i')};
       await t.push(space, files);
       final r = await t.get('/spaces/$space/generations/head');
@@ -449,13 +446,13 @@ void main() {
       );
       expect(next.status, 200);
       expect(next.obj['n'], 2);
-      // una generazione vecchia si serve uguale, con il suo ETag
+      // an old generation is served the same, with its ETag
       final old = await t.get('/spaces/$space/generations/1');
       expect(old.headers.value(HttpHeaders.etagHeader), etag);
       expect(old.json, r.json);
     });
 
-    test('B-GEN-17 generazione inesistente: 404 con messaggio', () async {
+    test('B-GEN-17 nonexistent generation: 404 with message', () async {
       final r = await t.get('/spaces/$space/generations/99');
       expect(r.status, 404);
       expect(r.code, 'not_found');
@@ -463,7 +460,7 @@ void main() {
       expect((await t.get('/spaces/nope/generations/head')).code, 'not_found');
     });
 
-    test('storia a pagine, dalla più recente', () async {
+    test('paged history, most recent first', () async {
       for (var i = 0; i < 7; i++) {
         await t.push(space, {'a': bytes('$i')});
       }
@@ -481,10 +478,10 @@ void main() {
   });
 
   group('PUSH', () {
-    test('dopo il commit la sessione non tiene in memoria gli hash del mondo', () async {
-      // una sessione committata resta per ore (commit ripetuti): con le
-      // dimensioni di tutti i blocchi del mondo dentro, qualche decina di
-      // salvataggi esauriva la memoria dell'hub (128 MB nell'immagine)
+    test('after the commit the session does not keep the world hashes in memory', () async {
+      // a committed session stays for hours (repeated commits): with the
+      // sizes of all the world blocks inside, a few dozen saves exhausted
+      // the hub memory (128 MB in the image)
       final c1 = noise(300 << 10, 7);
       final m = Manifest({'big.bin': FileEntry(size: c1.length, h: hashOf(c1))});
       final (id, _) = await begin(m);
@@ -492,7 +489,7 @@ void main() {
       await t.req('PUT', '/pushes/$id/blobs/${hashOf(c1)}', raw: c1);
       expect((await t.req('POST', '/pushes/$id/commit')).status, 200);
       expect(t.store.pushHashesInMemory, 0);
-      // un blocco che arriva dopo il commit si scarta, come prima
+      // a block arriving after the commit is discarded, as before
       final late = await t.req('PUT', '/pushes/$id/blobs/${hashOf(c1)}', raw: c1);
       expect(late.status, lessThan(300), reason: '$late');
       for (var i = 0; i < 5; i++) {
@@ -502,16 +499,19 @@ void main() {
       expect(t.store.pushHashesInMemory, 0);
     });
 
-    test('B-PUSH-01 B-PUSH-07 begin, upload, commit; il commit non contiene il manifest', () async {
-      final r = await t.push(space, {'a': bytes('x')});
-      expect(r.status, 200);
-      expect(r.obj['n'], 1);
-      expect(r.obj.containsKey('manifest'), isFalse);
-      expect(r.obj['replay'], false);
-    });
+    test(
+      'B-PUSH-01 B-PUSH-07 begin, upload, commit; the commit does not contain the manifest',
+      () async {
+        final r = await t.push(space, {'a': bytes('x')});
+        expect(r.status, 200);
+        expect(r.obj['n'], 1);
+        expect(r.obj.containsKey('manifest'), isFalse);
+        expect(r.obj['replay'], false);
+      },
+    );
 
     test(
-      'B-PUSH-03 begin senza lock, con un token sbagliato o con il lock di un altro: locked',
+      'B-PUSH-03 begin without lock, with a wrong token or with someone else\'s lock: locked',
       () async {
         final m = manifestOf({'a': bytes('x')}).toJson();
         Future<Res> b(String tok, {String as = 'alice'}) => t.req(
@@ -531,7 +531,7 @@ void main() {
       },
     );
 
-    test('B-PUSH-05 nessun push senza lock, nemmeno per un admin', () async {
+    test('B-PUSH-05 no push without a lock, not even for an admin', () async {
       final m = manifestOf({'a': bytes('x')}).toJson();
       final body = {'parent': 0, 'parentDigest': emptyDigest, 'lockToken': '', 'manifest': m};
       for (final path in ['/spaces/$space/pushes', '/spaces/$space/pushes?nolock=1']) {
@@ -541,18 +541,18 @@ void main() {
       }
     });
 
-    test('B-PUSH-04 un push è legato al lock con cui è iniziato', () async {
+    test('B-PUSH-04 a push is tied to the lock it began with', () async {
       final tok = await t.lock(space);
       final (id, missing) = await begin(manifestOf({'a': bytes('x')}), token: tok);
       await t.req('PUT', '/pushes/$id/blobs/${missing.single}', raw: bytes('x'));
-      // il lock scade e lo prende bob
+      // the lock expires and bob takes it
       t.clock.advance(const Duration(seconds: 91));
       await t.lock(space, as: 'bob');
       final c = await t.req('POST', '/pushes/$id/commit');
       expect(c.status, 409);
       expect(c.code, 'lock_lost');
       expect((await t.head(space)).n, 0);
-      // rilasciato: stesso esito
+      // released: same outcome
       await t.req(
         'DELETE',
         '/spaces/$space/lock',
@@ -566,7 +566,7 @@ void main() {
       expect((await t.head(space)).n, 0);
     });
 
-    test('B-PUSH-06 B-PUSH-13 commit idempotente; pushId sconosciuto 404', () async {
+    test('B-PUSH-06 B-PUSH-13 idempotent commit; unknown pushId 404', () async {
       final (id, missing) = await begin(manifestOf({'a': bytes('x')}));
       await t.req('PUT', '/pushes/$id/blobs/${missing.single}', raw: bytes('x'));
       final c1 = await t.req('POST', '/pushes/$id/commit');
@@ -577,10 +577,10 @@ void main() {
       for (final k in ['n', 'ts', 'stats', 'digest']) {
         expect(c2.obj[k], c1.obj[k]);
       }
-      expect(t.hub.events.lastSeq, seq, reason: 'nessun nuovo evento');
+      expect(t.hub.events.lastSeq, seq, reason: 'no new event');
       expect((await t.head(space)).n, 1);
       expect((await t.req('POST', '/pushes/${'0' * 32}/commit')).status, 404);
-      // anche dopo un riavvio
+      // even after a restart
       await t.restart();
       final c3 = await t.req('POST', '/pushes/$id/commit');
       expect(c3.obj['n'], 1);
@@ -588,7 +588,7 @@ void main() {
     });
 
     test(
-      'G-09 oltre la finestra di replay (3 h) un commit ripetuto non crea mai una generazione',
+      'G-09 beyond the replay window (3 h) a repeated commit never creates a generation',
       () async {
         final (id, missing) = await begin(manifestOf({'a': bytes('x')}));
         await t.req('PUT', '/pushes/$id/blobs/${missing.single}', raw: bytes('x'));
@@ -602,18 +602,18 @@ void main() {
       },
     );
 
-    test('B-PUSH-08 upload a push sconosciuto 404, blob fuori dal manifest rifiutato', () async {
+    test('B-PUSH-08 upload to an unknown push 404, blob outside the manifest rejected', () async {
       final r = await t.req('PUT', '/pushes/${'0' * 32}/blobs/${hashOf([1])}', raw: [1]);
       expect(r.status, 404);
       final (id, _) = await begin(manifestOf({'a': bytes('x')}));
       final r2 = await t.req('PUT', '/pushes/$id/blobs/${hashOf([1])}', raw: [1]);
       expect(r2.status, 400);
-      // un push di un altro membro non si vede
+      // another member's push is not visible
       final r3 = await t.req('POST', '/pushes/$id/commit', as: 'bob');
       expect(r3.status, 404);
     });
 
-    test('B-PUSH-09 al più 4 sessioni aperte per membro; scadenza per inattività (1 h)', () async {
+    test('B-PUSH-09 at most 4 open sessions per member; expiry on inactivity (1 h)', () async {
       final ids = <String>[];
       for (var i = 0; i < 5; i++) {
         ids.add((await begin(manifestOf({'a': bytes('$i')}))).$1);
@@ -621,18 +621,18 @@ void main() {
       }
       expect(t.store.openPushes, 4);
       expect((await t.req('POST', '/pushes/${ids.first}/commit')).code, 'push_expired');
-      // usata di recente: sopravvive anche se creata da ore
+      // recently used: survives even if created hours ago
       t.clock.advance(const Duration(minutes: 50));
       await t.req('PUT', '/pushes/${ids.last}/blobs/${hashOf(bytes('4'))}', raw: bytes('4'));
       t.clock.advance(const Duration(minutes: 50));
       expect((await t.req('POST', '/pushes/${ids[1]}/commit')).status, 410);
       expect((await t.req('POST', '/pushes/${ids[1]}/commit')).code, 'push_expired');
-      // ids.last è stata usata 50 minuti fa: ancora viva; il lock è scaduto ma
-      // nessuno l'ha preso, quindi il token vale ancora
+      // ids.last was used 50 minutes ago: still alive; the lock expired but
+      // nobody took it, so the token is still valid
       expect((await t.req('POST', '/pushes/${ids.last}/commit')).status, 200);
     });
 
-    test('B-PUSH-10 begin gzip; gzip non valido 400; oltre il limite JSON 413', () async {
+    test('B-PUSH-10 gzip begin; invalid gzip 400; beyond the JSON limit 413', () async {
       final tok = await t.lock(space);
       final body = utf8.encode(
         jsonEncode(
@@ -658,7 +658,7 @@ void main() {
         headers: {'Content-Encoding': 'gzip'},
       );
       expect(bad.status, 400);
-      // 80 MiB di spazi compressi: oltre i 64 MiB dopo la decompressione
+      // 80 MiB of compressed spaces: beyond 64 MiB after decompression
       final bomb = gzip.encode(Uint8List(80 << 20)..fillRange(0, 80 << 20, 0x20));
       final big = await t.req(
         'POST',
@@ -670,14 +670,14 @@ void main() {
       expect(big.code, 'too_large');
     });
 
-    test('abort di un push', () async {
+    test('push abort', () async {
       final (id, _) = await begin(manifestOf({'a': bytes('x')}));
       expect((await t.req('DELETE', '/pushes/$id')).status, 200);
       expect(File('${t.data}/pushes/$id.json').existsSync(), isFalse);
       expect((await t.req('POST', '/pushes/$id/commit')).status, 404);
     });
 
-    test('push concorrenti sullo stesso spazio: ne committa uno solo', () async {
+    test('concurrent pushes on the same space: only one commits', () async {
       final tok = await t.lock(space);
       final a = await begin(manifestOf({'a': bytes('A')}), token: tok);
       final b = await begin(manifestOf({'b': bytes('B')}), token: tok);
@@ -690,7 +690,7 @@ void main() {
       expect(rs.where((r) => r.status == 200), hasLength(1));
       expect(rs.where((r) => r.code == 'stale_base'), hasLength(1));
       expect((await t.head(space)).n, 1);
-      // due membri: chi non ha il lock non inizia nemmeno
+      // two members: whoever does not have the lock does not even begin
       final other = await t.createSpace('Race');
       final locks = await Future.wait([
         t.req('POST', '/spaces/$other/lock', body: {}),
@@ -700,7 +700,7 @@ void main() {
       expect(locks.where((r) => r.code == 'locked'), hasLength(1));
     });
 
-    test('il tipo restore è riservato all\'endpoint di restore', () async {
+    test('the restore kind is reserved to the restore endpoint', () async {
       final tok = await t.lock(space);
       final r = await t.req(
         'POST',
@@ -734,45 +734,42 @@ void main() {
       'h': hashOf([1]),
     };
 
-    test(
-      'B-PATH-01 B-PATH-02 B-PATH-04 percorsi non validi: 400 bad_path con il percorso',
-      () async {
-        for (final p in [
-          '../x',
-          'a/../b',
-          '/x',
-          r'a\b',
-          '',
-          'a:b',
-          'a<b',
-          'a|b',
-          'a?b',
-          'a*b',
-          'a"b',
-          'x\u0001y',
-          'con',
-          'NUL.txt',
-          'dir/aux.tar.gz',
-          'COM1',
-          'lpt9.log',
-          'dot.',
-          'space ',
-          '.minesync/base.json',
-        ]) {
-          final r = await beginRaw({p: entry()});
-          expect(r.status, 400, reason: p);
-          expect(r.code, 'bad_path', reason: p);
-          expect(r.details['path'], p);
-          expect((r.obj['error']! as Map)['message'], contains(p));
-        }
-        for (final p in ['COM0', 'LPT10.txt', 'CONx', 'console.log', 'config/a b.txt']) {
-          final r = await beginRaw({p: entry()});
-          expect(r.status, 201, reason: p);
-        }
-      },
-    );
+    test('B-PATH-01 B-PATH-02 B-PATH-04 invalid paths: 400 bad_path with the path', () async {
+      for (final p in [
+        '../x',
+        'a/../b',
+        '/x',
+        r'a\b',
+        '',
+        'a:b',
+        'a<b',
+        'a|b',
+        'a?b',
+        'a*b',
+        'a"b',
+        'x\u0001y',
+        'con',
+        'NUL.txt',
+        'dir/aux.tar.gz',
+        'COM1',
+        'lpt9.log',
+        'dot.',
+        'space ',
+        '.minesync/base.json',
+      ]) {
+        final r = await beginRaw({p: entry()});
+        expect(r.status, 400, reason: p);
+        expect(r.code, 'bad_path', reason: p);
+        expect(r.details['path'], p);
+        expect((r.obj['error']! as Map)['message'], contains(p));
+      }
+      for (final p in ['COM0', 'LPT10.txt', 'CONx', 'console.log', 'config/a b.txt']) {
+        final r = await beginRaw({p: entry()});
+        expect(r.status, 201, reason: p);
+      }
+    });
 
-    test('B-PATH-03 collisioni di maiuscole: bad_path sul secondo in ordine', () async {
+    test('B-PATH-03 case collisions: bad_path on the second in order', () async {
       final r = await beginRaw({'World/a': entry(), 'world/a': entry()});
       expect(r.code, 'bad_path');
       expect(r.details['path'], 'world/a');

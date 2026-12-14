@@ -1,11 +1,10 @@
-// Impostazioni dell'hub (settings.json): sezioni con uno schema, validate a
-// ogni scrittura e applicate subito. Le sezioni sessions, history e
-// protection si possono sovrascrivere per singolo spazio (overrides di
-// space.json). Telegram non è una sezione di questo documento: ha i suoi
-// endpoint e il suo file.
+// Hub settings (settings.json): sections with a schema, validated on every
+// write and applied immediately. The sessions, history and protection
+// sections can be overridden per space (overrides in space.json). Telegram
+// is not a section of this document: it has its own endpoints and file.
 import 'package:ms_protocol/ms_protocol.dart';
 
-/// Un campo di una sezione: tipo, valori ammessi e default.
+/// A field of a section: type, allowed values and default.
 final class _Field {
   const _Field.integer(this.name, this.def, {required int min, required int max})
     : kind = _Kind.integer,
@@ -41,7 +40,7 @@ final class _Field {
   final num maxV;
   final List<String> choices;
 
-  /// Il valore validato, o un messaggio d'errore.
+  /// The validated value, or an error message.
   (Object?, String?) check(Object? v) {
     switch (kind) {
       case _Kind.integer:
@@ -82,7 +81,7 @@ final class _Field {
           final t = e.trim();
           if (t.isEmpty) continue;
           if (t.length > 256) return (null, 'a pattern can be at most 256 characters');
-          // i pattern di sistema valgono sempre e non fanno parte della lista
+          // the system patterns always apply and are not part of the list
           if (systemExclusions.contains(t)) continue;
           out.add(t);
         }
@@ -93,8 +92,9 @@ final class _Field {
 
 enum _Kind { integer, ratio, text, boolean, choice, patterns }
 
-/// Schema delle sezioni, nell'ordine dell'area Admin ([settingsSections]).
-/// I default sono quelli di [SettingsSections] di ms_protocol.
+/// Schema of the sections, in the order of the Admin area
+/// ([settingsSections]). The defaults are those of [SettingsSections] in
+/// ms_protocol.
 const Map<String, List<_Field>> _schema = {
   'general': [
     _Field.text('name', 'MineSync', max: 40),
@@ -131,20 +131,20 @@ const Map<String, List<_Field>> _schema = {
   'stats': [_Field.integer('sessionsKept', 40, min: 1, max: 1000)],
 };
 
-/// Sezioni che uno spazio può sovrascrivere.
+/// Sections that a space can override.
 final Set<String> overridableSections = overridableSettingsSections.toSet();
 
-/// Documento delle impostazioni, immutabile.
+/// Settings document, immutable.
 final class Settings {
   Settings._(this._data);
 
-  /// Tutti i valori predefiniti.
+  /// All the default values.
   factory Settings.defaults() => Settings._({
     for (final s in _schema.entries) s.key: {for (final f in s.value) f.name: f.def},
   });
 
-  /// Carica le sezioni salvate: i campi mancanti o non validi prendono il
-  /// default (un file scritto da una versione futura non blocca l'hub).
+  /// Loads the saved sections: missing or invalid fields take the default
+  /// (a file written by a future version does not block the hub).
   factory Settings.fromJson(Object? json) {
     final base = Settings.defaults()._data;
     if (json is Map<String, Object?>) {
@@ -163,15 +163,15 @@ final class Settings {
 
   final Map<String, Map<String, Object>> _data;
 
-  /// Le sezioni come JSON (forma di [SettingsSections]).
+  /// The sections as JSON (shape of [SettingsSections]).
   Map<String, Object?> toJson() => {
     for (final s in _data.entries) s.key: Map<String, Object>.of(s.value),
   };
 
-  /// Vista tipizzata.
+  /// Typed view.
   late final SettingsSections sections = SettingsSections.fromJson(toJson());
 
-  /// Una sezione (copia).
+  /// A section (copy).
   Map<String, Object?> section(String name) => Map.of(_data[name] ?? const {});
 
   String get hubName => _data['general']!['name']! as String;
@@ -185,19 +185,19 @@ final class Settings {
   MembersSettings get members => sections.members;
   int get sessionsKept => _data['stats']!['sessionsKept']! as int;
 
-  /// Esclusioni del profilo [p] (senza quelle di sistema).
+  /// Exclusions of profile [p] (without the system ones).
   List<String> exclusionsOf(Profile p) => sections.exclusions.of(p);
 
-  /// Le sezioni sovrascrivibili di uno spazio.
+  /// The overridable sections of a space.
   SpaceSettings get spaceSettings => SpaceSettings(
     sessions: sections.sessions,
     history: sections.history,
     protection: sections.protection,
   );
 
-  /// Nuove impostazioni con [patch] applicata alla sezione [name]. Lancia
-  /// [ApiError] `not_found` per una sezione sconosciuta, `bad_request` per un
-  /// campo sconosciuto o non valido (`details.field`).
+  /// New settings with [patch] applied to section [name]. Throws
+  /// [ApiError] `not_found` for an unknown section, `bad_request` for an
+  /// unknown or invalid field (`details.field`).
   Settings patched(String name, Object? patch) {
     if (!_schema.containsKey(name)) {
       throw ApiError(ErrorCode.notFound, 'no such settings section: $name');
@@ -205,14 +205,14 @@ final class Settings {
     return withValues(name, validateSection(name, patch));
   }
 
-  /// Nuove impostazioni con i valori già validati [values] nella sezione [name].
+  /// New settings with the already validated [values] in section [name].
   Settings withValues(String name, Map<String, Object> values) {
     final out = {for (final s in _data.entries) s.key: Map<String, Object>.of(s.value)};
     out[name]!.addAll(values);
     return Settings._(out);
   }
 
-  /// Valori effettivi di uno spazio: queste impostazioni più [overrides].
+  /// Effective values of a space: these settings plus [overrides].
   Settings withOverrides(Map<String, Object?> overrides) {
     if (overrides.isEmpty) return this;
     final out = {for (final s in _data.entries) s.key: Map<String, Object>.of(s.value)};
@@ -229,11 +229,11 @@ final class Settings {
   }
 }
 
-/// Vero se [name] è una sezione di `PATCH /settings/{section}`.
+/// True if [name] is a section of `PATCH /settings/{section}`.
 bool isSettingsSection(String name) => _schema.containsKey(name);
 
-/// Valida un aggiornamento parziale della sezione [name] e restituisce i
-/// valori normalizzati. Lancia [ApiError] `bad_request`.
+/// Validates a partial update of section [name] and returns the normalized
+/// values. Throws [ApiError] `bad_request`.
 Map<String, Object> validateSection(String name, Object? patch, {String prefix = ''}) {
   final fields = _schema[name];
   if (fields == null) {
@@ -273,12 +273,12 @@ Map<String, Object> validateSection(String name, Object? patch, {String prefix =
   return out;
 }
 
-/// Applica un aggiornamento degli overrides di uno spazio a quelli
-/// attuali [current]. [patch] è `{sessions?, history?, protection?}`: ogni
-/// sezione presente sostituisce quella salvata (campi assenti = ereditati;
-/// `{}` o null = tutta la sezione ereditata); le sezioni non nominate restano
-/// come sono. Lancia [ApiError] `bad_request` (`details.field`
-/// `overrides.<sezione>[.<campo>]`).
+/// Applies an update of a space's overrides to the current ones [current].
+/// [patch] is `{sessions?, history?, protection?}`: every section present
+/// replaces the saved one (absent fields = inherited; `{}` or null = whole
+/// section inherited); sections not named stay as they are. Throws
+/// [ApiError] `bad_request` (`details.field`
+/// `overrides.<section>[.<field>]`).
 Map<String, Object?> mergeOverrides(Map<String, Object?> current, Object? patch) {
   if (patch is! Map<String, Object?>) {
     throw const ApiError(
@@ -311,8 +311,8 @@ Map<String, Object?> mergeOverrides(Map<String, Object?> current, Object? patch)
   return out;
 }
 
-/// Valori e campi cambiati di un aggiornamento, per l'evento `settings`.
-/// Per le esclusioni solo i nomi dei campi (le liste sono lunghe).
+/// Values and fields changed by an update, for the `settings` event. For the
+/// exclusions only the field names (the lists are long).
 Map<String, Object?> settingsEventData(String section, Map<String, Object> values) => {
   'section': section,
   'fields': values.keys.toList(),

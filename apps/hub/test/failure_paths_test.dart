@@ -1,6 +1,6 @@
-// Errori di I/O e corse sui percorsi di lock, commit e spazi: lo stato in
-// memoria resta coerente con quello su disco e l'hub non cade (regole LOCK,
-// PUSH, SPACE).
+// I/O errors and races on the lock, commit and space paths: the in-memory
+// state stays consistent with the on-disk one and the hub does not go down
+// (rules LOCK, PUSH, SPACE).
 import 'dart:async';
 import 'dart:io';
 
@@ -20,8 +20,8 @@ void main() {
   });
   tearDown(() => t.close());
 
-  /// Mette una cartella non vuota al posto di [path]: il rename atomico di
-  /// un file su quel percorso fallisce.
+  /// Puts a non-empty folder in place of [path]: the atomic rename of a file
+  /// onto that path fails.
   void obstruct(String path) {
     final f = File(path);
     if (f.existsSync()) f.deleteSync();
@@ -32,7 +32,7 @@ void main() {
 
   group('LOCK', () {
     test(
-      'lock.json non scrivibile quando il lock scade: l\'hub registra l\'errore e non cade',
+      'lock.json not writable when the lock expires: the hub logs the error and does not go down',
       () async {
         await t.lock(space);
         obstruct('${t.data}/spaces/$space/lock.json');
@@ -49,7 +49,7 @@ void main() {
       },
     );
 
-    test('lock.json non scrivibile alla presa: errore e nessun lock orfano in memoria', () async {
+    test('lock.json not writable on take: error and no orphan lock in memory', () async {
       obstruct('${t.data}/spaces/$space/lock.json');
       await expectLater(
         t.store.acquire(
@@ -63,11 +63,11 @@ void main() {
       expect(t.store.lockSnapshot(space), isNull);
       expect(t.hub.events.after(0).where((e) => e.type == 'lock'), isEmpty);
       clear('${t.data}/spaces/$space/lock.json');
-      // nessuno resta bloccato da una presa mai riuscita
+      // nobody stays blocked by a take that never succeeded
       expect((await t.lock(space, as: 'bob')).length, 64);
     });
 
-    test('B-LOCK-11 un heartbeat superato da una presa forzata riceve lock_lost', () async {
+    test('B-LOCK-11 a heartbeat overtaken by a forced take gets lock_lost', () async {
       final (g, _) = await t.store.acquire(
         alice,
         admin: false,
@@ -76,7 +76,8 @@ void main() {
       );
       final changes = <LockChange>[];
       t.store.lockListeners.add(changes.add);
-      // il cambio di giocatori fa scrivere lock.json: la presa arriva durante l'attesa
+      // the change of players makes lock.json be written: the take arrives
+      // during the wait
       final beat = t.store.heartbeat(
         alice,
         space,
@@ -102,7 +103,7 @@ void main() {
       expect(t.store.lockSnapshot(space)!.name, 'bob');
     });
 
-    test('B-LOCK-11 space_gone anche dopo un riavvio dell\'hub; l\'id non viene riusato', () async {
+    test('B-LOCK-11 space_gone also after a hub restart; the id is not reused', () async {
       final tok = await t.lock(space);
       t.clock.advance(const Duration(seconds: 100));
       expect((await t.req('DELETE', '/spaces/$space', as: 'carol')).status, 200);
@@ -115,18 +116,15 @@ void main() {
   });
 
   group('PUSH', () {
-    test(
-      'le sessioni di push, che contengono il token del lock, sono scritte con mode 0600',
-      () async {
-        expect((await t.push(space, {'a.txt': bytes('a')})).status, 200);
-        final f = '${t.data}/pushes/${t.lastPush}.json';
-        expect(FileStat.statSync(f).mode & 0x1ff, 0x180);
-        expect(FileStat.statSync('${t.data}/spaces/$space/lock.json').mode & 0x1ff, 0x180);
-      },
-    );
+    test('push sessions, which contain the lock token, are written with mode 0600', () async {
+      expect((await t.push(space, {'a.txt': bytes('a')})).status, 200);
+      final f = '${t.data}/pushes/${t.lastPush}.json';
+      expect(FileStat.statSync(f).mode & 0x1ff, 0x180);
+      expect(FileStat.statSync('${t.data}/spaces/$space/lock.json').mode & 0x1ff, 0x180);
+    });
 
     test(
-      'pushes/<id>.json non scrivibile dopo il commit: generazione restituita ed evento push',
+      'pushes/<id>.json not writable after the commit: generation returned and push event',
       () async {
         final tok = await t.lock(space);
         final h = await t.head(space);
@@ -152,7 +150,7 @@ void main() {
         expect((await t.head(space)).n, h.n + 1);
         expect(t.hub.events.after(0).where((e) => e.type == 'push'), hasLength(1));
         expect(t.logs.any((l) => l.contains(id)), isTrue);
-        // il nuovo tentativo è un replay e non ripubblica l'evento
+        // the new attempt is a replay and does not republish the event
         final again = await t.req('POST', '/pushes/$id/commit');
         expect(again.status, 200);
         expect(t.hub.events.after(0).where((e) => e.type == 'push'), hasLength(1));
@@ -162,7 +160,7 @@ void main() {
   });
 
   group('DISCO', () {
-    test('H1 members.json non scrivibile: niente errore non gestito, si riprova', () async {
+    test('H1 members.json not writable: no unhandled error, it retries', () async {
       final path = '${t.data}/members-h1.json';
       final logs = <String>[];
       final m = Members(path, clock: t.clock, log: logs.add);
@@ -173,8 +171,8 @@ void main() {
         await m.flush();
       }, (e, _) => errors.add(e));
       expect(errors, isEmpty);
-      expect(logs.single, contains('members.json non salvato'));
-      // setRole riferisce l'errore a chi ha chiesto il cambio
+      expect(logs.single, contains('members.json not saved'));
+      // setRole reports the error to whoever asked for the change
       await expectLater(
         m.setRole(bob.id, bob.name, Role.admin),
         throwsA(isA<FileSystemException>()),
@@ -182,10 +180,10 @@ void main() {
       clear(path);
       await m.setRole(bob.id, bob.name, Role.admin);
       expect(File(path).readAsStringSync(), allOf(contains(alice.id), contains(bob.id)));
-      expect(logs.last, contains('di nuovo salvato'));
+      expect(logs.last, contains('saved again'));
     });
 
-    test('H2 un upload fermo libera il suo posto dopo uploadIdle', () async {
+    test('H2 a stalled upload frees its slot after uploadIdle', () async {
       await t.close();
       t = await TestHub.start(
         options: const StoreOptions(
@@ -209,22 +207,22 @@ void main() {
       );
       final id = b.obj['pushId']! as String;
       final hash = (b.obj['missing']! as List<Object?>).single! as String;
-      // il client manda un pezzo e poi tace (portatile in sospensione)
+      // the client sends a piece and then goes silent (laptop asleep)
       final body = StreamController<List<int>>()..add(bytes('abc'));
       final up = t.store.upload(alice, id, hash, body.stream, contentLength: 6);
       await Future<void>.delayed(const Duration(milliseconds: 50));
       expect(t.store.blobs.uploads.active, 1);
       await expectLater(up, throwsA(isA<ApiError>()));
       expect(t.store.blobs.uploads.active, 0);
-      expect(t.logs.any((l) => l.contains('fermo')), isTrue);
+      expect(t.logs.any((l) => l.contains('stalled')), isTrue);
       unawaited(body.close());
-      // lo stesso blob si carica di nuovo senza problemi
+      // the same blob uploads again without problems
       expect((await t.req('PUT', '/pushes/$id/blobs/$hash', raw: files['a.txt'])).status, 201);
     });
   });
 
   group('SPACE', () {
-    test('creazione fallita dopo space.json: lo spazio non ricompare al riavvio', () async {
+    test('creation failed after space.json: the space does not reappear on restart', () async {
       obstruct('${t.data}/spaces/survival/head.json');
       final r = await t.req(
         'POST',

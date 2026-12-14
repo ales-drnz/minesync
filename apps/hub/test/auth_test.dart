@@ -1,5 +1,4 @@
-// Identità e guardie delle richieste (regole AUTH, G-05, G-06) e
-// impostazioni dell'hub.
+// Identity and request guards (AUTH rules, G-05, G-06) and hub settings.
 import 'dart:convert';
 import 'dart:io';
 
@@ -9,7 +8,7 @@ import 'package:test/test.dart';
 
 import 'support.dart';
 
-/// Richiesta HTTP scritta a mano: serve a controllare Host al byte.
+/// Hand-written HTTP request: used to check Host byte for byte.
 Future<(int, String)> rawRequest(int port, String request) async {
   final s = await Socket.connect(InternetAddress.loopbackIPv4, port);
   s.write(request);
@@ -33,7 +32,7 @@ void main() {
       () async {
         calls++;
         await Future<void>.delayed(const Duration(milliseconds: 20));
-        if (fail) throw const SocketException('irraggiungibile');
+        if (fail) throw const SocketException('unreachable');
         return Map.of(upstream);
       },
       clock: clock,
@@ -47,52 +46,52 @@ void main() {
       calls = 0;
     });
 
-    test('B-AUTH-01 la prima richiesta aspetta l\'elenco; noti riconosciuti, ignoti no', () async {
+    test('B-AUTH-01 the first request waits for the list; known recognized, unknown not', () async {
       final r = resolver();
       expect(await r.resolve(a), alice);
       expect(await r.resolve(b), isNull);
       expect(calls, 1);
     });
 
+    test('B-AUTH-02 stale cache: immediate answer and a single background refresh', () async {
+      final r = resolver();
+      await r.resolve(a);
+      clock.advance(const Duration(seconds: 31));
+      upstream[b.address] = bob;
+      final rs = await Future.wait([r.resolve(a), r.resolve(b), r.resolve(b)]);
+      expect(rs, [alice, null, null], reason: 'answers from the cache, without waiting');
+      expect(calls, 2, reason: 'concurrent refreshes merged into one');
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(await r.resolve(b), bob);
+    });
+
     test(
-      'B-AUTH-02 cache vecchia: risposta immediata e un solo aggiornamento in background',
+      'B-AUTH-03 ZTNET down: known members stay for the grace period (24 h), then denied',
       () async {
         final r = resolver();
         await r.resolve(a);
-        clock.advance(const Duration(seconds: 31));
-        upstream[b.address] = bob;
-        final rs = await Future.wait([r.resolve(a), r.resolve(b), r.resolve(b)]);
-        expect(rs, [alice, null, null], reason: 'si risponde dalla cache, senza aspettare');
-        expect(calls, 2, reason: 'aggiornamenti concorrenti uniti in uno');
+        fail = true;
+        clock.advance(const Duration(hours: 5));
+        expect(await r.resolve(a), alice);
         await Future<void>.delayed(const Duration(milliseconds: 50));
-        expect(await r.resolve(b), bob);
+        expect(r.down, isTrue);
+        expect(await r.resolve(a), alice, reason: 'a failed refresh does not empty the cache');
+        expect(await r.resolve(b), isNull);
+        clock.advance(const Duration(hours: 20));
+        expect(await r.resolve(a), isNull, reason: 'beyond the grace period');
+        // grace <= 0: no limit
+        final u = resolver(grace: Duration.zero);
+        fail = false;
+        await u.resolve(a);
+        fail = true;
+        clock.advance(const Duration(days: 30));
+        expect(await u.resolve(a), alice);
+        // no resolver: nobody gets in
+        expect(await const ChainResolver([]).resolve(a), isNull);
       },
     );
 
-    test('B-AUTH-03 ZTNET giù: i membri noti restano per la grazia (24 h), poi negati', () async {
-      final r = resolver();
-      await r.resolve(a);
-      fail = true;
-      clock.advance(const Duration(hours: 5));
-      expect(await r.resolve(a), alice);
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-      expect(r.down, isTrue);
-      expect(await r.resolve(a), alice, reason: 'un aggiornamento fallito non svuota la cache');
-      expect(await r.resolve(b), isNull);
-      clock.advance(const Duration(hours: 20));
-      expect(await r.resolve(a), isNull, reason: 'oltre la grazia');
-      // grazia ≤ 0: senza limite
-      final u = resolver(grace: Duration.zero);
-      fail = false;
-      await u.resolve(a);
-      fail = true;
-      clock.advance(const Duration(days: 30));
-      expect(await u.resolve(a), alice);
-      // nessun resolver: nessuno entra
-      expect(await const ChainResolver([]).resolve(a), isNull);
-    });
-
-    test('B-AUTH-04 un membro tolto sparisce solo dopo un aggiornamento riuscito', () async {
+    test('B-AUTH-04 a removed member disappears only after a successful refresh', () async {
       final r = resolver();
       await r.resolve(a);
       upstream.clear();
@@ -109,7 +108,7 @@ void main() {
       expect(await r.resolve(a), isNull);
     });
 
-    test('elenco ZTNET: solo membri autorizzati, nome o id', () {
+    test('ZTNET list: only authorized members, name or id', () {
       final m = parseZtnetMembers([
         {
           'id': 'A1A1A1A1A1',
@@ -134,7 +133,7 @@ void main() {
       expect(m.containsKey('192.0.2.7'), isFalse);
     });
 
-    test('B-AUTH-09 identità di sviluppo solo dal loopback', () async {
+    test('B-AUTH-09 development identity only from loopback', () async {
       const d = DevResolver('alice');
       expect((await d.resolve(InternetAddress.loopbackIPv4))?.name, 'alice');
       expect((await d.resolve(InternetAddress.loopbackIPv6))?.name, 'alice');
@@ -142,7 +141,7 @@ void main() {
       expect(await d.resolve(InternetAddress('192.0.2.5')), isNull);
     });
 
-    test('B-AUTH-13 più giocatori di sviluppo: decide l\'indirizzo locale', () async {
+    test('B-AUTH-13 several development players: the local address decides', () async {
       final r = DevUsersResolver({'127.0.0.1': 'alice', '127.0.0.2': 'bob'});
       final lo = InternetAddress.loopbackIPv4;
       expect(
@@ -163,18 +162,18 @@ void main() {
       expect(
         await r.resolve(lo, local: InternetAddress('127.0.0.3')),
         isNull,
-        reason: 'non in elenco',
+        reason: 'not in the list',
       );
-      expect(await r.resolve(lo), isNull, reason: 'senza indirizzo locale');
+      expect(await r.resolve(lo), isNull, reason: 'without local address');
       expect(
         await r.resolve(InternetAddress('192.0.2.5'), local: InternetAddress('127.0.0.1')),
         isNull,
-        reason: 'chi chiama da fuori resta sconosciuto',
+        reason: 'a caller from outside stays unknown',
       );
       expect(await r.resolve(lo, local: InternetAddress('192.0.2.10')), isNull);
     });
 
-    test('B-AUTH-13 MINESYNC_DEV_USERS: solo loopback, elenco valido', () {
+    test('B-AUTH-13 MINESYNC_DEV_USERS: loopback only, valid list', () {
       final c = HubConfig.fromEnv({
         'MINESYNC_ADDR': '127.0.0.1:0',
         'MINESYNC_DEV_USERS': ' 127.0.0.1=alice , 127.0.0.2 = bob ,',
@@ -182,35 +181,32 @@ void main() {
       expect(c.devUsers, {'127.0.0.1': 'alice', '127.0.0.2': 'bob'});
       expect(HubConfig.fromEnv({}).devUsers, isEmpty);
       for (final (env, why) in [
-        (
-          {'MINESYNC_DEV_USERS': '127.0.0.1=alice'},
-          'MINESYNC_ADDR predefinito su tutte le interfacce',
-        ),
+        ({'MINESYNC_DEV_USERS': '127.0.0.1=alice'}, 'MINESYNC_ADDR defaults to all interfaces'),
         (
           {'MINESYNC_ADDR': '0.0.0.0:8084', 'MINESYNC_DEV_USERS': '127.0.0.1=alice'},
-          'ADDR non loopback',
+          'ADDR not loopback',
         ),
         (
           {'MINESYNC_ADDR': '192.0.2.10:8084', 'MINESYNC_DEV_USERS': '127.0.0.1=alice'},
-          'ADDR remoto',
+          'remote ADDR',
         ),
         ({'MINESYNC_ADDR': '[::1]:8084', 'MINESYNC_DEV_USERS': '127.0.0.1=alice'}, 'ADDR IPv6'),
         (
           {'MINESYNC_ADDR': '127.0.0.1:0', 'MINESYNC_DEV_USERS': '192.0.2.5=alice'},
-          'indirizzo remoto',
+          'remote address',
         ),
         ({'MINESYNC_ADDR': '127.0.0.1:0', 'MINESYNC_DEV_USERS': '::1=alice'}, 'IPv6'),
-        ({'MINESYNC_ADDR': '127.0.0.1:0', 'MINESYNC_DEV_USERS': 'localhost=alice'}, 'nome host'),
-        ({'MINESYNC_ADDR': '127.0.0.1:0', 'MINESYNC_DEV_USERS': '127.0.0.1'}, 'senza nome'),
-        ({'MINESYNC_ADDR': '127.0.0.1:0', 'MINESYNC_DEV_USERS': '127.0.0.1='}, 'nome vuoto'),
-        ({'MINESYNC_ADDR': '127.0.0.1:0', 'MINESYNC_DEV_USERS': ','}, 'elenco vuoto'),
+        ({'MINESYNC_ADDR': '127.0.0.1:0', 'MINESYNC_DEV_USERS': 'localhost=alice'}, 'host name'),
+        ({'MINESYNC_ADDR': '127.0.0.1:0', 'MINESYNC_DEV_USERS': '127.0.0.1'}, 'without name'),
+        ({'MINESYNC_ADDR': '127.0.0.1:0', 'MINESYNC_DEV_USERS': '127.0.0.1='}, 'empty name'),
+        ({'MINESYNC_ADDR': '127.0.0.1:0', 'MINESYNC_DEV_USERS': ','}, 'empty list'),
         (
           {'MINESYNC_ADDR': '127.0.0.1:0', 'MINESYNC_DEV_USERS': '127.0.0.1=alice,127.0.0.1=bob'},
-          'indirizzo doppio',
+          'duplicate address',
         ),
         (
           {'MINESYNC_ADDR': '127.0.0.1:0', 'MINESYNC_DEV_USERS': '127.0.0.1=alice,127.0.0.2=Alice'},
-          'nome doppio',
+          'duplicate name',
         ),
         (
           {
@@ -218,7 +214,7 @@ void main() {
             'MINESYNC_DEV_USERS': '127.0.0.1=alice',
             'MINESYNC_DEV_USER': 'carol',
           },
-          'insieme a MINESYNC_DEV_USER',
+          'together with MINESYNC_DEV_USER',
         ),
       ]) {
         expect(() => HubConfig.fromEnv(env), throwsFormatException, reason: why);
@@ -246,7 +242,7 @@ void main() {
     tearDown(() => t.close());
 
     test(
-      'B-AUTH-05 CSRF: senza X-MineSync 403 (anche PUT blob e PATCH), con sì, GET liberi, cross-site 403',
+      'B-AUTH-05 CSRF: without X-MineSync 403 (also PUT blob and PATCH), with it ok, GET free, cross-site 403',
       () async {
         final noCsrf = await t.req('POST', '/spaces/$space/lock', body: {}, csrf: false);
         expect(noCsrf.status, 403);
@@ -267,7 +263,7 @@ void main() {
         );
         expect(patch.status, 403);
         final del = await t.req('DELETE', '/spaces/$space', as: 'carol', csrf: false);
-        expect(del.status, 403, reason: 'G-05: anche DELETE vuole X-MineSync');
+        expect(del.status, 403, reason: 'G-05: DELETE also needs X-MineSync');
         expect((await t.get('/spaces')).status, 200);
         final cross = await t.req(
           'POST',
@@ -287,7 +283,7 @@ void main() {
     );
 
     test(
-      'B-AUTH-06 B-AUTH-07 Host: IP, localhost, zona DNS, MINESYNC_HOSTS; il resto 403',
+      'B-AUTH-06 B-AUTH-07 Host: IP, localhost, DNS zone, MINESYNC_HOSTS; the rest 403',
       () async {
         Future<int> withHost(String? host) async {
           final h = host == null ? '' : 'Host: $host\r\n';
@@ -325,7 +321,7 @@ void main() {
       },
     );
 
-    test('B-AUTH-08 intestazioni di sicurezza su ogni risposta, anche sui 403', () async {
+    test('B-AUTH-08 security headers on every response, also on 403s', () async {
       for (final r in [
         await t.get('/hub'),
         await t.req('POST', '/spaces', body: {}, csrf: false),
@@ -337,17 +333,20 @@ void main() {
       }
     });
 
-    test('B-AUTH-10 chi non è membro riceve 401 che parla della rete, mai di password', () async {
-      t.resolver.byIp.remove(ipOf['bob']);
-      final r = await t.get('/hub', as: 'bob');
-      expect(r.status, 401);
-      expect(r.code, 'unauthenticated');
-      final msg = (r.obj['error']! as Map)['message'] as String;
-      expect(msg, contains('network'));
-      expect(msg.toLowerCase(), isNot(anyOf(contains('password'), contains('token'))));
-    });
+    test(
+      'B-AUTH-10 a non-member gets a 401 that talks about the network, never passwords',
+      () async {
+        t.resolver.byIp.remove(ipOf['bob']);
+        final r = await t.get('/hub', as: 'bob');
+        expect(r.status, 401);
+        expect(r.code, 'unauthenticated');
+        final msg = (r.obj['error']! as Map)['message'] as String;
+        expect(msg, contains('network'));
+        expect(msg.toLowerCase(), isNot(anyOf(contains('password'), contains('token'))));
+      },
+    );
 
-    test('B-AUTH-11 G-05 gli endpoint admin e distruttivi rispondono 403 ai membri', () async {
+    test('B-AUTH-11 G-05 admin and destructive endpoints answer 403 to members', () async {
       await t.push(space, {'a': bytes('1')});
       final calls = <(String, String, Object?)>[
         ('POST', '/spaces', {'name': 'X'}),
@@ -363,12 +362,12 @@ void main() {
         expect(r.status, 403, reason: '$m $p');
         expect(r.code, 'forbidden');
       }
-      // carol è admin (MINESYNC_ADMINS senza maiuscole/minuscole)
+      // carol is admin (MINESYNC_ADMINS is case-insensitive)
       expect(HubInfo.fromJson((await t.get('/hub', as: 'carol')).json).me.admin, isTrue);
       expect((await t.get('/settings', as: 'carol')).status, 200);
     });
 
-    test('G-06 le intestazioni inoltrate non cambiano chi chiama', () async {
+    test('G-06 forwarded headers do not change who is calling', () async {
       final r = await t.req(
         'GET',
         '/hub',
@@ -391,7 +390,7 @@ void main() {
     });
 
     test(
-      'members.json registra i membri visti; il ruolo admin vale come MINESYNC_ADMINS',
+      'members.json records the members seen; the admin role counts like MINESYNC_ADMINS',
       () async {
         await t.get('/hub', as: 'bob');
         await t.hub.members.flush();
@@ -407,7 +406,7 @@ void main() {
       },
     );
 
-    test('GET /hub: nome, versione, API, ora, disco, me', () async {
+    test('GET /hub: name, version, API, time, disk, me', () async {
       final h = HubInfo.fromJson((await t.get('/hub')).json);
       expect(h.version, hubVersion);
       expect(h.version, File('../../VERSION').readAsStringSync().trim());
@@ -422,7 +421,7 @@ void main() {
     setUp(() async => t = await TestHub.start());
     tearDown(() => t.close());
 
-    test('sezioni validate: sezione ignota 404, campo ignoto o fuori intervallo 400', () async {
+    test('validated sections: unknown section 404, unknown or out-of-range field 400', () async {
       final s = await t.get('/settings', as: 'carol');
       final hs = HubSettings.fromJson(s.json);
       expect(hs.sections.toJson(), const SettingsSections().toJson());
@@ -454,7 +453,7 @@ void main() {
       );
     });
 
-    test('PATCH applicato subito, salvato 0600 e ricaricato al riavvio', () async {
+    test('PATCH applied immediately, saved 0600 and reloaded on restart', () async {
       final r = await t.req(
         'PATCH',
         '/settings/general',
@@ -473,7 +472,7 @@ void main() {
     });
   });
 
-  test('B-AUTH-09 l\'hub con MINESYNC_DEV_USER riconosce il loopback', () async {
+  test('B-AUTH-09 the hub with MINESYNC_DEV_USER recognizes loopback', () async {
     final dir = await Directory.systemTemp.createTemp('minesync-hub-dev-');
     final hub = await Hub.start(
       HubConfig.fromEnv({
@@ -498,7 +497,7 @@ void main() {
     expect(me.admin, isTrue);
   });
 
-  test('B-AUTH-13 l\'hub con MINESYNC_DEV_USERS distingue i giocatori', () async {
+  test('B-AUTH-13 the hub with MINESYNC_DEV_USERS tells the players apart', () async {
     final dir = await Directory.systemTemp.createTemp('minesync-hub-devs-');
     final hub = await Hub.start(
       HubConfig.fromEnv({
@@ -525,7 +524,7 @@ void main() {
     expect((a.name, a.admin), ('alice', true));
     final b = await me('127.0.0.2');
     expect((b.name, b.admin), ('bob', false));
-    // un indirizzo non in elenco non è in ascolto
+    // an address not in the list is not listening
     await expectLater(Socket.connect('127.0.0.3', hub.port), throwsA(isA<SocketException>()));
   });
 }

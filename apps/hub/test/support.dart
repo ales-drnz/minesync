@@ -1,7 +1,7 @@
-// Supporto ai test dell'hub: server in-process su porta effimera, cartella
-// dati temporanea, identità finte per indirizzo di loopback (alice da
-// 127.0.0.1, bob da 127.0.0.2, carol admin da 127.0.0.3) e un client HTTP per
-// ciascuno, che si collega dal proprio indirizzo sorgente.
+// Support for the hub tests: in-process server on an ephemeral port,
+// temporary data folder, fake identities per loopback address (alice from
+// 127.0.0.1, bob from 127.0.0.2, carol admin from 127.0.0.3) and an HTTP
+// client for each, which connects from its own source address.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -17,7 +17,7 @@ const carol = Identity('c3c3c3c3c3', 'carol');
 
 const ipOf = {'alice': '127.0.0.1', 'bob': '127.0.0.2', 'carol': '127.0.0.3'};
 
-/// Risposta letta tutta.
+/// Response read in full.
 final class Res {
   Res(this.status, this.headers, this.bytes);
   final int status;
@@ -34,7 +34,7 @@ final class Res {
   String toString() => 'Res($status, ${utf8.decode(bytes, allowMalformed: true)})';
 }
 
-/// Disco finto: valori modificabili dai test.
+/// Fake disk: values the tests can change.
 final class FakeDisk {
   int free = 100 << 30;
   int total = 200 << 30;
@@ -105,7 +105,7 @@ final class TestHub {
     );
   }
 
-  /// Ferma e riavvia l'hub sulla stessa cartella dati.
+  /// Stops and restarts the hub on the same data folder.
   Future<void> restart() async {
     await hub.close();
     await _boot();
@@ -128,8 +128,8 @@ final class TestHub {
 
   Uri uri(String path) => Uri.parse('http://127.0.0.1:${hub.port}/api/v1$path');
 
-  /// Una richiesta come [as]. Le richieste che cambiano stato portano
-  /// X-MineSync se [csrf].
+  /// A request as [as]. Requests that change state carry X-MineSync if
+  /// [csrf].
   Future<Res> req(
     String method,
     String path, {
@@ -166,7 +166,7 @@ final class TestHub {
 
   Future<Res> get(String path, {String as = 'alice'}) => req('GET', path, as: as);
 
-  // ------------------------------------------------------------ scorciatoie
+  // ------------------------------------------------------------ shortcuts
 
   Future<String> createSpace(String name, {String profile = 'minecraft'}) async {
     final r = await req('POST', '/spaces', as: 'carol', body: {'name': name, 'profile': profile});
@@ -174,10 +174,10 @@ final class TestHub {
     return r.obj['id']! as String;
   }
 
-  /// L'ultimo push iniziato da [push].
+  /// The last push begun by [push].
   String? lastPush;
 
-  /// Token dei lock presi con [lock], per spazio e membro.
+  /// Tokens of the locks taken with [lock], per space and member.
   final tokens = <String, String>{};
 
   Future<String> lock(String space, {String as = 'alice'}) async {
@@ -198,7 +198,7 @@ final class TestHub {
     return (n: r.obj['n']! as int, digest: r.obj['digest']! as String);
   }
 
-  /// Push completo di [files] (percorso → contenuto) sulla testa attuale.
+  /// Complete push of [files] (path → content) on the current head.
   Future<Res> push(
     String space,
     Map<String, List<int>> files, {
@@ -232,7 +232,7 @@ final class TestHub {
   }
 }
 
-/// Manifest di file piccoli (un blob per file).
+/// Manifest of small files (one blob per file).
 Manifest manifestOf(Map<String, List<int>> files) => Manifest({
   for (final e in files.entries)
     e.key: FileEntry(size: e.value.length, h: sha256Hex(Uint8List.fromList(e.value))),
@@ -240,7 +240,7 @@ Manifest manifestOf(Map<String, List<int>> files) => Manifest({
 
 List<int> bytes(String s) => utf8.encode(s);
 
-/// Byte pseudo-casuali deterministici.
+/// Deterministic pseudo-random bytes.
 Uint8List noise(int n, [int seed = 1]) {
   final out = Uint8List(n);
   var x = seed * 0x9E3779B9 + 7;
@@ -251,19 +251,19 @@ Uint8List noise(int n, [int seed = 1]) {
   return out;
 }
 
-/// Mille file distinti: "f/<i>.txt".
+/// A thousand distinct files: "f/<i>.txt".
 Map<String, List<int>> manyFiles(int n, [String tag = '']) => {
   for (var i = 0; i < n; i++) 'f/$i.txt': bytes('file $i $tag'),
 };
 
-/// Aspetta che [cond] diventi vero (al più [timeout]).
+/// Waits for [cond] to become true (at most [timeout]).
 Future<void> eventually(
   bool Function() cond, {
   Duration timeout = const Duration(seconds: 5),
 }) async {
   final end = DateTime.now().add(timeout);
   while (!cond()) {
-    if (DateTime.now().isAfter(end)) throw TimeoutException('condizione mai vera');
+    if (DateTime.now().isAfter(end)) throw TimeoutException('condition never true');
     await Future<void>.delayed(const Duration(milliseconds: 10));
   }
 }

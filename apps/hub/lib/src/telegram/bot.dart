@@ -1,10 +1,11 @@
-// Bot Telegram dell'hub: annuncia quando un server apre e chiude, avvisa se
-// una sessione viva smette di salvare o se il disco si riempie, risponde a
-// /status. Segue gli eventi dell'hub e, per i client spariti senza unlock
-// (crash, corrente), guarda periodicamente le istantanee dei lock.
+// The hub's Telegram bot: announces when a server opens and closes, warns if
+// a live session stops saving or if the disk fills up, answers /status. It
+// follows the hub events and, for clients that vanished without an unlock
+// (crash, power loss), periodically looks at the lock snapshots.
 //
-// Le sessioni si seguono anche a bot spento: riaccenderlo non perde la durata
-// nel messaggio di chiusura. La configurazione cambia a caldo con [apply].
+// Sessions are tracked even while the bot is off: turning it back on does not
+// lose the duration in the close message. The configuration changes on the
+// fly with [apply].
 import 'dart:async';
 import 'dart:collection';
 import 'dart:math' show max;
@@ -16,12 +17,12 @@ import 'config.dart';
 import 'messages.dart';
 import 'transport.dart';
 
-/// Pubblica un evento dell'hub (la firma di `EventLog.publish` va bene).
+/// Publishes a hub event (the signature of `EventLog.publish` fits).
 typedef PublishEvent = void Function(String type, {String? actor, Map<String, Object?> data});
 
 enum _Kind { open, close, alert, status }
 
-/// Server aperto annunciato (o adottato al riavvio).
+/// Open server that was announced (or adopted at restart).
 final class _Session {
   _Session({
     required this.member,
@@ -34,22 +35,22 @@ final class _Session {
   final String member;
   String host;
 
-  /// `since` del lock: identifica la sessione di lock.
+  /// The lock's `since`: identifies the lock session.
   int since;
 
-  /// Inizio mostrato (resta quello vero se si riapre subito).
+  /// Start shown (stays the real one if it reopens right away).
   final int start;
 
-  /// Ultimo push visto (tempo monotono), o ultimo salvataggio riuscito
-  /// senza niente da caricare ([LockInfo.saves]).
+  /// Last push seen (monotonic time), or last successful save with nothing
+  /// to upload ([LockInfo.saves]).
   int lastPush;
   bool warned = false;
 
-  /// Ultimo [LockInfo.saves] visto.
+  /// Last [LockInfo.saves] seen.
   int? saves;
 }
 
-/// Chiusura non ancora annunciata (coalescenza, B-TG-11).
+/// Close not yet announced (coalescing, B-TG-11).
 final class _Pending {
   _Pending(this.s, this.notResponding, this.atWall, this.atMono);
   final _Session s;
@@ -58,7 +59,7 @@ final class _Pending {
   final int atMono;
 }
 
-/// Annuncio in coda, con il destinatario fissato quando è stato accodato.
+/// Queued announcement, with the recipient fixed when it was queued.
 final class _Out {
   _Out(this.token, this.chat, this.text, this.thread, this.space);
   final String token;
@@ -100,25 +101,25 @@ final class TelegramBot {
   final TelegramApi api;
   final Clock clock;
 
-  /// Spazi con il lock attuale (istantanee, mai il mutex).
+  /// Spaces with the current lock (snapshots, never the mutex).
   final List<SpaceSummary> Function() spaces;
   final Stream<HubEvent>? events;
   final String? Function() _dnsZone;
 
-  /// Lingua dell'hub (`it`/`en`) per `language: hub`.
+  /// The hub's language (`it`/`en`) for `language: hub`.
   final String Function() _hubLanguage;
 
-  /// Minuti tra i salvataggi automatici dello spazio (impostazione
-  /// effettiva), per la soglia dell'avviso «non salva».
+  /// Minutes between the space's autosaves (effective setting), for the
+  /// threshold of the "not saving" warning.
   final int? Function(String space) _autosaveMinutes;
   final PublishEvent? _publish;
   final void Function(String) _log;
   final Future<void> Function(Duration) _sleep;
 
-  /// Attesa base tra i tentativi di invio (se Telegram non dice retry_after).
+  /// Base wait between send attempts (if Telegram gives no retry_after).
   final Duration backoff;
 
-  /// Tempo massimo speso ad aspettare per riprovare un messaggio.
+  /// Maximum time spent waiting to retry a message.
   final Duration retryBudget;
   final Duration tickEvery;
   final int pollTimeoutSec;
@@ -137,7 +138,7 @@ final class TelegramBot {
   Timer? _timer;
   bool _stopped = false;
 
-  // stato per GET /telegram
+  // state for GET /telegram
   int? _lastSentAt;
   String? _lastSent;
   String? _lastError;
@@ -148,23 +149,23 @@ final class TelegramBot {
   String? _botUsername;
   final _missing = <String>{};
 
-  // poller di /status
+  // /status poller
   int _pollGen = 0;
   String? _pollToken;
   final _recent = <TelegramChat>[];
 
   TelegramConfig get config => _cfg;
 
-  /// Sessioni seguite (test e diagnostica).
+  /// Tracked sessions (tests and diagnostics).
   Set<String> get tracked => {..._open.keys, ..._pending.keys};
 
-  /// Il poller di getUpdates sta girando.
+  /// The getUpdates poller is running.
   bool get polling => _pollToken != null;
 
-  // ---------------------------------------------------------------- ciclo di vita
+  // ---------------------------------------------------------------- lifecycle
 
-  /// Adotta in silenzio i lock già tenuti (riavvio dell'hub, B-TG-03), si
-  /// iscrive agli eventi e, con [timers], fa girare la sorveglianza.
+  /// Silently adopts the locks already held (hub restart, B-TG-03),
+  /// subscribes to events and, with [timers], runs the periodic watch.
   void start({bool timers = true}) {
     final now = clock.monoMs();
     for (final sp in spaces()) {
@@ -183,7 +184,7 @@ final class TelegramBot {
       try {
         _onEvent(e);
       } catch (err, st) {
-        _log('telegram: evento ${e.type}: $err\n$st');
+        _log('telegram: event ${e.type}: $err\n$st');
       }
     });
     if (timers) _timer = Timer.periodic(tickEvery, (_) => tick());
@@ -202,11 +203,11 @@ final class TelegramBot {
     try {
       await _drain?.timeout(const Duration(seconds: 2));
     } catch (_) {
-      // invio interrotto
+      // send interrupted
     }
   }
 
-  /// Nuova configurazione, subito valida (B-TG-15/16/17).
+  /// New configuration, valid immediately (B-TG-15/16/17).
   void apply(TelegramConfig c) {
     final old = _cfg;
     _cfg = c;
@@ -223,24 +224,24 @@ final class TelegramBot {
     } else {
       _missing.removeWhere((s) => old.topics[s] != c.topics[s]);
     }
-    if (!c.active) _out.clear(); // niente coda a bot spento
+    if (!c.active) _out.clear(); // no queue while the bot is off
     if (c.active && dest) {
-      _log('telegram: bot attivo (chat ${c.chat})');
+      _log('telegram: bot active (chat ${c.chat})');
       unawaited(_refreshInfo());
     } else if (!c.active && old.active) {
-      _log('telegram: bot disattivato');
+      _log('telegram: bot disabled');
     }
     _syncPoller();
   }
 
-  /// Aspetta che la coda degli annunci sia vuota.
+  /// Waits until the announcement queue is empty.
   Future<void> idle() async {
     while (_drain != null) {
       await _drain;
     }
   }
 
-  /// Stato per GET /telegram; [spaceIds] filtra topic e topic mancanti.
+  /// State for GET /telegram; [spaceIds] filters topics and missing topics.
   TelegramStatus status({Set<String>? spaceIds}) {
     final c = _cfg;
     final state = !c.enabled
@@ -271,7 +272,7 @@ final class TelegramBot {
     return BotTexts.of(l == 'hub' ? _hubLanguage() : l);
   }
 
-  // ---------------------------------------------------------------- eventi
+  // ---------------------------------------------------------------- events
 
   Map<String, SpaceSummary> _snapshot() => {for (final s in spaces()) s.id: s};
 
@@ -301,7 +302,7 @@ final class TelegramBot {
             ..warned = false;
         }
       case EventType.spaceDelete:
-        // spazio eliminato: la sessione si dimentica in silenzio (B-TG-13)
+        // space deleted: the session is forgotten silently (B-TG-13)
         _open.remove(id);
         _pending.remove(id);
       case EventType.disk:
@@ -316,14 +317,13 @@ final class TelegramBot {
     }
   }
 
-  /// Registra un lock di gioco vivo e, se serve, ne annuncia l'apertura.
-  /// Idempotente per sessione di lock: lo chiamano gli eventi e la
-  /// sorveglianza periodica.
+  /// Records a live play lock and, if needed, announces its opening.
+  /// Idempotent per lock session: events and the periodic watch call it.
   void _opened(SpaceSummary sp, LockHolder lk) {
-    if (lk.info.action != 'play') return; // push manuale: mai annunciato (B-TG-09)
-    // aperto solo quando l'host dice che il server è pronto: prima scarica
-    // gli aggiornamenti (anche mezz'ora su una connessione lenta) e nessuno
-    // può ancora entrare; la sorveglianza lo apre al primo giro dopo
+    if (lk.info.action != 'play') return; // manual push: never announced (B-TG-09)
+    // opened only when the host says the server is ready: before that it
+    // downloads updates (even half an hour on a slow connection) and nobody
+    // can join yet; the periodic watch opens it on its next round
     if (!_ready(lk)) return;
     final id = sp.id;
     _names[id] = sp.name;
@@ -331,27 +331,27 @@ final class TelegramBot {
     final cur = _open[id];
     if (cur != null) {
       if (cur.since == lk.since && cur.member == lk.memberId) return;
-      // la sessione precedente è finita senza che ce ne accorgessimo
+      // the previous session ended without us noticing
       _open.remove(id);
       _flushClose(id, _Pending(cur, null, nowWall, nowMono));
     }
     final p = _pending.remove(id);
     if (p != null) {
       if (p.s.since == lk.since && p.s.member == lk.memberId) {
-        // lo stesso lock tornato vivo prima che la chiusura partisse (B-TG-12)
+        // the same lock came back alive before the close went out (B-TG-12)
         _open[id] = p.s;
         return;
       }
       if (p.s.member == lk.memberId && nowMono - p.atMono <= _coalesceMs) {
-        // chiuso e riaperto subito dallo stesso host: nessun messaggio, la
-        // sessione continua con la durata vera (B-TG-11)
+        // closed and reopened right away by the same host: no message, the
+        // session continues with its real duration (B-TG-11)
         _open[id] = p.s
           ..since = lk.since
           ..lastPush = nowMono
           ..warned = false;
         return;
       }
-      _flushClose(id, p); // chiusura vera: prima della nuova apertura
+      _flushClose(id, p); // real close: before the new opening
     }
     _open[id] = _Session(
       member: lk.memberId,
@@ -375,7 +375,7 @@ final class TelegramBot {
 
   int get _coalesceMs => _cfg.coalesceMinutes * 60000;
 
-  /// Fine di una sessione: l'annuncio parte dopo la finestra di coalescenza.
+  /// End of a session: the announcement goes out after the coalescing window.
   void _closed(String id, {String? notResponding}) {
     final s = _open.remove(id);
     if (s == null) return;
@@ -401,8 +401,8 @@ final class TelegramBot {
     );
   }
 
-  /// Sorveglianza periodica: lock scaduti o tornati vivi, spazi eliminati,
-  /// watchdog dei salvataggi, chiusure in attesa.
+  /// Periodic watch: expired or revived locks, deleted spaces, the save
+  /// watchdog, pending closes.
   void tick() {
     if (_stopped) return;
     try {
@@ -414,7 +414,7 @@ final class TelegramBot {
       _watchdog(snap);
       _flushPending(snap);
     } catch (e, st) {
-      _log('telegram: sorveglianza: $e\n$st');
+      _log('telegram: watch: $e\n$st');
     }
   }
 
@@ -422,7 +422,7 @@ final class TelegramBot {
     for (final e in _open.entries.toList()) {
       final sp = snap[e.key];
       if (sp == null) {
-        _open.remove(e.key); // eliminato: niente da annunciare (B-TG-13)
+        _open.remove(e.key); // deleted: nothing to announce (B-TG-13)
         continue;
       }
       final lk = sp.lock, s = e.value;
@@ -440,19 +440,19 @@ final class TelegramBot {
     }
   }
 
-  /// Server pronto secondo l'host; un client che non lo dice conta come
-  /// pronto.
+  /// Server ready according to the host; a client that does not say so
+  /// counts as ready.
   static bool _ready(LockHolder lk) => lk.info.ready ?? true;
 
-  /// Un avviso per sessione se un server vivo non salva da tanto (B-TG-06).
-  /// Il tempo conta solo a server pronto: mentre l'host riavvia il server
-  /// (dopo un crash) l'attesa riparte.
+  /// One warning per session if a live server has not saved for a long time
+  /// (B-TG-06). Time counts only while the server is ready: while the host
+  /// restarts the server (after a crash) the wait starts over.
   void _watchdog(Map<String, SpaceSummary> snap) {
     final now = clock.monoMs();
     for (final e in _open.entries) {
       final s = e.value;
-      // con salvataggi radi (Admin › Sessioni) l'avviso a 30 minuti
-      // scatterebbe in ogni sessione: servono almeno tre salvataggi mancati
+      // with sparse saves (Admin > Sessions) the 30-minute warning would
+      // fire in every session: at least three missed saves are required
       final every = _autosaveMinutes(e.key) ?? 0;
       final limit = max(_cfg.pushWarnMinutes, every * 3) * 60000;
       final sp = snap[e.key];
@@ -461,14 +461,14 @@ final class TelegramBot {
         s.lastPush = now;
         continue;
       }
-      // un salvataggio riuscito anche senza generazione nuova (mondo fermo,
-      // server vuoto in pausa): l'hub ha già lo stato, nessun avviso
+      // a successful save even without a new generation (idle world, empty
+      // paused server): the hub already has the state, no warning
       final saves = lk?.info.saves;
       if (saves != null && saves != s.saves) {
         final first = s.saves == null;
         s.saves = saves;
-        // il primo valore visto (sessione adottata al riavvio) non dice quando
-        // è stato fatto il salvataggio: conta solo un cambio
+        // the first value seen (session adopted at restart) does not say when
+        // the save happened: only a change counts
         if (!first) {
           s
             ..lastPush = now
@@ -477,7 +477,7 @@ final class TelegramBot {
       }
       if (s.warned || now - s.lastPush < limit) continue;
       if (sp == null || lk == null || lk.stale) continue;
-      // ad avvisi spenti la sessione non si marca: riaccesi, l'avviso arriva
+      // with warnings off the session is not marked: once back on, it warns
       if (_queue(
         _Kind.alert,
         e.key,
@@ -506,7 +506,7 @@ final class TelegramBot {
     }
   }
 
-  // ---------------------------------------------------------------- coda e invio
+  // ---------------------------------------------------------------- queue and sending
 
   bool _wants(_Kind k) => switch (k) {
     _Kind.open => _cfg.notify.open,
@@ -515,16 +515,16 @@ final class TelegramBot {
     _Kind.status => _cfg.notify.status,
   };
 
-  /// Accoda senza mai bloccare l'hub. A bot spento o con quel tipo di
-  /// messaggio disattivato non accoda nulla (false). Il messaggio va nel
-  /// topic dello spazio, se ne ha uno ([thread] vale per /status).
+  /// Queues without ever blocking the hub. With the bot off or that message
+  /// type disabled it queues nothing (false). The message goes to the
+  /// space's topic, if it has one ([thread] applies to /status).
   bool _queue(_Kind k, String? space, String text, {int? thread}) {
     final c = _cfg;
     if (_stopped || !c.active || !_wants(k)) return false;
     var th = thread;
     if (space != null && !_missing.contains(space)) th = c.topicOf(space);
     if (_out.length >= maxQueue) {
-      _log('telegram: coda piena, annuncio scartato');
+      _log('telegram: queue full, announcement dropped');
       return false;
     }
     _out.add(_Out(c.token!, c.chat!, text, th, space));
@@ -543,15 +543,15 @@ final class TelegramBot {
   Future<void> _drainLoop() async {
     while (_out.isNotEmpty && !_stopped) {
       final m = _out.removeFirst();
-      // accodato prima di un cambio di configurazione: non va più mandato
+      // queued before a configuration change: must no longer be sent
       final c = _cfg;
       if (!c.active || c.token != m.token || c.chat != m.chat) continue;
       await _send(m);
     }
   }
 
-  /// Invia riprovando gli errori transitori: rispetta retry_after (429) e non
-  /// aspetta più di [retryBudget] in tutto (B-TG-10).
+  /// Sends, retrying transient errors: honours retry_after (429) and waits no
+  /// more than [retryBudget] in total (B-TG-10).
   Future<void> _send(_Out m) async {
     TelegramError? err;
     var spent = Duration.zero;
@@ -571,11 +571,11 @@ final class TelegramBot {
       }
     }
     _recordErr(m.token, m.chat, err.message);
-    _log('telegram: annuncio non inviato: ${err.message}');
+    _log('telegram: announcement not sent: ${err.message}');
   }
 
-  /// Il topic dello spazio non esiste più: l'annuncio va una volta nella
-  /// chat principale e lo stato nomina il topic finché la mappa non cambia
+  /// The space's topic no longer exists: the announcement goes once to the
+  /// main chat and the status names the topic until the map changes
   /// (B-TG-21).
   Future<void> _fallback(_Out m) async {
     final space = m.space!;
@@ -598,7 +598,7 @@ final class TelegramBot {
     _pollErr = false;
   }
 
-  /// [chat] null = errore del poller (vale per qualsiasi chat).
+  /// [chat] null = poller error (applies to any chat).
   void _recordErr(String token, String? chat, String msg, {bool fromPoll = false}) {
     if (token != _cfg.token || (chat != null && chat != _cfg.chat)) return;
     _lastError = msg;
@@ -623,7 +623,7 @@ final class TelegramBot {
         _chatTitle = t;
       }
     } on TelegramError {
-      // si vedrà al primo invio
+      // it will show at the first send
     }
   }
 
@@ -690,8 +690,8 @@ final class TelegramBot {
     );
   }
 
-  /// Risponde a `/status` (anche `/status@<bot>`) solo nella chat configurata,
-  /// nello stesso topic; in un topic di un server solo per quel server (B-TG-20).
+  /// Answers `/status` (also `/status@<bot>`) only in the configured chat,
+  /// in the same topic; in a server's topic only for that server (B-TG-20).
   void _command(Map<String, Object?> msg) {
     final text = msg['text'];
     if (text is! String) return;
@@ -702,7 +702,7 @@ final class TelegramBot {
     if (at >= 0 &&
         _botUsername != null &&
         word.substring(at + 1).toLowerCase() != _botUsername!.toLowerCase()) {
-      return; // comando per un altro bot
+      return; // command for another bot
     }
     final chat = msg['chat'];
     if (chat is! Map<String, Object?> || '${chat['id']}' != _cfg.chat) return;
@@ -718,8 +718,8 @@ final class TelegramBot {
     _queue(_Kind.status, null, statusText(only: only), thread: thread);
   }
 
-  /// Testo di /status; [only] limita agli spazi indicati (vuoto o nessuno
-  /// esistente = tutti).
+  /// Text of /status; [only] limits it to the given spaces (empty or none
+  /// existing = all).
   String statusText({Set<String>? only}) {
     final now = clock.wallMs();
     final zone = _dnsZone();
@@ -747,12 +747,12 @@ final class TelegramBot {
     ]);
   }
 
-  // ---------------------------------------------------------------- prova e trova chat
+  // ---------------------------------------------------------------- test and find chat
 
-  /// Messaggio di prova con una configurazione anche non salvata, un solo
-  /// tentativo. Restituisce l'ora di invio; lancia [TelegramError] (già
-  /// senza token). Un topic eliminato dà un errore chiaro senza toccare lo
-  /// stato (B-TG-21); gli altri errori si registrano (B-TG-18).
+  /// Test message with a configuration that may be unsaved, a single
+  /// attempt. Returns the send time; throws [TelegramError] (already free of
+  /// the token). A deleted topic gives a clear error without touching the
+  /// state (B-TG-21); other errors are recorded (B-TG-18).
   Future<int> sendTest({
     required String token,
     required String chat,
@@ -775,8 +775,8 @@ final class TelegramBot {
     return clock.wallMs();
   }
 
-  /// Chat viste negli ultimi aggiornamenti: il buffer del poller se gira con
-  /// questo token, altrimenti un getUpdates senza confermare gli offset.
+  /// Chats seen in the latest updates: the poller's buffer if it runs with
+  /// this token, otherwise a getUpdates without confirming the offsets.
   Future<List<TelegramChat>> findChats(String token) async {
     if (_pollToken == token) return List.of(_recent);
     final ups = await api.getUpdates(token);

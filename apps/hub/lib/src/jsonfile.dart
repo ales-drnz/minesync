@@ -1,5 +1,5 @@
-// Lettura e scrittura dei documenti JSON dell'hub. Ogni scrittura passa da
-// writeAtomic di ms_core (temporaneo, fsync, rename, fsync della cartella).
+// Reading and writing the hub's JSON documents. Every write goes through
+// writeAtomic of ms_core (temp file, fsync, rename, fsync of the folder).
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -8,14 +8,14 @@ import 'package:ms_core/ms_core.dart';
 
 import 'disk.dart';
 
-/// Legge e decodifica [path]. Lancia [FileSystemException] se manca e
-/// [FormatException] se il contenuto non è JSON valido.
+/// Reads and decodes [path]. Throws [FileSystemException] if it is missing
+/// and [FormatException] if the content is not valid JSON.
 Future<Object?> readJsonFile(String path) async {
   final bytes = await File(path).readAsBytes();
   return jsonDecode(utf8.decode(bytes));
 }
 
-/// Come [readJsonFile] ma null se il file non esiste o è illeggibile.
+/// Like [readJsonFile] but null if the file does not exist or is unreadable.
 Future<Object?> tryReadJsonFile(String path) async {
   try {
     return await readJsonFile(path);
@@ -26,9 +26,9 @@ Future<Object?> tryReadJsonFile(String path) async {
   }
 }
 
-/// Scrive [value] come JSON in [path], in modo atomico e durevole. Con
-/// [mode] (es. 0x180 = 0600) il temporaneo prende quei permessi prima del
-/// rename, così il file non è mai leggibile da altri.
+/// Writes [value] as JSON to [path], atomically and durably. With [mode]
+/// (e.g. 0x180 = 0600) the temp file gets those permissions before the
+/// rename, so the file is never readable by others.
 Future<void> writeJsonAtomic(String path, Object? value, {int? mode}) async {
   final bytes = utf8.encode(jsonEncode(value));
   if (mode == null) return writeAtomic(path, bytes);
@@ -42,7 +42,7 @@ Future<void> writeJsonAtomic(String path, Object? value, {int? mode}) async {
   await commitTemp(tmp, path);
 }
 
-/// Cancella i temporanei di writeAtomic rimasti in [dir] da un crash.
+/// Deletes the writeAtomic temp files left in [dir] by a crash.
 Future<int> sweepPartFiles(String dir) async {
   var n = 0;
   final d = Directory(dir);
@@ -53,7 +53,7 @@ Future<int> sweepPartFiles(String dir) async {
         await e.delete();
         n++;
       } on FileSystemException {
-        // già sparito
+        // already gone
       }
     }
   }

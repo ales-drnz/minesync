@@ -1,23 +1,23 @@
-// Chiamate alla Bot API di Telegram. Il trasporto è un'interfaccia così i
-// test usano un Telegram finto in memoria, senza rete. Il token compare solo
-// nell'URL della richiesta e non finisce mai in un errore o in un log.
+// Telegram Bot API calls. The transport is an interface so tests use a fake
+// in-memory Telegram, with no network. The token appears only in the request
+// URL and never ends up in an error or a log.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-/// Risposta grezza dell'API: stato HTTP e corpo JSON decodificato.
+/// Raw API response: HTTP status and decoded JSON body.
 typedef TgReply = ({int status, Object? body});
 
-/// Trasporto verso la Bot API.
+/// Transport to the Bot API.
 abstract interface class TelegramTransport {
-  /// Chiama `bot<token>/<method>` con [body] in JSON. Lancia su errori di
-  /// rete (il messaggio può contenere l'URL: lo ripulisce [TelegramApi]).
+  /// Calls `bot<token>/<method>` with [body] as JSON. Throws on network
+  /// errors (the message may contain the URL: [TelegramApi] cleans it).
   Future<TgReply> call(String token, String method, Map<String, Object?> body, Duration timeout);
 
   void close();
 }
 
-/// Trasporto reale su dart:io.
+/// Real transport on dart:io.
 final class HttpTelegramTransport implements TelegramTransport {
   HttpTelegramTransport({this.base = 'https://api.telegram.org'});
 
@@ -57,7 +57,7 @@ final class HttpTelegramTransport implements TelegramTransport {
   void close() => _client.close(force: true);
 }
 
-/// Errore di Telegram o della rete, già senza token.
+/// Telegram or network error, already free of the token.
 final class TelegramError implements Exception {
   const TelegramError(
     this.message, {
@@ -67,35 +67,35 @@ final class TelegramError implements Exception {
     this.threadNotFound = false,
   });
 
-  /// Testo dell'API così com'è (`Bad Request: chat not found`), o l'errore
-  /// di rete ripulito.
+  /// The API text as is (`Bad Request: chat not found`), or the cleaned
+  /// network error.
   final String message;
 
-  /// Stato HTTP; null per gli errori di rete.
+  /// HTTP status; null for network errors.
   final int? status;
 
-  /// Ha senso riprovare (rete, 5xx, 429); non per token o chat sbagliati.
+  /// Worth retrying (network, 5xx, 429); not for a wrong token or chat.
   final bool retryable;
 
-  /// `parameters.retry_after` di una risposta 429.
+  /// `parameters.retry_after` of a 429 response.
   final Duration? retryAfter;
 
-  /// Il topic (message_thread_id) non esiste più.
+  /// The topic (message_thread_id) no longer exists.
   final bool threadNotFound;
 
   @override
   String toString() => message;
 }
 
-/// Toglie [token] da un testo (gli errori di rete possono contenere l'URL).
+/// Removes [token] from a text (network errors may contain the URL).
 String redactToken(String s, String token) {
   var out = s;
   if (token.isNotEmpty) out = out.replaceAll(token, '<token>');
-  // per sicurezza anche qualunque altro .../bot<id>:<segreto>/...
+  // for safety also any other .../bot<id>:<secret>/...
   return out.replaceAll(RegExp(r'bot\d+:[A-Za-z0-9_-]+'), 'bot<token>');
 }
 
-/// Le chiamate della Bot API usate dall'hub.
+/// The Bot API calls the hub uses.
 final class TelegramApi {
   TelegramApi(this.transport);
 
@@ -136,8 +136,8 @@ final class TelegramApi {
     );
   }
 
-  /// Invia un messaggio HTML. [thread] > 1: nel topic del gruppo forum (1 è
-  /// il Generale e Telegram lo rifiuta: non si manda mai).
+  /// Sends an HTML message. [thread] > 1: into the forum group's topic (1 is
+  /// the General topic and Telegram rejects it: it is never sent).
   Future<void> sendMessage(String token, String chat, String text, {int? thread}) =>
       _call(token, 'sendMessage', {
         'chat_id': chat,
@@ -147,7 +147,7 @@ final class TelegramApi {
         if (thread != null && thread > 1) 'message_thread_id': thread,
       });
 
-  /// Aggiornamenti con long polling di [timeoutSec] secondi.
+  /// Updates by long polling for [timeoutSec] seconds.
   Future<List<Map<String, Object?>>> getUpdates(
     String token, {
     int? offset,
@@ -165,13 +165,13 @@ final class TelegramApi {
     ];
   }
 
-  /// Nome utente del bot (`getMe`).
+  /// The bot's username (`getMe`).
   Future<String?> username(String token) async {
     final r = await _call(token, 'getMe', const {});
     return r is Map<String, Object?> && r['username'] is String ? r['username']! as String : null;
   }
 
-  /// Titolo della chat (`getChat`).
+  /// The chat title (`getChat`).
   Future<String?> chatTitle(String token, String chat) async {
     final r = await _call(token, 'getChat', {'chat_id': chat});
     if (r is! Map<String, Object?>) return null;

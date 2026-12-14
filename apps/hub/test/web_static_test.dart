@@ -1,4 +1,4 @@
-// Web UI statica da MINESYNC_WEB (protocol.md, "Static web UI").
+// Static web UI from MINESYNC_WEB (protocol.md, "Static web UI").
 import 'dart:convert';
 import 'dart:io';
 
@@ -13,7 +13,7 @@ void main() {
   late TestHub t;
   late String id;
 
-  // abbastanza lunghi da essere compressi (> 256 byte)
+  // long enough to be compressed (> 256 bytes)
   final js = 'console.log("minesync");\n' * 40;
   final wasm = [0, 97, 115, 109, 1, 0, 0, 0, ...List.filled(2000, 7)];
   final brBytes = [1, 2, 3, 4, 5];
@@ -30,7 +30,7 @@ void main() {
       'flutter_bootstrap.js.br': brBytes,
       'main.dart.mjs': js,
       'main.dart.wasm': wasm,
-      'main.dart.wasm.symbols': 'simboli',
+      'main.dart.wasm.symbols': 'symbols',
       'main.dart.js.map': '{}',
       'canvaskit/skwasm.wasm': wasm,
       'favicon.png': [137, 80, 78, 71],
@@ -46,8 +46,8 @@ void main() {
     await web.delete(recursive: true);
   });
 
-  group('build in memoria', () {
-    test('id della build: 12 hex, cambia con il contenuto', () async {
+  group('build in memory', () {
+    test('build id: 12 hex, changes with the content', () async {
       expect(id, matches(RegExp(r'^[0-9a-f]{12}$')));
       expect(
         WebStatic.computeBuildId({
@@ -59,7 +59,7 @@ void main() {
           }),
         ),
       );
-      // percorso e byte non si confondono tra voci vicine
+      // path and bytes are not confused between neighbouring entries
       expect(
         WebStatic.computeBuildId({
           'ab': [1],
@@ -72,11 +72,11 @@ void main() {
       );
       final again = await WebStatic.load(web.path);
       expect(again.buildId, id);
-      await File('${web.path}/main.dart.mjs').writeAsString('altro');
+      await File('${web.path}/main.dart.mjs').writeAsString('other');
       expect((await WebStatic.load(web.path)).buildId, isNot(id));
     });
 
-    test('simboli, source map, file nascosti e .br restano fuori dalla mappa', () {
+    test('symbols, source maps, hidden files and .br stay out of the map', () {
       final w = t.hub.web!;
       expect(w.asset('main.dart.wasm.symbols'), isNull);
       expect(w.asset('main.dart.js.map'), isNull);
@@ -90,7 +90,7 @@ void main() {
       );
     });
 
-    test('una build oltre il tetto non si carica; senza index.html nemmeno', () async {
+    test('a build over the cap is not loaded; nor is one without index.html', () async {
       await expectLater(WebStatic.load(web.path, total: 1000), throwsStateError);
       final empty = await Directory.systemTemp.createTemp('minesync-web-empty-');
       addTearDown(() => empty.delete(recursive: true));
@@ -98,10 +98,10 @@ void main() {
     });
   });
 
-  group('index.html e rotte della SPA', () {
-    test('__BUILD__ sostituito, no-cache + ETag, CSP della pagina, niente identità', () async {
+  group('index.html and SPA routes', () {
+    test('__BUILD__ replaced, no-cache + ETag, page CSP, no identity', () async {
       for (final p in ['/', '/index.html', '/server/abc', '/admin', '/dl', '/dl/']) {
-        // 127.0.0.9 non è un membro: la pagina si serve lo stesso
+        // 127.0.0.9 is not a member: the page is served all the same
         final r = await fetch(t, p, from: '127.0.0.9');
         expect(r.status, 200, reason: p);
         final body = utf8.decode(r.bytes);
@@ -123,26 +123,26 @@ void main() {
       expect(b.bytes, isEmpty);
     });
 
-    test('Host fuori dalla lista: 403 anche per la web UI', () async {
+    test('Host outside the list: 403 for the web UI too', () async {
       final r = await fetch(t, '/', headers: {'Host': 'evil.example'});
       expect(r.status, 403);
     });
 
-    test('/api/… e /dl/<file> non ricadono sulla SPA; POST non serve pagine', () async {
+    test('/api/… and /dl/<file> do not fall back to the SPA; POST serves no pages', () async {
       expect((await fetch(t, '/api/v1/nope')).status, 404);
       expect((await fetch(t, '/api/v2')).status, 404);
       expect((await fetch(t, '/api/v1/hub')).status, 200);
-      // MINESYNC_DL non impostata
+      // MINESYNC_DL not set
       expect((await fetch(t, '/dl/MineSync-0.1.0.exe')).status, 404);
-      expect((await fetch(t, '/dl/qualcosa')).headers.contentType?.mimeType, 'application/json');
+      expect((await fetch(t, '/dl/something')).headers.contentType?.mimeType, 'application/json');
       final p = await fetch(t, '/admin', method: 'POST', headers: {'X-MineSync': '1'});
       expect(p.status, 404);
       expect(utf8.decode(p.bytes), isNot(contains('<html')));
     });
   });
 
-  group('file della build', () {
-    test('/b/<id>/ immutabile; un altro id dà il file attuale senza cache', () async {
+  group('build files', () {
+    test('/b/<id>/ immutable; another id gives the current file without cache', () async {
       final r = await fetch(t, '/b/$id/main.dart.wasm');
       expect(r.status, 200);
       expect(r.bytes, wasm);
@@ -155,7 +155,7 @@ void main() {
       expect((await fetch(t, '/b/$id/canvaskit/skwasm.wasm')).bytes, wasm);
     });
 
-    test('gzip precalcolato e .br accanto, Vary: Accept-Encoding', () async {
+    test('precomputed gzip and .br next to it, Vary: Accept-Encoding', () async {
       final g = await fetch(t, '/b/$id/main.dart.mjs', headers: {'Accept-Encoding': 'gzip'});
       expect(g.headers.value('content-encoding'), 'gzip');
       expect(g.headers.value('vary'), 'Accept-Encoding');
@@ -168,7 +168,7 @@ void main() {
       );
       expect(b.headers.value('content-encoding'), 'br');
       expect(b.bytes, brBytes);
-      // br con q=0 rifiutato: gzip
+      // br with q=0 refused: gzip
       final q = await fetch(
         t,
         '/b/$id/flutter_bootstrap.js',
@@ -178,7 +178,7 @@ void main() {
       final plain = await fetch(t, '/b/$id/main.dart.mjs');
       expect(plain.headers.value('content-encoding'), isNull);
       expect(utf8.decode(plain.bytes), js);
-      // ETag diversi per forma, If-None-Match valido per tutte
+      // different ETags per form, If-None-Match valid for all
       expect(plain.headers.value('etag'), isNot(g.headers.value('etag')));
       final n = await fetch(
         t,
@@ -192,7 +192,7 @@ void main() {
       expect(head.bytes, isEmpty);
     });
 
-    test('file alla radice: no-cache + ETag; MIME con charset sul testo', () async {
+    test('root files: no-cache + ETag; MIME with charset on text', () async {
       final fav = await fetch(t, '/favicon.png');
       expect(fav.status, 200);
       expect(fav.headers.contentType.toString(), 'image/png');
@@ -208,7 +208,7 @@ void main() {
       expect(webMimes['woff2'], 'font/woff2');
     });
 
-    test('file mancanti o tenuti fuori: 404', () async {
+    test('missing or left-out files: 404', () async {
       for (final p in [
         '/nope.js',
         '/b/$id/nope.js',
@@ -221,9 +221,9 @@ void main() {
         expect(r.status, 404, reason: p);
         expect(r.headers.value('content-security-policy'), webCsp, reason: p);
       }
-      // un file nascosto non ha estensione: la SPA, mai il file
+      // a hidden file has no extension: the SPA, never the file
       expect(utf8.decode((await fetch(t, '/.last_build_id')).bytes), isNot('abc'));
-      // nessun accesso al disco: al massimo la pagina della SPA
+      // no disk access: at most the SPA page
       for (final p in [
         '/b/$id/../../etc/passwd',
         '/%2e%2e/%2e%2e/etc/passwd',
@@ -235,7 +235,7 @@ void main() {
     });
   });
 
-  test('senza MINESYNC_WEB: / è 404 e l\'API funziona', () async {
+  test('without MINESYNC_WEB: / is 404 and the API works', () async {
     final h = await startHub();
     addTearDown(h.close);
     expect(h.hub.web, isNull);
@@ -243,7 +243,7 @@ void main() {
     expect((await fetch(h, '/api/v1/hub')).status, 200);
   });
 
-  test('MINESYNC_WEB senza index.html: l\'hub parte senza web UI', () async {
+  test('MINESYNC_WEB without index.html: the hub starts without web UI', () async {
     final empty = await Directory.systemTemp.createTemp('minesync-web-empty-');
     addTearDown(() => empty.delete(recursive: true));
     final h = await startHub(web: empty.path);

@@ -1,9 +1,9 @@
-// Configurazione dell'hub dalle variabili d'ambiente.
+// Hub configuration from the environment variables.
 import 'dart:io';
 
 import 'disk.dart';
 
-/// Versione dell'hub (allineata a VERSION del repository).
+/// Hub version (aligned with the repository's VERSION).
 const String hubVersion = '0.1.7';
 
 final class HubConfig {
@@ -34,8 +34,8 @@ final class HubConfig {
   }) : address = address ?? InternetAddress.anyIPv6,
        http = http ?? ':$port';
 
-  /// Legge la configurazione da [env]. Lancia [FormatException] su valori
-  /// non validi.
+  /// Reads the configuration from [env]. Throws [FormatException] on invalid
+  /// values.
   factory HubConfig.fromEnv(Map<String, String> env) {
     String? v(String k) {
       final s = env[k]?.trim();
@@ -51,7 +51,7 @@ final class HubConfig {
     final (addr, port) = parseListenAddress(http);
     final maxUp = int.tryParse(v('MINESYNC_MAX_UPLOADS') ?? '4');
     if (maxUp == null || maxUp < 1) {
-      throw const FormatException('MINESYNC_MAX_UPLOADS: atteso un intero ≥ 1');
+      throw const FormatException('MINESYNC_MAX_UPLOADS: expected an integer >= 1');
     }
     final minFree = v('MINESYNC_MIN_FREE');
     final rcv = v('MINESYNC_RCVBUF');
@@ -70,17 +70,15 @@ final class HubConfig {
     final devUsers = devUsersRaw == null ? const <String, String>{} : parseDevUsers(devUsersRaw);
     if (devUsersRaw != null) {
       if (devUser != null) {
-        throw const FormatException('MINESYNC_DEV_USERS e MINESYNC_DEV_USER si escludono');
+        throw const FormatException(
+          'MINESYNC_DEV_USERS and MINESYNC_DEV_USER are mutually exclusive',
+        );
       }
       if (!addr.isLoopback) {
-        throw FormatException(
-          'MINESYNC_DEV_USERS: MINESYNC_ADDR deve essere di loopback, non $http',
-        );
+        throw FormatException('MINESYNC_DEV_USERS: MINESYNC_ADDR must be loopback, not $http');
       }
       if (addr.type != InternetAddressType.IPv4) {
-        throw const FormatException(
-          'MINESYNC_DEV_USERS: MINESYNC_ADDR deve essere un IPv4 127.x.y.z',
-        );
+        throw const FormatException('MINESYNC_DEV_USERS: MINESYNC_ADDR must be an IPv4 127.x.y.z');
       }
     }
     return HubConfig(
@@ -111,58 +109,58 @@ final class HubConfig {
   final InternetAddress address;
   final int port;
 
-  /// Nomi o node id degli admin (MINESYNC_ADMINS).
+  /// Names or node ids of the admins (MINESYNC_ADMINS).
   final List<String> admins;
 
-  /// Zona DNS dell'hub: i nomi `<x>.<zona>` sono host ammessi.
+  /// The hub's DNS zone: names `<x>.<zone>` are allowed hosts.
   final String? dnsZone;
 
-  /// Dove ascolta il server DNS (MINESYNC_DNS_ADDR, `:53` se c'è la zona);
-  /// null = DNS spento (`off` o zona assente).
+  /// Where the DNS server listens (MINESYNC_DNS_ADDR, `:53` if there is a
+  /// zone); null = DNS off (`off` or no zone).
   final (InternetAddress, int)? dnsBind;
 
-  /// Altri host ammessi (MINESYNC_HOSTS).
+  /// Other allowed hosts (MINESYNC_HOSTS).
   final List<String> allowedHosts;
 
-  /// Upload di blob che leggono il corpo in parallelo.
+  /// Blob uploads that read the body in parallel.
   final int maxUploads;
 
-  /// Soglia di spazio libero esplicita (MINESYNC_MIN_FREE).
+  /// Explicit free-space threshold (MINESYNC_MIN_FREE).
   final int? minFree;
   final String? devUser;
 
-  /// MINESYNC_DEV_USERS: indirizzo di loopback → nome, un giocatore di
-  /// sviluppo per indirizzo (vuota = spenta).
+  /// MINESYNC_DEV_USERS: loopback address -> name, one development player
+  /// per address (empty = off).
   final Map<String, String> devUsers;
   final String? ztnetUrl;
   final String? ztnetToken;
   final String? ztnetNetwork;
 
-  /// Commenti di keep-alive sugli stream SSE.
+  /// Keep-alive comments on the SSE streams.
   final Duration keepAlive;
 
-  /// Limite dei corpi JSON (decompressi).
+  /// Limit of the JSON bodies (decompressed).
   final int jsonLimit;
 
-  /// Quanto può restare fermo un export ZIP (il client non legge più) prima
-  /// che l'hub chiuda la connessione e rilasci i blob protetti dalla GC.
+  /// How long a ZIP export may stall (the client stops reading) before the
+  /// hub closes the connection and releases the blobs protected from the GC.
   final Duration exportIdle;
 
-  /// SO_RCVBUF delle connessioni accettate, in byte (0 = scelta del kernel).
-  /// Tiene piccoli i pezzi in cui arriva il corpo di un upload.
+  /// SO_RCVBUF of accepted connections, in bytes (0 = kernel's choice).
+  /// Keeps small the chunks an upload body arrives in.
   final int receiveBuffer;
 
-  /// MINESYNC_ADDR come scritto (es. `:8084`), per Admin › Sistema.
+  /// MINESYNC_ADDR as written (e.g. `:8084`), for Admin > System.
   final String http;
 
-  /// MINESYNC_DNS_ADDR come scritto (`off` lo spegne); null = default `:53`
-  /// se c'è la zona. Lo usa il server DNS.
+  /// MINESYNC_DNS_ADDR as written (`off` turns it off); null = default `:53`
+  /// if there is a zone. Used by the DNS server.
   final String? dnsAddr;
 
-  /// MINESYNC_DL: cartella dei download e degli aggiornamenti.
+  /// MINESYNC_DL: folder of the downloads and updates.
   final String? dlDir;
 
-  /// MINESYNC_WEB: build dell'interfaccia web.
+  /// MINESYNC_WEB: build of the web interface.
   final String? webDir;
 
   /// TZ.
@@ -174,21 +172,21 @@ final class HubConfig {
 /// `:8084`, `0.0.0.0:8084`, `[::1]:8084`, `127.0.0.1:9000`.
 (InternetAddress, int) parseListenAddress(String s) {
   final i = s.lastIndexOf(':');
-  if (i < 0) throw FormatException('MINESYNC_ADDR non valido: $s');
+  if (i < 0) throw FormatException('MINESYNC_ADDR invalid: $s');
   var host = s.substring(0, i);
   final port = int.tryParse(s.substring(i + 1));
   if (port == null || port < 0 || port > 65535) {
-    throw FormatException('MINESYNC_ADDR: porta non valida in $s');
+    throw FormatException('MINESYNC_ADDR: invalid port in $s');
   }
   if (host.startsWith('[') && host.endsWith(']')) host = host.substring(1, host.length - 1);
   if (host.isEmpty) return (InternetAddress.anyIPv6, port);
   final a = InternetAddress.tryParse(host);
-  if (a == null) throw FormatException('MINESYNC_ADDR: atteso un indirizzo IP, non $host');
+  if (a == null) throw FormatException('MINESYNC_ADDR: expected an IP address, not $host');
   return (a, port);
 }
 
-/// `127.0.0.1=alice,127.0.0.2=bob` → {indirizzo: nome}. Solo indirizzi IPv4
-/// di loopback, senza indirizzi o nomi doppi.
+/// `127.0.0.1=alice,127.0.0.2=bob` -> {address: name}. Only IPv4 loopback
+/// addresses, with no duplicate addresses or names.
 Map<String, String> parseDevUsers(String s) {
   final out = <String, String>{};
   final names = <String>{};
@@ -199,20 +197,20 @@ Map<String, String> parseDevUsers(String s) {
     final ip = eq < 0 ? '' : p.substring(0, eq).trim();
     final name = eq < 0 ? '' : p.substring(eq + 1).trim();
     if (ip.isEmpty || name.isEmpty) {
-      throw FormatException('MINESYNC_DEV_USERS: atteso indirizzo=nome, non $p');
+      throw FormatException('MINESYNC_DEV_USERS: expected address=name, not $p');
     }
     final a = InternetAddress.tryParse(ip);
     if (a == null || a.type != InternetAddressType.IPv4 || !a.isLoopback) {
-      throw FormatException('MINESYNC_DEV_USERS: $ip non è un indirizzo di loopback 127.x.y.z');
+      throw FormatException('MINESYNC_DEV_USERS: $ip is not a loopback address 127.x.y.z');
     }
     if (out.containsKey(a.address)) {
-      throw FormatException('MINESYNC_DEV_USERS: indirizzo ripetuto $ip');
+      throw FormatException('MINESYNC_DEV_USERS: repeated address $ip');
     }
     if (!names.add(name.toLowerCase())) {
-      throw FormatException('MINESYNC_DEV_USERS: nome ripetuto $name');
+      throw FormatException('MINESYNC_DEV_USERS: repeated name $name');
     }
     out[a.address] = name;
   }
-  if (out.isEmpty) throw const FormatException('MINESYNC_DEV_USERS: elenco vuoto');
+  if (out.isEmpty) throw const FormatException('MINESYNC_DEV_USERS: empty list');
   return out;
 }

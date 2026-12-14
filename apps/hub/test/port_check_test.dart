@@ -1,6 +1,6 @@
-// Prova della porta di chi ospita (protocol.md, "Lock, port test and DNS").
-// Connettore e orologio finti: nessuna attesa vera, tranne il test sul
-// loopback con un ServerSocket.
+// Test of the hosting player's port (protocol.md, "Lock, port test and
+// DNS"). Fake connector and clock: no real waiting, except the test on the
+// loopback with a ServerSocket.
 import 'dart:async';
 import 'dart:io';
 
@@ -49,8 +49,8 @@ final class Rig {
         ip: ip,
       );
 
-  /// Avanza di [d] a passi di 1 s (come il timer vero), un giro per passo,
-  /// tenendo vivo il lock.
+  /// Advances by [d] in 1 s steps (like the real timer), one round per step,
+  /// keeping the lock alive.
   Future<void> run(Duration d) async {
     for (var i = 0; i < d.inSeconds; i++) {
       clock.advance(const Duration(seconds: 1));
@@ -68,8 +68,8 @@ void main() {
   late Rig r;
   setUp(() => r = Rig());
 
-  group('macchina a stati', () {
-    test('lock play: pending, una prova ogni 10 s, il primo successo dà reachable', () async {
+  group('state machine', () {
+    test('play lock: pending, one probe every 10 s, the first success gives reachable', () async {
       r.lock('s1');
       await r.checker.tick();
       expect(r.state('s1'), PortState.pending);
@@ -85,16 +85,16 @@ void main() {
       expect(r.state('s1'), PortState.reachable);
       expect(r.locks['s1']!.portCheck!.checkedAt, r.clock.wallMs());
       expect(r.events, ['s1 reachable 25565']);
-      // niente altre prove una volta deciso
+      // no more probes once decided
       final n = r.calls.length;
       await r.run(const Duration(minutes: 5));
       expect(r.calls, hasLength(n));
       expect(r.events, hasLength(1));
-      // e il LockHolder la porta con sé
+      // and the LockHolder carries it along
       expect(r.locks['s1']!.holder(r.clock, ttl).portCheck!.state, PortState.reachable);
     });
 
-    test('mai raggiungibile: blocked dopo 3 minuti, un solo evento, 18 prove', () async {
+    test('never reachable: blocked after 3 minutes, a single event, 18 probes', () async {
       r.lock('s1', port: 25570);
       await r.checker.tick();
       await r.run(const Duration(minutes: 2, seconds: 59));
@@ -108,14 +108,14 @@ void main() {
       expect(r.calls, hasLength(18));
     });
 
-    test('B-SESSION-31 server che parte o va in crash: nessuna prova né «bloccata»', () async {
+    test('B-SESSION-31 server starting or crashing: no probe and no "blocked"', () async {
       final l = r.lock('s1');
       l.info = const LockInfo(client: 'test', action: 'play', ready: false);
       await r.run(const Duration(minutes: 5));
       expect(r.calls, isEmpty);
-      expect(r.events, isEmpty, reason: 'un crash non è una porta chiusa');
+      expect(r.events, isEmpty, reason: 'a crash is not a closed port');
       expect(r.state('s1'), PortState.pending);
-      // pronto: la finestra comincia adesso
+      // ready: the window starts now
       l.info = const LockInfo(client: 'test', action: 'play', ready: true);
       r.answer = (_, _) async => true;
       await r.run(const Duration(seconds: 1));
@@ -123,7 +123,7 @@ void main() {
       expect(r.events, ['s1 reachable 25565']);
     });
 
-    test('lock di solo push o prova spenta: off, nessuna connessione', () async {
+    test('push-only lock or test switched off: off, no connection', () async {
       r.lock('p', action: 'push');
       r.lock('s1');
       r.enabled = false;
@@ -131,7 +131,7 @@ void main() {
       expect(r.state('p'), PortState.off);
       expect(r.state('s1'), PortState.off);
       expect(r.calls, isEmpty);
-      // riaccesa: la finestra parte da adesso
+      // switched back on: the window starts from now
       r.enabled = true;
       await r.run(const Duration(seconds: 1));
       expect(r.state('s1'), PortState.pending);
@@ -140,7 +140,7 @@ void main() {
       expect(r.events, isEmpty);
     });
 
-    test('cambio di porta o di indirizzo, lock nuovo: la finestra riparte', () async {
+    test('port or address change, new lock: the window restarts', () async {
       r.lock('s1');
       await r.checker.tick();
       await r.run(const Duration(minutes: 3));
@@ -154,38 +154,35 @@ void main() {
       await r.run(const Duration(seconds: 1));
       expect(r.calls.last, '192.0.2.11:25599');
       expect(r.state('s1'), PortState.reachable);
-      // un altro lock (rilascio e nuova presa)
+      // another lock (release and new take)
       r.lock('s1');
       await r.run(const Duration(seconds: 1));
       expect(r.locks['s1']!.portCheck!.state, PortState.reachable);
       expect(r.events, ['s1 blocked 25565', 's1 reachable 25599', 's1 reachable 25565']);
     });
 
-    test(
-      'lock scaduto: nessuna prova finché non torna vivo; rilascio: stato dimenticato',
-      () async {
-        r.lock('s1');
-        await r.checker.tick();
-        r.clock.advance(const Duration(seconds: 91));
-        await r.checker.tick();
-        expect(r.calls, hasLength(1));
-        r.locks['s1']!.beat(r.clock);
-        await r.checker.tick();
-        // di nuovo vivo: le prove riprendono
-        expect(r.state('s1'), PortState.pending);
-        expect(r.calls, hasLength(2));
-        r.locks.remove('s1');
-        await r.checker.tick();
-        expect(r.checker.stateOf('s1'), isNull);
-      },
-    );
+    test('expired lock: no probe until it is live again; release: state forgotten', () async {
+      r.lock('s1');
+      await r.checker.tick();
+      r.clock.advance(const Duration(seconds: 91));
+      await r.checker.tick();
+      expect(r.calls, hasLength(1));
+      r.locks['s1']!.beat(r.clock);
+      await r.checker.tick();
+      // live again: the probes resume
+      expect(r.state('s1'), PortState.pending);
+      expect(r.calls, hasLength(2));
+      r.locks.remove('s1');
+      await r.checker.tick();
+      expect(r.checker.stateOf('s1'), isNull);
+    });
 
-    test('esito di una prova arrivato dopo il cambio del lock: scartato', () async {
+    test('outcome of a probe arriving after the lock changed: discarded', () async {
       final gate = Completer<bool>();
       r.answer = (_, _) => gate.future;
       r.lock('s1');
       final first = r.checker.tick();
-      r.lock('s1'); // lock nuovo mentre la prova è in corso
+      r.lock('s1'); // new lock while the probe is in progress
       r.answer = (_, _) async => false;
       await r.checker.tick();
       gate.complete(true);
@@ -194,7 +191,7 @@ void main() {
       expect(r.events, isEmpty);
     });
 
-    test('senza indirizzo del socket non si prova nulla e finisce blocked', () async {
+    test('without the socket address nothing is probed and it ends up blocked', () async {
       r.lock('s1', ip: null);
       await r.checker.tick();
       await r.run(const Duration(minutes: 3));
@@ -204,19 +201,19 @@ void main() {
   });
 
   group('POST port-check', () {
-    test('not_locked, feature_off, rate_limited e ripartenza', () async {
+    test('not_locked, feature_off, rate_limited and restart', () async {
       Matcher code(ErrorCode c) => throwsA(isA<ApiError>().having((e) => e.code, 'code', c));
       expect(() => r.checker.restart('s1'), code(ErrorCode.notLocked));
       r.lock('s1', action: 'push');
       expect(() => r.checker.restart('s1'), code(ErrorCode.notLocked));
       r.lock('s1');
-      r.clock.advance(const Duration(seconds: 91)); // scaduto
+      r.clock.advance(const Duration(seconds: 91)); // expired
       expect(() => r.checker.restart('s1'), code(ErrorCode.notLocked));
       r.locks['s1']!.beat(r.clock);
       r.enabled = false;
       expect(() => r.checker.restart('s1'), code(ErrorCode.featureOff));
       r.enabled = true;
-      await r.checker.tick(); // la presa del lock fa partire la finestra
+      await r.checker.tick(); // taking the lock starts the window
       await r.run(const Duration(seconds: 4));
       try {
         r.checker.restart('s1');
@@ -252,7 +249,7 @@ void main() {
       final d = await Directory.systemTemp.createTemp('minesync-hub-test-');
       t = await TestHub.start(dir: d);
       await t.hub.close();
-      // stesso hub con un connettore finto
+      // same hub with a fake connector
       t.hub = await Hub.start(
         HubConfig(
           dataDir: d.path,
@@ -274,7 +271,7 @@ void main() {
     });
     tearDown(() => t.close());
 
-    test('il bersaglio è l\'IP del socket, mai info.address; stato e evento port', () async {
+    test('the target is the socket IP, never info.address; port state and event', () async {
       final r = await t.req(
         'POST',
         '/spaces/$space/lock',
@@ -299,7 +296,7 @@ void main() {
       expect(port.single['data'], {'state': 'reachable', 'port': 25570});
       expect(port.single['space'], space);
 
-      // il corpo della richiesta non sceglie il bersaglio
+      // the request body does not choose the target
       final p = await t.req(
         'POST',
         '/spaces/$space/lock/port-check',
@@ -316,18 +313,18 @@ void main() {
       expect(calls.toSet(), {'127.0.0.1:25570'});
     });
 
-    test('409 not_locked senza lock play vivo; X-MineSync richiesto', () async {
+    test('409 not_locked without a live play lock; X-MineSync required', () async {
       final a = await t.req('POST', '/spaces/$space/lock/port-check');
       expect(a.status, 409);
       expect(a.code, 'not_locked');
-      await t.lock(space); // lock senza action: non è play
+      await t.lock(space); // lock without action: not a play one
       expect((await t.req('POST', '/spaces/$space/lock/port-check')).code, 'not_locked');
       final b = await t.req('POST', '/spaces/$space/lock/port-check', csrf: false);
       expect(b.status, 403);
     });
   });
 
-  test('connessione TCP vera sul loopback: aperta sì, chiusa no', () async {
+  test('real TCP connection on the loopback: open yes, closed no', () async {
     final ss = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
     final accepted = ss.first;
     expect(await tcpConnect('127.0.0.1', ss.port, const Duration(seconds: 3)), isTrue);

@@ -1,6 +1,6 @@
-// Endpoint del bot Telegram (solo admin): GET/PATCH /telegram,
-// POST /telegram/test, POST /telegram/find-chat. Nessuna risposta contiene
-// mai il token (B-TG-28).
+// Telegram bot endpoints (admin only): GET/PATCH /telegram,
+// POST /telegram/test, POST /telegram/find-chat. No response ever contains
+// the token (B-TG-28).
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -30,19 +30,20 @@ final class TelegramRoutes {
   final TelegramConfigFile file;
   final Clock clock;
 
-  /// Id → nome degli spazi esistenti.
+  /// Id -> name of the existing spaces.
   final Map<String, String> Function() spaceNames;
   final PublishEvent? publish;
 
-  /// Dopo un PATCH che ha cambiato qualcosa (es. «Ultima modifica» dell'Admin).
+  /// After a PATCH that changed something (e.g. the Admin "Last modified").
   final Future<void> Function(Identity who)? onChanged;
 
-  /// Distanza minima tra due prove (B-TG-29).
+  /// Minimum gap between two tests (B-TG-29).
   final Duration testInterval;
   int? _lastTest;
 
-  /// Gestisce la richiesta se è sua; [segs] sono i segmenti dopo /api/v1.
-  /// Gli errori escono come [ApiError], li trasforma in risposta il server.
+  /// Handles the request if it is its own; [segs] are the segments after
+  /// /api/v1. Errors come out as [ApiError], the server turns them into a
+  /// response.
   Future<bool> handle(HttpRequest req, Identity who, bool admin, List<String> segs) async {
     if (segs.isEmpty || segs[0] != 'telegram') return false;
     if (!admin) throw const ApiError(ErrorCode.forbidden, 'admin only');
@@ -55,7 +56,7 @@ final class TelegramRoutes {
         final changed = await file.update((cur) async => applyPatch(cur, b, spaces: ids));
         bot.apply(file.config);
         if (changed.isNotEmpty) {
-          // solo i nomi dei campi, mai i valori (B-EVENTS-04)
+          // only the field names, never the values (B-EVENTS-04)
           publish?.call(
             EventType.settings,
             actor: who.name,

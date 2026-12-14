@@ -1,22 +1,22 @@
-// Controllo di salute per l'HEALTHCHECK dell'immagine Docker: l'immagine è
-// distroless (niente shell né curl), quindi è il binario stesso dell'hub a
-// interrogarsi (`hub healthcheck`).
+// Health check for the Docker image's HEALTHCHECK: the image is distroless
+// (no shell or curl), so the hub binary itself queries itself (`hub
+// healthcheck`).
 import 'dart:async';
 import 'dart:io';
 
 import 'config.dart';
 
-/// L'indirizzo da interrogare per [config]: quello d'ascolto, o il loopback
-/// IPv4 se l'hub ascolta su tutti gli indirizzi (il socket è dual-stack).
+/// The address to query for [config]: the listen one, or the IPv4 loopback
+/// if the hub listens on all addresses (the socket is dual-stack).
 InternetAddress healthCheckAddress(HubConfig config) {
   final a = config.address;
   return a.rawAddress.every((b) => b == 0) ? InternetAddress.loopbackIPv4 : a;
 }
 
-/// Una GET di `/` all'hub: qualunque risposta HTTP sotto 500 vuol dire che
-/// risponde. `/` (web UI o 404) non chiede l'identità, quindi il controllo
-/// non interroga ZTNET, non segna nessun membro come visto e non scrive log.
-/// Ritorna il motivo del fallimento, o null se l'hub è sano.
+/// A GET of `/` to the hub: any HTTP response below 500 means it answers.
+/// `/` (web UI or 404) does not ask for identity, so the check does not
+/// query ZTNET, does not mark any member as seen and writes no log.
+/// Returns the failure reason, or null if the hub is healthy.
 Future<String?> healthCheck(
   HubConfig config, {
   Duration timeout = const Duration(seconds: 4),
@@ -26,7 +26,7 @@ Future<String?> healthCheck(
   final client = HttpClient()..connectionTimeout = timeout;
   try {
     final req = await client.get(addr.address, config.port, '/').timeout(timeout);
-    // un IP letterale è sempre un host ammesso
+    // a literal IP is always an allowed host
     req.headers.host = host;
     req.headers.port = config.port;
     final res = await req.close().timeout(timeout);

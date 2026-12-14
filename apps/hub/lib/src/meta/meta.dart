@@ -1,7 +1,7 @@
-// Extra dell'hub sul mondo: dati della HEAD (mondo, giocatori, mod, icone)
-// e sessioni/statistiche, con le loro rotte sotto /api/v1. Si collega al
-// server con [WorldExtras.handle] e ai riassunti degli spazi con
-// [WorldExtras.chip] e [WorldExtras.lastSession].
+// Hub extras about the world: HEAD data (world, players, mods, icons) and
+// sessions/statistics, with their routes under /api/v1. It plugs into the
+// server through [WorldExtras.handle] and into the space summaries through
+// [WorldExtras.chip] and [WorldExtras.lastSession].
 import 'dart:convert';
 import 'dart:io';
 
@@ -16,7 +16,7 @@ import 'world.dart';
 export 'sessions.dart' show SessionRecorder;
 export 'world.dart' show Icon, WorldMeta;
 
-/// Mondo, giocatori, mod, icone, sessioni e statistiche degli spazi.
+/// World, players, mods, icons, sessions and statistics of the spaces.
 final class WorldExtras {
   WorldExtras(
     this._store,
@@ -37,7 +37,7 @@ final class WorldExtras {
   final WorldMeta world;
   final SessionRecorder sessions;
 
-  /// `stats.sessionsKept` dalle impostazioni, 40 se la sezione non c'è.
+  /// `stats.sessionsKept` from the settings, 40 if the section is missing.
   static int defaultSessionsKept(HubStore store) {
     final v = store.settings.section('stats')['sessionsKept'];
     return v is int && v > 0 ? v : 40;
@@ -48,7 +48,7 @@ final class WorldExtras {
     _events.live.where((e) => e.type == EventType.spaceDelete && e.space != null).listen((e) {
       world.forget(e.space!).ignore();
     });
-    // nuova versione: il riassunto si calcola subito, non alla prima lettura
+    // new version: the summary is computed right away, not on first read
     _events.live
         .where((e) => (e.type == EventType.push || e.type == EventType.restore) && e.space != null)
         .listen((e) => world.warm(e.space!));
@@ -59,18 +59,18 @@ final class WorldExtras {
     await sessions.close();
   }
 
-  /// [WorldChip] della HEAD per `SpaceSummary.world` (null finché non è
-  /// calcolato: il calcolo parte in sottofondo).
+  /// The HEAD's [WorldChip] for `SpaceSummary.world` (null until computed:
+  /// the computation starts in the background).
   WorldChip? chip(String space, String digest) => world.chip(space, digest);
 
-  /// Vero se il riassunto di [digest] è ancora in calcolo.
+  /// True if the summary of [digest] is still being computed.
   bool pending(String space, String digest) => world.pending(space, digest);
 
-  /// Per `SpaceSummary.lastSession`.
+  /// For `SpaceSummary.lastSession`.
   SessionRecord? lastSession(String space) => sessions.lastSession(space);
 
-  /// Gestisce le rotte degli extra; false se [segs] (il percorso dopo
-  /// /api/v1) non è loro.
+  /// Handles the extras' routes; false if [segs] (the path after /api/v1)
+  /// is not theirs.
   Future<bool> handle(HttpRequest req, Identity who, bool admin, List<String> segs) async {
     if (req.method != 'GET' || segs.length < 3 || segs[0] != 'spaces') return false;
     final id = segs[1];
@@ -82,7 +82,7 @@ final class WorldExtras {
       case ['mods']:
         await _json(req, (await world.mods(id)).toJson());
       case ['stats']:
-        _store.details(id); // not_found se lo spazio non c'è
+        _store.details(id); // not_found if the space does not exist
         await _json(req, sessions.stats(id).toJson());
       case ['icon']:
         await _png(req, await world.icon(id), 'no server icon');

@@ -1,11 +1,11 @@
-// Testi dei messaggi del bot, in italiano e inglese (HTML di Telegram). Ogni
-// riga comincia con la sua emoji, così il messaggio si legge a colpo d'occhio
-// nella lista delle chat (B-TG-04).
+// Bot message texts, in Italian and English (Telegram HTML). Each line starts
+// with its own emoji, so the message can be read at a glance in the chat list
+// (B-TG-04).
 
-/// Sostituisce i caratteri speciali dell'HTML di Telegram.
+/// Replaces the special characters of Telegram HTML.
 String esc(String s) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
-/// Durata per le persone (B-TG-08): `""` sotto il minuto, `5m`, `1h 30m`.
+/// Duration for people (B-TG-08): `""` under a minute, `5m`, `1h 30m`.
 String dur(Duration d) {
   final m = d.inMinutes;
   if (m < 1) return '';
@@ -13,13 +13,13 @@ String dur(Duration d) {
   return '${m ~/ 60}h ${m % 60}m';
 }
 
-/// Indirizzo diretto da mostrare: la porta solo se non è quella predefinita.
+/// Direct address to show: the port only if it is not the default one.
 String hostAddress(String ip, int? port) {
   if (port == null || port == 25565) return ip;
   return ip.contains(':') ? '[$ip]:$port' : '$ip:$port';
 }
 
-/// Una sessione aperta, per /status.
+/// An open session, for /status.
 typedef OpenLine = ({
   String name,
   String host,
@@ -29,11 +29,11 @@ typedef OpenLine = ({
   String? address,
 });
 
-/// Testi in una lingua.
+/// Texts in one language.
 final class BotTexts {
   const BotTexts._(this.it);
 
-  /// `it` o `en`; qualsiasi altro valore vale `en`.
+  /// `it` or `en`; any other value counts as `en`.
   factory BotTexts.of(String lang) =>
       lang == 'it' ? const BotTexts._(true) : const BotTexts._(false);
 
@@ -122,7 +122,7 @@ final class BotTexts {
             : '✅ <b>MineSync</b>: test message for <b>${esc(space)}</b>. This server\'s '
                   'announcements will arrive here.');
 
-  /// Errore registrato quando il topic di uno spazio non c'è più (B-TG-21).
+  /// Error recorded when a space's topic no longer exists (B-TG-21).
   String topicMissing(String space) => it
       ? 'topic di $space non trovato su Telegram (eliminato?): i messaggi vanno nella chat '
             'principale'
@@ -135,7 +135,7 @@ final class BotTexts {
   }
 }
 
-/// Prima riga di un messaggio senza HTML (per `lastSent`).
+/// First line of a message without HTML (for `lastSent`).
 String firstLine(String html) {
   final l = html.split('\n').first.replaceAll(RegExp('<[^>]*>'), '');
   return l.replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');

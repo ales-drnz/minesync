@@ -1,12 +1,13 @@
-// Misura della memoria dell'hub con molti upload paralleli.
+// Memory measurement of the hub with many parallel uploads.
 //
 //   dart compile exe bin/hub.dart -o .dart_tool/hub
-//   dart run tool/bench_uploads.dart .dart_tool/hub <cartella-dati> [upload] [MiB]
+//   dart run tool/bench_uploads.dart .dart_tool/hub <data-dir> [uploads] [MiB]
 //
-// Avvia l'hub compilato con DART_VM_OPTIONS=--old_gen_heap_size=128, crea
-// uno spazio, inizia un push con [upload] blob da [MiB] MiB (16 × 256 di
-// default) e li carica tutti insieme, campionando VmRSS e VmHWM del processo
-// da /proc. Solo Linux. La cartella dati viene svuotata alla fine.
+// Starts the compiled hub with DART_VM_OPTIONS=--old_gen_heap_size=128,
+// creates a space, begins a push with [uploads] blobs of [MiB] MiB each
+// (16 × 256 by default) and uploads them all together, sampling VmRSS and
+// VmHWM of the process from /proc. Linux only. The data folder is emptied
+// at the end.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -16,8 +17,8 @@ import 'package:ms_core/ms_core.dart';
 
 const _block = 1 << 20;
 
-/// Blocco [i] del blob [b]: un blocco casuale fisso con indici diversi in
-/// testa, così ogni blob ha un hash suo senza generare GiB di rumore.
+/// Block [i] of blob [b]: a fixed random block with different indices at
+/// the front, so each blob has its own hash without generating GiB of noise.
 Uint8List block(Uint8List base, int b, int i) {
   final out = Uint8List.fromList(base);
   ByteData.sublistView(out)
@@ -28,7 +29,7 @@ Uint8List block(Uint8List base, int b, int i) {
 
 Future<void> main(List<String> args) async {
   if (args.length < 2) {
-    stderr.writeln('uso: bench_uploads.dart <hub-exe> <cartella-dati> [upload] [MiB]');
+    stderr.writeln('usage: bench_uploads.dart <hub-exe> <data-dir> [uploads] [MiB]');
     exit(2);
   }
   final exe = args[0], data = args[1];
@@ -39,7 +40,7 @@ Future<void> main(List<String> args) async {
   for (var i = 0; i < _block; i++) {
     base[i] = (i * 2654435761) >> 13;
   }
-  stdout.writeln('hash di $count blob da $mib MiB...');
+  stdout.writeln('hashing $count blobs of $mib MiB...');
   final hashes = <String>[];
   for (var b = 0; b < count; b++) {
     final ctx = backend.newCtx();
@@ -66,7 +67,7 @@ Future<void> main(List<String> args) async {
   final port = Completer<int>();
   p.stderr.transform(utf8.decoder).transform(const LineSplitter()).listen((l) {
     stderr.writeln('[hub] $l');
-    final m = RegExp(r'in ascolto su .*:(\d+),').firstMatch(l);
+    final m = RegExp(r'listening on .*:(\d+),').firstMatch(l);
     if (m != null && !port.isCompleted) port.complete(int.parse(m[1]!));
   });
   final api = 'http://127.0.0.1:${await port.future}/api/v1';
@@ -106,7 +107,7 @@ Future<void> main(List<String> args) async {
       final r = kb('VmRSS:');
       if (r > peak) peak = r;
     } catch (_) {
-      // processo finito
+      // process finished
     }
   });
   final sw = Stopwatch()..start();
@@ -132,12 +133,12 @@ Future<void> main(List<String> args) async {
   final ok = results.where((s) => s == 201).length;
   final total = count * mib;
   stdout
-    ..writeln('upload riusciti: $ok/$count, commit n=${commit['n']}')
+    ..writeln('uploads succeeded: $ok/$count, commit n=${commit['n']}')
     ..writeln(
-      'tempo ${sw.elapsedMilliseconds} ms, ${(total * 1000 / sw.elapsedMilliseconds).round()} MiB/s',
+      'time ${sw.elapsedMilliseconds} ms, ${(total * 1000 / sw.elapsedMilliseconds).round()} MiB/s',
     )
     ..writeln(
-      'RSS a riposo ${idle ~/ 1024} MiB, picco campionato ${peak ~/ 1024} MiB, VmHWM ${hwm ~/ 1024} MiB',
+      'RSS at rest ${idle ~/ 1024} MiB, sampled peak ${peak ~/ 1024} MiB, VmHWM ${hwm ~/ 1024} MiB',
     );
   p.kill();
   await p.exitCode;
