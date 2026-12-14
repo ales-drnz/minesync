@@ -1,31 +1,31 @@
-// Dati del mondo letti dall'hub dai blob della HEAD (level.dat,
+// World data read by the hub from the HEAD blobs (level.dat,
 // server.properties, mods/, world/stats, ops.json, whitelist.json,
-// usercache.json) e statistiche delle sessioni. Tutto in cache per
-// generazione; nessun dato da servizi esterni (niente skin Mojang).
+// usercache.json) and session statistics. All cached per generation; no
+// data from external services (no Mojang skins).
 import 'json.dart';
 import 'models.dart';
 
-/// Difficoltà del mondo.
+/// World difficulty.
 enum Difficulty {
   peaceful,
   easy,
   normal,
   hard;
 
-  static Difficulty parse(Object? v) => enumOf(values, v, 'difficoltà');
+  static Difficulty parse(Object? v) => enumOf(values, v, 'difficulty');
 }
 
-/// Modalità di gioco.
+/// Game mode.
 enum GameMode {
   survival,
   creative,
   adventure,
   spectator;
 
-  static GameMode parse(Object? v) => enumOf(values, v, 'modalità');
+  static GameMode parse(Object? v) => enumOf(values, v, 'mode');
 }
 
-/// Coordinate di un blocco.
+/// Coordinates of a block.
 final class BlockPos {
   const BlockPos(this.x, this.y, this.z);
 
@@ -41,7 +41,7 @@ final class BlockPos {
   Map<String, Object?> toJson() => {'x': x, 'y': y, 'z': z};
 }
 
-/// Da `level.dat` (B-META-01). Ogni campo è null se il file non lo ha.
+/// From `level.dat` (B-META-01). Every field is null if the file lacks it.
 final class LevelInfo {
   const LevelInfo({
     this.name,
@@ -82,14 +82,14 @@ final class LevelInfo {
   final bool? hardcore;
   final GameMode? gameMode;
 
-  /// Giorno in gioco: `Time / 24000`.
+  /// In-game day: `Time / 24000`.
   final int? day;
 
-  /// Età del mondo in tick (`Time`; 20 tick = 1 s).
+  /// Age of the world in ticks (`Time`; 20 ticks = 1 s).
   final int? timeTicks;
   final BlockPos? spawn;
 
-  /// Seed a 64 bit come stringa decimale: non entra in un numero JS.
+  /// 64-bit seed as a decimal string: it does not fit in a JS number.
   final String? seed;
 
   Map<String, Object?> toJson() => {
@@ -106,7 +106,7 @@ final class LevelInfo {
   };
 }
 
-/// Da `server.properties` (sola lettura). Campi null se assenti.
+/// From `server.properties` (read only). Fields null if missing.
 final class ServerProperties {
   const ServerProperties({
     this.motd,
@@ -135,7 +135,7 @@ final class ServerProperties {
     );
   }
 
-  /// Testo semplice: i codici di formattazione `§x` sono tolti dall'hub.
+  /// Plain text: the `§x` formatting codes are stripped by the hub.
   final String? motd;
   final int? maxPlayers;
   final bool? pvp;
@@ -143,7 +143,7 @@ final class ServerProperties {
   /// `white-list`.
   final bool? whitelist;
 
-  /// Voci di `whitelist.json`.
+  /// Entries of `whitelist.json`.
   final int? whitelistCount;
   final int? viewDistance;
   final int? simulationDistance;
@@ -190,19 +190,19 @@ final class WorldInfo {
     );
   }
 
-  /// Generazione da cui sono letti i dati (la HEAD).
+  /// Generation the data was read from (the HEAD).
   final int n;
   final WorldChip chip;
 
-  /// null senza `level.dat` leggibile.
+  /// null without a readable `level.dat`.
   final LevelInfo? level;
   final ServerProperties? properties;
   final int modsBytes;
 
-  /// Giocatori noti (vedi `GET /spaces/{id}/players`).
+  /// Known players (see `GET /spaces/{id}/players`).
   final int players;
 
-  /// C'è `server-icon.png` (`GET /spaces/{id}/icon`).
+  /// `server-icon.png` is present (`GET /spaces/{id}/icon`).
   final bool icon;
 
   Map<String, Object?> toJson() => {
@@ -216,7 +216,7 @@ final class WorldInfo {
   };
 }
 
-/// Un jar in `mods/` (B-META-02, B-META-03).
+/// A jar in `mods/` (B-META-02, B-META-03).
 final class ModInfo {
   const ModInfo({
     required this.file,
@@ -259,39 +259,39 @@ final class ModInfo {
     );
   }
 
-  /// Nome del file in `mods/` (è anche l'id nell'URL dell'icona).
+  /// File name in `mods/` (it is also the id in the icon URL).
   final String file;
   final int size;
 
-  /// SHA-256 del jar.
+  /// SHA-256 of the jar.
   final String h;
   final String? id;
   final String? name;
   final String? version;
   final Loader? loader;
 
-  /// Versione di Minecraft dichiarata nelle dipendenze.
+  /// Minecraft version declared in the dependencies.
   final String? mcVersion;
   final List<String> authors;
   final String? description;
 
-  /// Solo URL `http`/`https` (B-META-05); altro diventa null.
+  /// Only `http`/`https` URLs (B-META-05); anything else becomes null.
   final String? homepage;
   final String? license;
 
-  /// Il jar ha un'icona PNG (`GET /spaces/{id}/mods/{file}/icon`).
+  /// The jar has a PNG icon (`GET /spaces/{id}/mods/{file}/icon`).
   final bool icon;
 
-  /// Generazione più vecchia (tra quelle conservate) da cui il file c'è
-  /// senza interruzioni, e l'ultima in cui il contenuto è cambiato. null se
-  /// l'hub non lo ha calcolato.
+  /// Oldest generation (among the kept ones) from which the file is present
+  /// without interruption, and the last one in which the content changed.
+  /// null if the hub did not compute it.
   final int? since;
   final int? updated;
 
-  /// Aggiunto o cambiato nella HEAD rispetto alla precedente.
+  /// Added or changed in the HEAD compared to the previous one.
   final bool changed;
 
-  /// Il jar non dichiara metadati.
+  /// The jar declares no metadata.
   bool get bare => name == null && version == null && authors.isEmpty;
 
   Map<String, Object?> toJson() => {
@@ -331,10 +331,10 @@ final class ModList {
   final int n;
   final WorldChip chip;
 
-  /// Somma delle dimensioni dei jar.
+  /// Sum of the jar sizes.
   final int bytes;
 
-  /// Ordinate per nome (o file se senza nome), senza maiuscole.
+  /// Sorted by name (or file if nameless), case-insensitive.
   final List<ModInfo> mods;
 
   Map<String, Object?> toJson() => {
@@ -345,7 +345,7 @@ final class ModList {
   };
 }
 
-/// Un giocatore del mondo.
+/// A player of the world.
 final class PlayerInfo {
   const PlayerInfo({
     required this.uuid,
@@ -378,28 +378,28 @@ final class PlayerInfo {
     );
   }
 
-  /// UUID con trattini, minuscolo: il client ne ricava l'avatar.
+  /// UUID with dashes, lowercase: the client derives the avatar from it.
   final String uuid;
 
-  /// Da usercache.json, ops.json o whitelist.json; null se nessuno lo ha.
+  /// From usercache.json, ops.json or whitelist.json; null if none has it.
   final String? name;
   final bool op;
   final int? opLevel;
   final bool whitelisted;
 
-  /// Nell'elenco `players` del lock vivo (confronto per nome).
+  /// In the `players` list of the live lock (compared by name).
   final bool online;
 
-  /// Stima dell'ultimo accesso: `expiresOn` di usercache.json meno un mese.
+  /// Estimate of the last login: `expiresOn` of usercache.json minus a month.
   final int? lastSeen;
 
-  /// `minecraft:custom` / `minecraft:play_time` (20 tick = 1 s).
+  /// `minecraft:custom` / `minecraft:play_time` (20 ticks = 1 s).
   final int playTicks;
   final int deaths;
   final int mobKills;
 
-  /// Somma dei `*_one_cm` di spostamento a piedi (walk, sprint, crouch,
-  /// swim, walk_on_water, walk_under_water), in centimetri.
+  /// Sum of the `*_one_cm` on-foot movement stats (walk, sprint, crouch,
+  /// swim, walk_on_water, walk_under_water), in centimeters.
   final int distanceCm;
 
   Map<String, Object?> toJson() => {
@@ -430,7 +430,7 @@ final class PlayerList {
     );
   }
 
-  /// Generazione letta e sua data.
+  /// Generation read and its date.
   final int n;
   final int ts;
   final List<PlayerInfo> players;
@@ -442,8 +442,8 @@ final class PlayerList {
   };
 }
 
-/// Una voce di classifica: ore in gioco (giocatori Minecraft) o di hosting
-/// (membri).
+/// A leaderboard entry: hours played (Minecraft players) or hosted
+/// (members).
 final class RankEntry {
   const RankEntry({required this.name, required this.ms, this.memberId});
 
@@ -455,7 +455,7 @@ final class RankEntry {
   final String name;
   final int ms;
 
-  /// Solo per l'hosting.
+  /// Only for hosting.
   final String? memberId;
 
   Map<String, Object?> toJson() => {
@@ -465,8 +465,8 @@ final class RankEntry {
   };
 }
 
-/// `GET /spaces/{id}/stats`: dalle sessioni conservate (Admin ›
-/// Statistiche), non dall'inizio del mondo.
+/// `GET /spaces/{id}/stats`: from the kept sessions (Admin ›
+/// Statistics), not since the beginning of the world.
 final class SpaceStats {
   const SpaceStats({
     required this.kept,
@@ -485,13 +485,13 @@ final class SpaceStats {
     );
   }
 
-  /// Quante sessioni si conservano al massimo.
+  /// How many sessions are kept at most.
   final int kept;
 
-  /// Dalla più recente; quella in corso, se c'è, è la prima.
+  /// From the most recent; the one in progress, if any, is first.
   final List<SessionRecord> sessions;
 
-  /// Classifiche, dal più alto.
+  /// Leaderboards, from the highest.
   final List<RankEntry> play;
   final List<RankEntry> hosting;
 

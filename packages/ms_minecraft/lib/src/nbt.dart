@@ -1,10 +1,10 @@
-// Lettore NBT (formato Java, big-endian) per level.dat e simili. Il file
-// arriva dall'hub o dal disco ed è trattato come ostile (B-META-04): l'unica
-// eccezione possibile è FormatException, la profondità e il numero di nodi
-// hanno un tetto, ogni lunghezza dichiarata è confrontata con i byte rimasti
-// prima di allocare qualsiasi cosa.
+// NBT reader (Java format, big-endian) for level.dat and similar. The file
+// comes from the hub or the disk and is treated as hostile (B-META-04): the
+// only possible exception is FormatException, depth and node count have a
+// cap, every declared length is compared with the bytes left before
+// allocating anything.
 //
-// Valori: compound → Map<String, Object?> (in ordine), list → List<Object?>,
+// Values: compound → Map<String, Object?> (ordered), list → List<Object?>,
 // byte/short/int/long → int, float/double → double, string → String,
 // byte array → Uint8List, int array → Int32List, long array → Int64List.
 import 'dart:convert';
@@ -12,15 +12,14 @@ import 'dart:typed_data';
 
 import 'zip.dart';
 
-/// Tetti di sicurezza: un level.dat vero ha qualche migliaio di nodi
-/// (decine di migliaia con i registri delle mod).
+/// Safety caps: a real level.dat has a few thousand nodes (tens of thousands
+/// with mod registries).
 const nbtMaxBytes = 16 << 20;
 const nbtMaxNodes = 1 << 18;
 const nbtMaxDepth = 512;
 
-/// Decodifica un documento NBT: gzip, zlib o non compresso (riconosciuti dai
-/// primi byte). Restituisce il compound radice. Lancia solo
-/// [FormatException].
+/// Decodes an NBT document: gzip, zlib or uncompressed (recognized from the
+/// first bytes). Returns the root compound. Throws only [FormatException].
 Map<String, Object?> readNbt(
   Uint8List data, {
   int maxBytes = nbtMaxBytes,
@@ -70,7 +69,7 @@ final class _NbtReader {
     final n = d.getUint16(pos);
     pos += 2;
     _need(n);
-    // Java usa un UTF-8 "modificato": per i nomi che servono basta quello vero
+    // Java uses a "modified" UTF-8: the real one is enough for the names we need
     final s = utf8.decode(Uint8List.sublistView(b, pos, pos + n), allowMalformed: true);
     pos += n;
     return s;
@@ -79,13 +78,13 @@ final class _NbtReader {
   Map<String, Object?> root() {
     final t = u8();
     if (t != 10) throw const FormatException('NBT root is not a compound');
-    str(); // nome della radice, di solito vuoto
+    str(); // root name, usually empty
     final v = payload(10, 0);
     return v! as Map<String, Object?>;
   }
 
-  /// Byte minimi del payload di un tag di tipo [t] (per controllare le
-  /// liste prima di allocarle).
+  /// Minimum payload bytes of a tag of type [t] (to check lists before
+  /// allocating them).
   static int _minSize(int t) => switch (t) {
     1 => 1,
     2 => 2,
@@ -140,8 +139,8 @@ final class _NbtReader {
         if (n < 0) throw const FormatException('NBT list with negative length');
         if (n == 0) return const <Object?>[];
         if (et == 0 || et > 12) throw FormatException('NBT list of invalid type $et');
-        // una lista che dichiara più elementi dei byte rimasti è rifiutata
-        // prima di allocare
+        // a list that declares more elements than the bytes left is rejected
+        // before allocating
         if (n > left ~/ _minSize(et)) throw const FormatException('NBT list longer than the data');
         if (nodes + n > maxNodes) throw const FormatException('NBT has too many nodes');
         final out = <Object?>[];
@@ -185,7 +184,7 @@ final class _NbtReader {
   }
 }
 
-/// Costruttore di documenti NBT non compressi (test e fixture).
+/// Builder of uncompressed NBT documents (tests and fixtures).
 final class NbtWriter {
   final _b = BytesBuilder();
 
@@ -202,7 +201,7 @@ final class NbtWriter {
     _b.add(n);
   }
 
-  /// Apre un compound (anche la radice, con nome vuoto).
+  /// Opens a compound (also the root, with an empty name).
   void begin(String name) => _name(10, name);
   void end() => _b.addByte(0);
   void byte(String name, int v) {
@@ -240,7 +239,7 @@ final class NbtWriter {
     }
   }
 
-  /// Lista di int.
+  /// List of ints.
   void intList(String name, List<int> v) {
     _name(9, name);
     _b.addByte(3);
@@ -250,6 +249,6 @@ final class NbtWriter {
     }
   }
 
-  /// Byte grezzi (per costruire input malformati nei test).
+  /// Raw bytes (to build malformed input in tests).
   void raw(List<int> bytes) => _b.add(bytes);
 }

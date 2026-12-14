@@ -1,13 +1,12 @@
-// Storia di uno spazio: differenze di una generazione con la precedente,
-// file danneggiati con la loro ultima versione integra, ripristino di un
-// singolo file.
+// History of a space: differences of a generation from the previous one,
+// damaged files with their last intact version, restoring a single file.
 import 'json.dart';
 import 'models.dart';
 
-/// Righe per gruppo restituite di default da `GET .../diff`.
+/// Lines per group returned by default by `GET .../diff`.
 const int diffDefaultLimit = 120;
 
-/// Un file nelle differenze.
+/// A file in the differences.
 final class DiffEntry {
   const DiffEntry({required this.path, required this.size, this.prevSize});
 
@@ -22,10 +21,10 @@ final class DiffEntry {
 
   final String path;
 
-  /// Dimensione nella generazione (per i rimossi: nella precedente).
+  /// Size in the generation (for removed ones: in the previous).
   final int size;
 
-  /// Solo per i modificati: dimensione nella precedente.
+  /// Only for modified ones: size in the previous generation.
   final int? prevSize;
 
   Map<String, Object?> toJson() => {
@@ -35,8 +34,8 @@ final class DiffEntry {
   };
 }
 
-/// Un gruppo delle differenze: il totale e al più `limit` righe, in ordine
-/// di percorso.
+/// A group of the differences: the total and at most `limit` lines, in path
+/// order.
 final class DiffSection {
   const DiffSection({required this.total, required this.items});
 
@@ -58,8 +57,8 @@ final class DiffSection {
   };
 }
 
-/// Un file danneggiato e l'ultima generazione precedente in cui c'era
-/// integro (la sorgente «auto» di restore-file, B-GEN-12).
+/// A damaged file and the last previous generation in which it was intact
+/// (the «auto» source of restore-file, B-GEN-12).
 final class DamagedReport {
   const DamagedReport({required this.file, this.lastIntact});
 
@@ -70,7 +69,7 @@ final class DamagedReport {
 
   final DamagedFile file;
 
-  /// null se nessuna generazione conservata lo ha integro.
+  /// null if no kept generation has it intact.
   final int? lastIntact;
 
   Map<String, Object?> toJson() => {
@@ -104,8 +103,8 @@ final class GenerationChanges {
 
   final int n;
 
-  /// Generazione di confronto (0 = vuota). Se la precedente è stata
-  /// eliminata, è la più recente conservata prima di [n].
+  /// Comparison generation (0 = empty). If the previous one was deleted, it
+  /// is the most recent kept one before [n].
   final int parent;
   final DiffSection added;
   final DiffSection changed;
@@ -137,8 +136,8 @@ final class RestoreFileRequest {
 
   final String path;
 
-  /// Generazione sorgente; 0 = «auto»: la più recente prima della HEAD in
-  /// cui il file c'è e non è segnato danneggiato.
+  /// Source generation; 0 = «auto»: the most recent before HEAD in which the
+  /// file exists and is not marked damaged.
   final int from;
   final String message;
 

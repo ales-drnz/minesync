@@ -5,10 +5,10 @@ import 'package:test/test.dart';
 import 'support/fixtures.dart';
 
 void main() {
-  // Layout dei server pack che si incontrano davvero: da ognuno MineSync
-  // deve sapere come partire e quale Minecraft (quindi quale Java) serve.
-  group('B-SESSION-22 layout reali', () {
-    test('Forge 1.20.1: run.sh + unix_args.txt, mai avviato', () {
+  // Server pack layouts that really occur: from each one MineSync
+  // must know how to start and which Minecraft (hence which Java) is needed.
+  group('B-SESSION-22 real layouts', () {
+    test('Forge 1.20.1: run.sh + unix_args.txt, never started', () {
       final dir = mk(
         tempDir(),
         {
@@ -46,7 +46,7 @@ void main() {
       expect(l.requiredJavaMajor, 21);
     });
 
-    test('Fabric senza script: solo il launcher jar', () {
+    test('Fabric without a script: only the launcher jar', () {
       final dir = mk(tempDir(), {
         'fabric-server-launch.jar': 'PK',
         'fabric-server-launcher.properties': 'serverJar=server.jar\n',
@@ -61,7 +61,7 @@ void main() {
       expect(l.loader, 'fabric');
     });
 
-    test('Fabric già avviato: versione dalle librerie intermediary', () {
+    test('Fabric already started: version from the intermediary libraries', () {
       final dir = mk(tempDir(), {
         'fabric-server-launch.jar': 'PK',
         'libraries/net/fabricmc/intermediary/1.21.1/intermediary-1.21.1.jar': 'PK',
@@ -72,11 +72,11 @@ void main() {
       final l = detectServer(dir, os: HostOs.linux);
       expect(l.launch, isA<JarLaunch>());
       expect(l.mcVersion, '1.21.1');
-      // versione del loader dalla libreria più recente
+      // loader version from the most recent library
       expect(l.loaderVersion, '0.19.5');
     });
 
-    test('Forge 1.12.2 vecchio stile: ServerStart.sh', () {
+    test('Forge 1.12.2 old style: ServerStart.sh', () {
       final dir = mk(tempDir(), {
         'ServerStart.sh': '#!/bin/bash\njava -jar forge-1.12.2-14.23.5.2860.jar nogui\n',
         'ServerStart.bat': 'java -jar forge...\r\n',
@@ -94,21 +94,21 @@ void main() {
       expect(l.requiredJavaMajor, 8);
     });
 
-    test('vanilla/Paper: solo server.jar', () {
+    test('vanilla/Paper: only server.jar', () {
       final dir = mk(tempDir(), {'server.jar': 'PK', 'server.properties': 'server-port=25565\n'});
       final l = detectServer(dir, os: HostOs.linux);
       expect(l.launch, isA<JarLaunch>().having((j) => p.basename(j.jarPath), 'jar', 'server.jar'));
       expect(l.loader, 'vanilla');
     });
 
-    test('Paper: versione dal nome del jar', () {
+    test('Paper: version from the jar name', () {
       final dir = mk(tempDir(), {'paper-1.20.4-497.jar': 'PK', 'eula.txt': 'eula=true\n'});
       final l = detectServer(dir, os: HostOs.linux);
       expect(l.launch, isA<JarLaunch>());
       expect(l.mcVersion, '1.20.4');
     });
 
-    test('server.jar con version.json: versione e Java dichiarati da Mojang', () {
+    test('server.jar with version.json: version and Java declared by Mojang', () {
       for (final deflate in [true, false]) {
         final dir = mk(tempDir(), {
           'server.jar': zipBytes({
@@ -124,7 +124,7 @@ void main() {
       }
     });
 
-    test('pack preparato su Windows (solo start.bat) su host Linux', () {
+    test('pack prepared on Windows (only start.bat) on a Linux host', () {
       final dir = mk(tempDir(), {
         'start.bat': 'java -Xmx8G -jar server.jar nogui\r\npause\r\n',
         'server.jar': 'PK',
@@ -133,13 +133,13 @@ void main() {
       final l = detectServer(dir, os: HostOs.linux);
       expect(l.scripts, isEmpty);
       expect(l.launch, isA<JarLaunch>());
-      // su Windows invece vale lo script
+      // on Windows the script applies instead
       final w = detectServer(dir, os: HostOs.windows);
       expect(w.launch, isA<ScriptLaunch>().having((s) => s.kind, 'kind', ScriptKind.batch));
       expect(w.label, 'start.bat');
     });
 
-    test('Forge moderno senza script per questo sistema: file di argomenti', () {
+    test('modern Forge without a script for this system: argument files', () {
       final dir = mk(tempDir(), {
         'run.bat': 'java @user_jvm_args.txt @libraries/.../win_args.txt %*\r\n',
         'user_jvm_args.txt': '# -Xmx4G\n',
@@ -163,7 +163,7 @@ void main() {
       expect(mac.launch, isA<ArgsFileLaunch>());
     });
 
-    test('più script candidati: run.sh prima di un start.sh di servizio', () {
+    test('several candidate scripts: run.sh before a utility start.sh', () {
       final dir = mk(tempDir(), {
         'run.sh': '#!/bin/sh\njava @user_jvm_args.txt\n',
         'start.sh': "#!/bin/sh\necho script sbagliato: e' un helper\n",
@@ -174,7 +174,7 @@ void main() {
       expect(l.scripts.map(p.basename), ['run.sh', 'start.sh']);
     });
 
-    test('a parità vince lo script che imposta -Xmx', () {
+    test('on a tie the script that sets -Xmx wins', () {
       final dir = mk(tempDir(), {
         'run.sh': '#!/bin/sh\njava @user_jvm_args.txt\n',
         'start.sh': '#!/bin/sh\njava -Xmx10G -jar server.jar nogui\n',
@@ -185,7 +185,7 @@ void main() {
       expect((l.launch! as ScriptLaunch).setsHeap, isTrue);
     });
 
-    test('pack aggiornato sul posto: vince la versione più alta, non la prima', () {
+    test('pack updated in place: the highest version wins, not the first', () {
       final dir = mk(tempDir(), {
         'libraries/net/minecraftforge/forge/1.20.1-47.3.0/': '',
         'libraries/net/minecraftforge/forge/1.9.4-12.17.0/': '',
@@ -194,7 +194,7 @@ void main() {
       expect(detectServer(dir).mcVersion, '1.20.1');
     });
 
-    test('versione dal manifest del pack, prima del primo avvio', () {
+    test('version from the pack manifest, before the first launch', () {
       final cf = mk(tempDir(), {
         'manifest.json': '{"minecraft": {"version": "1.19.2"}}',
         'start.sh': '#!/bin/sh\n',
@@ -208,7 +208,7 @@ void main() {
     });
   });
 
-  test('B-SESSION-23 pack avvolto in una sola sottocartella', () {
+  test('B-SESSION-23 pack wrapped in a single subfolder', () {
     final root = mk(tempDir(), {
       'Modpack-Server/run.sh': '#!/bin/sh\njava @user_jvm_args.txt\n',
       'Modpack-Server/server.properties': 'server-port=25565\n',
@@ -218,13 +218,13 @@ void main() {
     expect(p.basename(l.workDir), 'Modpack-Server');
     expect(buildLaunch(l, os: HostOs.linux).workDir, l.workDir);
 
-    // due sottocartelle: ambiguo, non si indovina
+    // two subfolders: ambiguous, no guessing
     mk(root, {'Altro/server.properties': ''});
     expect(detectServer(root, os: HostOs.linux).workDir, p.normalize(root));
   });
 
-  group('B-SESSION-24 cartella vuota', () {
-    test('vuota: empty e etichetta ?', () {
+  group('B-SESSION-24 empty folder', () {
+    test('empty: empty and label ?', () {
       final dir = tempDir();
       final l = detectServer(dir, os: HostOs.linux);
       expect(l.empty, isTrue);
@@ -232,23 +232,23 @@ void main() {
       expect(l.launch, isNull);
     });
 
-    test('lo stato di MineSync non conta come contenuto', () {
+    test('MineSync state does not count as content', () {
       final dir = mk(tempDir(), {'.minesync/state.json': '{}'});
       expect(detectServer(dir, os: HostOs.linux).empty, isTrue);
     });
 
-    test('inesistente: vuota', () {
+    test('nonexistent: empty', () {
       expect(detectServer(p.join(tempDir(), 'non-esiste'), os: HostOs.linux).empty, isTrue);
     });
 
-    test('con start.sh: etichetta dello script', () {
+    test('with start.sh: script label', () {
       final dir = mk(tempDir(), {'start.sh': '#!/bin/sh\n'}, executable: {'start.sh'});
       final l = detectServer(dir, os: HostOs.linux);
       expect(l.empty, isFalse);
       expect(l.label, 'start.sh');
     });
 
-    test('file senza modo di partire: non vuota, etichetta ?', () {
+    test('files with no way to start: not empty, label ?', () {
       final dir = mk(tempDir(), {'server.properties': ''});
       final l = detectServer(dir, os: HostOs.linux);
       expect(l.empty, isFalse);
@@ -258,7 +258,7 @@ void main() {
     });
   });
 
-  group('B-SESSION-25 versione di Minecraft dalle librerie', () {
+  group('B-SESSION-25 Minecraft version from the libraries', () {
     String lib(String rel) => mk(tempDir(), {'$rel/': ''});
 
     test('Forge forge/<mc>-<ver>', () {
@@ -270,7 +270,7 @@ void main() {
     test('NeoForge 20.4.x → 1.20.4', () {
       expect(mcVersionFromLibraries(lib('libraries/net/neoforged/neoforge/20.4.190')), '1.20.4');
     });
-    test('NeoForge 1.20.1 sotto net/neoforged/forge', () {
+    test('NeoForge 1.20.1 under net/neoforged/forge', () {
       expect(
         mcVersionFromLibraries(lib('libraries/net/neoforged/forge/1.20.1-47.1.106')),
         '1.20.1',
@@ -282,24 +282,24 @@ void main() {
     test('Fabric intermediary/<mc>', () {
       expect(mcVersionFromLibraries(lib('libraries/net/fabricmc/intermediary/1.21.1')), '1.21.1');
     });
-    test('server vanilla net/minecraft/server', () {
+    test('vanilla server net/minecraft/server', () {
       expect(
         mcVersionFromLibraries(lib('libraries/net/minecraft/server/1.20.1-20230612.114412')),
         '1.20.1',
       );
     });
-    test('nessuna libreria: ignota', () {
+    test('no library: unknown', () {
       expect(mcVersionFromLibraries(tempDir()), isNull);
     });
   });
 
-  test('B-SESSION-26 Java richiesto per versione di Minecraft', () {
+  test('B-SESSION-26 Java required per Minecraft version', () {
     const cases = {
       '1.7.10': 8,
       '1.12.2': 8,
       '1.16.5': 8,
-      // Mojang per la 1.17 chiedeva Java 16, ma è fuori supporto e non ce
-      // l'ha quasi nessuno: il 17 la esegue senza problemi
+      // Mojang asked for Java 16 for 1.17, but it is out of support and almost
+      // nobody has it: 17 runs it without problems
       '1.17': 17,
       '1.17.1': 17,
       '1.18.2': 17,
@@ -311,7 +311,7 @@ void main() {
       '1.20.6': 21,
       '1.21': 21,
       '1.21.4': 21,
-      // numerazione per anno: dalla 26.1 serve Java 25 (minecraft.wiki)
+      // year-based numbering: from 26.1 Java 25 is needed (minecraft.wiki)
       '26.1': 25,
       '26.2.1': 25,
       '': 0,
@@ -324,7 +324,7 @@ void main() {
     expect(requiredJava(null), 0);
   });
 
-  group('comando di avvio', () {
+  group('launch command', () {
     const java = JavaRuntime(
       path: '/opt/jdk-17/bin/java',
       major: 17,
@@ -332,7 +332,7 @@ void main() {
       verified: true,
     );
 
-    test('script eseguibile: lanciato direttamente, Java imposto dall\'ambiente', () {
+    test('executable script: launched directly, Java imposed through the environment', () {
       final dir = mk(
         tempDir(),
         {'run.sh': '#!/usr/bin/env bash\njava @user_jvm_args.txt "\$@"\n'},
@@ -354,7 +354,7 @@ void main() {
       expect(c.env['PATH'], '/opt/jdk-17/bin:/usr/bin');
     }, testOn: '!windows');
 
-    test('script non eseguibile: sh, oppure bash se usa sintassi bash', () {
+    test('non-executable script: sh, or bash if it uses bash syntax', () {
       final dir = mk(tempDir(), {
         'start.sh': '#!/bin/sh\njava -jar server.jar\n',
         'other/run.sh': '#!/usr/bin/env bash\nif [[ -f x ]]; then java; fi\n',
@@ -371,7 +371,7 @@ void main() {
       expect(bashy.args, ['run.sh']);
     });
 
-    test('script con fine riga Windows: interprete esplicito e segnalato', () {
+    test('script with Windows line endings: explicit interpreter and flagged', () {
       final dir = mk(
         tempDir(),
         {'run.sh': '#!/bin/sh\r\njava -jar server.jar\r\n'},
@@ -382,7 +382,7 @@ void main() {
       expect(buildLaunch(l, os: HostOs.linux).executable, 'sh');
     });
 
-    test('.bat su Windows: cmd /c, Path con la chiave originale', () {
+    test('.bat on Windows: cmd /c, Path with the original key', () {
       final dir = mk(tempDir(), {'start.bat': '@echo off\r\njava -jar server.jar nogui\r\n'});
       final l = detectServer(dir, os: HostOs.windows);
       const winJava = JavaRuntime(
@@ -406,7 +406,7 @@ void main() {
       expect(c.args, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'start.ps1']);
     });
 
-    test('jar: java -Xmx.. -jar .. nogui con il runtime scelto', () {
+    test('jar: java -Xmx.. -jar .. nogui with the chosen runtime', () {
       final dir = mk(tempDir(), {'server.jar': 'PK'});
       final l = detectServer(dir, os: HostOs.linux);
       final c = buildLaunch(l, java: java, xmxMiB: 6144, os: HostOs.linux, baseEnv: const {});
@@ -418,7 +418,7 @@ void main() {
       expect(noJava.args, ['-jar', 'server.jar', 'nogui']);
     });
 
-    test('file di argomenti: -Xmx dopo user_jvm_args.txt', () {
+    test('argument files: -Xmx after user_jvm_args.txt', () {
       final dir = mk(tempDir(), {
         'user_jvm_args.txt': '-Xmx2G\n',
         'libraries/net/neoforged/neoforge/21.1.79/unix_args.txt': '-cp\n...\n',
@@ -432,7 +432,7 @@ void main() {
       ]);
     });
 
-    test('script che scrive a mano il percorso di java: rispettato e segnalato', () {
+    test('script that hardcodes the java path: respected and flagged', () {
       final cases = {
         '#!/bin/sh\n/usr/lib/jvm/java-17-openjdk/bin/java -Xmx4G -jar server.jar nogui\n':
             '/usr/lib/jvm/java-17-openjdk/bin/java',
@@ -445,7 +445,7 @@ void main() {
         final dir = mk(tempDir(), {'start.sh': script});
         final l = detectServer(dir, os: HostOs.linux);
         expect((l.launch! as ScriptLaunch).hardcodedJava, want, reason: script);
-        // il comando resta lo script: non si riscrive
+        // the command stays the script: it is not rewritten
         expect(buildLaunch(l, java: java, os: HostOs.linux).args, ['start.sh']);
       }
       final bat = mk(tempDir(), {

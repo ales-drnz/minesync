@@ -1,5 +1,5 @@
-// Strumenti comuni ai test: cartelle temporanee con layout di server pack
-// e jar minimi.
+// Shared test tools: temporary folders with server pack layouts
+// and minimal jars.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -7,7 +7,7 @@ import 'dart:typed_data';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
-/// Cartella temporanea cancellata a fine test.
+/// Temporary folder deleted at the end of the test.
 String tempDir() {
   final d = Directory.systemTemp.createTempSync('ms_minecraft_');
   addTearDown(() {
@@ -16,8 +16,8 @@ String tempDir() {
   return d.resolveSymbolicLinksSync();
 }
 
-/// Scrive [files] (percorso con `/` → contenuto) sotto [dir]. I percorsi in
-/// [executable] ricevono il bit di esecuzione (solo POSIX).
+/// Writes [files] (path with `/` → contents) under [dir]. Paths in
+/// [executable] get the execute bit (POSIX only).
 String mk(String dir, Map<String, Object> files, {Set<String> executable = const {}}) {
   for (final MapEntry(key: rel, value: content) in files.entries) {
     final full = p.joinAll([dir, ...rel.split('/')]);
@@ -41,7 +41,7 @@ String mk(String dir, Map<String, Object> files, {Set<String> executable = const
   return dir;
 }
 
-/// Jar (zip) minimo con gli elementi dati (testo o byte), compressi o no.
+/// Minimal jar (zip) with the given entries (text or bytes), compressed or not.
 Uint8List zipBytes(Map<String, Object> entries, {bool deflate = true}) {
   final out = BytesBuilder();
   final central = BytesBuilder();
@@ -100,7 +100,7 @@ int _crc32(List<int> data) {
   return c ^ 0xffffffff;
 }
 
-/// PNG valido di 1×1 pixel (generato qui: nessuna immagine esterna).
+/// Valid 1×1 pixel PNG (generated here: no external image).
 Uint8List tinyPng() {
   final out = BytesBuilder()..add([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
   void chunk(String type, List<int> data) {

@@ -6,8 +6,8 @@ import 'package:test/test.dart';
 
 import 'support/fixtures.dart';
 
-/// Java finto: uno script sh che stampa il banner di `-version` su stderr e,
-/// se [marker] è dato, lascia una traccia quando viene eseguito.
+/// Fake Java: an sh script that prints the `-version` banner on stderr and,
+/// if [marker] is given, leaves a trace when it is run.
 String fakeJava(
   String path, {
   String version = '17.0.9',
@@ -30,14 +30,14 @@ String fakeJava(
 String get _exe => Platform.isWindows ? 'java.exe' : 'java';
 
 void main() {
-  test('B-SESSION-27 major dalla stringa di versione Java', () {
+  test('B-SESSION-27 major from the Java version string', () {
     const cases = {
       '1.8.0_501': 8,
       '17.0.9': 17,
       '21': 21,
       '21.0.1+12': 21,
       '11.0.20.1': 11,
-      '24-ea': 24, // early access: in passato veniva scartato
+      '24-ea': 24, // early access: it used to be discarded
       '25-ea+3': 25,
       '1.8.0-ea': 8,
       '17-internal': 17,
@@ -49,10 +49,10 @@ void main() {
     }
   });
 
-  group('B-SESSION-28 un java dentro la cartella del server non si esegue', () {
-    // Vale su ogni sistema: il runtime del pack risulta trovato ma non
-    // verificato, con la versione letta dal file `release`.
-    test('runtime incluso nel pack: trovato, non verificato, versione da release', () async {
+  group('B-SESSION-28 a java inside the server folder is not run', () {
+    // Holds on every system: the pack's runtime is reported as found but not
+    // verified, with the version read from the `release` file.
+    test('runtime bundled in the pack: found, not verified, version from release', () async {
       final server = mk(tempDir(), {
         'jre/bin/$_exe': 'non un vero eseguibile',
         'jre/release': 'IMPLEMENTOR="Eclipse Adoptium"\nJAVA_VERSION="17.0.2"\n',
@@ -73,11 +73,11 @@ void main() {
       expect(jre.major, 17);
       final jdk = found.firstWhere((j) => j.path == p.join(server, 'jdk-21', 'bin', _exe));
       expect(jdk.verified, isFalse);
-      expect(jdk.major, 0, reason: 'senza release la versione resta ignota');
+      expect(jdk.major, 0, reason: 'without release the version stays unknown');
     });
 
-    test('runtime del pack senza permesso di esecuzione: non proposto (POSIX)', () async {
-      // capita con i pack copiati da Windows o estratti da uno zip
+    test('pack runtime without execute permission: not offered (POSIX)', () async {
+      // happens with packs copied from Windows or extracted from a zip
       final server = mk(tempDir(), {
         'runtime-linux/bin/java': 'non eseguibile',
         'runtime-linux/release': 'JAVA_VERSION="21.0.5"\n',
@@ -95,16 +95,16 @@ void main() {
         includeInstallDirs: false,
       );
       expect(again.single.major, 21);
-    }, skip: Platform.isWindows ? 'su Windows non esiste il bit di esecuzione' : false);
+    }, skip: Platform.isWindows ? 'Windows has no execute bit' : false);
 
-    test('né incluso nel pack né dal PATH né da JAVA_HOME', () async {
+    test('neither bundled in the pack nor from PATH nor from JAVA_HOME', () async {
       final marker = p.join(tempDir(), 'eseguito');
       final server = tempDir();
       fakeJava(p.join(server, 'jre', 'bin', 'java'), marker: marker);
-      // scelto a mano dentro la cartella: arriva tramite PATH e JAVA_HOME
+      // picked by hand inside the folder: it arrives through PATH and JAVA_HOME
       fakeJava(p.join(server, 'tools', 'bin', 'java'), marker: marker);
       fakeJava(p.join(server, 'home', 'bin', 'java'), marker: marker);
-      // e uno fuori, che invece va verificato
+      // and one outside, which does get verified
       final outside = fakeJava(p.join(tempDir(), 'jdk', 'bin', 'java'), version: '21.0.1');
       final found = await findJavaRuntimes(
         serverRoot: server,
@@ -114,7 +114,7 @@ void main() {
         },
         includeInstallDirs: false,
       );
-      expect(File(marker).existsSync(), isFalse, reason: 'un java della cartella è stato eseguito');
+      expect(File(marker).existsSync(), isFalse, reason: 'a java from the folder was run');
       final inside = found.where((j) => j.insideServer).toList();
       expect(inside.map((j) => j.path).toSet(), {
         p.join(server, 'jre', 'bin', 'java'),
@@ -126,11 +126,11 @@ void main() {
       expect(verified.path, outside);
       expect(verified.verified, isTrue);
       expect(verified.major, 21);
-      // prima quelli del pack
+      // pack ones first
       expect(found.first.insideServer, isTrue);
     }, testOn: '!windows');
 
-    test('un symlink fuori che punta dentro la cartella non si esegue', () async {
+    test('a symlink outside that points inside the folder is not run', () async {
       final marker = p.join(tempDir(), 'eseguito');
       final server = tempDir();
       final real = fakeJava(p.join(server, 'runtime', 'bin', 'java'), marker: marker);
@@ -142,17 +142,17 @@ void main() {
         includeInstallDirs: false,
       );
       expect(File(marker).existsSync(), isFalse);
-      expect(found, hasLength(1), reason: 'stesso runtime, deduplicato sul percorso reale');
+      expect(found, hasLength(1), reason: 'same runtime, deduplicated on the real path');
       expect(found.single.verified, isFalse);
     }, testOn: '!windows');
   });
 
-  group('ricerca dei runtime fuori dalla cartella', () {
-    test('JAVA_HOME e PATH, ordinati per major, deduplicati', () async {
+  group('searching for runtimes outside the folder', () {
+    test('JAVA_HOME and PATH, sorted by major, deduplicated', () async {
       final a = fakeJava(p.join(tempDir(), 'jdk17', 'bin', 'java'));
       final b = fakeJava(p.join(tempDir(), 'jdk21', 'bin', 'java'), version: '21.0.1');
       final c = fakeJava(p.join(tempDir(), 'jdk8', 'bin', 'java'), version: '1.8.0_392');
-      // stessa versione di a in un'altra cartella: un doppione
+      // same version as a in another folder: a duplicate
       final dup = fakeJava(p.join(tempDir(), 'copia', 'bin', 'java'));
       final found = await findJavaRuntimes(
         env: {
@@ -166,7 +166,7 @@ void main() {
       expect(found.every((j) => j.verified && !j.insideServer && j.bits == 64), isTrue);
     }, testOn: '!windows');
 
-    test('runtime rotti, muti o lenti vengono scartati', () async {
+    test('broken, silent or slow runtimes are discarded', () async {
       final broken = p.join(tempDir(), 'broken', 'bin', 'java');
       File(broken)
         ..parent.createSync(recursive: true)
@@ -195,7 +195,7 @@ void main() {
       expect(sw.elapsed, lessThan(const Duration(seconds: 10)));
     }, testOn: '!windows');
 
-    test('cartelle d\'installazione tipiche sotto la home', () async {
+    test('typical install folders under the home', () async {
       final home = tempDir();
       final jdk = fakeJava(
         p.join(home, '.jdks', 'temurin-21.0.1', 'bin', 'java'),
@@ -205,7 +205,7 @@ void main() {
       expect(found.map((j) => j.path), contains(jdk));
     }, testOn: 'linux || mac-os');
 
-    test('probeJava riconosce una JVM a 32 bit', () async {
+    test('probeJava recognizes a 32-bit JVM', () async {
       final j32 = fakeJava(
         p.join(tempDir(), 'j32', 'bin', 'java'),
         version: '1.8.0_392',
@@ -220,21 +220,21 @@ void main() {
     }, testOn: '!windows');
   });
 
-  group('B-SESSION-29 scelta del runtime', () {
+  group('B-SESSION-29 runtime choice', () {
     const j17 = JavaRuntime(path: '/x/java17', major: 17, version: '17.0.9', verified: true);
     const j21 = JavaRuntime(path: '/x/java21', major: 21, version: '21', verified: true);
     const j8 = JavaRuntime(path: '/x/java8', major: 8, version: '1.8.0_392', verified: true);
 
-    test('il major richiesto anche se un altro viene prima', () {
+    test('the required major even if another comes first', () {
       expect(pickJava([j21, j17], requiredJava('1.20.1')), same(j17));
     });
 
-    test('meglio uno più nuovo di uno più vecchio', () {
+    test('a newer one is better than an older one', () {
       expect(pickJava([j8, j21], 17), same(j21));
       expect(pickJava([j8], 17), same(j8), reason: "l'ultima risorsa: il chiamante avvisa");
     });
 
-    test('32 bit penalizzato, a pari merito vince il runtime del pack', () {
+    test('32-bit penalized, on a tie the pack runtime wins', () {
       const j17x32 = JavaRuntime(
         path: '/x/j17-32',
         major: 17,
@@ -252,7 +252,7 @@ void main() {
       expect(pickJava([j17, bundled], 17), same(bundled));
     });
 
-    test('versione ignota: meglio di uno troppo vecchio, peggio di uno buono', () {
+    test('unknown version: better than one too old, worse than a good one', () {
       const unknown = JavaRuntime(
         path: '/s/jdk/bin/java',
         major: 0,
@@ -263,7 +263,7 @@ void main() {
       expect(pickJava([unknown, j21], 17), same(j21));
     });
 
-    test('Minecraft ignoto: il runtime del pack, altrimenti il più recente', () {
+    test('unknown Minecraft: the pack runtime, otherwise the most recent', () {
       const bundled = JavaRuntime(
         path: '/s/jre/bin/java',
         major: 0,
@@ -274,11 +274,11 @@ void main() {
       expect(pickJava([j8, j17, j21], 0), same(j21));
     });
 
-    test('lista vuota: null', () {
+    test('empty list: null', () {
       expect(pickJava(const [], 17), isNull);
     });
 
-    test('contenimento su percorsi normalizzati', () {
+    test('containment on normalized paths', () {
       final dir = tempDir();
       final cases = {
         p.join(dir, 'jre', 'bin', 'java'): true,
@@ -296,10 +296,10 @@ void main() {
   });
 }
 
-/// Rende eseguibili [paths] (POSIX; su Windows non serve).
+/// Makes [paths] executable (POSIX; not needed on Windows).
 void _chmodX(List<String> paths) {
   if (Platform.isWindows) return;
-  // sotto carico l'avvio di chmod può fallire senza messaggio: si riprova
+  // under load starting chmod can fail silently: retry
   ProcessResult? r;
   for (var i = 0; i < 3; i++) {
     r = Process.runSync('chmod', ['+x', ...paths]);

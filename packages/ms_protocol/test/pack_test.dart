@@ -1,12 +1,12 @@
-// Modello del pacchetto per i giocatori: andata e ritorno e
-// decodifica stretta.
+// Model of the pack for players: round trip and
+// strict decoding.
 import 'dart:convert';
 
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:test/test.dart';
 
 void main() {
-  test('ClientPack completo: andata e ritorno', () {
+  test('full ClientPack: round trip', () {
     const p = ClientPack(
       n: 129,
       available: true,
@@ -38,13 +38,13 @@ void main() {
     expect(ClientPack.fromJson(j).missing.single.name, 'Ancient Towers');
   });
 
-  test('senza pacchetto: solo n e available', () {
+  test('without a pack: only n and available', () {
     const p = ClientPack(n: 4, available: false);
     expect(p.toJson(), {'n': 4, 'available': false});
     expect(ClientPack.fromJson({'n': 4, 'available': false}).mods, 0);
   });
 
-  test('decodifica stretta', () {
+  test('strict decoding', () {
     expect(() => ClientPack.fromJson({'n': 1}), throwsFormatException);
     expect(
       () => ClientPack.fromJson({'n': 1, 'available': true, 'loader': 'x'}),

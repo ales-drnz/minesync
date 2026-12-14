@@ -1,11 +1,11 @@
-// Aritmetica che deve dare lo stesso risultato nella VM e nel web compilato
-// in JavaScript (dove gli spostamenti di bit sono a 32 bit). Gira anche con
+// Arithmetic that must give the same result on the VM and in the web build
+// compiled to JavaScript (where bit shifts are 32-bit). It also runs with
 // `dart test -p node` (tools/check.sh).
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:test/test.dart';
 
 void main() {
-  test('soglia di spazio libero in GiB oltre i 4 GiB', () {
+  test('free space threshold in GiB beyond 4 GiB', () {
     const total = 2 * 1024 * gibBytes; // 2 TiB
     expect(
       const DiskSettings(minFreeGiB: 10, minFreePercent: 0).thresholdFor(total),

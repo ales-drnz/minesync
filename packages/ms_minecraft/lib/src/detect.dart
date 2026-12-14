@@ -1,7 +1,7 @@
-// Rilevamento di una cartella server Minecraft: come si avvia, quale loader,
-// quale versione di Minecraft. Legge soltanto: non esegue NULLA della
-// cartella, che è sincronizzata dall'hub e quindi controllata da chiunque
-// possa pushare sullo spazio (vedi java.dart).
+// Detection of a Minecraft server folder: how it starts, which loader,
+// which Minecraft version. It only reads: it executes NOTHING from the
+// folder, which is synchronized by the hub and therefore controlled by
+// anyone who can push to the space (see java.dart).
 import 'dart:convert';
 import 'dart:io';
 
@@ -9,8 +9,8 @@ import 'package:path/path.dart' as p;
 
 import 'jar_peek.dart';
 
-/// Sistema operativo per cui si rileva e si costruisce l'avvio. Parametro
-/// esplicito perché i test devono poter simulare un host diverso.
+/// Operating system for which detection and launch building are done. An
+/// explicit parameter because tests must be able to simulate a different host.
 enum HostOs {
   linux,
   macos,
@@ -22,7 +22,7 @@ enum HostOs {
       ? HostOs.macos
       : HostOs.linux;
 
-  /// Estensioni degli script di avvio eseguibili su questo sistema.
+  /// Extensions of the launch scripts that can run on this system.
   List<String> get scriptExtensions => switch (this) {
     HostOs.linux => const ['.sh'],
     HostOs.macos => const ['.sh', '.command'],
@@ -30,15 +30,15 @@ enum HostOs {
   };
 }
 
-/// Come si avvia un server.
+/// How a server is started.
 sealed class LaunchTarget {
   const LaunchTarget();
 }
 
-/// Tipo di script di avvio.
+/// Kind of launch script.
 enum ScriptKind { posix, batch, powershell }
 
-/// Avvio tramite lo script del pack (run.sh, ServerStart.sh, start.bat…).
+/// Launch through the pack's script (run.sh, ServerStart.sh, start.bat…).
 final class ScriptLaunch extends LaunchTarget {
   const ScriptLaunch(
     this.path, {
@@ -51,59 +51,59 @@ final class ScriptLaunch extends LaunchTarget {
     this.hardcodedJava,
   });
 
-  /// Percorso assoluto dello script.
+  /// Absolute path of the script.
   final String path;
 
-  /// Argomenti da passare allo script.
+  /// Arguments to pass to the script.
   final List<String> args;
   final ScriptKind kind;
 
-  /// Ha il bit di esecuzione (solo POSIX): si lancia direttamente, così
-  /// vale lo shebang.
+  /// Has the execute bit (POSIX only): it is launched directly, so the
+  /// shebang applies.
   final bool executable;
 
-  /// Usa sintassi bash ([[ ]], array, pipefail): `sh` (dash) lo romperebbe.
+  /// Uses bash syntax ([[ ]], arrays, pipefail): `sh` (dash) would break it.
   final bool bashOnly;
 
-  /// Fine riga Windows in uno script POSIX: sh/bash daranno errori come
-  /// «$'\r': command not found». La UI può avvisare.
+  /// Windows line endings in a POSIX script: sh/bash will give errors such as
+  /// «$'\r': command not found». The UI can warn about it.
   final bool crlf;
 
-  /// Lo script imposta da sé la memoria (-Xmx).
+  /// The script sets the memory (-Xmx) itself.
   final bool setsHeap;
 
-  /// Percorso di java scritto a mano nello script (es.
-  /// `/usr/lib/jvm/java-17/bin/java`), se c'è: verrà usato quello e non il
-  /// runtime scelto, perché lo script non si tocca.
+  /// Hand-written java path in the script (e.g.
+  /// `/usr/lib/jvm/java-17/bin/java`), if any: that one will be used instead
+  /// of the chosen runtime, because the script is not touched.
   final String? hardcodedJava;
 }
 
-/// Avvio diretto di un jar che sa partire da solo (`java -jar x.jar nogui`):
-/// Fabric/Quilt launcher, vanilla, Paper, Forge fino alla 1.16.
+/// Direct launch of a jar that can start by itself (`java -jar x.jar nogui`):
+/// Fabric/Quilt launcher, vanilla, Paper, Forge up to 1.16.
 final class JarLaunch extends LaunchTarget {
   const JarLaunch(this.jarPath, {this.extraArgs = const []});
 
-  /// Percorso assoluto del jar.
+  /// Absolute path of the jar.
   final String jarPath;
 
-  /// Argomenti JVM aggiuntivi, prima di `-jar`.
+  /// Additional JVM arguments, before `-jar`.
   final List<String> extraArgs;
 }
 
-/// Avvio tramite i file di argomenti di Forge/NeoForge 1.17+ (`java
-/// @user_jvm_args.txt @libraries/…/unix_args.txt nogui`), quando manca uno
-/// script per questo sistema (pack preparato su un altro OS).
+/// Launch through the argument files of Forge/NeoForge 1.17+ (`java
+/// @user_jvm_args.txt @libraries/…/unix_args.txt nogui`), when there is no
+/// script for this system (pack prepared on another OS).
 final class ArgsFileLaunch extends LaunchTarget {
   const ArgsFileLaunch(this.argsFile, {this.jvmArgsFile});
 
-  /// File di argomenti del loader, relativo alla cartella di lavoro, con `/`.
+  /// Loader argument file, relative to the working folder, with `/`.
   final String argsFile;
 
-  /// `user_jvm_args.txt` se presente, relativo alla cartella di lavoro.
+  /// `user_jvm_args.txt` if present, relative to the working folder.
   final String? jvmArgsFile;
 }
 
-/// Fotografia di una cartella server.
+/// Snapshot of a server folder.
 final class ServerLayout {
   const ServerLayout({
     required this.workDir,
@@ -117,49 +117,49 @@ final class ServerLayout {
     this.empty = false,
   });
 
-  /// Cartella da cui avviare il server (può essere una sottocartella della
-  /// radice collegata, vedi B-SESSION-23).
+  /// Folder to start the server from (may be a subfolder of the linked root,
+  /// see B-SESSION-23).
   final String workDir;
 
-  /// Come avviarlo, null se non si sa.
+  /// How to start it, null if unknown.
   final LaunchTarget? launch;
 
-  /// Versione di Minecraft (es. `1.20.1`), best effort.
+  /// Minecraft version (e.g. `1.20.1`), best effort.
   final String? mcVersion;
 
-  /// forge | neoforge | fabric | quilt | vanilla, null se ignoto.
+  /// forge | neoforge | fabric | quilt | vanilla, null if unknown.
   final String? loader;
 
-  /// Versione del loader, best effort.
+  /// Loader version, best effort.
   final String? loaderVersion;
 
-  /// Major di Java dichiarato da version.json nel server jar: lo scrive
-  /// Mojang, vale più di qualunque tabella.
+  /// Java major declared by version.json in the server jar: written by
+  /// Mojang, worth more than any table.
   final int? declaredJava;
 
-  /// Tutti gli script candidati trovati, in ordine di preferenza.
+  /// All the candidate scripts found, in order of preference.
   final List<String> scripts;
 
-  /// Breve descrizione dell'avvio: nome dello script o del jar, `?`.
+  /// Short description of the launch: script or jar name, `?`.
   final String label;
 
-  /// Cartella vuota: il server non è ancora stato scaricato (B-SESSION-24).
+  /// Empty folder: the server has not been downloaded yet (B-SESSION-24).
   final bool empty;
 
-  /// Major di Java richiesto: quello dichiarato, altrimenti la tabella.
+  /// Required Java major: the declared one, otherwise the table.
   int get requiredJavaMajor => declaredJava ?? requiredJava(mcVersion);
 }
 
-// Stem degli script di avvio davvero usati nei server pack, in ordine di
-// preferenza. Confronto case-insensitive: su Linux esistono ServerStart.sh,
-// StartServer.sh e START.SH.
+// Stems of the launch scripts really used in server packs, in order of
+// preference. Case-insensitive comparison: on Linux ServerStart.sh,
+// StartServer.sh and START.SH all exist.
 const _scriptStems = [
   'serverstart', 'server-start', 'server_start', 'startserver', 'start-server', //
   'start_server', 'launchserver', 'launch-server', 'run', 'run_server', 'runserver',
   'start', 'launch', 'server',
 ];
 
-// Jar che partono da soli con `java -jar`, in ordine di preferenza.
+// Jars that start by themselves with `java -jar`, in order of preference.
 final _launcherJars = [
   RegExp(r'^fabric-server-launch\.jar$'),
   RegExp(r'^quilt-server-launch\.jar$'),
@@ -172,9 +172,9 @@ final _launcherJars = [
   RegExp(r'^spigot.*\.jar$'),
 ];
 
-// Tracce della versione di Minecraft nei nomi dei jar in radice: l'unica
-// nei pack Forge 1.12-1.16, dove sbagliare versione vuol dire lanciare con
-// Java 21 un server che esiste solo per Java 8.
+// Traces of the Minecraft version in root jar names: the only one in Forge
+// 1.12-1.16 packs, where getting the version wrong means launching with
+// Java 21 a server that only exists for Java 8.
 final _jarVersion = [
   RegExp(r'fabric-server-mc\.(1\.\d+(?:\.\d+)?)-loader'),
   RegExp(r'^forge-(1\.\d+(?:\.\d+)?)-'),
@@ -187,10 +187,10 @@ final _mcVersionRe = RegExp(r'^1\.\d{1,2}(?:\.\d{1,2})?$');
 
 bool _looksLikeMc(String? s) => s != null && _mcVersionRe.hasMatch(s);
 
-/// Le cartelle di stato di MineSync non contano come contenuto del server.
+/// MineSync's state folders do not count as server content.
 bool _isOwnState(String name) => name.startsWith('.minesync');
 
-/// Contenuto della radice letto una volta sola.
+/// Root contents read only once.
 final class _Listing {
   _Listing(this.dir) {
     try {
@@ -201,7 +201,7 @@ final class _Listing {
         if (e is File || (e is Link && FileSystemEntity.isFileSync(e.path))) files.add(name);
       }
     } on FileSystemException {
-      // cartella mancante o illeggibile: vuota
+      // missing or unreadable folder: empty
     }
     files.sort();
   }
@@ -212,14 +212,14 @@ final class _Listing {
 
   bool has(String name) => files.contains(name);
 
-  /// Jar in radice, installer e sorgenti esclusi.
+  /// Jars in the root, installers and sources excluded.
   Iterable<String> get jars => files.where((n) {
     final low = n.toLowerCase();
     return low.endsWith('.jar') && !low.contains('installer') && !low.contains('-sources');
   });
 }
 
-/// Fotografa la cartella server [root] (B-SESSION-22 … B-SESSION-25).
+/// Snapshots the server folder [root] (B-SESSION-22 … B-SESSION-25).
 ServerLayout detectServer(String root, {HostOs? os}) {
   final host = os ?? HostOs.current;
   final dir = _descendToServerRoot(p.normalize(p.absolute(root)), host);
@@ -233,7 +233,7 @@ ServerLayout detectServer(String root, {HostOs? os}) {
   int? declared;
   final fromJar = _versionFromServerJar(dir);
   if (fromJar != null) {
-    // version.json è la fonte autorevole
+    // version.json is the authoritative source
     mc = fromJar.id;
     declared = fromJar.java;
   }
@@ -267,9 +267,9 @@ ServerLayout detectServer(String root, {HostOs? os}) {
   );
 }
 
-// Gli zip dei server pack avvolgono quasi sempre tutto in una cartella
-// ("Modpack-Server/…"): estratti così, in radice non c'è niente da avviare.
-// Si scende di UN livello, solo se la sottocartella è l'unica cosa presente.
+// Server pack zips almost always wrap everything in one folder
+// ("Modpack-Server/…"): extracted like that, the root has nothing to launch.
+// We descend ONE level, only if the subfolder is the only thing present.
 String _descendToServerRoot(String dir, HostOs os) {
   if (_isServerRoot(dir, os)) return dir;
   final subs = <String>[];
@@ -280,13 +280,13 @@ String _descendToServerRoot(String dir, HostOs os) {
       if (e is Directory) {
         if (!name.startsWith('.')) subs.add(name);
       } else {
-        return dir; // ci sono file in radice: è questa la cartella buona
+        return dir; // there are files in the root: this is the right folder
       }
     }
   } on FileSystemException {
     return dir;
   }
-  if (subs.length != 1) return dir; // ambiguo: meglio non indovinare
+  if (subs.length != 1) return dir; // ambiguous: better not to guess
   final cand = p.join(dir, subs.single);
   return _isServerRoot(cand, os) ? cand : dir;
 }
@@ -316,9 +316,9 @@ List<String> _findScripts(_Listing ls, HostOs os) {
   return [for (final f in found) f.$1];
 }
 
-// A parità di ordine vince lo script che imposta la memoria: i pack
-// spediscono spesso sia il run.sh dell'installer (heap di default, 1/4 della
-// RAM: un pack da 400 mod ci muore) sia lo script dell'autore con -Xmx.
+// On a tie of order the script that sets the memory wins: packs often ship
+// both the installer's run.sh (default heap, 1/4 of RAM: a 400-mod pack
+// dies on it) and the author's script with -Xmx.
 String? _pickScript(List<String> cands) {
   if (cands.isEmpty) return null;
   for (final c in cands) {
@@ -371,9 +371,9 @@ ScriptLaunch _scriptLaunch(String path, HostOs os) {
   );
 }
 
-/// Un java scritto con il percorso nello script, escluse le righe di
-/// commento e i percorsi costruiti da variabili ($JAVA_HOME, %JAVA_HOME%),
-/// che invece rispettano il runtime scelto.
+/// A java written with its path in the script, excluding comment lines and
+/// paths built from variables ($JAVA_HOME, %JAVA_HOME%), which instead
+/// respect the chosen runtime.
 String? _hardcodedJava(String text) {
   for (final raw in const LineSplitter().convert(text)) {
     final line = raw.trim();
@@ -388,7 +388,7 @@ String? _hardcodedJava(String text) {
   return null;
 }
 
-// File di argomenti di Forge/NeoForge 1.17+ installati in libraries/.
+// Forge/NeoForge 1.17+ argument files installed in libraries/.
 String? _findArgsFile(String dir, HostOs os) {
   final name = os == HostOs.windows ? 'win_args.txt' : 'unix_args.txt';
   for (final base in const [
@@ -422,7 +422,7 @@ String? _detectLoader(_Listing ls) {
   for (final (sub, name) in const [
     (['net', 'neoforged'], 'neoforge'),
     (['net', 'minecraftforge'], 'forge'),
-    (['org', 'quiltmc'], 'quilt'), // Quilt pubblica su org.quiltmc
+    (['org', 'quiltmc'], 'quilt'), // Quilt publishes under org.quiltmc
     (['net', 'fabricmc'], 'fabric'),
   ]) {
     if (Directory(p.joinAll([libs, ...sub])).existsSync()) {
@@ -430,7 +430,7 @@ String? _detectLoader(_Listing ls) {
       break;
     }
   }
-  // un server Quilt installa anche le librerie Fabric: il jar toglie il dubbio
+  // a Quilt server also installs the Fabric libraries: the jar removes the doubt
   if (ls.has('quilt-server-launch.jar')) return 'quilt';
   if (loader == null && ls.has('fabric-server-launch.jar')) return 'fabric';
   if (loader == null) {
@@ -460,9 +460,9 @@ String? _loaderVersionFromJars(_Listing ls) {
   return null;
 }
 
-/// Versione del loader Fabric o Quilt dalle librerie installate
+/// Fabric or Quilt loader version from the installed libraries
 /// (`net/fabricmc/fabric-loader/<ver>`, `org/quiltmc/quilt-loader/<ver>`):
-/// i server Fabric non hanno un jar con la versione nel nome.
+/// Fabric servers have no jar with the version in the name.
 String? _loaderVersionFromLibraries(String root, String? loader) {
   final segs = switch (loader) {
     'fabric' => const ['net', 'fabricmc', 'fabric-loader'],
@@ -473,21 +473,21 @@ String? _loaderVersionFromLibraries(String root, String? loader) {
   return _lastSubdir(p.joinAll([root, 'libraries', ...segs]));
 }
 
-/// Versione di Minecraft dalle librerie installate (B-SESSION-25):
+/// Minecraft version from the installed libraries (B-SESSION-25):
 /// `net/minecraft/server/<mc>-…`, Forge `forge/<mc>-<ver>`, NeoForge
 /// `20.4.x` → `1.20.4`, Fabric `intermediary/<mc>`, Quilt `hashed/<mc>`.
 String? mcVersionFromLibraries(String root) {
   String? last(List<String> segs) => _lastSubdir(p.joinAll([root, 'libraries', ...segs]));
 
-  // le librerie del server vanilla valgono per ogni loader
+  // the vanilla server libraries count for every loader
   final vanilla = last(['net', 'minecraft', 'server'])?.split('-').first;
   if (_looksLikeMc(vanilla)) return vanilla;
   final forge = last(['net', 'minecraftforge', 'forge'])?.split('-').first;
   if (_looksLikeMc(forge)) return forge;
-  // NeoForge 1.20.1 sta sotto net/neoforged/forge come "1.20.1-47.1.x"…
+  // NeoForge 1.20.1 lives under net/neoforged/forge as "1.20.1-47.1.x"…
   final neoOld = last(['net', 'neoforged', 'forge'])?.split('-').first;
   if (_looksLikeMc(neoOld)) return neoOld;
-  // …dalla 1.20.2 sotto net/neoforged/neoforge come "21.1.79" → "1.21.1"
+  // …from 1.20.2 under net/neoforged/neoforge as "21.1.79" → "1.21.1"
   final neo = last(['net', 'neoforged', 'neoforge']);
   if (neo != null) {
     final parts = neo.split('.');
@@ -551,8 +551,8 @@ String? _versionFromJarNames(_Listing ls) {
   return null;
 }
 
-// Manifest del pack distribuito (CurseForge, Modrinth): l'unica fonte prima
-// del primo avvio, quando libraries/ non esiste ancora.
+// Manifest of the distributed pack (CurseForge, Modrinth): the only source
+// before the first launch, when libraries/ does not exist yet.
 String? _versionFromPackManifest(String dir) {
   Object? read(String name) {
     try {
@@ -583,9 +583,9 @@ String? _versionFromPackManifest(String dir) {
   return null;
 }
 
-// La sottocartella "più alta" in ordine di versione: in ordine alfabetico,
-// su un pack aggiornato sul posto con 1.20.1 e 1.21.1 vinceva 1.20.1 e si
-// imponeva Java 17 a un server 1.21.
+// The "highest" subfolder in version order: in alphabetical order, on a pack
+// updated in place with 1.20.1 and 1.21.1, 1.20.1 won and Java 17 was
+// imposed on a 1.21 server.
 String? _lastSubdir(String dir) {
   String? best;
   try {
@@ -600,7 +600,7 @@ String? _lastSubdir(String dir) {
   return best;
 }
 
-/// Confronta due stringhe di versione numero per numero.
+/// Compares two version strings number by number.
 int compareVersions(String a, String b) {
   final as = _nums(a), bs = _nums(b);
   for (var i = 0; i < as.length || i < bs.length; i++) {
@@ -620,15 +620,15 @@ int _leadingInt(String s) {
   return m == null ? 0 : int.parse(m.group(0)!);
 }
 
-/// Major di Java richiesto da una versione di Minecraft (B-SESSION-26):
-/// fino a 1.16.5 → 8; 1.17 … 1.20.4 → 17 (Mojang chiedeva il 16 per la 1.17,
-/// ma è fuori supporto e il 17 la esegue); da 1.20.5 → 21. Ignota o non
-/// `1.x` → 0.
+/// Java major required by a Minecraft version (B-SESSION-26):
+/// up to 1.16.5 → 8; 1.17 … 1.20.4 → 17 (Mojang asked for 16 for 1.17,
+/// but it is out of support and 17 runs it); from 1.20.5 → 21. Unknown or
+/// not `1.x` → 0.
 int requiredJava(String? mcVersion) {
   if (mcVersion == null) return 0;
   final f = mcVersion.trim().split('.');
   if (f.length < 2) return 0;
-  // Numerazione per anno (26.1, 26.2…): dalla 26.1 serve Java 25.
+  // Year-based numbering (26.1, 26.2…): from 26.1 Java 25 is needed.
   final year = int.tryParse(f[0]);
   if (year != null && year >= 26) return 25;
   if (f[0] != '1') return 0;
@@ -641,8 +641,8 @@ int requiredJava(String? mcVersion) {
   return 21;
 }
 
-/// Major di una stringa di versione Java (B-SESSION-27): `1.8.0_x` → 8,
-/// `17.0.9` → 17, `21.0.1+12` → 21, `24-ea` → 24; non riconoscibile → 0.
+/// Java major of a Java version string (B-SESSION-27): `1.8.0_x` → 8,
+/// `17.0.9` → 17, `21.0.1+12` → 21, `24-ea` → 24; not recognizable → 0.
 int javaMajor(String versionString) {
   final parts = versionString.trim().split('.');
   if (parts[0] == '1' && parts.length > 1) return _leadingInt(parts[1]);

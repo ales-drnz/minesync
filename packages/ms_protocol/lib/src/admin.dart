@@ -1,16 +1,15 @@
-// Area Admin dell'hub: sezioni delle impostazioni (tutte applicate a caldo),
-// membri e ruoli, stato di ZTNET, informazioni di sistema, uso del disco e
-// pulizia. Le impostazioni di Telegram stanno in telegram.dart perché il
-// token non deve mai uscire dall'hub.
+// Admin area of the hub: settings sections (all applied live), members and
+// roles, ZTNET state, system information, disk usage and cleanup. Telegram
+// settings live in telegram.dart because the token must never leave the hub.
 import 'exclusions.dart';
 import 'json.dart';
 import 'models.dart';
 
-/// Byte in un GiB, scritto come prodotto: `1 << 30` va bene anche nel web,
-/// ma `n << 30` no (spostamenti a 32 bit in JavaScript).
+/// Bytes in a GiB, written as a product: `1 << 30` is fine on the web too,
+/// but `n << 30` is not (32-bit shifts in JavaScript).
 const gibBytes = 1024 * 1024 * 1024;
 
-/// Sezioni di `GET /settings`, nell'ordine dell'area Admin.
+/// Sections of `GET /settings`, in the order of the Admin area.
 const List<String> settingsSections = [
   'general',
   'members',
@@ -22,13 +21,13 @@ const List<String> settingsSections = [
   'stats',
 ];
 
-/// Sezioni che uno spazio può sovrascrivere (`PATCH /spaces/{id}` `overrides`).
+/// Sections a space can override (`PATCH /spaces/{id}` `overrides`).
 const List<String> overridableSettingsSections = ['sessions', 'history', 'protection'];
 
-/// Lingua predefinita dei messaggi.
+/// Default language of the messages.
 const List<String> hubLanguages = ['auto', 'it', 'en'];
 
-/// Admin › Generale.
+/// Admin › General.
 final class GeneralSettings {
   const GeneralSettings({this.name = 'MineSync', this.language = 'auto'});
 
@@ -37,16 +36,16 @@ final class GeneralSettings {
     return GeneralSettings(name: str(m, 'name'), language: str(m, 'language'));
   }
 
-  /// Nome dell'hub, 1–40 caratteri senza caratteri di controllo.
+  /// Hub name, 1–40 characters with no control characters.
   final String name;
 
-  /// `auto` (lingua del browser o dell'app), `it`, `en`.
+  /// `auto` (browser or app language), `it`, `en`.
   final String language;
 
   Map<String, Object?> toJson() => {'name': name, 'language': language};
 }
 
-/// Admin › Accesso e membri.
+/// Admin › Access and members.
 final class MembersSettings {
   const MembersSettings({this.trustHours = 24, this.refreshSeconds = 30});
 
@@ -58,17 +57,17 @@ final class MembersSettings {
     );
   }
 
-  /// Per quante ore i membri già noti restano riconosciuti con ZTNET
-  /// irraggiungibile; 0 = sempre (0–8760).
+  /// For how many hours already known members stay recognized with ZTNET
+  /// unreachable; 0 = always (0–8760).
   final int trustHours;
 
-  /// Ogni quanti secondi si rilegge l'elenco da ZTNET (10–3600).
+  /// Every how many seconds the list is re-read from ZTNET (10–3600).
   final int refreshSeconds;
 
   Map<String, Object?> toJson() => {'trustHours': trustHours, 'refreshSeconds': refreshSeconds};
 }
 
-/// Admin › Storia (retention automatica, B-RET).
+/// Admin › History (automatic retention, B-RET).
 final class HistorySettings {
   const HistorySettings({this.keepLast = 30, this.keepHours = 24, this.keepDays = 7});
 
@@ -92,7 +91,7 @@ final class HistorySettings {
   };
 }
 
-/// Admin › Spazio su disco: la soglia è il più alto dei due valori.
+/// Admin › Disk space: the threshold is the higher of the two values.
 final class DiskSettings {
   const DiskSettings({this.minFreeGiB = 1, this.minFreePercent = 2});
 
@@ -110,10 +109,10 @@ final class DiskSettings {
   /// 0–50.
   final int minFreePercent;
 
-  /// Soglia in byte per un disco di [total] byte.
+  /// Threshold in bytes for a disk of [total] bytes.
   int thresholdFor(int total) {
-    // moltiplicazione, non `<< 30`: nel web compilato in JavaScript gli
-    // spostamenti sono a 32 bit e da 4 GiB in su darebbero un numero sbagliato
+    // multiplication, not `<< 30`: in web compiled to JavaScript shifts are
+    // 32-bit and from 4 GiB up they would give a wrong number
     final a = minFreeGiB * gibBytes;
     final b = total <= 0 ? 0 : total ~/ 100 * minFreePercent;
     return a > b ? a : b;
@@ -122,7 +121,7 @@ final class DiskSettings {
   Map<String, Object?> toJson() => {'minFreeGiB': minFreeGiB, 'minFreePercent': minFreePercent};
 }
 
-/// Admin › Sessioni di gioco (default per tutti i server; sovrascrivibile).
+/// Admin › Game sessions (default for all servers; overridable).
 final class SessionSettings {
   const SessionSettings({
     this.autosaveMinutes = 5,
@@ -147,13 +146,13 @@ final class SessionSettings {
   final int autosaveMinutes;
   final bool autostop;
 
-  /// Minuti senza giocatori prima dello spegnimento, 1–1440.
+  /// Minutes without players before shutdown, 1–1440.
   final int autostopMinutes;
 
   /// 0–10.
   final int crashRestarts;
 
-  /// L'hub prova la porta di gioco di chi ospita.
+  /// The hub probes the host's game port.
   final bool portTest;
 
   Map<String, Object?> toJson() => {
@@ -165,8 +164,8 @@ final class SessionSettings {
   };
 }
 
-/// Admin › Protezioni (B-GUARD): la stessa soglia vale per l'hub e per la
-/// conferma nel client.
+/// Admin › Protections (B-GUARD): the same threshold applies to the hub and
+/// to the confirmation in the client.
 final class ProtectionSettings {
   const ProtectionSettings({this.massDeleteRatio = 0.5, this.massDeleteMinFiles = 20});
 
@@ -178,7 +177,7 @@ final class ProtectionSettings {
     );
   }
 
-  /// Quota di file tolti oltre la quale il push è rifiutato, in (0, 1].
+  /// Share of removed files beyond which the push is rejected, in (0, 1].
   final double massDeleteRatio;
   final int massDeleteMinFiles;
 
@@ -188,8 +187,8 @@ final class ProtectionSettings {
   };
 }
 
-/// Admin › Esclusioni predefinite per profilo. Gli spazi le ereditano dal
-/// vivo; i pattern di sistema ([systemExclusions]) non ne fanno parte.
+/// Admin › Default exclusions per profile. Spaces inherit them live; the
+/// system patterns ([systemExclusions]) are not part of them.
 final class ExclusionSettings {
   const ExclusionSettings({required this.minecraft, required this.generic});
 
@@ -198,7 +197,7 @@ final class ExclusionSettings {
     return ExclusionSettings(minecraft: strings(m, 'minecraft'), generic: strings(m, 'generic'));
   }
 
-  /// I valori di fabbrica.
+  /// The factory values.
   static const ExclusionSettings defaults = ExclusionSettings(
     minecraft: minecraftExclusions,
     generic: genericExclusions,
@@ -215,7 +214,7 @@ final class ExclusionSettings {
   Map<String, Object?> toJson() => {'minecraft': minecraft, 'generic': generic};
 }
 
-/// Admin › Statistiche.
+/// Admin › Statistics.
 final class StatsSettings {
   const StatsSettings({this.sessionsKept = 40});
 
@@ -224,13 +223,13 @@ final class StatsSettings {
     return StatsSettings(sessionsKept: integer(m, 'sessionsKept'));
   }
 
-  /// Sessioni conservate per server, 1–1000.
+  /// Sessions kept per server, 1–1000.
   final int sessionsKept;
 
   Map<String, Object?> toJson() => {'sessionsKept': sessionsKept};
 }
 
-/// Tutte le sezioni.
+/// All the sections.
 final class SettingsSections {
   const SettingsSections({
     this.general = const GeneralSettings(),
@@ -278,7 +277,7 @@ final class SettingsSections {
   };
 }
 
-/// Chi ha cambiato per ultimo le impostazioni («Ultima modifica»).
+/// Who last changed the settings («Last change»).
 final class SettingsChange {
   const SettingsChange({
     required this.by,
@@ -301,13 +300,13 @@ final class SettingsChange {
   final String byId;
   final int at;
 
-  /// Sezione cambiata (`telegram` compresa).
+  /// Section changed (`telegram` included).
   final String section;
 
   Map<String, Object?> toJson() => {'by': by, 'byId': byId, 'at': at, 'section': section};
 }
 
-/// `GET /settings` e risposta di `PATCH /settings/{section}`.
+/// `GET /settings` and response of `PATCH /settings/{section}`.
 final class HubSettings {
   const HubSettings({
     required this.sections,
@@ -324,10 +323,10 @@ final class HubSettings {
     );
   }
 
-  /// Valori in uso.
+  /// Values in use.
   final SettingsSections sections;
 
-  /// Valori di fabbrica («Predefinito: …», «Ripristina»).
+  /// Factory values («Default: …», «Restore»).
   final SettingsSections defaults;
   final SettingsChange? changed;
 
@@ -338,8 +337,8 @@ final class HubSettings {
   };
 }
 
-/// Valori delle sezioni sovrascrivibili per uno spazio (effettivi o
-/// ereditati, vedi [SpaceDetails]).
+/// Values of the sections a space can override (effective or inherited, see
+/// [SpaceDetails]).
 final class SpaceSettings {
   const SpaceSettings({
     this.sessions = const SessionSettings(),
@@ -349,8 +348,8 @@ final class SpaceSettings {
 
   factory SpaceSettings.fromJson(Object? j) {
     final m = obj(j, 'settings');
-    // una sezione assente vale i default di fabbrica (hub che non la
-    // conosce ancora); i campi di una sezione presente restano obbligatori
+    // a missing section gets the factory defaults (a hub that does not know
+    // it yet); the fields of a present section stay required
     return SpaceSettings(
       sessions: m['sessions'] == null
           ? const SessionSettings()
@@ -375,16 +374,16 @@ final class SpaceSettings {
   };
 }
 
-// ---------------------------------------------------------------- membri
+// ---------------------------------------------------------------- members
 
 enum MemberRole {
   member,
   admin;
 
-  static MemberRole parse(Object? v) => enumOf(values, v, 'ruolo');
+  static MemberRole parse(Object? v) => enumOf(values, v, 'role');
 }
 
-/// Un membro visto dall'hub o elencato da ZTNET.
+/// A member seen by the hub or listed by ZTNET.
 final class MemberInfo {
   const MemberInfo({
     required this.id,
@@ -409,23 +408,23 @@ final class MemberInfo {
     );
   }
 
-  /// Node id ZeroTier.
+  /// ZeroTier node id.
   final String id;
 
-  /// Nome in ZTNET; vuoto se non ne ha.
+  /// Name in ZTNET; empty if it has none.
   final String name;
   final MemberRole role;
 
-  /// Primo indirizzo assegnato sulla rete privata.
+  /// First address assigned on the private network.
   final String? ip;
 
-  /// Ultima richiesta all'hub; null = mai.
+  /// Last request to the hub; null = never.
   final int? lastSeen;
 
-  /// Admin da MINESYNC_ADMINS: non si può declassare dalla UI.
+  /// Admin from MINESYNC_ADMINS: cannot be demoted from the UI.
   final bool fromConfig;
 
-  /// Autorizzato in ZTNET; un membro non autorizzato non entra.
+  /// Authorized in ZTNET; an unauthorized member does not get in.
   final bool authorized;
 
   Map<String, Object?> toJson() => {
@@ -443,14 +442,14 @@ enum ZtnetState {
   ok,
   error,
 
-  /// ZTNET non configurato (solo MINESYNC_DEV_USER o nessuno).
+  /// ZTNET not configured (only MINESYNC_DEV_USER or nobody).
   off;
 
-  static ZtnetState parse(Object? v) => enumOf(values, v, 'stato di ZTNET');
+  static ZtnetState parse(Object? v) => enumOf(values, v, 'ZTNET state');
 }
 
-/// Stato della connessione a ZTNET. URL in chiaro, token e rete solo con le
-/// ultime 4 cifre.
+/// State of the connection to ZTNET. URL in clear, token and network only
+/// with the last 4 digits.
 final class ZtnetStatus {
   const ZtnetStatus({
     required this.state,
@@ -479,13 +478,13 @@ final class ZtnetStatus {
 
   final ZtnetState state;
 
-  /// Membri autorizzati nell'ultimo elenco.
+  /// Members authorized in the last list.
   final int members;
 
-  /// Ultimo aggiornamento riuscito.
+  /// Last successful update.
   final int? lastRefresh;
 
-  /// Ultimo errore (anche se poi è rientrato) e quando.
+  /// Last error (even if it has since recovered) and when.
   final String? lastError;
   final int? lastErrorAt;
   final String? url;
@@ -525,9 +524,9 @@ final class MemberList {
   };
 }
 
-// ---------------------------------------------------------------- sistema
+// ---------------------------------------------------------------- system
 
-/// DNS integrato (MINESYNC_DNS_ZONE, MINESYNC_DNS_ADDR).
+/// Built-in DNS (MINESYNC_DNS_ZONE, MINESYNC_DNS_ADDR).
 final class DnsStatus {
   const DnsStatus({required this.on, this.zone, this.addr, this.error});
 
@@ -541,12 +540,12 @@ final class DnsStatus {
     );
   }
 
-  /// Il server DNS risponde.
+  /// The DNS server answers.
   final bool on;
   final String? zone;
   final String? addr;
 
-  /// Perché non è partito (es. porta occupata).
+  /// Why it did not start (e.g. port in use).
   final String? error;
 
   Map<String, Object?> toJson() => {
@@ -557,7 +556,7 @@ final class DnsStatus {
   };
 }
 
-/// Una piattaforma con l'aggiornamento automatico pubblicato su /dl.
+/// A platform with automatic update published on /dl.
 final class UpdateChannel {
   const UpdateChannel({required this.platform, required this.version, required this.signed});
 
@@ -570,18 +569,18 @@ final class UpdateChannel {
     );
   }
 
-  /// Es. `linux-x64`, `windows-x64`, `macos-arm64`.
+  /// E.g. `linux-x64`, `windows-x64`, `macos-arm64`.
   final String platform;
   final String version;
 
-  /// C'è `manifest.json.sig` accanto al manifest.
+  /// `manifest.json.sig` is next to the manifest.
   final bool signed;
 
   Map<String, Object?> toJson() => {'platform': platform, 'version': version, 'signed': signed};
 }
 
-/// `GET /system` (admin): valori di sola lettura, quasi tutti dalle
-/// variabili d'ambiente («impostato all'avvio»).
+/// `GET /system` (admin): read-only values, almost all from environment
+/// variables («set at startup»).
 final class SystemInfo {
   const SystemInfo({
     required this.version,
@@ -626,36 +625,36 @@ final class SystemInfo {
 
   final String version;
 
-  /// Data della build, se nota.
+  /// Build date, if known.
   final String? build;
   final int startedAt;
 
-  /// Ora dell'hub: uptime = time − startedAt.
+  /// Hub time: uptime = time − startedAt.
   final int time;
   final DiskInfo disk;
 
-  /// MINESYNC_ADDR come configurato (es. `:8084`).
+  /// MINESYNC_ADDR as configured (e.g. `:8084`).
   final String http;
   final DnsStatus dns;
   final String dataDir;
 
-  /// MINESYNC_HOSTS (oltre a IP letterali, localhost e la zona DNS).
+  /// MINESYNC_HOSTS (besides literal IPs, localhost and the DNS zone).
   final List<String> allowedHosts;
 
   /// MINESYNC_ADMINS.
   final List<String> admins;
 
-  /// MINESYNC_MIN_FREE in byte: se c'è vince su Admin › Disco.
+  /// MINESYNC_MIN_FREE in bytes: if set it wins over Admin › Disk.
   final int? minFreeEnv;
 
-  /// MINESYNC_DL; null = niente download.
+  /// MINESYNC_DL; null = no downloads.
   final String? dlDir;
   final List<UpdateChannel> updates;
 
   /// TZ.
   final String? timeZone;
 
-  /// MINESYNC_WEB e id della build servita.
+  /// MINESYNC_WEB and id of the served build.
   final String? webDir;
   final String? webBuild;
 
@@ -679,9 +678,9 @@ final class SystemInfo {
   };
 }
 
-// ---------------------------------------------------------------- disco e pulizia
+// ---------------------------------------------------------------- disk and cleanup
 
-/// Spazio occupato da uno spazio, in byte.
+/// Disk space used by a space, in bytes.
 final class SpaceUsage {
   const SpaceUsage({
     required this.generations,
@@ -704,19 +703,18 @@ final class SpaceUsage {
     );
   }
 
-  /// Generazioni conservate e la più vecchia.
+  /// Generations kept and the oldest one.
   final int generations;
   final int? oldest;
 
-  /// Somma delle dimensioni delle generazioni come se non ci fosse
-  /// deduplicazione.
+  /// Sum of the generation sizes as if there were no deduplication.
   final int logical;
 
-  /// Blob distinti usati da almeno una generazione dello spazio.
+  /// Distinct blobs used by at least one generation of the space.
   final int referenced;
 
-  /// La parte di [referenced] che nessun altro spazio usa: quanto si libera
-  /// eliminando lo spazio.
+  /// The part of [referenced] that no other space uses: how much is freed
+  /// by deleting the space.
   final int exclusive;
   final int computedAt;
 
@@ -754,13 +752,13 @@ final class HubUsage {
 
   final DiskInfo disk;
 
-  /// Byte in blobs/ (tutto ciò che l'hub occupa per i mondi).
+  /// Bytes in blobs/ (everything the hub occupies for worlds).
   final int blobs;
 
-  /// Byte in MINESYNC_DL.
+  /// Bytes in MINESYNC_DL.
   final int dl;
 
-  /// Per id di spazio.
+  /// By space id.
   final Map<String, SpaceUsage> spaces;
   final int computedAt;
 
@@ -773,7 +771,7 @@ final class HubUsage {
   };
 }
 
-/// Una riga dell'anteprima di pulizia.
+/// A row of the cleanup preview.
 final class GcPreviewRow {
   const GcPreviewRow({
     required this.id,
@@ -799,15 +797,15 @@ final class GcPreviewRow {
   final String id;
   final String name;
 
-  /// Generazioni ora e dopo la pulizia.
+  /// Generations now and after the cleanup.
   final int now;
   final int after;
 
-  /// Byte che si libererebbero (blob che nessuna generazione superstite, di
-  /// nessuno spazio, usa più).
+  /// Bytes that would be freed (blobs that no surviving generation, of any
+  /// space, uses anymore).
   final int bytes;
 
-  /// Lo spazio ha regole di storia proprie: l'anteprima globale le usa.
+  /// The space has its own history rules: the global preview uses them.
   final bool ownRules;
 
   Map<String, Object?> toJson() => {
@@ -820,7 +818,7 @@ final class GcPreviewRow {
   };
 }
 
-/// Risposta di `POST /gc/preview` e `POST /spaces/{id}/gc/preview`.
+/// Response of `POST /gc/preview` and `POST /spaces/{id}/gc/preview`.
 final class GcPreview {
   const GcPreview({
     required this.spaces,
@@ -841,7 +839,7 @@ final class GcPreview {
     );
   }
 
-  /// Pulizia manuale «mantieni le ultime N»; null = regole di retention.
+  /// Manual cleanup «keep the last N»; null = retention rules.
   final int? keep;
   final List<GcPreviewRow> spaces;
   final int now;
@@ -857,7 +855,7 @@ final class GcPreview {
   };
 }
 
-/// Risultato di una pulizia (`POST /gc`, `POST /spaces/{id}/gc`).
+/// Result of a cleanup (`POST /gc`, `POST /spaces/{id}/gc`).
 final class GcReport {
   const GcReport({required this.generations, required this.blobs, required this.bytes});
 
@@ -877,19 +875,19 @@ final class GcReport {
   Map<String, Object?> toJson() => {'generations': generations, 'blobs': blobs, 'bytes': bytes};
 }
 
-/// Da dove viene il pattern che esclude un percorso.
+/// Where the pattern excluding a path comes from.
 enum ExclusionSource {
   system,
   profile,
   space,
 
-  /// Dalla lista non ancora salvata mandata con la richiesta.
+  /// From the not yet saved list sent with the request.
   draft;
 
-  static ExclusionSource parse(Object? v) => enumOf(values, v, 'origine del pattern');
+  static ExclusionSource parse(Object? v) => enumOf(values, v, 'pattern source');
 }
 
-/// Risposta di `POST /exclusions/test`.
+/// Response of `POST /exclusions/test`.
 final class ExclusionTest {
   const ExclusionTest({required this.path, required this.excluded, this.pattern, this.source});
 
@@ -906,7 +904,7 @@ final class ExclusionTest {
   final String path;
   final bool excluded;
 
-  /// Il primo pattern che lo esclude (come scritto), se escluso.
+  /// The first pattern that excludes it (as written), if excluded.
   final String? pattern;
   final ExclusionSource? source;
 

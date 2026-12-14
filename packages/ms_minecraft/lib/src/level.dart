@@ -1,25 +1,25 @@
-// level.dat → LevelInfo (B-META-01). Campi mancanti o di tipo sbagliato
-// restano null: non si inventa niente.
+// level.dat → LevelInfo (B-META-01). Missing fields or fields of the wrong
+// type stay null: nothing is invented.
 //
-// Spawn: il formato classico ha `SpawnX/SpawnY/SpawnZ` interi in `Data`;
-// quello recente (Java Edition 1.21.9 e seguenti, documentato nella pagina
-// "Java Edition level format" della Minecraft Wiki) ha un compound
-// `Data.spawn` con `pos` (int array [x, y, z]), `dimension`, `yaw`, `pitch`.
-// Si leggono entrambi; vince il compound se valido.
+// Spawn: the classic format has integer `SpawnX/SpawnY/SpawnZ` in `Data`;
+// the recent one (Java Edition 1.21.9 and later, documented on the "Java
+// Edition level format" page of the Minecraft Wiki) has a `Data.spawn`
+// compound with `pos` (int array [x, y, z]), `dimension`, `yaw`, `pitch`.
+// Both are read; the compound wins if valid.
 //
-// Seed: `Data.WorldGenSettings.seed` (1.16+), altrimenti `Data.RandomSeed`.
-// Dalla 26.1 WorldGenSettings sta in `data/minecraft/world_gen_settings.dat`
-// (vedi [parseWorldGenSeed]).
+// Seed: `Data.WorldGenSettings.seed` (1.16+), otherwise `Data.RandomSeed`.
+// From 26.1 WorldGenSettings lives in `data/minecraft/world_gen_settings.dat`
+// (see [parseWorldGenSeed]).
 import 'dart:typed_data';
 
 import 'package:ms_protocol/ms_protocol.dart';
 
 import 'nbt.dart';
 
-/// Ticks in un giorno di Minecraft.
+/// Ticks in a Minecraft day.
 const ticksPerDay = 24000;
 
-/// Interpreta `level.dat`. Lancia [FormatException] se non è NBT valido.
+/// Parses `level.dat`. Throws [FormatException] if it is not valid NBT.
 LevelInfo parseLevelDat(Uint8List bytes) {
   final root = readNbt(bytes);
   final data = root['Data'] is Map<String, Object?> ? root['Data']! as Map<String, Object?> : root;
@@ -44,8 +44,8 @@ LevelInfo parseLevelDat(Uint8List bytes) {
   );
 }
 
-/// Seed da `data/minecraft/world_gen_settings.dat` (26.1+): `seed` nella
-/// radice o nel suo compound `data`. null se assente o illeggibile.
+/// Seed from `data/minecraft/world_gen_settings.dat` (26.1+): `seed` in the
+/// root or in its `data` compound. null if missing or unreadable.
 String? parseWorldGenSeed(Uint8List bytes) {
   try {
     final root = readNbt(bytes);

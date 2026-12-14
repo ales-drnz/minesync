@@ -1,20 +1,20 @@
-// Lettura minima di un jar (zip) per estrarre UN file piccolo, senza
-// dipendenze: serve solo version.json dentro il server jar di Mojang.
-// Niente ZIP64, niente cifratura: un jar che non torna si ignora.
+// Minimal jar (zip) reader that extracts ONE small file, with no
+// dependencies: it only needs version.json inside Mojang's server jar.
+// No ZIP64, no encryption: a jar that does not add up is ignored.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 const _maxEntry = 1 << 20;
 
-/// Contenuto dell'elemento [name] del jar [jarPath], o null.
+/// Contents of the entry [name] of the jar [jarPath], or null.
 Uint8List? readJarEntry(String jarPath, String name) {
   RandomAccessFile? raf;
   try {
     raf = File(jarPath).openSync();
     final len = raf.lengthSync();
     if (len < 22) return null;
-    // fine della directory centrale: negli ultimi 22 + 65535 byte
+    // end of the central directory: within the last 22 + 65535 bytes
     final tailLen = len < 22 + 65535 ? len : 22 + 65535;
     raf.setPositionSync(len - tailLen);
     final tail = raf.readSync(tailLen);
@@ -65,7 +65,7 @@ Uint8List? readJarEntry(String jarPath, String name) {
     }
     return null;
   } on Object {
-    // jar troncato, permessi, deflate rotto: semplicemente niente
+    // truncated jar, permissions, broken deflate: simply nothing
     return null;
   } finally {
     raf?.closeSync();

@@ -1,8 +1,8 @@
-// Metadati delle mod dai loro jar (B-META-02, B-META-03): Forge/NeoForge
-// (`META-INF/mods.toml`, `META-INF/neoforge.mods.toml`, sottoinsieme minimo
-// di TOML), Fabric (`fabric.mod.json`) e Quilt (`quilt.mod.json`). Tutto ciò
-// che sta in un jar è un dato non fidato: le homepage passano da [safeUrl]
-// (B-META-05), le icone sono accettate solo se PNG e piccole.
+// Mod metadata from their jars (B-META-02, B-META-03): Forge/NeoForge
+// (`META-INF/mods.toml`, `META-INF/neoforge.mods.toml`, minimal TOML
+// subset), Fabric (`fabric.mod.json`) and Quilt (`quilt.mod.json`).
+// Everything inside a jar is untrusted data: homepages go through [safeUrl]
+// (B-META-05), icons are accepted only if PNG and small.
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -10,13 +10,13 @@ import 'package:ms_protocol/ms_protocol.dart' show Loader;
 
 import 'zip.dart';
 
-/// Tetto ai file di metadati letti da un jar.
+/// Cap on the metadata files read from a jar.
 const modMetaMax = 1 << 20;
 
-/// Tetto alle icone (PNG).
+/// Cap on icons (PNG).
 const modIconMax = 512 << 10;
 
-/// Metadati dichiarati da una mod.
+/// Metadata declared by a mod.
 final class ModMeta {
   const ModMeta({
     this.id,
@@ -37,25 +37,25 @@ final class ModMeta {
   final String? version;
   final Loader? loader;
 
-  /// Versione (o intervallo) di Minecraft richiesta dalle dipendenze.
+  /// Minecraft version (or range) required by the dependencies.
   final String? mcVersion;
 
-  /// Versione (o intervallo) del loader richiesta (`fabricloader` o
-  /// `quilt_loader`), nella sintassi di [satisfiesVersion].
+  /// Loader version (or range) required (`fabricloader` or `quilt_loader`),
+  /// in the syntax of [satisfiesVersion].
   final String? loaderVersion;
   final List<String> authors;
   final String? description;
 
-  /// Solo http/https ([safeUrl]).
+  /// Only http/https ([safeUrl]).
   final String? homepage;
   final String? license;
 
-  /// Percorso dell'icona dentro il jar, se dichiarata.
+  /// Path of the icon inside the jar, if declared.
   final String? iconPath;
 }
 
-/// Solo URL assoluti `http`/`https`, senza spazi intorno; tutto il resto
-/// (`javascript:`, `data:`, `//host`, `ftp:`, testo) diventa null
+/// Only absolute `http`/`https` URLs, with no surrounding spaces; everything
+/// else (`javascript:`, `data:`, `//host`, `ftp:`, text) becomes null
 /// (B-META-05).
 String? safeUrl(String? s) {
   if (s == null) return null;
@@ -64,12 +64,12 @@ String? safeUrl(String? s) {
   if (u == null || !u.hasAuthority || u.host.isEmpty) return null;
   final scheme = u.scheme.toLowerCase();
   if (scheme != 'http' && scheme != 'https') return null;
-  // niente spazi o controlli dentro l'URL
+  // no spaces or control characters inside the URL
   if (t.codeUnits.any((c) => c <= 0x20 || c == 0x7f)) return null;
   return t;
 }
 
-/// Vero se [b] inizia con la firma PNG.
+/// True if [b] starts with the PNG signature.
 bool isPng(List<int> b) =>
     b.length >= 8 &&
     b[0] == 0x89 &&
@@ -81,7 +81,7 @@ bool isPng(List<int> b) =>
     b[6] == 0x1A &&
     b[7] == 0x0A;
 
-/// Legge i metadati di un jar già aperto; null se non ne dichiara.
+/// Reads the metadata of an already opened jar; null if it declares none.
 Future<ModMeta?> readModMeta(ZipArchive jar) async {
   for (final (name, neo) in const [
     ('META-INF/neoforge.mods.toml', true),
@@ -99,7 +99,7 @@ Future<ModMeta?> readModMeta(ZipArchive jar) async {
   return null;
 }
 
-/// L'icona [path] del jar se è un PNG di al più [max] byte, altrimenti null.
+/// The icon [path] of the jar if it is a PNG of at most [max] bytes, else null.
 Future<Uint8List?> readModIcon(ZipArchive jar, String path, {int max = modIconMax}) async {
   final e = jar.find(path.startsWith('/') ? path.substring(1) : path);
   if (e == null) return null;
@@ -115,10 +115,9 @@ Object? _json(Uint8List b) {
   try {
     return jsonDecode(s);
   } on FormatException {
-    // il lettore di Fabric (Gson in modalità tollerante) accetta a capo e
-    // tabulazioni grezzi dentro le stringhe: diverse mod reali li hanno nella
-    // descrizione. Si riprova con quei caratteri sostituiti dalle sequenze
-    // di escape.
+    // Fabric's reader (Gson in lenient mode) accepts raw newlines and tabs
+    // inside strings: several real mods have them in the description. Retry
+    // with those characters replaced by escape sequences.
     try {
       return jsonDecode(escapeRawControlChars(s));
     } on FormatException {
@@ -127,9 +126,9 @@ Object? _json(Uint8List b) {
   }
 }
 
-/// [s] con i caratteri di controllo grezzi dentro le stringhe JSON resi come
-/// sequenze di escape (`\n`, `\t`, `\u0001`…); fuori dalle stringhe nulla
-/// cambia.
+/// [s] with the raw control characters inside JSON strings rendered as
+/// escape sequences (`\n`, `\t`, `\u0001`…); outside strings nothing
+/// changes.
 String escapeRawControlChars(String s) {
   final out = StringBuffer();
   var inString = false, escaped = false;
@@ -181,8 +180,7 @@ String? _license(Object? v) {
   return null;
 }
 
-/// `icon` è una stringa o un oggetto dimensione → percorso: si prende la più
-/// grande.
+/// `icon` is a string or a size object → path: the largest one is taken.
 String? _icon(Object? v) {
   if (v is String) return _s(v);
   if (v is Map<String, Object?>) {
@@ -231,8 +229,8 @@ ModMeta? parseFabricJson(Uint8List bytes) {
   );
 }
 
-/// `quilt.mod.json`: tutto sta sotto `quilt_loader`, i dati descrittivi
-/// sotto `quilt_loader.metadata`.
+/// `quilt.mod.json`: everything sits under `quilt_loader`, the descriptive
+/// data under `quilt_loader.metadata`.
 ModMeta? parseQuiltJson(Uint8List bytes) {
   final j = _json(bytes);
   if (j is! Map<String, Object?>) return null;
@@ -278,14 +276,14 @@ ModMeta? parseQuiltJson(Uint8List bytes) {
 
 // ---------------------------------------------------------------- mods.toml
 
-/// Valori di un sottoinsieme di TOML: tabelle `[x]`, array di tabelle
-/// `[[x]]`, chiavi `k = v` con stringhe base, letterali e multi-riga,
-/// numeri, booleani e array di stringhe. Il resto si salta.
+/// Values of a TOML subset: `[x]` tables, `[[x]]` arrays of tables,
+/// `k = v` keys with basic, literal and multi-line strings, numbers,
+/// booleans and arrays of strings. The rest is skipped.
 final class _Toml {
-  /// Chiavi a livello di file.
+  /// File-level keys.
   final top = <String, Object?>{};
 
-  /// Ogni tabella (anche negli array) in ordine: nome e chiavi.
+  /// Every table (also in arrays) in order: name and keys.
   final tables = <(String, Map<String, Object?>)>[];
 }
 
@@ -319,8 +317,8 @@ int _closing(String line, String close) {
   return i < 0 ? line.length : i;
 }
 
-/// Valore che inizia in [v] (riga [i]); restituisce anche le righe in più
-/// consumate dalle stringhe multi-riga.
+/// Value starting at [v] (line [i]); also returns the extra lines consumed
+/// by multi-line strings.
 (Object?, int) _tomlValue(String v, List<String> lines, int i) {
   for (final q in const ["'''", '"""']) {
     if (!v.startsWith(q)) continue;
@@ -395,9 +393,9 @@ String _unescape(String s, bool basic) {
 
 String? _ts(Object? v) => v is String && v.trim().isNotEmpty ? v.trim() : null;
 
-/// `mods.toml` / `neoforge.mods.toml` (B-META-02): chiavi di file
-/// (`license`, `logoFile`) e del primo `[[mods]]`; la versione di Minecraft
-/// dal blocco `[[dependencies.<id>]]` con `modId = "minecraft"`.
+/// `mods.toml` / `neoforge.mods.toml` (B-META-02): file keys (`license`,
+/// `logoFile`) and those of the first `[[mods]]`; the Minecraft version from
+/// the `[[dependencies.<id>]]` block with `modId = "minecraft"`.
 ModMeta parseModsToml(String text, {bool neoforge = false}) {
   final t = _parseToml(text);
   final mod = t.tables.where((e) => e.$1 == 'mods').map((e) => e.$2).firstOrNull ?? const {};
@@ -414,7 +412,8 @@ ModMeta parseModsToml(String text, {bool neoforge = false}) {
   return ModMeta(
     id: id,
     name: _ts(mod['displayName']) ?? id,
-    // ${file.jarVersion} è riempito al build: senza MANIFEST non lo sappiamo
+    // ${file.jarVersion} is filled in at build time: without a MANIFEST we
+    // cannot know it
     version: version == null || version.contains(r'${') ? null : version,
     loader: neo ? Loader.neoforge : Loader.forge,
     mcVersion: mc,

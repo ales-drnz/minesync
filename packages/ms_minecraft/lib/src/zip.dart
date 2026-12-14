@@ -1,25 +1,26 @@
-// Lettura di archivi zip (jar delle mod) ad accesso casuale: solo la
-// directory centrale e le voci richieste, mai l'intero file. La sorgente dei
-// byte è astratta, così l'hub legge un jar diviso in chunk senza
-// ricomporlo. Niente ZIP64 né cifratura: voci che non tornano si ignorano.
+// Random-access reading of zip archives (mod jars): only the central
+// directory and the requested entries, never the whole file. The byte
+// source is abstract, so the hub reads a jar split into chunks without
+// reassembling it. No ZIP64 or encryption: entries that do not add up are
+// ignored.
 //
-// Ogni decompressione ha un tetto sui byte prodotti: un archivio ostile non
-// può far crescere la memoria oltre quel limite.
+// Every decompression has a cap on the bytes produced: a hostile archive
+// cannot make memory grow beyond that limit.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-/// Byte leggibili a caso, per offset.
+/// Bytes readable at random, by offset.
 abstract interface class ByteSource {
-  /// Dimensione totale.
+  /// Total size.
   int get length;
 
-  /// Al più [length] byte da [offset] (meno solo a fine sorgente).
+  /// At most [length] bytes from [offset] (fewer only at the end of the source).
   Future<Uint8List> read(int offset, int length);
 }
 
-/// Sorgente in memoria.
+/// In-memory source.
 final class BytesSource implements ByteSource {
   BytesSource(this.bytes);
   final Uint8List bytes;
@@ -34,7 +35,7 @@ final class BytesSource implements ByteSource {
   }
 }
 
-/// Byte prodotti oltre il tetto di una decompressione.
+/// Bytes produced beyond the cap of a decompression.
 final class _TooLarge implements Exception {
   const _TooLarge();
 }
@@ -54,11 +55,11 @@ final class _CappedSink implements Sink<List<int>> {
   void close() {}
 }
 
-/// Formato della compressione per [inflate].
+/// Compression format for [inflate].
 enum Compression { raw, zlib, gzip }
 
-/// Decomprime [data] producendo al più [max] byte. Lancia [FormatException]
-/// se i dati sono rotti o se si supera [max].
+/// Decompresses [data] producing at most [max] bytes. Throws [FormatException]
+/// if the data is broken or [max] is exceeded.
 Uint8List inflate(Uint8List data, {required int max, Compression format = Compression.raw}) {
   final sink = _CappedSink(max);
   final dec = switch (format) {
@@ -68,7 +69,7 @@ Uint8List inflate(Uint8List data, {required int max, Compression format = Compre
   };
   try {
     final conv = dec.startChunkedConversion(sink);
-    // a pezzi: il tetto scatta presto anche su una bomba di decompressione
+    // in chunks: the cap kicks in early even on a decompression bomb
     const step = 64 << 10;
     for (var i = 0; i < data.length; i += step) {
       conv.add(Uint8List.sublistView(data, i, math.min(data.length, i + step)));
@@ -79,19 +80,19 @@ Uint8List inflate(Uint8List data, {required int max, Compression format = Compre
   } on FormatException {
     rethrow;
   } on Object catch (e) {
-    // ZLibDecoder segnala i dati rotti con FileSystemException o simili
+    // ZLibDecoder reports broken data with FileSystemException or similar
     throw FormatException('invalid compressed data ($e)');
   }
   return sink.out.takeBytes();
 }
 
-/// Una voce della directory centrale.
+/// An entry of the central directory.
 final class ZipEntry {
   const ZipEntry._(this.name, this.method, this.compressedSize, this.size, this._localOffset);
 
   final String name;
 
-  /// 0 = stored, 8 = deflate; altri metodi non si leggono.
+  /// 0 = stored, 8 = deflate; other methods are not read.
   final int method;
   final int compressedSize;
   final int size;
@@ -100,20 +101,20 @@ final class ZipEntry {
   bool get isDirectory => name.endsWith('/');
 }
 
-/// Indice di un archivio zip.
+/// Index of a zip archive.
 final class ZipArchive {
   ZipArchive._(this._src, this.entries);
 
   final ByteSource _src;
 
-  /// Voci per nome, nell'ordine della directory centrale.
+  /// Entries by name, in central directory order.
   final Map<String, ZipEntry> entries;
 
-  /// Tetto alla directory centrale e al numero di voci.
+  /// Cap on the central directory and the number of entries.
   static const maxDirectory = 16 << 20;
   static const maxEntries = 200000;
 
-  /// Legge la directory centrale di [src]; null se non è uno zip leggibile.
+  /// Reads the central directory of [src]; null if it is not a readable zip.
   static Future<ZipArchive?> open(ByteSource src) async {
     try {
       final len = src.length;
@@ -152,7 +153,7 @@ final class ZipArchive {
           Uint8List.sublistView(cd, p + 46, p + 46 + nameLen),
           allowMalformed: true,
         );
-        // cifrate (bit 0) o ZIP64 (0xFFFFFFFF): non si leggono
+        // encrypted (bit 0) or ZIP64 (0xFFFFFFFF): not read
         if (flags & 1 == 0 && compSize != 0xFFFFFFFF && size != 0xFFFFFFFF && local != 0xFFFFFFFF) {
           out.putIfAbsent(name, () => ZipEntry._(name, method, compSize, size, local));
         }
@@ -166,8 +167,8 @@ final class ZipArchive {
 
   ZipEntry? operator [](String name) => entries[name];
 
-  /// La voce [name] senza distinguere maiuscole (i percorsi delle icone nei
-  /// metadati non sempre rispettano quelle del jar).
+  /// The entry [name] ignoring case (icon paths in the metadata do not always
+  /// match the jar's casing).
   ZipEntry? find(String name) {
     final e = entries[name];
     if (e != null) return e;
@@ -178,7 +179,7 @@ final class ZipArchive {
     return null;
   }
 
-  /// Contenuto di [e] se al più [max] byte, altrimenti (o se illeggibile)
+  /// Contents of [e] if at most [max] bytes, otherwise (or if unreadable)
   /// null.
   Future<Uint8List?> read(ZipEntry e, {int max = 1 << 20}) async {
     if (e.size > max || e.compressedSize > max + (max >> 3) + 1024) return null;
@@ -200,7 +201,7 @@ final class ZipArchive {
     }
   }
 
-  /// Come [read] per nome.
+  /// Like [read] by name.
   Future<Uint8List?> readNamed(String name, {int max = 1 << 20}) async {
     final e = entries[name];
     return e == null ? null : read(e, max: max);

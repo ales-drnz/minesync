@@ -1,12 +1,12 @@
-// Predicati di versione delle dipendenze di Fabric e Quilt (`depends` in
-// fabric.mod.json): `*`, `1.2.3` (uguale), `=`, `>`, `>=`, `<`, `<=`, `~1.2`
-// (stessa minore), `^1.2` (stessa maggiore), `1.21.x` (jolly), più
-// condizioni separate da spazi (tutte vere) e alternative unite da `||`
-// (almeno una). Serve a capire prima dell'avvio se una mod funziona con il
-// loader e il Minecraft del server.
+// Version predicates of Fabric and Quilt dependencies (`depends` in
+// fabric.mod.json): `*`, `1.2.3` (equal), `=`, `>`, `>=`, `<`, `<=`, `~1.2`
+// (same minor), `^1.2` (same major), `1.21.x` (wildcard), plus conditions
+// separated by spaces (all true) and alternatives joined by `||` (at least
+// one). Used to tell before launch whether a mod works with the server's
+// loader and Minecraft.
 
-/// Vero se [version] soddisfa [predicate], falso se no, null se uno dei due
-/// non si capisce (in quel caso non si blocca niente).
+/// True if [version] satisfies [predicate], false if not, null if either
+/// cannot be understood (in that case nothing is blocked).
 bool? satisfiesVersion(String version, String predicate) {
   final v = _Version.parse(version);
   if (v == null) return null;
@@ -45,14 +45,14 @@ bool? _one(_Version v, String p) {
         '>' => c > 0,
         '<' => c < 0,
         '=' => c == 0,
-        // ~1.2.3: almeno quella, stessa maggiore e minore
+        // ~1.2.3: at least that, same major and minor
         '~' => c >= 0 && v.part(0) == t.part(0) && v.part(1) == t.part(1),
-        // ^1.2.3: almeno quella, stessa maggiore
+        // ^1.2.3: at least that, same major
         _ => c >= 0 && v.part(0) == t.part(0),
       };
     }
   }
-  // 1.21.x: le parti prima del jolly uguali
+  // 1.21.x: the parts before the wildcard equal
   final x = p.split('.');
   final w = x.indexWhere((s) => s == 'x' || s == 'X' || s == '*');
   if (w >= 0) {
@@ -67,9 +67,9 @@ bool? _one(_Version v, String p) {
   return t == null ? null : v.compareTo(t) == 0;
 }
 
-/// Versione semantica ridotta: parti numeriche, un'eventuale coda di
-/// pre-rilascio (`-beta.1`, più vecchia della versione senza) e niente
-/// metadati di build (`+...`).
+/// Reduced semantic version: numeric parts, an optional pre-release tail
+/// (`-beta.1`, older than the version without it) and no build metadata
+/// (`+...`).
 final class _Version implements Comparable<_Version> {
   _Version(this.parts, this.pre);
 

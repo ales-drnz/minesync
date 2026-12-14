@@ -2,8 +2,8 @@ import 'package:ms_protocol/ms_protocol.dart';
 import 'package:test/test.dart';
 
 void main() {
-  group('glob di segmento', () {
-    test('casi base', () {
+  group('segment glob', () {
+    test('basic cases', () {
       expect(globMatch('*.lock', 'session.lock'), isTrue);
       expect(globMatch('*.lock', 'session.lock.bak'), isFalse);
       expect(globMatch('r.?.0.mca', 'r.1.0.mca'), isTrue);
@@ -18,10 +18,10 @@ void main() {
     });
   });
 
-  group('profilo minecraft', () {
+  group('minecraft profile', () {
     final ex = Exclusions(minecraftExclusions);
 
-    test('esclusi', () {
+    test('excluded', () {
       for (final p in [
         'logs/latest.log',
         'logs/2024/x.log.gz',
@@ -44,13 +44,13 @@ void main() {
       }
     });
 
-    test('inclusi', () {
+    test('included', () {
       for (final p in [
         'world/level.dat',
         'world/region/r.0.0.mca',
         'libraries/net/minecraftforge/forge.jar',
         'server.properties',
-        // i nomi dei giocatori servono all'hub
+        // the player names are needed by the hub
         'usercache.json',
         'usernamecache.json',
         'mods/backups-mod.jar',
@@ -61,13 +61,13 @@ void main() {
       }
     });
 
-    test('cartella logs annidata: solo alla radice', () {
-      // "logs/**" è ancorato alla radice: world/data/logs resta incluso
+    test('nested logs folder: root only', () {
+      // "logs/**" is anchored at the root: world/data/logs stays included
       expect(ex.excludesDir('world/data/logs'), isFalse);
       expect(ex.excludesDir('logs'), isTrue);
     });
 
-    test('potatura: un glob sul nome non pota una cartella', () {
+    test('pruning: a glob on the name does not prune a folder', () {
       expect(ex.excludesDir('weird.lock'), isFalse);
       expect(ex.excludes('weird.lock/inside.txt'), isFalse);
       expect(ex.excludesDir('world_backup_7'), isTrue);
@@ -75,7 +75,7 @@ void main() {
     });
   });
 
-  test('pattern personalizzati, commenti e barre', () {
+  test('custom patterns, comments and slashes', () {
     final ex = Exclusions(['# commento', '', r'\dynmap\web\**', '**/cache', 'config/*.bak']);
     expect(ex.excludes('dynmap/web/tiles/a.png'), isTrue);
     expect(ex.excludes('a/b/cache/x'), isTrue);

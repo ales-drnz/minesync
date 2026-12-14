@@ -1,19 +1,19 @@
-// Download dell'app desktop serviti da MINESYNC_DL (/dl) e loro elenco
+// Desktop app downloads served by MINESYNC_DL (/dl) and their list
 // (`GET /api/v1/dl`).
 import 'admin.dart' show UpdateChannel;
 import 'json.dart';
 import 'models.dart' show obj, str, integer;
 
-/// Sistema operativo di un file scaricabile.
+/// Operating system of a downloadable file.
 enum DlOs {
   windows,
   macos,
   linux;
 
-  static DlOs parse(Object? v) => enumOf(values, v, 'sistema');
+  static DlOs parse(Object? v) => enumOf(values, v, 'system');
 }
 
-/// Un file in cima a MINESYNC_DL.
+/// A file at the top of MINESYNC_DL.
 final class DlFile {
   const DlFile({
     required this.name,
@@ -36,18 +36,18 @@ final class DlFile {
     );
   }
 
-  /// Nome del file: si scarica da `/dl/<name>`.
+  /// File name: downloaded from `/dl/<name>`.
   final String name;
   final DlOs os;
   final int size;
 
-  /// `x64`, `arm64` o `universal`; null se il nome non lo dice.
+  /// `x64`, `arm64` or `universal`; null if the name does not say.
   final String? arch;
 
-  /// Versione letta dal nome del file.
+  /// Version read from the file name.
   final String? version;
 
-  /// Da SHA256SUMS, se c'è.
+  /// From SHA256SUMS, if present.
   final String? sha256;
 
   Map<String, Object?> toJson() => {
@@ -73,13 +73,13 @@ final class DlListing {
     );
   }
 
-  /// Ordinati per sistema e poi per nome. Mai SHA256SUMS(.sig) né update/.
+  /// Sorted by system and then by name. Never SHA256SUMS(.sig) or update/.
   final List<DlFile> files;
 
-  /// Piattaforme con l'aggiornamento automatico (`/dl/update/<platform>/`).
+  /// Platforms with automatic update (`/dl/update/<platform>/`).
   final List<UpdateChannel> updates;
 
-  /// SHA256SUMS ha la sua firma SHA256SUMS.sig.
+  /// SHA256SUMS has its own signature SHA256SUMS.sig.
   final bool signedSums;
 
   Map<String, Object?> toJson() => {

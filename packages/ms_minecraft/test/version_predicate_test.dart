@@ -1,4 +1,4 @@
-// Predicati di versione delle dipendenze di Fabric e Quilt.
+// Version predicates of Fabric and Quilt dependencies.
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -6,7 +6,7 @@ import 'package:ms_minecraft/ms_minecraft.dart';
 import 'package:test/test.dart';
 
 void main() {
-  test('confronti, tilde, caret, jolly, condizioni e alternative', () {
+  test('comparisons, tilde, caret, wildcard, conditions and alternatives', () {
     expect(satisfiesVersion('0.19.5', '>=0.20.1'), isFalse);
     expect(satisfiesVersion('0.20.1', '>=0.20.1'), isTrue);
     expect(satisfiesVersion('0.16.14', '>=0.15'), isTrue);
@@ -21,15 +21,15 @@ void main() {
     expect(satisfiesVersion('1.21.1', '>=1.21 <1.21.2'), isTrue);
     expect(satisfiesVersion('1.21.4', '>=1.21 <1.21.2'), isFalse);
     expect(satisfiesVersion('1.21.1', '1.20.1 || 1.21.1'), isTrue);
-    // pre-rilascio: più vecchio della versione senza; build ignorata
+    // pre-release: older than the version without it; build ignored
     expect(satisfiesVersion('1.0.0-beta.1', '>=1.0.0'), isFalse);
     expect(satisfiesVersion('1.0.0+build.7', '>=1.0.0'), isTrue);
-    // non si capisce: nessun giudizio
+    // not understood: no verdict
     expect(satisfiesVersion('24w14a', '>=1.21'), isNull);
     expect(satisfiesVersion('1.21.1', '>=strano'), isNull);
   });
 
-  test('fabric.mod.json e quilt.mod.json: versione del loader richiesta', () {
+  test('fabric.mod.json and quilt.mod.json: required loader version', () {
     final f = parseFabricJson(
       Uint8List.fromList(
         utf8.encode(

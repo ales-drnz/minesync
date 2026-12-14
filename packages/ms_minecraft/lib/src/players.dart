@@ -1,13 +1,13 @@
-// Giocatori di un mondo dai file JSON del server: statistiche
-// (`<mondo>/stats/<uuid>.json`), `usercache.json`, `ops.json`,
-// `whitelist.json`. Input non fidato: un file illeggibile vale vuoto.
+// Players of a world from the server's JSON files: statistics
+// (`<world>/stats/<uuid>.json`), `usercache.json`, `ops.json`,
+// `whitelist.json`. Untrusted input: an unreadable file counts as empty.
 import 'dart:convert';
 import 'dart:typed_data';
 
-/// Statistiche di un giocatore.
+/// Statistics of a player.
 typedef PlayerStats = ({int playTicks, int deaths, int mobKills, int distanceCm});
 
-/// Statistiche di spostamento "a piedi" sommate in `distanceCm`.
+/// "On foot" movement statistics summed into `distanceCm`.
 const walkStats = [
   'minecraft:walk_one_cm',
   'minecraft:sprint_one_cm',
@@ -27,9 +27,9 @@ Object? _decode(Uint8List b) {
   }
 }
 
-/// `stats/<uuid>.json`: `minecraft:custom` → `play_time` (o il vecchio
-/// `play_one_minute`, sempre in tick), `deaths`, `mob_kills` e la somma di
-/// [walkStats]. null se il file non è un oggetto di statistiche.
+/// `stats/<uuid>.json`: `minecraft:custom` → `play_time` (or the old
+/// `play_one_minute`, always in ticks), `deaths`, `mob_kills` and the sum of
+/// [walkStats]. null if the file is not a statistics object.
 PlayerStats? parsePlayerStats(Uint8List bytes) {
   final j = _decode(bytes);
   if (j is! Map<String, Object?>) return null;
@@ -55,12 +55,12 @@ PlayerStats? parsePlayerStats(Uint8List bytes) {
   );
 }
 
-/// Una voce di usercache.json, ops.json o whitelist.json.
+/// An entry of usercache.json, ops.json or whitelist.json.
 typedef PlayerEntry = ({String uuid, String? name, int? level, int? expiresOn});
 
 final _uuidRe = RegExp(r'^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$');
 
-/// UUID in forma canonica (minuscolo, con trattini) o null se non lo è.
+/// UUID in canonical form (lowercase, with dashes) or null if it is not one.
 String? normalizeUuid(String? s) {
   if (s == null) return null;
   final t = s.trim().toLowerCase();
@@ -69,8 +69,8 @@ String? normalizeUuid(String? s) {
   return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}';
 }
 
-/// Elenco di giocatori (array di `{uuid, name, level?, expiresOn?}`); le
-/// voci senza uuid valido si saltano.
+/// List of players (array of `{uuid, name, level?, expiresOn?}`); entries
+/// without a valid uuid are skipped.
 List<PlayerEntry> parsePlayerEntries(Uint8List bytes) {
   final j = _decode(bytes);
   if (j is! List<Object?>) return const [];
@@ -94,7 +94,7 @@ List<PlayerEntry> parsePlayerEntries(Uint8List bytes) {
 
 final _dateRe = RegExp(r'^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2}) ([+-])(\d{2})(\d{2})$');
 
-/// Data di usercache.json (`2026-12-22 10:00:00 +0000`) in ms dall'epoch.
+/// Date from usercache.json (`2026-12-22 10:00:00 +0000`) in ms since the epoch.
 int? parseMinecraftDate(String s) {
   final m = _dateRe.firstMatch(s.trim());
   if (m == null) return null;
@@ -104,8 +104,8 @@ int? parseMinecraftDate(String s) {
   return utc.millisecondsSinceEpoch - off * 60000;
 }
 
-/// Stima dell'ultimo accesso da `expiresOn` di usercache.json: Minecraft
-/// lo fissa a un mese dopo l'ultimo accesso.
+/// Estimate of the last login from `expiresOn` in usercache.json: Minecraft
+/// sets it to one month after the last login.
 int lastSeenFromExpiry(int expiresOnMs) {
   final d = DateTime.fromMillisecondsSinceEpoch(expiresOnMs, isUtc: true);
   return DateTime.utc(

@@ -1,5 +1,5 @@
-// Codici di errore dell'API: stato HTTP e nome sul filo. I client traducono
-// dal codice; il messaggio inglese serve solo ai log.
+// API error codes: HTTP status and wire name. Clients translate from the
+// code; the English message is only for logs.
 
 enum ErrorCode {
   badRequest(400, 'bad_request'),
@@ -40,15 +40,15 @@ enum ErrorCode {
   }
 }
 
-/// Errore dell'API, come viaggia nel corpo della risposta.
+/// API error, as it travels in the response body.
 final class ApiError implements Exception {
   const ApiError(this.code, this.message, {this.details = const {}, this.status, this.requestId});
 
-  /// Decodifica `{"error": {...}}`. [status] è lo stato HTTP ricevuto.
+  /// Decodes `{"error": {...}}`. [status] is the HTTP status received.
   factory ApiError.fromJson(Object? json, {int? status}) {
     final e = json is Map<String, Object?> ? json['error'] : null;
     if (e is! Map<String, Object?>) {
-      return ApiError(ErrorCode.internal, 'risposta di errore non valida', status: status);
+      return ApiError(ErrorCode.internal, 'invalid error response', status: status);
     }
     final code = ErrorCode.fromWire(e['code'] as String? ?? '') ?? ErrorCode.internal;
     final details = e['details'];
@@ -66,16 +66,16 @@ final class ApiError implements Exception {
   final String message;
   final Map<String, Object?> details;
 
-  /// Stato HTTP ricevuto (lato client); lato hub vale [ErrorCode.status].
+  /// HTTP status received (client side); on the hub it is [ErrorCode.status].
   final int? status;
 
-  /// Id della richiesta (header `X-Request-Id`): lo stesso nei log del
-  /// client e dell'hub, così un errore incollato si ritrova sull'hub.
+  /// Request id (`X-Request-Id` header): the same in the client and hub
+  /// logs, so a pasted error can be found on the hub.
   final String? requestId;
 
   int get httpStatus => status ?? code.status;
 
-  /// Lo stesso errore con l'id della richiesta.
+  /// The same error with the request id.
   ApiError withRequestId(String? id) => id == null || id == requestId
       ? this
       : ApiError(code, message, details: details, status: status, requestId: id);

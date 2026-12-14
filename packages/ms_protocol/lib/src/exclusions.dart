@@ -1,62 +1,63 @@
-// Esclusioni di uno spazio: pattern glob valutati allo stesso modo da client
-// e hub, su ogni sistema operativo.
+// Exclusions of a space: glob patterns evaluated the same way by client
+// and hub, on every operating system.
 //
-// Regole (separatore sempre "/", confronto senza maiuscole/minuscole su
-// tutti i sistemi, così Windows e Linux escludono gli stessi file):
-//   - "nome", "*.lock" (senza "/")  → glob sul nome a qualunque profondità;
-//   - "a/b.txt", "config/*.bak"     → glob segmento per segmento dalla radice;
-//   - "**" come segmento intero     → zero o più cartelle;
-//   - nei segmenti: "*", "?", classi "[abc]", "[a-z]", "[!x]".
-// Un file è escluso se un pattern combacia con il suo percorso o se una delle
-// sue cartelle è esclusa: la scansione (che pota le cartelle) e il confronto
-// con un manifest (che vede solo file) danno sempre la stessa risposta.
+// Rules (separator always "/", case-insensitive comparison on all systems,
+// so Windows and Linux exclude the same files):
+//   - "name", "*.lock" (without "/")  → glob on the name at any depth;
+//   - "a/b.txt", "config/*.bak"       → glob segment by segment from the root;
+//   - "**" as a whole segment         → zero or more folders;
+//   - in segments: "*", "?", classes "[abc]", "[a-z]", "[!x]".
+// A file is excluded if a pattern matches its path or if one of its folders
+// is excluded: the scan (which prunes folders) and the comparison with a
+// manifest (which only sees files) always give the same answer.
 
-/// Pattern di sistema, sempre attivi e non modificabili.
+/// System patterns, always active and not modifiable.
 const List<String> systemExclusions = ['.minesync*', '.minesync*/**', '*.minesyncpart'];
 
-/// Esclusioni predefinite del profilo `minecraft`.
+/// Default exclusions of the `minecraft` profile.
 const List<String> minecraftExclusions = [
-  // diagnostica e file rigenerati a ogni avvio
+  // diagnostics and files regenerated at every start
   'logs/**', 'crash-reports/**', 'debug/**', 'spark/**',
   'hs_err_pid*.log', 'replay_pid*.log', '*.hprof',
-  // usercache.json e usernamecache.json si sincronizzano: danno all'hub i
-  // nomi dei giocatori
-  // il lock del mondo copiato su un'altra macchina fa credere al server che
-  // il mondo sia già aperto
+  // usercache.json and usernamecache.json are synchronized: they give the
+  // hub the player names
+  // the world lock copied to another machine makes the server think the
+  // world is already open
   '*.lock',
-  // cache dei loader: si rigenerano e contengono jar validi solo lì
+  // loader caches: they are regenerated and contain valid jars only there
   '.fabric/**', '.mixin.out/**', '.cache/**',
-  // backup automatici dei mod di backup
+  // automatic backups of backup mods
   'backups/**', 'simplebackups/**', 'ftbbackups/**', 'ftbbackups2/**',
   'aroma1997/**', 'world_backup*/**',
-  // libraries/, versions/ e i runtime inclusi NON si escludono: su Forge e
-  // NeoForge libraries/ la crea l'installer e senza il server non parte.
-  // file di sistema
+  // libraries/, versions/ and bundled runtimes are NOT excluded: on Forge and
+  // NeoForge the installer creates libraries/ and without it the server does
+  // not start.
+  // system files
   '.DS_Store', '._*', 'Thumbs.db', 'desktop.ini',
   '.Spotlight-V100/**', '.Trashes/**', r'$RECYCLE.BIN/**',
   '.git/**',
 ];
 
-/// Esclusioni predefinite del profilo `generic`.
+/// Default exclusions of the `generic` profile.
 const List<String> genericExclusions = ['.DS_Store', 'Thumbs.db', 'desktop.ini', '.git/**'];
 
 final class _Pattern {
   _Pattern(this.raw, this.segs, this.prune);
 
-  /// Il pattern come scritto (senza spazi ai lati).
+  /// The pattern as written (without surrounding spaces).
   final String raw;
   final List<String> segs;
 
-  /// Il pattern può escludere un'intera cartella: quelli che finiscono in
-  /// "/**" e i nomi esatti senza caratteri jolly. Un glob sul nome come
-  /// "*.lock" esclude solo file.
+  /// The pattern may exclude a whole folder: those ending in "/**" and exact
+  /// names without wildcards. A glob on the name such as "*.lock" excludes
+  /// only files.
   final bool prune;
 }
 
-/// Insieme compilato di esclusioni.
+/// Compiled set of exclusions.
 final class Exclusions {
-  /// Compila [patterns] (più quelli di sistema). Righe vuote e commenti
-  /// "#" sono ignorati.
+  /// Compiles [patterns] (plus the system ones). Empty lines and "#"
+  /// comments are ignored.
   factory Exclusions(Iterable<String> patterns) {
     final out = <_Pattern>[];
     for (final raw in [...systemExclusions, ...patterns]) {
@@ -84,13 +85,12 @@ final class Exclusions {
 
   final List<_Pattern> _patterns;
 
-  /// Vero se il file [path] è escluso.
+  /// True if the file [path] is excluded.
   bool excludes(String path) => firstMatch(path) != null;
 
-  /// Il primo pattern (come scritto) che esclude il file [path], o null.
-  /// Prima i pattern che combaciano con il percorso, poi quelli che
-  /// escludono una sua cartella; a parità, nell'ordine della lista (quelli
-  /// di sistema per primi).
+  /// The first pattern (as written) that excludes the file [path], or null.
+  /// First the patterns that match the path, then those that exclude one of
+  /// its folders; on a tie, in list order (system ones first).
   String? firstMatch(String path) {
     final segs = _norm(path);
     for (final p in _patterns) {
@@ -105,7 +105,7 @@ final class Exclusions {
     return null;
   }
 
-  /// Vero se l'intera cartella [path] è esclusa (per potare la scansione).
+  /// True if the whole folder [path] is excluded (to prune the scan).
   bool excludesDir(String path) => _dirExcluded(_norm(path));
 
   bool _dirExcluded(List<String> segs) {
@@ -146,9 +146,9 @@ bool _globSegs(List<String> pat, int pi, List<String> segs, int si) {
   return si == segs.length;
 }
 
-/// Glob su un singolo segmento: "*" (qualunque sequenza), "?" (un carattere),
-/// classi "[...]" con intervalli e negazione "!" o "^". Un pattern
-/// malformato (classe non chiusa) non combacia con niente.
+/// Glob on a single segment: "*" (any sequence), "?" (one character),
+/// classes "[...]" with ranges and negation "!" or "^". A malformed pattern
+/// (unclosed class) matches nothing.
 bool globMatch(String pattern, String name) {
   final p = pattern.runes.toList();
   final s = name.runes.toList();
@@ -194,8 +194,8 @@ bool globMatch(String pattern, String name) {
   return pi == p.length;
 }
 
-/// Confronta [ch] con la classe che inizia in p[start] ("["). Restituisce
-/// (combacia, indice dopo "]") o null se la classe non è chiusa.
+/// Compares [ch] with the class starting at p[start] ("["). Returns
+/// (matches, index after "]") or null if the class is not closed.
 (bool, int)? _matchClass(List<int> p, int start, int ch) {
   var i = start + 1;
   var negate = false;

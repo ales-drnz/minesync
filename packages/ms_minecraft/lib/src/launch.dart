@@ -1,5 +1,5 @@
-// Dal layout rilevato al comando da eseguire. Puro: non avvia nulla, la
-// supervisione del processo è altrove.
+// From the detected layout to the command to run. Pure: it starts nothing,
+// process supervision lives elsewhere.
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
@@ -7,7 +7,7 @@ import 'package:path/path.dart' as p;
 import 'detect.dart';
 import 'java.dart';
 
-/// Comando di avvio del server.
+/// Launch command of the server.
 final class LaunchCommand {
   const LaunchCommand({
     required this.executable,
@@ -20,14 +20,15 @@ final class LaunchCommand {
   final List<String> args;
   final String workDir;
 
-  /// Variabili da impostare SOPRA l'ambiente ereditato (PATH già completo).
+  /// Variables to set ON TOP of the inherited environment (PATH already
+  /// complete).
   final Map<String, String> env;
 
   @override
   String toString() => 'LaunchCommand($executable ${args.join(' ')} in $workDir)';
 }
 
-/// Il layout non ha un modo di avviare il server.
+/// The layout has no way to start the server.
 final class NoLaunchTarget implements Exception {
   const NoLaunchTarget(this.workDir);
 
@@ -37,15 +38,15 @@ final class NoLaunchTarget implements Exception {
   String toString() => 'NoLaunchTarget: no start script or launchable jar in $workDir';
 }
 
-/// Costruisce il comando di avvio di [l].
+/// Builds the launch command for [l].
 ///
-/// Con uno script il runtime scelto si impone dall'ambiente, senza toccare
-/// lo script: JAVA_HOME, JAVA e la sua `bin` in testa al PATH (gli script
-/// Forge/Fabric chiamano `java` nudo). Uno script che scrive a mano il
-/// percorso di java ([ScriptLaunch.hardcodedJava]) viene rispettato, e così
-/// la memoria che imposta: [xmxMiB] vale solo per jar e file di argomenti.
-/// [baseEnv] è l'ambiente ereditato (default quello del processo), serve a
-/// comporre il PATH.
+/// With a script the chosen runtime is imposed through the environment,
+/// without touching the script: JAVA_HOME, JAVA and its `bin` at the head of
+/// PATH (Forge/Fabric scripts call a bare `java`). A script that hardcodes
+/// the java path ([ScriptLaunch.hardcodedJava]) is respected, and so is the
+/// memory it sets: [xmxMiB] only applies to jars and argument files.
+/// [baseEnv] is the inherited environment (the process one by default), used
+/// to compose the PATH.
 LaunchCommand buildLaunch(
   ServerLayout l, {
   JavaRuntime? java,
@@ -66,7 +67,7 @@ LaunchCommand buildLaunch(
     case ScriptLaunch(:final path, :final kind, :final args):
       final base = p.basename(path);
       return switch (kind) {
-        // `call` regge i nomi con spazi e i .bat che ne chiamano altri
+        // `call` handles names with spaces and .bat files that call others
         ScriptKind.batch => LaunchCommand(
           executable: 'cmd.exe',
           args: ['/c', 'call', base, ...args],
@@ -79,8 +80,8 @@ LaunchCommand buildLaunch(
           workDir: l.workDir,
           env: env,
         ),
-        // eseguibile: si lancia direttamente, così vale lo shebang; darlo a
-        // sh (dash) romperebbe gli script bash di mezzo mondo dei pack
+        // executable: launch it directly so the shebang applies; handing it
+        // to sh (dash) would break half the world's bash modpack scripts
         ScriptKind.posix when target.executable && !target.crlf => LaunchCommand(
           executable: path,
           args: args,
@@ -112,7 +113,7 @@ LaunchCommand buildLaunch(
         executable: javaExe,
         args: [
           if (jvmArgsFile != null) '@$jvmArgsFile',
-          // dopo user_jvm_args.txt: per la JVM vince l'ultimo -Xmx
+          // after user_jvm_args.txt: the JVM honours the last -Xmx
           ...xmx,
           '@$argsFile',
           'nogui',
@@ -128,7 +129,7 @@ Map<String, String> _javaEnv(JavaRuntime java, HostOs os, Map<String, String> ba
   final bin = ctx.dirname(java.path);
   var pathKey = 'PATH';
   if (os == HostOs.windows) {
-    // su Windows la chiave è di solito "Path"
+    // on Windows the key is usually "Path"
     for (final k in base.keys) {
       if (k.toUpperCase() == 'PATH') {
         pathKey = k;

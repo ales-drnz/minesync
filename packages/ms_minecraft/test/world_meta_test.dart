@@ -1,6 +1,6 @@
-// Metadati del mondo: NBT e level.dat (B-META-01, B-META-04), jar delle mod
-// (B-META-02, B-META-03), URL sicuri (B-META-05), giocatori,
-// server.properties e riassunto del server dai percorsi.
+// World metadata: NBT and level.dat (B-META-01, B-META-04), mod jars
+// (B-META-02, B-META-03), safe URLs (B-META-05), players,
+// server.properties and server summary from paths.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -12,7 +12,7 @@ import 'package:test/test.dart';
 
 import 'support/fixtures.dart';
 
-/// level.dat sintetico (non compresso) nel formato classico.
+/// Synthetic level.dat (uncompressed) in the classic format.
 Uint8List levelDat({bool newSpawn = false, bool oldSeed = false}) {
   final w = NbtWriter()
     ..begin('')
@@ -58,7 +58,7 @@ Uint8List gz(Uint8List b) => Uint8List.fromList(gzip.encode(b));
 
 void main() {
   group('NBT', () {
-    test('B-META-01 level.dat gzip: nome, versione, seed, difficoltà, giorno, spawn', () {
+    test('B-META-01 gzip level.dat: name, version, seed, difficulty, day, spawn', () {
       final l = parseLevelDat(gz(levelDat()));
       expect(l.name, 'Survival');
       expect(l.version, '1.21.1');
@@ -72,7 +72,7 @@ void main() {
       expect(l.spawn!.toJson(), {'x': 1, 'y': 64, 'z': -3});
     });
 
-    test('B-META-01 seed da RandomSeed, spawn nel compound recente, zlib e non compresso', () {
+    test('B-META-01 seed from RandomSeed, spawn in the recent compound, zlib and uncompressed', () {
       final raw = levelDat(newSpawn: true, oldSeed: true);
       for (final b in [raw, Uint8List.fromList(zlib.encode(raw))]) {
         final l = parseLevelDat(b);
@@ -81,7 +81,7 @@ void main() {
       }
     });
 
-    test('B-META-01 campi assenti restano null; seed da world_gen_settings.dat', () {
+    test('B-META-01 missing fields stay null; seed from world_gen_settings.dat', () {
       final w = NbtWriter()
         ..begin('')
         ..begin('Data')
@@ -100,14 +100,14 @@ void main() {
       expect(parseWorldGenSeed(Uint8List.fromList([1, 2, 3])), isNull);
     });
 
-    test('B-META-04 lista che dichiara più elementi dei byte rimasti: rifiutata', () {
+    test('B-META-04 list declaring more elements than the bytes left: rejected', () {
       final b = Uint8List.fromList([10, 0, 0, 9, 0, 1, 0x6c, 10, 0x00, 0xff, 0xff, 0xff, 0]);
       expect(() => readNbt(b), throwsFormatException);
       final big = Uint8List.fromList([10, 0, 0, 9, 0, 1, 0x6c, 10, 0x7f, 0xff, 0xff, 0xff, 0]);
       expect(() => readNbt(big), throwsFormatException);
     });
 
-    test('B-META-04 300 000 nodi da un byte: oltre il tetto; il level valido passa', () {
+    test('B-META-04 300,000 one-byte nodes: over the cap; the valid level passes', () {
       const n = 300000;
       final w = NbtWriter()
         ..begin('')
@@ -116,7 +116,7 @@ void main() {
         ..raw(Uint8List(n))
         ..end();
       expect(() => readNbt(w.takeBytes()), throwsFormatException);
-      // anche come compound di byte uno per uno
+      // also as a compound of bytes one by one
       final c = NbtWriter()..begin('');
       for (var i = 0; i < n; i++) {
         c.byte('', 0);
@@ -126,7 +126,7 @@ void main() {
       expect(readNbt(levelDat())['Data'], isA<Map<String, Object?>>());
     });
 
-    test('B-META-04 profondità, array negativi, tipi ignoti, bomba gzip', () {
+    test('B-META-04 depth, negative arrays, unknown types, gzip bomb', () {
       final deep = BytesBuilder()..add([10, 0, 0]);
       for (var i = 0; i < 600; i++) {
         deep.add([10, 0, 0]);
@@ -138,12 +138,12 @@ void main() {
       );
       expect(() => readNbt(Uint8List.fromList([10, 0, 0, 13, 0, 0, 0])), throwsFormatException);
       expect(() => readNbt(Uint8List.fromList([8, 0, 0])), throwsFormatException);
-      // 32 MiB di zeri compressi in pochi KiB: fermati al tetto
+      // 32 MiB of zeros compressed into a few KiB: stopped at the cap
       final bomb = gz(Uint8List(32 << 20));
       expect(() => readNbt(bomb), throwsFormatException);
     });
 
-    test('B-META-04 fuzz con seed fisso: solo FormatException', () {
+    test('B-META-04 fuzz with fixed seed: only FormatException', () {
       final rng = Random(20261122);
       final seeds = [levelDat(), gz(levelDat()), levelDat(newSpawn: true)];
       var parsed = 0;
@@ -161,23 +161,23 @@ void main() {
           parseLevelDat(input);
           parsed++;
         } on FormatException {
-          // atteso
+          // expected
         }
       }
-      // byte del tutto casuali
+      // completely random bytes
       for (var i = 0; i < 2000; i++) {
         final b = Uint8List.fromList(List.generate(rng.nextInt(64), (_) => rng.nextInt(256)));
         try {
           readNbt(b);
         } on FormatException {
-          // atteso
+          // expected
         }
       }
       expect(parsed, greaterThan(0));
     });
   });
 
-  group('jar delle mod', () {
+  group('mod jars', () {
     const forgeToml = '''
 modLoader="javafml"
 loaderVersion="[47,)"
@@ -204,7 +204,7 @@ Seconda riga.
 ''';
 
     test(
-      'B-META-02 Forge mods.toml: id, nome, versione, autori, licenza, descrizione, icona',
+      'B-META-02 Forge mods.toml: id, name, version, authors, license, description, icon',
       () async {
         final jar = await ZipArchive.open(
           BytesSource(zipBytes({'META-INF/mods.toml': forgeToml, 'logo.png': tinyPng()})),
@@ -225,7 +225,7 @@ Seconda riga.
       },
     );
 
-    test('B-META-02 NeoForge neoforge.mods.toml e versione \${file.jarVersion} ignorata', () async {
+    test('B-META-02 NeoForge neoforge.mods.toml and \${file.jarVersion} version ignored', () async {
       final toml = forgeToml.replaceAll('1.2.3', r'${file.jarVersion}');
       final jar = await ZipArchive.open(
         BytesSource(zipBytes({'META-INF/neoforge.mods.toml': toml}, deflate: false)),
@@ -235,25 +235,22 @@ Seconda riga.
       expect(m.version, isNull);
     });
 
-    test(
-      'B-META-03 Fabric: a capo e tabulazioni grezzi nelle stringhe, come li accetta Fabric',
-      () async {
-        // diverse mod reali (es. Debugify) hanno la descrizione su più righe
-        // senza escape: il JSON è tecnicamente non valido ma Fabric lo legge
-        const json =
-            '{\n  "schemaVersion": 1,\n  "id": "multi",\n  "version": "1.0",\n'
-            '  "name": "Multi\triga",\n  "description": "Prima riga.\n\nSeconda \\"riga\\".",\n'
-            '  "authors": ["alice"]\n}';
-        final jar = await ZipArchive.open(BytesSource(zipBytes({'fabric.mod.json': json})));
-        final m = (await readModMeta(jar!))!;
-        expect(m.id, 'multi');
-        expect(m.name, 'Multi\triga');
-        expect(m.description, 'Prima riga.\n\nSeconda "riga".');
-        expect(m.authors, ['alice']);
-      },
-    );
+    test('B-META-03 Fabric: raw newlines and tabs in strings, as Fabric accepts them', () async {
+      // several real mods (e.g. Debugify) have the description on several lines
+      // without escapes: the JSON is technically invalid but Fabric reads it
+      const json =
+          '{\n  "schemaVersion": 1,\n  "id": "multi",\n  "version": "1.0",\n'
+          '  "name": "Multi\triga",\n  "description": "Prima riga.\n\nSeconda \\"riga\\".",\n'
+          '  "authors": ["alice"]\n}';
+      final jar = await ZipArchive.open(BytesSource(zipBytes({'fabric.mod.json': json})));
+      final m = (await readModMeta(jar!))!;
+      expect(m.id, 'multi');
+      expect(m.name, 'Multi\triga');
+      expect(m.description, 'Prima riga.\n\nSeconda "riga".');
+      expect(m.authors, ['alice']);
+    });
 
-    test('B-META-03 Fabric: autori stringhe o oggetti, contact.homepage, icona', () async {
+    test('B-META-03 Fabric: authors as strings or objects, contact.homepage, icon', () async {
       final json = jsonEncode({
         'schemaVersion': 1,
         'id': 'fab',
@@ -306,7 +303,7 @@ Seconda riga.
       expect(m.mcVersion, '>=1.20');
     });
 
-    test('icona non PNG o troppo grande: niente; jar rotto o senza metadati: null', () async {
+    test('icon not PNG or too large: nothing; broken jar or without metadata: null', () async {
       final jar = await ZipArchive.open(
         BytesSource(zipBytes({'a.png': 'GIF89a', 'b.png': Uint8List(600 << 10)})),
       );
@@ -315,14 +312,14 @@ Seconda riga.
       expect(await readModIcon(jar, 'missing.png'), isNull);
       expect(await readModMeta(jar), isNull);
       expect(await ZipArchive.open(BytesSource(Uint8List.fromList(utf8.encode('no zip')))), isNull);
-      // metadati enormi compressi: oltre il tetto non si leggono
+      // huge compressed metadata: beyond the cap they are not read
       final huge = await ZipArchive.open(
         BytesSource(zipBytes({'fabric.mod.json': ' ' * (2 << 20)})),
       );
       expect(await readModMeta(huge!), isNull);
     });
 
-    test('B-META-05 homepage solo http/https', () {
+    test('B-META-05 homepage only http/https', () {
       const cases = {
         'https://example.com/mod': 'https://example.com/mod',
         'http://example.com': 'http://example.com',
@@ -342,8 +339,8 @@ Seconda riga.
     });
   });
 
-  group('giocatori', () {
-    test('statistiche: play_time o play_one_minute, morti, uccisioni, distanza', () {
+  group('players', () {
+    test('statistics: play_time or play_one_minute, deaths, kills, distance', () {
       final s = parsePlayerStats(
         Uint8List.fromList(
           utf8.encode(
@@ -374,7 +371,7 @@ Seconda riga.
       expect(parsePlayerStats(Uint8List.fromList(utf8.encode('[1]'))), isNull);
     });
 
-    test('usercache, ops e whitelist; uuid normalizzati, voci invalide saltate', () {
+    test('usercache, ops and whitelist; uuids normalized, invalid entries skipped', () {
       final u = parsePlayerEntries(
         Uint8List.fromList(
           utf8.encode(
@@ -404,7 +401,7 @@ Seconda riga.
   });
 
   group('server', () {
-    test('server.properties: sottoinsieme, motd senza §, chiavi assenti omesse', () {
+    test('server.properties: subset, motd without §, missing keys omitted', () {
       final p = serverPropertiesInfo(
         parseProperties(
           'motd=\\u00a7aCiao \\u00a7lmondo\nmax-players=10\npvp=false\nwhite-list=true\n'
@@ -425,7 +422,7 @@ Seconda riga.
       expect(serverPropertiesInfo(const {}).toJson(), isEmpty);
     });
 
-    test('cartella del mondo da level-name, valori pericolosi → world', () {
+    test('world folder from level-name, dangerous values → world', () {
       expect(levelFolder(const {}), 'world');
       expect(levelFolder(const {'level-name': 'Avventura'}), 'Avventura');
       for (final bad in ['../x', '/etc', 'a//b', r'a\b', '']) {
@@ -433,7 +430,7 @@ Seconda riga.
       }
     });
 
-    test('loader e versione dai percorsi', () {
+    test('loader and version from paths', () {
       WorldChip c(List<String> paths, {String? mc}) => chipFromPaths(paths, mcVersion: mc);
       expect(
         c([

@@ -1,16 +1,16 @@
-// server.properties ed eula.txt: formato .properties di Java (commenti con
-// # o !, separatori = : o spazio, escape \uXXXX, righe continuate con \).
+// server.properties and eula.txt: Java .properties format (comments with
+// # or !, separators = : or space, \uXXXX escapes, lines continued with \).
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:ms_core/ms_core.dart' show writeAtomic;
 import 'package:path/path.dart' as p;
 
-/// Porta di default di un server Java Edition.
+/// Default port of a Java Edition server.
 const int defaultServerPort = 25565;
 
-/// Interpreta un testo in formato .properties. Tiene tutte le chiavi, anche
-/// quelle sconosciute, nell'ordine del file; l'ultima occorrenza vince.
+/// Parses text in .properties format. Keeps all keys, even unknown ones, in
+/// file order; the last occurrence wins.
 Map<String, String> parseProperties(String text) {
   final out = <String, String>{};
   if (text.startsWith('﻿')) text = text.substring(1);
@@ -18,7 +18,7 @@ Map<String, String> parseProperties(String text) {
   for (var i = 0; i < lines.length; i++) {
     var line = lines[i].trimLeft();
     if (line.isEmpty || line.startsWith('#') || line.startsWith('!')) continue;
-    // continuazione: un numero dispari di \ in fondo alla riga
+    // continuation: an odd number of \ at the end of the line
     while (_endsWithContinuation(line) && i + 1 < lines.length) {
       line = line.substring(0, line.length - 1) + lines[++i].trimLeft();
     }
@@ -83,7 +83,7 @@ String _unescape(String s) {
       case 'u':
         final code = i + 4 < s.length ? int.tryParse(s.substring(i + 1, i + 5), radix: 16) : null;
         if (code == null) {
-          b.write('u'); // escape malformato: come Java non si può, si tiene il testo
+          b.write('u'); // malformed escape: Java would fail, keep the text
         } else {
           b.writeCharCode(code);
           i += 4;
@@ -95,7 +95,7 @@ String _unescape(String s) {
   return b.toString();
 }
 
-/// Legge `server.properties` di [root]; mappa vuota se manca.
+/// Reads `server.properties` of [root]; empty map if missing.
 Map<String, String> readServerProperties(String root) {
   final f = File(p.join(root, 'server.properties'));
   try {
@@ -105,8 +105,8 @@ Map<String, String> readServerProperties(String root) {
   }
 }
 
-/// Porta del server: [defaultServerPort] se assente o vuota, null se il
-/// valore non è una porta valida.
+/// Server port: [defaultServerPort] if missing or empty, null if the value
+/// is not a valid port.
 int? serverPort(Map<String, String> props) {
   final raw = props['server-port']?.trim();
   if (raw == null || raw.isEmpty) return defaultServerPort;
@@ -115,7 +115,7 @@ int? serverPort(Map<String, String> props) {
   return port;
 }
 
-/// L'EULA di Minecraft è accettata in `eula.txt` di [root].
+/// The Minecraft EULA is accepted in `eula.txt` of [root].
 bool isEulaAccepted(String root) {
   try {
     final text = File(p.join(root, 'eula.txt')).readAsStringSync();
@@ -127,8 +127,8 @@ bool isEulaAccepted(String root) {
 
 final _eulaLine = RegExp(r'^\s*eula\s*[=:\s]');
 
-/// Scrive `eula=true` in `eula.txt` di [root] in modo atomico, lasciando
-/// intatte le altre righe (commenti con data e link di Mojang compresi).
+/// Atomically writes `eula=true` in `eula.txt` of [root], leaving the other
+/// lines intact (including Mojang's dated comments and link).
 Future<void> acceptEula(String root) async {
   final path = p.join(root, 'eula.txt');
   final file = File(path);

@@ -1,5 +1,5 @@
-// Modelli di hub web, Admin ed extra: andata e ritorno in JSON e
-// decodifica stretta.
+// Models for the hub web, Admin and extras: JSON round trip and
+// strict decoding.
 import 'dart:convert';
 
 import 'package:ms_protocol/ms_protocol.dart';
@@ -7,7 +7,7 @@ import 'package:test/test.dart';
 
 String h(int i) => i.toRadixString(16).padLeft(64, '0');
 
-/// toJson → testo JSON → fromJson → toJson: deve tornare identico.
+/// toJson → JSON text → fromJson → toJson: must come back identical.
 void roundTrip<T>(Map<String, Object?> Function(T) enc, T Function(Object?) dec, T v) {
   final a = enc(v);
   final b = enc(dec(jsonDecode(jsonEncode(a))));
@@ -35,8 +35,8 @@ const session = SessionRecord(
 );
 
 void main() {
-  group('modelli esistenti con i campi nuovi', () {
-    test('HubInfo con lingua e zona DNS; senza, i default', () {
+  group('existing models with the new fields', () {
+    test('HubInfo with language and DNS zone; without them, the defaults', () {
       const me = Me(id: 'n-alice', name: 'alice', admin: true);
       const disk = DiskInfo(free: 1, total: 2, minFree: 0);
       const hub = HubInfo(
@@ -57,7 +57,7 @@ void main() {
       expect((d.language, d.dnsZone), ('auto', null));
     });
 
-    test('LockHolder con ip e prova della porta; LockInfo.public toglie la LAN', () {
+    test('LockHolder with ip and port probe; LockInfo.public removes the LAN', () {
       roundTrip((LockHolder x) => x.toJson(), LockHolder.fromJson, lock);
       const info = LockInfo(address: '192.0.2.31', lan: '192.0.2.107', port: 25566);
       expect(info.toJson()['lan'], '192.0.2.107');
@@ -66,12 +66,12 @@ void main() {
       expect(
         () => PortCheck.fromJson({'state': 'open'}),
         throwsFormatException,
-        reason: 'stato sconosciuto',
+        reason: 'unknown state',
       );
       expect(() => PortCheck.fromJson({'state': 'reachable', 'port': '1'}), throwsFormatException);
     });
 
-    test('SpaceDetails con dns, mondo, ultima sessione, impostazioni e uso', () {
+    test('SpaceDetails with dns, world, last session, settings and usage', () {
       final d = SpaceDetails(
         SpaceSummary(
           id: 'survival',
@@ -126,7 +126,7 @@ void main() {
       expect(back.summary.lastSession!.players['carol'], 3600000);
     });
 
-    test('SpaceDetails di prima (senza campi nuovi) si legge ancora', () {
+    test('old SpaceDetails (without new fields) still reads', () {
       final d = SpaceDetails.fromJson({
         'id': 's',
         'name': 'S',
@@ -148,7 +148,7 @@ void main() {
       expect(d.usage, isNull);
     });
 
-    test('PushBegin con file danneggiati', () {
+    test('PushBegin with damaged files', () {
       final b = PushBegin(
         parent: 0,
         parentDigest: emptyDigest,
@@ -171,7 +171,7 @@ void main() {
   });
 
   group('Admin', () {
-    test('default delle sezioni', () {
+    test('section defaults', () {
       const s = SettingsSections();
       expect(s.toJson().keys, settingsSections);
       expect(s.general.toJson(), {'name': 'MineSync', 'language': 'auto'});
@@ -192,7 +192,7 @@ void main() {
       expect(overridableSettingsSections.every(settingsSections.contains), isTrue);
     });
 
-    test('HubSettings andata e ritorno; sezione mancante o campo del tipo sbagliato', () {
+    test('HubSettings round trip; missing section or wrongly typed field', () {
       const v = HubSettings(
         sections: SettingsSections(
           general: GeneralSettings(name: 'Homelab', language: 'it'),
@@ -209,14 +209,14 @@ void main() {
       expect(() => HubSettings.fromJson(k), throwsFormatException);
     });
 
-    test('la soglia del disco è il più alto tra GiB e percentuale', () {
+    test('the disk threshold is the higher of GiB and percentage', () {
       const d = DiskSettings();
       expect(d.thresholdFor(2000 << 30), (2000 << 30) ~/ 100 * 2);
       expect(d.thresholdFor(10 << 30), 1 << 30);
       expect(const DiskSettings(minFreeGiB: 0, minFreePercent: 0).thresholdFor(1 << 40), 0);
     });
 
-    test('membri e ZTNET', () {
+    test('members and ZTNET', () {
       const l = MemberList(
         members: [
           MemberInfo(
@@ -247,7 +247,7 @@ void main() {
       );
     });
 
-    test('sistema, uso, pulizia, prova esclusioni', () {
+    test('system, usage, cleanup, exclusion test', () {
       const disk = DiskInfo(free: 180, total: 2000, minFree: 40);
       roundTrip(
         (SystemInfo x) => x.toJson(),
@@ -316,8 +316,8 @@ void main() {
     });
   });
 
-  group('mondo', () {
-    test('mondo, mod, giocatori, statistiche', () {
+  group('world', () {
+    test('world, mods, players, stats', () {
       const chip = WorldChip(mcVersion: '1.21.1', loader: Loader.neoforge, mods: 2);
       roundTrip(
         (WorldInfo x) => x.toJson(),
@@ -353,13 +353,13 @@ void main() {
           icon: true,
         ),
       );
-      // senza level.dat né server.properties
+      // without level.dat or server.properties
       final bare = WorldInfo.fromJson({
         'n': 1,
         'chip': {'mods': 0},
       });
       expect((bare.level, bare.properties, bare.icon), (null, null, false));
-      // il seed è una stringa: un numero non passa
+      // the seed is a string: a number does not pass
       expect(() => LevelInfo.fromJson({'seed': 1}), throwsFormatException);
 
       roundTrip(
@@ -439,8 +439,8 @@ void main() {
     });
   });
 
-  group('storia', () {
-    test('differenze e ripristino di un file', () {
+  group('history', () {
+    test('differences and restoring a file', () {
       roundTrip(
         (GenerationChanges x) => x.toJson(),
         GenerationChanges.fromJson,
@@ -484,7 +484,7 @@ void main() {
   });
 
   group('Telegram', () {
-    test('lo stato non ha mai il token', () {
+    test('the state never has the token', () {
       const s = TelegramStatus(
         settings: TelegramSettings(
           enabled: true,
@@ -521,7 +521,7 @@ void main() {
       );
     });
 
-    test('patch: solo i campi presenti, token vuoto = invariato', () {
+    test('patch: only the fields present, empty token = unchanged', () {
       expect(const TelegramPatch().toJson(), isEmpty);
       expect(const TelegramPatch(token: '', chat: '@canale').toJson(), {'chat': '@canale'});
       expect(const TelegramPatch(enabled: false, removeToken: true).toJson(), {
@@ -533,7 +533,7 @@ void main() {
       });
     });
 
-    test('prova e chat trovate', () {
+    test('test and chats found', () {
       roundTrip(
         (TelegramTestResult x) => x.toJson(),
         TelegramTestResult.fromJson,
@@ -547,8 +547,8 @@ void main() {
     });
   });
 
-  group('download ed eventi', () {
-    test('elenco /dl', () {
+  group('downloads and events', () {
+    test('/dl list', () {
       roundTrip(
         (DlListing x) => x.toJson(),
         DlListing.fromJson,
@@ -571,12 +571,12 @@ void main() {
       expect(() => DlFile.fromJson({'name': 'x', 'os': 'beos', 'size': 1}), throwsFormatException);
     });
 
-    test('tipi di evento unici', () {
+    test('unique event types', () {
       expect(EventType.all.toSet().length, EventType.all.length);
       expect(EventType.all, containsAll(['push', 'lock', 'unlock', 'settings', 'gc.error']));
     });
 
-    test('codici di errore unici sul filo', () {
+    test('unique error codes on the wire', () {
       final wires = [for (final c in ErrorCode.values) c.wire];
       expect(wires.toSet().length, wires.length);
       expect(ErrorCode.fromWire('rate_limited')!.status, 429);
@@ -585,8 +585,8 @@ void main() {
     });
   });
 
-  group('esclusioni', () {
-    test('firstMatch dice quale pattern esclude', () {
+  group('exclusions', () {
+    test('firstMatch says which pattern excludes', () {
       final ex = Exclusions(['logs/**', '*.log', 'world/session.lock']);
       expect(ex.firstMatch('logs/latest.log'), 'logs/**');
       expect(ex.firstMatch('crash/x.log'), '*.log');

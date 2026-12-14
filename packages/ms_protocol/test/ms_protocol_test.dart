@@ -6,8 +6,8 @@ import 'package:test/test.dart';
 String h(int i) => i.toRadixString(16).padLeft(64, '0');
 
 void main() {
-  group('percorsi', () {
-    test('validi', () {
+  group('paths', () {
+    test('valid', () {
       for (final p in [
         'server.properties',
         'world/region/r.0.0.mca',
@@ -19,7 +19,7 @@ void main() {
       }
     });
 
-    test('non validi', () {
+    test('invalid', () {
       final cases = {
         '': PathProblem.empty,
         '/etc/passwd': PathProblem.absolute,
@@ -45,7 +45,7 @@ void main() {
       cases.forEach((p, want) => expect(checkPath(p), want, reason: p));
     });
 
-    test('nomi simili ai riservati restano validi', () {
+    test('names similar to reserved ones stay valid', () {
       for (final p in [
         'console',
         'con.d/x'.replaceAll('con.d', 'cond'),
@@ -57,12 +57,12 @@ void main() {
       }
     });
 
-    test('collisioni di maiuscole', () {
+    test('case collisions', () {
       expect(caseCollisions(['a/B.txt', 'a/b.txt', 'c']), [('a/B.txt', 'a/b.txt')]);
       expect(caseCollisions(['a', 'b']), isEmpty);
     });
 
-    test('B-PATH-03 collisioni di maiuscole tra cartelle e tra file e cartella', () {
+    test('B-PATH-03 case collisions between folders and between file and folder', () {
       expect(caseCollisions(['World/region/r.0.0.mca', 'world/level.dat']), [
         ('World/region/r.0.0.mca', 'world/level.dat'),
       ]);
@@ -81,9 +81,9 @@ void main() {
       }
     });
 
-    test('ordine per code point, non per unità UTF-16', () {
-      // U+FF21 (BMP alto) viene prima di U+1F600 (fuori BMP) in UTF-8,
-      // mentre in UTF-16 il surrogato 0xD83D viene prima di 0xFF21.
+    test('order by code point, not by UTF-16 unit', () {
+      // U+FF21 (high BMP) comes before U+1F600 (outside BMP) in UTF-8,
+      // while in UTF-16 the surrogate 0xD83D comes before 0xFF21.
       expect(comparePaths('Ａ', '\u{1F600}'), lessThan(0));
       expect('Ａ'.compareTo('\u{1F600}'), greaterThan(0));
       expect(comparePaths('a', 'ab'), lessThan(0));
@@ -92,7 +92,7 @@ void main() {
   });
 
   group('manifest', () {
-    test('digest stabile e indipendente dall\'ordine di inserimento', () {
+    test('digest stable and independent of insertion order', () {
       final a = Manifest({
         'b': FileEntry(size: 1, h: h(1)),
         'a': FileEntry(size: 2, h: h(2), x: true),
@@ -108,18 +108,18 @@ void main() {
       );
     });
 
-    test('il digest cambia con il bit di esecuzione', () {
+    test('the digest changes with the execute bit', () {
       final a = Manifest({'s.sh': FileEntry(size: 1, h: h(1))});
       final b = Manifest({'s.sh': FileEntry(size: 1, h: h(1), x: true)});
       expect(a.digest(), isNot(b.digest()));
     });
 
-    test('vuoto', () {
+    test('empty', () {
       expect(utf8.decode(Manifest.empty.canonicalBytes()), '{}');
       expect(emptyDigest, '44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a');
     });
 
-    test('rifiuta percorsi non validi e collisioni', () {
+    test('rejects invalid paths and collisions', () {
       expect(() => Manifest({'../x': FileEntry(size: 0, h: h(0))}), throwsA(isA<ManifestError>()));
       expect(
         () => Manifest({'A': FileEntry(size: 0, h: h(0)), 'a': FileEntry(size: 0, h: h(0))}),
@@ -127,13 +127,13 @@ void main() {
       );
     });
 
-    test('chunk: la somma deve tornare', () {
+    test('chunk: the sum must add up', () {
       expect(() => FileEntry(size: 10, h: h(1), chunks: [Chunk(h(2), 4)]), throwsFormatException);
       final e = FileEntry(size: 10, h: h(1), chunks: [Chunk(h(2), 4), Chunk(h(3), 6)]);
       expect(e.blobs, [h(2), h(3)]);
     });
 
-    test('andata e ritorno JSON', () {
+    test('JSON round trip', () {
       final m = Manifest({
         'world/region/r.0.0.mca': FileEntry(
           size: 10,
@@ -148,7 +148,7 @@ void main() {
       expect(m.blobs, {h(2), h(3), h(4)});
     });
 
-    test('hash non valido rifiutato in decodifica', () {
+    test('invalid hash rejected on decoding', () {
       expect(
         () => Manifest.fromJson({
           'a': {'size': 1, 'h': 'ABC'},
@@ -181,8 +181,8 @@ void main() {
     });
   });
 
-  group('errori', () {
-    test('andata e ritorno', () {
+  group('errors', () {
+    test('round trip', () {
       const e = ApiError(ErrorCode.staleBase, 'HEAD moved', details: {'head': 7});
       final back = ApiError.fromJson(jsonDecode(jsonEncode(e.toJson())), status: 409);
       expect(back.code, ErrorCode.staleBase);
@@ -190,7 +190,7 @@ void main() {
       expect(back.httpStatus, 409);
     });
 
-    test('corpo non riconosciuto', () {
+    test('unrecognized body', () {
       expect(ApiError.fromJson('boh', status: 502).code, ErrorCode.internal);
       expect(
         ApiError.fromJson({
@@ -200,13 +200,13 @@ void main() {
       );
     });
 
-    test('codici unici', () {
+    test('unique codes', () {
       expect(ErrorCode.values.map((c) => c.wire).toSet().length, ErrorCode.values.length);
     });
   });
 
-  group('modelli', () {
-    test('push begin andata e ritorno', () {
+  group('models', () {
+    test('push begin round trip', () {
       final p = PushBegin(
         parent: 3,
         parentDigest: h(9),
@@ -222,7 +222,7 @@ void main() {
       expect(back.confirmMassDelete, isFalse);
     });
 
-    test('spazio vuoto: testa 0 e digest del manifest vuoto', () {
+    test('empty space: head 0 and digest of the empty manifest', () {
       final s = SpaceSummary.fromJson({
         'id': 'survival',
         'name': 'Survival',
@@ -235,7 +235,7 @@ void main() {
       expect(s.headDigest, emptyDigest);
     });
 
-    test('campo mancante = FormatException', () {
+    test('missing field = FormatException', () {
       expect(() => Me.fromJson({'id': 'x'}), throwsFormatException);
       expect(() => Profile.parse('modded'), throwsFormatException);
     });

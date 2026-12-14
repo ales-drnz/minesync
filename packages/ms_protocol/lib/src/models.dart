@@ -1,24 +1,24 @@
-// Modelli dell'API v1. Decodifica stretta: un campo obbligatorio mancante o
-// del tipo sbagliato è un FormatException, mai un valore inventato.
+// API v1 models. Strict decoding: a missing or wrongly typed required field
+// is a FormatException, never an invented value.
 import 'admin.dart';
 import 'event_types.dart';
 import 'json.dart';
 import 'manifest.dart';
 
-/// Versione dell'API servita sotto /api/v1.
+/// API version served under /api/v1.
 const int apiVersion = 1;
 
-/// Intestazione obbligatoria sulle richieste che cambiano stato.
+/// Mandatory header on requests that change state.
 const String csrfHeader = 'X-MineSync';
 
-/// Id della richiesta: lo sceglie il client (così è noto anche se la
-/// risposta non arriva), l'hub lo rimanda e lo scrive nei suoi log.
+/// Request id: chosen by the client (so it is known even if the response
+/// never arrives), the hub sends it back and writes it in its logs.
 const String requestIdHeader = 'X-Request-Id';
 
-/// Id accettabile: 8–32 cifre esadecimali minuscole.
+/// Acceptable id: 8–32 lowercase hexadecimal digits.
 bool validRequestId(String? s) => s != null && RegExp(r'^[0-9a-f]{8,32}$').hasMatch(s);
 
-/// Profilo di uno spazio.
+/// Profile of a space.
 enum Profile {
   minecraft,
   generic;
@@ -26,11 +26,11 @@ enum Profile {
   static Profile parse(Object? v) => switch (v) {
     'minecraft' => minecraft,
     'generic' => generic,
-    _ => throw FormatException('profilo sconosciuto: $v'),
+    _ => throw FormatException('unknown profile: $v'),
   };
 }
 
-/// Chi chiama.
+/// Who is calling.
 final class Me {
   const Me({required this.id, required this.name, required this.admin});
 
@@ -39,7 +39,7 @@ final class Me {
     return Me(id: str(m, 'id'), name: str(m, 'name'), admin: m['admin'] == true);
   }
 
-  /// Node id ZeroTier.
+  /// ZeroTier node id.
   final String id;
   final String name;
   final bool admin;
@@ -47,7 +47,7 @@ final class Me {
   Map<String, Object?> toJson() => {'id': id, 'name': name, 'admin': admin};
 }
 
-/// Spazio su disco dell'hub, in byte.
+/// Disk space of the hub, in bytes.
 final class DiskInfo {
   const DiskInfo({required this.free, required this.total, required this.minFree});
 
@@ -63,7 +63,7 @@ final class DiskInfo {
   final int free;
   final int total;
 
-  /// Sotto questa soglia l'hub rifiuta i salvataggi.
+  /// Below this threshold the hub rejects saves.
   final int minFree;
 
   Map<String, Object?> toJson() => {'free': free, 'total': total, 'minFree': minFree};
@@ -100,13 +100,13 @@ final class HubInfo {
   final String version;
   final int api;
 
-  /// Lingua predefinita dei messaggi (Admin › Generale): `auto`, `it`, `en`.
+  /// Default language of the messages (Admin › General): `auto`, `it`, `en`.
   final String language;
 
-  /// Zona DNS dei server, se il DNS integrato è attivo.
+  /// DNS zone of the servers, if the built-in DNS is on.
   final String? dnsZone;
 
-  /// Ora dell'hub in millisecondi dall'epoch.
+  /// Hub time in milliseconds since the epoch.
   final int time;
   final DiskInfo disk;
   final Me me;
@@ -123,7 +123,7 @@ final class HubInfo {
   };
 }
 
-/// Informazioni che chi ospita pubblica con il lock.
+/// Information that the host publishes with the lock.
 final class LockInfo {
   const LockInfo({
     this.client = '',
@@ -151,31 +151,31 @@ final class LockInfo {
     );
   }
 
-  /// Versione del client che ospita.
+  /// Version of the hosting client.
   final String client;
 
-  /// Cosa sta facendo chi tiene il lock: `play` (sessione di gioco) o `push`.
+  /// What the lock holder is doing: `play` (game session) or `push`.
   final String? action;
   final List<String> players;
   final int? port;
   final String? address;
 
-  /// Indirizzo LAN di chi ospita, solo per il DNS a orizzonte diviso: l'hub
-  /// lo tiene per sé e non lo restituisce mai nelle risposte.
+  /// LAN address of the host, only for split-horizon DNS: the hub keeps it
+  /// to itself and never returns it in responses.
   final String? lan;
 
-  /// Il server accetta giocatori (`play`): false mentre parte o riparte dopo
-  /// un crash, null se il client non lo dice (versioni vecchie). L'hub prova
-  /// la porta solo da quando è vero.
+  /// The server accepts players (`play`): false while it starts or restarts
+  /// after a crash, null if the client does not say (old versions). The hub
+  /// probes the port only once this is true.
   final bool? ready;
 
-  /// Salvataggi automatici riusciti nella sessione (`play`), compresi quelli
-  /// senza niente da caricare perché il mondo non è cambiato (server vuoto in
-  /// pausa): nessuna generazione nuova, ma l'hub ha già tutto. Il bot lo usa
-  /// per non avvisare a vuoto; null dai client vecchi.
+  /// Successful automatic saves in the session (`play`), including those
+  /// with nothing to upload because the world did not change (empty server
+  /// paused): no new generation, but the hub already has everything. The bot
+  /// uses it to avoid pointless alerts; null from old clients.
   final int? saves;
 
-  /// Copia senza l'indirizzo LAN, come la serve l'hub.
+  /// Copy without the LAN address, as the hub serves it.
   LockInfo public() => lan == null
       ? this
       : LockInfo(
@@ -200,7 +200,7 @@ final class LockInfo {
   };
 }
 
-/// Stato del lock di uno spazio, se qualcuno lo tiene.
+/// State of a space's lock, if someone holds it.
 final class LockHolder {
   const LockHolder({
     required this.memberId,
@@ -232,15 +232,15 @@ final class LockHolder {
   final int since;
   final int lastBeat;
 
-  /// Heartbeat perso oltre il TTL: chiunque può prendere il lock.
+  /// Heartbeat lost beyond the TTL: anyone can take the lock.
   final bool stale;
   final LockInfo info;
 
-  /// Indirizzo da cui l'hub vede chi ospita (il socket, mai un valore del
-  /// client): è l'«IP diretto» e la risposta del DNS.
+  /// Address from which the hub sees the host (the socket, never a client
+  /// value): it is the «direct IP» and the DNS answer.
   final String? ip;
 
-  /// Ultima prova della porta di gioco fatta dall'hub.
+  /// Last probe of the game port made by the hub.
   final PortCheck? portCheck;
 
   Map<String, Object?> toJson() => {
@@ -254,26 +254,26 @@ final class LockHolder {
     if (portCheck != null) 'portCheck': portCheck!.toJson(),
   };
 
-  /// Precondizione di una forzatura (`expect`): identifica questo lock, cioè
-  /// chi lo tiene e da quando, senza il token.
+  /// Precondition of a forced takeover (`expect`): identifies this lock, that
+  /// is who holds it and since when, without the token.
   Map<String, Object?> expectJson() => {'memberId': memberId, 'since': since};
 }
 
-/// Esito della prova della porta di chi ospita.
+/// Outcome of the probe of the host's port.
 enum PortState {
-  /// Prova in corso o non ancora fatta.
+  /// Probe in progress or not yet done.
   pending,
   reachable,
   blocked,
 
-  /// Prova spenta (Admin › Sessioni) o lock di solo push.
+  /// Probe off (Admin › Sessions) or push-only lock.
   off;
 
-  static PortState parse(Object? v) => enumOf(values, v, 'stato della porta');
+  static PortState parse(Object? v) => enumOf(values, v, 'port state');
 }
 
-/// Prova della porta: l'hub apre una connessione TCP verso [LockHolder.ip]
-/// sulla porta pubblicata, mai verso un host scelto dal client.
+/// Port probe: the hub opens a TCP connection to [LockHolder.ip] on the
+/// published port, never to a host chosen by the client.
 final class PortCheck {
   const PortCheck({required this.state, this.port, this.checkedAt});
 
@@ -289,7 +289,7 @@ final class PortCheck {
   final PortState state;
   final int? port;
 
-  /// Fine dell'ultima prova (ms dall'epoch); null finché è `pending`.
+  /// End of the last probe (ms since the epoch); null while `pending`.
   final int? checkedAt;
 
   Map<String, Object?> toJson() => {
@@ -299,7 +299,7 @@ final class PortCheck {
   };
 }
 
-/// Lock concesso.
+/// Lock granted.
 final class LockGrant {
   const LockGrant({required this.token, required this.ttlMs, required this.heartbeatMs});
 
@@ -326,11 +326,11 @@ enum GenerationKind {
 
   static GenerationKind parse(Object? v) => values.firstWhere(
     (k) => k.name == v,
-    orElse: () => throw FormatException('tipo di generazione sconosciuto: $v'),
+    orElse: () => throw FormatException('unknown generation kind: $v'),
   );
 }
 
-/// Conteggi di una generazione rispetto alla precedente.
+/// Counts of a generation relative to the previous one.
 final class GenerationStats {
   const GenerationStats({
     required this.files,
@@ -366,7 +366,7 @@ final class GenerationStats {
   };
 }
 
-/// Riassunto di una generazione (senza manifest).
+/// Summary of a generation (without manifest).
 final class GenerationSummary {
   const GenerationSummary({
     required this.n,
@@ -401,7 +401,7 @@ final class GenerationSummary {
     );
   }
 
-  /// Numero, da 1. Lo spazio vuoto è la generazione 0.
+  /// Number, from 1. The empty space is generation 0.
   final int n;
   final int parent;
   final String digest;
@@ -413,10 +413,10 @@ final class GenerationSummary {
   final GenerationStats stats;
   final int? restoredFrom;
 
-  /// Con restore-file: l'unico file ripreso da [restoredFrom].
+  /// With restore-file: the only file taken back from [restoredFrom].
   final String? restoredPath;
 
-  /// File segnalati danneggiati dal client al momento del push (B-GEN-11).
+  /// Files reported damaged by the client at push time (B-GEN-11).
   final List<DamagedFile> damaged;
 
   Map<String, Object?> toJson() => {
@@ -435,9 +435,9 @@ final class GenerationSummary {
   };
 }
 
-/// Un file del mondo che il client ha trovato danneggiato (es. un file
-/// region con chunk illeggibili). Viaggia con il push e resta nella
-/// generazione.
+/// A world file that the client found damaged (e.g. a region file with
+/// unreadable chunks). It travels with the push and stays in the
+/// generation.
 final class DamagedFile {
   const DamagedFile({required this.path, this.bad, this.total});
 
@@ -448,7 +448,7 @@ final class DamagedFile {
 
   final String path;
 
-  /// Chunk illeggibili e chunk presenti, se il formato li conta.
+  /// Unreadable chunks and chunks present, if the format counts them.
   final int? bad;
   final int? total;
 
@@ -459,7 +459,7 @@ final class DamagedFile {
   };
 }
 
-/// Una generazione completa.
+/// A complete generation.
 final class Generation {
   const Generation(this.summary, this.manifest);
 
@@ -477,10 +477,10 @@ final class Generation {
   Map<String, Object?> toJson() => {...summary.toJson(), 'manifest': manifest.toJson()};
 }
 
-/// La testa di uno spazio vuoto: generazione 0, manifest vuoto.
+/// The head of an empty space: generation 0, empty manifest.
 final String emptyDigest = Manifest.empty.digest();
 
-/// Riassunto di uno spazio.
+/// Summary of a space.
 final class SpaceSummary {
   const SpaceSummary({
     required this.id,
@@ -516,21 +516,21 @@ final class SpaceSummary {
   final Profile profile;
   final int createdAt;
 
-  /// null finché nessuno ha mai salvato.
+  /// null until anyone has ever saved.
   final GenerationSummary? head;
   final LockHolder? lock;
 
-  /// `zerotier.<id>.<zona>`, solo con il DNS integrato attivo (B-DNS-01).
+  /// `zerotier.<id>.<zone>`, only with the built-in DNS on (B-DNS-01).
   final String? dnsName;
 
-  /// Versione di Minecraft, loader e numero di mod della HEAD.
+  /// Minecraft version, loader and mod count of the HEAD.
   final WorldChip? world;
 
-  /// [world] è ancora quello di una versione precedente: l'hub lo sta
-  /// ricalcolando per la HEAD e i client lo rileggono tra poco.
+  /// [world] is still that of a previous version: the hub is recomputing it
+  /// for the HEAD and clients will re-read it shortly.
   final bool worldPending;
 
-  /// L'ultima sessione di gioco finita.
+  /// The last finished game session.
   final SessionRecord? lastSession;
 
   int get headN => head?.n ?? 0;
@@ -550,7 +550,7 @@ final class SpaceSummary {
   };
 }
 
-/// Loader del server.
+/// Loader of the server.
 enum Loader {
   vanilla,
   fabric,
@@ -562,8 +562,8 @@ enum Loader {
   static Loader parse(Object? v) => enumOf(values, v, 'loader');
 }
 
-/// Riassunto del mondo nella HEAD per le card: «Minecraft 1.21.1 · Fabric ·
-/// 42 mod». Calcolato dall'hub e tenuto in cache per generazione.
+/// Summary of the world in the HEAD for the cards: «Minecraft 1.21.1 ·
+/// Fabric · 42 mods». Computed by the hub and cached per generation.
 final class WorldChip {
   const WorldChip({this.mcVersion, this.loader, this.loaderVersion, this.mods = 0});
 
@@ -579,7 +579,7 @@ final class WorldChip {
 
   final String? mcVersion;
 
-  /// null se l'hub non lo riconosce.
+  /// null if the hub does not recognize it.
   final Loader? loader;
   final String? loaderVersion;
   final int mods;
@@ -592,21 +592,21 @@ final class WorldChip {
   };
 }
 
-/// Come è finita una sessione.
+/// How a session ended.
 enum SessionEnd {
-  /// Ancora in corso.
+  /// Still in progress.
   ongoing,
   released,
 
-  /// Lock diventato stale e mai più rinnovato.
+  /// Lock that became stale and was never renewed.
   stale,
   forced;
 
-  static SessionEnd parse(Object? v) => enumOf(values, v, 'fine della sessione');
+  static SessionEnd parse(Object? v) => enumOf(values, v, 'session end');
 }
 
-/// Una sessione di gioco, registrata dall'hub dal lock `play` (presa →
-/// rilascio). I push manuali non sono sessioni.
+/// A game session, recorded by the hub from the `play` lock (take →
+/// release). Manual pushes are not sessions.
 final class SessionRecord {
   const SessionRecord({
     required this.memberId,
@@ -629,17 +629,17 @@ final class SessionRecord {
     );
   }
 
-  /// Chi ha ospitato.
+  /// Who hosted.
   final String memberId;
   final String name;
   final int start;
 
-  /// null finché è in corso; per una sessione stale è l'ultimo heartbeat.
+  /// null while in progress; for a stale session it is the last heartbeat.
   final int? end;
   final SessionEnd ended;
 
-  /// Giocatore Minecraft → millisecondi in gioco in questa sessione
-  /// (campionati dagli heartbeat).
+  /// Minecraft player → milliseconds in game during this session (sampled
+  /// from heartbeats).
   final Map<String, int> players;
 
   Map<String, Object?> toJson() => {
@@ -652,7 +652,7 @@ final class SessionRecord {
   };
 }
 
-/// Dettaglio di uno spazio.
+/// Detail of a space.
 final class SpaceDetails {
   const SpaceDetails(
     this.summary, {
@@ -681,27 +681,27 @@ final class SpaceDetails {
 
   final SpaceSummary summary;
 
-  /// Esclusioni effettive: quelle predefinite del profilo più le proprie.
+  /// Effective exclusions: the profile's defaults plus its own.
   final List<String> exclusions;
 
-  /// Esclusioni aggiunte a questo spazio.
+  /// Exclusions added to this space.
   final List<String> ownExclusions;
 
-  /// Esclusioni ereditate dal profilo (Admin › Esclusioni), senza quelle di
-  /// sistema ([systemExclusions]).
+  /// Exclusions inherited from the profile (Admin › Exclusions), without the
+  /// system ones ([systemExclusions]).
   final List<String> profileExclusions;
 
-  /// Valori effettivi delle sezioni sovrascrivibili.
+  /// Effective values of the overridable sections.
   final SpaceSettings? settings;
 
-  /// Valori globali delle stesse sezioni: quelli che lo spazio eredita.
+  /// Global values of the same sections: the ones the space inherits.
   final SpaceSettings? inherited;
 
-  /// Sovrascritture proprie, campi parziali: `{sessions: {...}, history:
+  /// Own overrides, partial fields: `{sessions: {...}, history:
   /// {...}, protection: {...}}`.
   final Map<String, Object?> overrides;
 
-  /// Spazio su disco occupato (calcolato in background; null se non pronto).
+  /// Disk space used (computed in the background; null if not ready).
   final SpaceUsage? usage;
 
   Map<String, Object?> toJson() => {
@@ -751,7 +751,7 @@ final class PushBegin {
   final GenerationKind kind;
   final bool confirmMassDelete;
 
-  /// File del manifest trovati danneggiati dal client (B-GEN-11).
+  /// Manifest files found damaged by the client (B-GEN-11).
   final List<DamagedFile> damaged;
 
   Map<String, Object?> toJson() => {
@@ -766,7 +766,7 @@ final class PushBegin {
   };
 }
 
-/// Risposta a [PushBegin].
+/// Response to [PushBegin].
 final class PushStarted {
   const PushStarted({required this.pushId, required this.missing});
 
@@ -777,13 +777,13 @@ final class PushStarted {
 
   final String pushId;
 
-  /// Blob che l'hub non ha e vanno caricati.
+  /// Blobs the hub does not have and that must be uploaded.
   final List<String> missing;
 
   Map<String, Object?> toJson() => {'pushId': pushId, 'missing': missing};
 }
 
-/// Un evento dell'hub.
+/// A hub event.
 final class HubEvent {
   const HubEvent({
     required this.seq,
@@ -807,19 +807,19 @@ final class HubEvent {
     );
   }
 
-  /// Lock preso o rilasciato solo per caricare dall'app (mod applicate,
-  /// modifiche locali): non è una partita.
+  /// Lock taken or released only to upload from the app (applied mods,
+  /// local changes): it is not a game.
   bool get isUpload =>
       (type == EventType.lock || type == EventType.unlock) && data['action'] == 'push';
 
-  /// Rilascio «forzato» della propria sessione rimasta appesa (Riprendi):
-  /// non è una forzatura di qualcun altro.
+  /// «Forced» release of one's own hanging session (Resume): it is not
+  /// someone else's takeover.
   bool get isResume => type == EventType.force && actor != null && data['from'] == actor;
 
   final int seq;
   final int ts;
 
-  /// Uno dei nomi di [EventType].
+  /// One of the names of [EventType].
   final String type;
   final String? space;
   final String? actor;
@@ -835,39 +835,39 @@ final class HubEvent {
   };
 }
 
-// Helper di decodifica condivisi.
+// Shared decoding helpers.
 
 Map<String, Object?> obj(Object? v, String what) =>
-    v is Map<String, Object?> ? v : throw FormatException('$what: atteso un oggetto');
+    v is Map<String, Object?> ? v : throw FormatException('$what: expected an object');
 
 String str(Map<String, Object?> m, String k) {
   final v = m[k];
-  return v is String ? v : throw FormatException('$k: attesa una stringa');
+  return v is String ? v : throw FormatException('$k: expected a string');
 }
 
 int integer(Map<String, Object?> m, String k) {
   final v = m[k];
-  return v is int ? v : throw FormatException('$k: atteso un intero');
+  return v is int ? v : throw FormatException('$k: expected an integer');
 }
 
 List<String> strings(Map<String, Object?> m, String k) {
   final v = m[k];
   if (v == null) return const [];
-  if (v is! List<Object?>) throw FormatException('$k: attesa una lista');
-  return [for (final s in v) s is String ? s : throw FormatException('$k: attese stringhe')];
+  if (v is! List<Object?>) throw FormatException('$k: expected a list');
+  return [for (final s in v) s is String ? s : throw FormatException('$k: expected strings')];
 }
 
-/// Messaggi riservati dei caricamenti automatici della sessione: le app li
-/// mostrano tradotti nella lingua di chi legge (ms_l10n `autoMessage`).
+/// Reserved messages of the session's automatic uploads: apps show them
+/// translated into the reader's language (ms_l10n `autoMessage`).
 abstract final class AutoMessage {
-  /// Caricamento finale alla chiusura del server.
+  /// Final upload when the server closes.
   static const sessionEnd = '@session-end';
 
-  /// Modifiche locali rimaste da una sessione precedente, caricate prima di
-  /// avviare il server.
+  /// Local changes left over from a previous session, uploaded before
+  /// starting the server.
   static const recovered = '@recovered';
 
-  /// Stato salvato dopo un crash del server.
+  /// State saved after a server crash.
   static const afterCrash = '@after-crash';
 
   static const all = [sessionEnd, recovered, afterCrash];

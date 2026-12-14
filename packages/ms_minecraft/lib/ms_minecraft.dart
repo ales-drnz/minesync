@@ -1,7 +1,7 @@
-/// Integrazione con il server Minecraft: lettura della console, rilevamento
-/// della cartella server, ricerca e scelta di Java, comando di avvio,
-/// server.properties ed eula.txt, metadati del mondo (NBT di level.dat,
-/// giocatori, mod e loro jar). Non avvia né supervisiona processi.
+/// Integration with the Minecraft server: reading the console, detecting the
+/// server folder, finding and choosing Java, the launch command,
+/// server.properties and eula.txt, world metadata (level.dat NBT, players,
+/// mods and their jars). It does not start or supervise processes.
 library;
 
 export 'src/console.dart';

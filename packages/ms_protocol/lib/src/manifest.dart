@@ -1,5 +1,5 @@
-// Manifest di una generazione: mappa percorso → voce, con un digest
-// canonico che client e hub calcolano byte per byte allo stesso modo.
+// Manifest of a generation: path → entry map, with a canonical digest that
+// client and hub compute byte for byte the same way.
 import 'dart:collection';
 import 'dart:convert';
 
@@ -9,13 +9,13 @@ import 'paths.dart';
 
 final _hashRe = RegExp(r'^[0-9a-f]{64}$');
 
-/// Vero se [h] è uno SHA-256 esadecimale minuscolo.
+/// True if [h] is a lowercase hexadecimal SHA-256.
 bool isHash(String h) => _hashRe.hasMatch(h);
 
-/// Soglia oltre la quale un file viene diviso in chunk (2 MiB).
+/// Threshold beyond which a file is split into chunks (2 MiB).
 const int chunkThreshold = 2 << 20;
 
-/// Un pezzo di un file grande.
+/// A piece of a large file.
 final class Chunk {
   const Chunk(this.h, this.size);
 
@@ -36,20 +36,20 @@ final class Chunk {
   int get hashCode => Object.hash(h, size);
 }
 
-/// Una voce del manifest.
+/// An entry of the manifest.
 final class FileEntry {
   FileEntry({required this.size, required this.h, List<Chunk>? chunks, this.x = false})
     : chunks = chunks == null ? null : List.unmodifiable(chunks) {
-    if (size < 0) throw const FormatException('dimensione negativa');
-    if (!isHash(h)) throw FormatException('hash non valido: $h');
+    if (size < 0) throw const FormatException('negative size');
+    if (!isHash(h)) throw FormatException('invalid hash: $h');
     final c = this.chunks;
     if (c != null) {
-      if (c.isEmpty) throw const FormatException('lista di chunk vuota');
+      if (c.isEmpty) throw const FormatException('empty chunk list');
       var sum = 0;
       for (final k in c) {
         sum += k.size;
       }
-      if (sum != size) throw const FormatException('la somma dei chunk non è la dimensione');
+      if (sum != size) throw const FormatException('the chunk sizes do not add up to the size');
     }
   }
 
@@ -66,22 +66,22 @@ final class FileEntry {
 
   final int size;
 
-  /// SHA-256 dell'intero file.
+  /// SHA-256 of the whole file.
   final String h;
 
-  /// Chunk del file, o null se il file è un blob unico ([h]).
+  /// Chunks of the file, or null if the file is a single blob ([h]).
   final List<Chunk>? chunks;
 
-  /// Bit di esecuzione.
+  /// Execute bit.
   final bool x;
 
-  /// Blob che servono a ricostruire il file.
+  /// Blobs needed to rebuild the file.
   Iterable<String> get blobs => chunks?.map((c) => c.h) ?? [h];
 
-  /// Stesso contenuto (ignora come è stato diviso in chunk).
+  /// Same content (ignores how it was split into chunks).
   bool sameContent(FileEntry o) => o.h == h && o.size == size && o.x == x;
 
-  /// Codifica canonica: chiavi nell'ordine fisso size, h, chunks, x.
+  /// Canonical encoding: keys in the fixed order size, h, chunks, x.
   Map<String, Object> toJson() => {
     'size': size,
     'h': h,
@@ -110,12 +110,12 @@ bool _sameChunks(List<Chunk>? a, List<Chunk>? b) {
   return true;
 }
 
-/// Manifest immutabile, ordinato per percorso (ordine dei byte UTF-8).
+/// Immutable manifest, sorted by path (UTF-8 byte order).
 final class Manifest {
   Manifest._(this._files);
 
-  /// Costruisce un manifest validando ogni percorso e le collisioni di
-  /// maiuscole/minuscole. Lancia [ManifestError] al primo problema.
+  /// Builds a manifest validating every path and the upper/lower case
+  /// collisions. Throws [ManifestError] at the first problem.
   factory Manifest(Map<String, FileEntry> files) {
     final sorted = SplayTreeMap<String, FileEntry>(comparePaths);
     for (final e in files.entries) {
@@ -142,22 +142,22 @@ final class Manifest {
   bool get isEmpty => _files.isEmpty;
   FileEntry? operator [](String path) => _files[path];
 
-  /// Somma delle dimensioni dei file.
+  /// Sum of the file sizes.
   int get totalSize => _files.values.fold(0, (a, e) => a + e.size);
 
-  /// Tutti i blob referenziati (senza duplicati).
+  /// All the referenced blobs (without duplicates).
   Set<String> get blobs => {for (final e in _files.values) ...e.blobs};
 
   Map<String, Object> toJson() => {for (final e in _files.entries) e.key: e.value.toJson()};
 
-  /// Byte canonici: oggetto JSON senza spazi, voci in ordine di percorso.
+  /// Canonical bytes: JSON object without spaces, entries in path order.
   List<int> canonicalBytes() => utf8.encode(jsonEncode(toJson()));
 
-  /// SHA-256 dei byte canonici: l'identità di una generazione.
+  /// SHA-256 of the canonical bytes: the identity of a generation.
   String digest() => crypto.sha256.convert(canonicalBytes()).toString();
 }
 
-/// Un percorso del manifest non valido.
+/// An invalid manifest path.
 final class ManifestError implements Exception {
   const ManifestError(this.path, this.reason);
   final String path;
@@ -166,7 +166,7 @@ final class ManifestError implements Exception {
   String toString() => 'ManifestError($reason): $path';
 }
 
-/// Differenze tra due manifest.
+/// Differences between two manifests.
 final class ManifestDiff {
   ManifestDiff(Manifest from, Manifest to)
     : added = [
@@ -190,13 +190,13 @@ final class ManifestDiff {
 }
 
 Map<String, Object?> _map(Object? v, String what) =>
-    v is Map<String, Object?> ? v : throw FormatException('$what: atteso un oggetto');
+    v is Map<String, Object?> ? v : throw FormatException('$what: expected an object');
 
 List<Object?> _list(Object? v, String what) =>
-    v is List<Object?> ? v : throw FormatException('$what: attesa una lista');
+    v is List<Object?> ? v : throw FormatException('$what: expected a list');
 
 String _hash(Object? v, String what) =>
-    v is String && isHash(v) ? v : throw FormatException('$what: hash non valido');
+    v is String && isHash(v) ? v : throw FormatException('$what: invalid hash');
 
 int _size(Object? v, String what) =>
-    v is int && v >= 0 ? v : throw FormatException('$what: dimensione non valida');
+    v is int && v >= 0 ? v : throw FormatException('$what: invalid size');

@@ -1,23 +1,22 @@
-// Lettura della console del server: dalle righe di log ai fatti che guidano
-// la sessione (avvio completato, giocatori, salvataggio, spegnimento).
+// Reading the server console: from log lines to the facts that drive the
+// session (startup done, players, save, shutdown).
 //
-// Regola di fondo: un fatto si riconosce SOLO come corpo di una riga di log
-// di sistema, mai dal testo libero. La chat arriva sulla stessa console e i
-// giocatori la controllano: "<Bob> Saved the game", "/say", "/me", oggetti
-// rinominati nei messaggi di morte, mod di chat che riformattano i nomi.
-// Un falso "salvato" farebbe partire lo snapshot a mondo ancora in scrittura,
-// un falso "left the game" farebbe scattare l'arresto automatico a server
-// pieno.
+// Basic rule: a fact is recognized ONLY as the body of a system log line,
+// never from free text. Chat arrives on the same console and players control
+// it: "<Bob> Saved the game", "/say", "/me", items renamed in death
+// messages, chat mods that reformat names. A false "saved" would start the
+// snapshot while the world is still being written, a false "left the game"
+// would trigger the automatic shutdown with the server full.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-/// Fatto riconosciuto in una riga di console.
+/// Fact recognized in a console line.
 sealed class ConsoleFact {
   const ConsoleFact();
 }
 
-/// Avvio completato ("Done (12.3s)! For help, type "help"").
+/// Startup done ("Done (12.3s)! For help, type "help"").
 final class ServerStarted extends ConsoleFact {
   const ServerStarted();
 
@@ -31,7 +30,7 @@ final class ServerStarted extends ConsoleFact {
   String toString() => 'ServerStarted()';
 }
 
-/// Un giocatore è entrato.
+/// A player joined.
 final class PlayerJoined extends ConsoleFact {
   const PlayerJoined(this.name);
 
@@ -47,7 +46,7 @@ final class PlayerJoined extends ConsoleFact {
   String toString() => 'PlayerJoined($name)';
 }
 
-/// Un giocatore è uscito.
+/// A player left.
 final class PlayerLeft extends ConsoleFact {
   const PlayerLeft(this.name);
 
@@ -63,7 +62,7 @@ final class PlayerLeft extends ConsoleFact {
   String toString() => 'PlayerLeft($name)';
 }
 
-/// Il server conferma che il mondo è stato scritto su disco ("Saved the game").
+/// The server confirms the world was written to disk ("Saved the game").
 final class SaveConfirmed extends ConsoleFact {
   const SaveConfirmed();
 
@@ -77,8 +76,8 @@ final class SaveConfirmed extends ConsoleFact {
   String toString() => 'SaveConfirmed()';
 }
 
-/// Salvataggio in corso: su un mondo grande arrivano righe per minuti, e
-/// dicono che il server lavora invece di essersi piantato.
+/// Save in progress: on a big world lines keep arriving for minutes, and
+/// they show the server is working rather than hung.
 final class SavingStarted extends ConsoleFact {
   const SavingStarted();
 
@@ -92,7 +91,7 @@ final class SavingStarted extends ConsoleFact {
   String toString() => 'SavingStarted()';
 }
 
-/// Inizio dello spegnimento.
+/// Start of the shutdown.
 final class ServerStopping extends ConsoleFact {
   const ServerStopping();
 
@@ -106,8 +105,8 @@ final class ServerStopping extends ConsoleFact {
   String toString() => 'ServerStopping()';
 }
 
-/// Il server rifiuta di partire perché l'EULA non è accettata: senza questo
-/// fatto l'uscita immediata sembrerebbe un crash.
+/// The server refuses to start because the EULA is not accepted: without
+/// this fact the immediate exit would look like a crash.
 final class EulaRequired extends ConsoleFact {
   const EulaRequired();
 
@@ -121,28 +120,28 @@ final class EulaRequired extends ConsoleFact {
   String toString() => 'EulaRequired()';
 }
 
-/// Riga di log scomposta: thread (null nel formato Paper, che non lo
-/// stampa), livello e corpo del messaggio.
+/// A decomposed log line: thread (null in the Paper format, which does not
+/// print it), level and message body.
 typedef _LogLine = ({String? thread, String level, String body});
 
-// Formati delle righe di log in circolazione:
+// Log line formats in circulation:
 //
-//   [12:00:00] [Server thread/INFO]: corpo                                vanilla, Fabric
-//   [Server thread/INFO]: corpo                                           senza orario
-//   [12:00:00] [Server thread/INFO] [minecraft/MinecraftServer]: corpo    Forge
-//   [29Jan2024 12:00:00.123] [Server thread/INFO] [net.minecraft…/]: corpo NeoForge
-//   [12:00:00] [Server thread/INFO] (Minecraft) corpo                     Fabric/Quilt
-//   [12:00:00 INFO]: corpo                                                Paper/Spigot
+//   [12:00:00] [Server thread/INFO]: body                                vanilla, Fabric
+//   [Server thread/INFO]: body                                           no time
+//   [12:00:00] [Server thread/INFO] [minecraft/MinecraftServer]: body    Forge
+//   [29Jan2024 12:00:00.123] [Server thread/INFO] [net.minecraft…/]: body NeoForge
+//   [12:00:00] [Server thread/INFO] (Minecraft) body                     Fabric/Quilt
+//   [12:00:00 INFO]: body                                                Paper/Spigot
 //
-// L'eventuale "> " davanti è il prompt della console jline.
+// The optional "> " in front is the jline console prompt.
 final _threadFormat = RegExp(
   r'^(?:>\s*)*(?:\[[^\]\[]*\] )?\[([^\]\[/]+)/([A-Z]+)\]'
   r'(?: \[[A-Za-z0-9_.$/\-]*\]:| \([A-Za-z0-9_.$\- ]*\)|:) (.*)$',
 );
 final _paperFormat = RegExp(r'^(?:>\s*)*\[\d{1,2}:\d{2}:\d{2} ([A-Z]+)\]: (.*)$');
 
-// Sequenze ANSI (colori di Paper e di jline): la chat non può contenere il
-// carattere ESC, quindi toglierle non apre nessuna falsificazione.
+// ANSI sequences (Paper and jline colors): chat cannot contain the ESC
+// character, so stripping them opens no way to forge anything.
 final _ansi = RegExp('\x1B\\[[0-9;?]*[A-Za-z]');
 
 const _serverThread = 'Server thread';
@@ -160,8 +159,8 @@ _LogLine? _split(String line) {
   return null;
 }
 
-/// Corpi ESATTI con cui il server conferma il salvataggio (vanilla,
-/// Forge/NeoForge, Paper/Spigot, Bukkit vecchi).
+/// EXACT bodies with which the server confirms the save (vanilla,
+/// Forge/NeoForge, Paper/Spigot, old Bukkit).
 const _savedBodies = {
   'Saved the game',
   'Saved the game.',
@@ -173,10 +172,10 @@ const _savedBodies = {
 
 const _stoppingBodies = {'Stopping server', 'Stopping the server'};
 
-// Nome del giocatore: nick Java ([A-Za-z0-9_], fino a 16) oppure Bedrock
-// tramite Geyser/Floodgate, che antepone un punto. Niente spazi, parentesi,
-// asterischi o separatori: sono proprio i caratteri con cui /say, /me e i
-// mod di chat costruiscono le righe falsificate.
+// Player name: Java nick ([A-Za-z0-9_], up to 16) or Bedrock through
+// Geyser/Floodgate, which prepends a dot. No spaces, brackets, asterisks or
+// separators: those are exactly the characters /say, /me and chat mods use
+// to build forged lines.
 final _playerEvent = RegExp(r'^(\.?[A-Za-z0-9_]{1,16}) (joined|left) the game$');
 
 final _done = RegExp(r'^Done \(\d+(?:[.,]\d+)?m?s\)!(?: |$)');
@@ -186,17 +185,17 @@ final _saving = RegExp(
   r'|ThreadedAnvilChunkStorage(?: \([^)]*\))?: All chunks are saved$)',
 );
 
-/// Riconosce il fatto contenuto in una riga di console, o null per la chat
-/// e per tutto il resto. Pura e senza stato: la regola del flush in attesa
-/// (B-SESSION-15) la applica [ConsoleTracker].
+/// Recognizes the fact contained in a console line, or null for chat and
+/// everything else. Pure and stateless: the pending-flush rule (B-SESSION-15)
+/// is applied by [ConsoleTracker].
 ConsoleFact? parseConsoleLine(String line) {
   final log = _split(line);
   if (log == null) return null;
   final body = log.body;
   final thread = log.thread;
 
-  // EULA: in quasi tutte le versioni la stampa il thread "main", prima che
-  // il thread del server esista. Il corpo deve comunque aprire la riga.
+  // EULA: in almost all versions the "main" thread prints it, before the
+  // server thread exists. The body must still open the line.
   if ((log.level == 'INFO' || log.level == 'WARN') &&
       body.startsWith('You need to agree to the EULA in order to run the server')) {
     return const EulaRequired();
@@ -204,7 +203,7 @@ ConsoleFact? parseConsoleLine(String line) {
 
   if (log.level != 'INFO') return null;
   if (thread != null && thread != _serverThread) return null;
-  // La chat 1.19+ non firmata e la chat classica: mai fatti di sistema.
+  // Unsigned 1.19+ chat and classic chat: never system facts.
   if (body.startsWith('<') || body.startsWith('[Not Secure]')) return null;
 
   final trimmed = body.trimRight();
@@ -220,30 +219,30 @@ ConsoleFact? parseConsoleLine(String line) {
   return null;
 }
 
-/// Lunghezza oltre la quale una riga di console viene troncata.
+/// Length beyond which a console line is truncated.
 const int maxConsoleLine = 64 * 1024;
 
-/// Suffisso aggiunto alle righe troncate.
+/// Suffix appended to truncated lines.
 const String truncatedMarker = ' […]';
 
-/// Tronca una riga più lunga di [maxConsoleLine] unità (B-SESSION-16).
-/// Righe chilometriche le producono davvero i dump del classpath di
-/// ModLauncher e certi mod che stampano un NBT intero.
+/// Truncates a line longer than [maxConsoleLine] units (B-SESSION-16).
+/// Kilometer-long lines really are produced by ModLauncher classpath dumps
+/// and by some mods that print a whole NBT.
 String truncateConsoleLine(String line) {
   if (line.length <= maxConsoleLine) return line;
   var end = maxConsoleLine;
-  // non spezzare una coppia surrogata
+  // do not split a surrogate pair
   final last = line.codeUnitAt(end - 1);
   if (last >= 0xD800 && last <= 0xDBFF) end--;
   return line.substring(0, end) + truncatedMarker;
 }
 
-/// Spezza lo stdout/stderr del server in righe, con memoria limitata: una
-/// riga oltre [maxBytes] byte viene troncata e la lettura continua, così la
-/// pipe resta drenata e la riga successiva arriva intatta (B-SESSION-16).
-/// Smettere di leggere bloccherebbe java sulla write, a server congelato
-/// senza un messaggio d'errore. I byte non UTF-8 (console Windows) non
-/// interrompono nulla: diventano U+FFFD.
+/// Splits the server's stdout/stderr into lines, with bounded memory: a line
+/// beyond [maxBytes] bytes is truncated and reading continues, so the pipe
+/// stays drained and the next line arrives intact (B-SESSION-16). Stopping
+/// reading would block java on the write, leaving a frozen server with no
+/// error message. Non-UTF-8 bytes (Windows console) interrupt nothing: they
+/// become U+FFFD.
 final class ConsoleLineSplitter extends StreamTransformerBase<List<int>, String> {
   const ConsoleLineSplitter({this.maxBytes = maxConsoleLine});
 
@@ -302,29 +301,28 @@ final class _SplitterSink implements EventSink<List<int>> {
 
   @override
   void close() {
-    // ultima riga senza newline finale
+    // last line without a trailing newline
     if (_buf.length > 0 || _truncated) _emit();
     _out.close();
   }
 }
 
-/// Coda dei fatti della console con la regola della conferma di
-/// salvataggio: [SaveConfirmed] diventa un fatto solo mentre c'è un
-/// `save-all flush` in attesa, e una volta sola per flush (B-SESSION-15).
-/// I fatti restano in coda anche se nessuno legge le righe e si svuotano
-/// con [drain] (B-SESSION-17): perdere "Done" fra le decine di migliaia di
-/// righe dell'avvio di un modpack voleva dire non avere più un autosave.
+/// Queue of console facts with the save confirmation rule: [SaveConfirmed]
+/// becomes a fact only while a `save-all flush` is pending, and only once per
+/// flush (B-SESSION-15). Facts stay queued even if nobody reads the lines and
+/// are emptied with [drain] (B-SESSION-17): losing "Done" among the tens of
+/// thousands of lines of a modpack startup meant no autosave anymore.
 final class ConsoleTracker {
   final List<ConsoleFact> _queue = [];
   bool _savePending = false;
 
-  /// C'è un `save-all flush` di cui si aspetta la conferma.
+  /// There is a `save-all flush` whose confirmation is awaited.
   bool get savePending => _savePending;
 
-  /// Da chiamare subito dopo aver inviato `save-all flush`.
+  /// To call right after sending `save-all flush`.
   void expectSave() => _savePending = true;
 
-  /// Classifica [line], accoda e restituisce il fatto (null se non conta).
+  /// Classifies [line], queues and returns the fact (null if it does not count).
   ConsoleFact? feed(String line) {
     final fact = parseConsoleLine(line);
     if (fact == null) return null;
@@ -336,7 +334,7 @@ final class ConsoleTracker {
     return fact;
   }
 
-  /// Restituisce i fatti accumulati e svuota la coda.
+  /// Returns the accumulated facts and empties the queue.
   List<ConsoleFact> drain() {
     final out = List<ConsoleFact>.of(_queue);
     _queue.clear();

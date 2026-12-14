@@ -1,26 +1,26 @@
-// Bot Telegram: impostazioni e stato. Il token non esce mai dall'hub: le
-// risposte hanno solo tokenSet e tokenHint (B-TG-28).
+// Telegram bot: settings and state. The token never leaves the hub: the
+// responses only have tokenSet and tokenHint (B-TG-28).
 import 'json.dart';
 import 'models.dart' show integer, obj, str, strings;
 
-/// Lingua dei messaggi del bot: `hub` segue Admin › Generale.
+/// Language of the bot's messages: `hub` follows Admin › General.
 const List<String> telegramLanguages = ['hub', 'it', 'en'];
 
 enum TelegramState {
-  /// Spento dall'admin.
+  /// Turned off by the admin.
   disabled,
 
-  /// Acceso ma senza token o chat: non invia nulla.
+  /// On but without token or chat: sends nothing.
   incomplete,
   active,
 
-  /// Acceso, ma l'ultimo invio è fallito.
+  /// On, but the last send failed.
   error;
 
-  static TelegramState parse(Object? v) => enumOf(values, v, 'stato del bot');
+  static TelegramState parse(Object? v) => enumOf(values, v, 'bot state');
 }
 
-/// Cosa annunciare.
+/// What to announce.
 final class TelegramNotify {
   const TelegramNotify({
     this.open = true,
@@ -39,16 +39,16 @@ final class TelegramNotify {
     );
   }
 
-  /// Server aperto.
+  /// Server open.
   final bool open;
 
-  /// Server chiuso (anche «non risponde»).
+  /// Server closed (also «not responding»).
   final bool close;
 
-  /// Nessun salvataggio da troppo, disco quasi pieno.
+  /// No save for too long, disk almost full.
   final bool alerts;
 
-  /// Risponde a /status (solo così il bot legge gli aggiornamenti).
+  /// Answers /status (only this way the bot reads updates).
   final bool status;
 
   Map<String, Object?> toJson() => {
@@ -59,7 +59,7 @@ final class TelegramNotify {
   };
 }
 
-/// Impostazioni salvate, come le restituisce l'hub (senza token).
+/// Saved settings, as the hub returns them (without token).
 final class TelegramSettings {
   const TelegramSettings({
     this.enabled = false,
@@ -91,22 +91,22 @@ final class TelegramSettings {
   final bool enabled;
   final bool tokenSet;
 
-  /// Ultimi 4 caratteri del token.
+  /// Last 4 characters of the token.
   final String? tokenHint;
 
-  /// `-100…`, cifre o `@canale`, come stringa.
+  /// `-100…`, digits or `@channel`, as a string.
   final String? chat;
   final String language;
   final TelegramNotify notify;
 
-  /// Chiusura e riapertura dello stesso host entro questi minuti = nessun
-  /// messaggio (0–60).
+  /// Closing and reopening the same host within this many minutes = no
+  /// message (0–60).
   final int coalesceMinutes;
 
-  /// Avviso se un server aperto non salva da tanti minuti (5–1440).
+  /// Alert if an open server has not saved for this many minutes (5–1440).
   final int pushWarnMinutes;
 
-  /// Id dello spazio → thread (sempre > 1). Senza voce = chat principale.
+  /// Space id → thread (always > 1). No entry = main chat.
   final Map<String, int> topics;
 
   Map<String, Object?> toJson() => {
@@ -122,7 +122,7 @@ final class TelegramSettings {
   };
 }
 
-/// `GET /telegram` e risposta di `PATCH /telegram`.
+/// `GET /telegram` and response of `PATCH /telegram`.
 final class TelegramStatus {
   const TelegramStatus({
     required this.settings,
@@ -154,19 +154,19 @@ final class TelegramStatus {
   final TelegramSettings settings;
   final TelegramState state;
 
-  /// Titolo della chat (getChat), se noto.
+  /// Chat title (getChat), if known.
   final String? chatTitle;
   final String? botUsername;
 
-  /// Ultimo messaggio inviato: quando e la prima riga.
+  /// Last message sent: when and its first line.
   final int? lastSentAt;
   final String? lastSent;
 
-  /// Ultimo errore di Telegram, testo dell'API (mai il token).
+  /// Last Telegram error, API text (never the token).
   final String? lastError;
   final int? lastErrorAt;
 
-  /// Spazi il cui topic non esiste più (B-TG-21).
+  /// Spaces whose topic no longer exists (B-TG-21).
   final List<String> missingTopics;
 
   Map<String, Object?> toJson() => {
@@ -182,7 +182,7 @@ final class TelegramStatus {
   };
 }
 
-/// Corpo di `PATCH /telegram`: solo i campi presenti cambiano.
+/// Body of `PATCH /telegram`: only the fields present change.
 final class TelegramPatch {
   const TelegramPatch({
     this.enabled,
@@ -198,10 +198,10 @@ final class TelegramPatch {
 
   final bool? enabled;
 
-  /// Nuovo token; null o vuoto = invariato.
+  /// New token; null or empty = unchanged.
   final String? token;
 
-  /// Toglie il token (rifiutato se il bot resta acceso).
+  /// Removes the token (rejected if the bot stays on).
   final bool removeToken;
   final String? chat;
   final String? language;
@@ -209,8 +209,8 @@ final class TelegramPatch {
   final int? coalesceMinutes;
   final int? pushWarnMinutes;
 
-  /// Id dello spazio → numero di thread o link `t.me/…` (B-TG-26); `""` o
-  /// `"1"` = chat principale. Se presente sostituisce tutta la mappa.
+  /// Space id → thread number or `t.me/…` link (B-TG-26); `""` or `"1"` =
+  /// main chat. If present it replaces the whole map.
   final Map<String, String>? topics;
 
   Map<String, Object?> toJson() => {
@@ -226,7 +226,7 @@ final class TelegramPatch {
   };
 }
 
-/// Risposta di `POST /telegram/test`.
+/// Response of `POST /telegram/test`.
 final class TelegramTestResult {
   const TelegramTestResult({required this.sentAt, required this.chat, this.thread});
 
@@ -250,7 +250,7 @@ final class TelegramTestResult {
   };
 }
 
-/// Una chat vista negli ultimi aggiornamenti del bot («Trova chat»).
+/// A chat seen in the bot's latest updates («Find chat»).
 final class TelegramChat {
   const TelegramChat({required this.id, required this.type, this.title, this.thread});
 
@@ -264,14 +264,14 @@ final class TelegramChat {
     );
   }
 
-  /// Id come stringa (es. `-100…`).
+  /// Id as a string (e.g. `-100…`).
   final String id;
 
   /// `group`, `supergroup`, `channel`, `private`.
   final String type;
   final String? title;
 
-  /// Thread del messaggio, se scritto in un topic.
+  /// Thread of the message, if written in a topic.
   final int? thread;
 
   Map<String, Object?> toJson() => {

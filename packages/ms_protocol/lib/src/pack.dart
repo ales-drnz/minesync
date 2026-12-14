@@ -1,12 +1,12 @@
-// Pacchetto per i giocatori: riassunto che l'hub calcola dal file
-// minesync-pack.json della HEAD, per la scheda Mod dell'hub web e per l'app.
-// I file veri sono GET /spaces/{id}/pack.mrpack e /pack-mods.zip.
+// Pack for players: summary the hub computes from the HEAD's
+// minesync-pack.json file, for the hub web Mods tab and for the app.
+// The real files are GET /spaces/{id}/pack.mrpack and /pack-mods.zip.
 import 'json.dart';
 import 'models.dart';
 
-/// Una mod del pacchetto che l'hub non può mettere nel file: va scaricata a
-/// mano (CurseForge con la distribuzione vietata dall'autore, o un jar
-/// aggiunto a mano che non è nella HEAD).
+/// A mod of the pack that the hub cannot put in the file: it must be
+/// downloaded by hand (CurseForge with distribution forbidden by the author,
+/// or a hand-added jar that is not in the HEAD).
 final class PackMissingMod {
   const PackMissingMod({required this.file, required this.source, this.name, this.pageUrl});
 
@@ -20,14 +20,14 @@ final class PackMissingMod {
     );
   }
 
-  /// Nome del jar.
+  /// Jar name.
   final String file;
 
-  /// `modrinth`, `curseforge` o `manual`.
+  /// `modrinth`, `curseforge` or `manual`.
   final String source;
   final String? name;
 
-  /// Pagina da cui scaricarla (solo http/https), se nota.
+  /// Page to download it from (http/https only), if known.
   final String? pageUrl;
 
   Map<String, Object?> toJson() => {
@@ -38,7 +38,7 @@ final class PackMissingMod {
   };
 }
 
-/// `GET /spaces/{id}/pack`: il pacchetto per i giocatori della HEAD.
+/// `GET /spaces/{id}/pack`: the HEAD's pack for players.
 final class ClientPack {
   const ClientPack({
     required this.n,
@@ -83,46 +83,46 @@ final class ClientPack {
     );
   }
 
-  /// Generazione della HEAD da cui è calcolato (0 se lo spazio è vuoto).
+  /// HEAD generation it is computed from (0 if the space is empty).
   final int n;
 
-  /// Falso se la HEAD non ha `minesync-pack.json` (server vanilla o non
-  /// gestito): niente da scaricare, gli altri campi mancano.
+  /// False if the HEAD has no `minesync-pack.json` (vanilla or unmanaged
+  /// server): nothing to download, the other fields are missing.
   final bool available;
   final String? name;
   final String? mcVersion;
   final Loader? loader;
   final String? loaderVersion;
 
-  /// Mod nel file del pacchetto (attive e spente).
+  /// Mods in the pack file (active and disabled).
   final int mods;
 
-  /// Attive e obbligatorie sul PC dei giocatori.
+  /// Active and required on the players' PC.
   final int required;
 
-  /// Attive e facoltative per i giocatori.
+  /// Active and optional for players.
   final int optional;
 
-  /// Attive e solo sul server (non vanno nel pacchetto).
+  /// Active and server-only (they do not go in the pack).
   final int serverOnly;
 
-  /// Aggiunte a mano (sorgente `manual`), qualunque lato.
+  /// Added by hand (source `manual`), any side.
   final int manual;
 
-  /// Spente: non vanno da nessuna parte.
+  /// Disabled: they go nowhere.
   final int disabled;
 
-  /// Mod per i giocatori che il file non contiene.
+  /// Mods for players that the file does not contain.
   final List<PackMissingMod> missing;
 
-  /// Nome suggerito del `.mrpack` (es. `Survival-129.mrpack`).
+  /// Suggested name of the `.mrpack` (e.g. `Survival-129.mrpack`).
   final String? fileName;
 
-  /// Byte esatti del `.mrpack`.
+  /// Exact bytes of the `.mrpack`.
   final int? size;
 
-  /// Nome e byte dello ZIP con le sole mod per i giocatori; null se nessuna
-  /// è nella HEAD.
+  /// Name and bytes of the ZIP with only the mods for players; null if none
+  /// is in the HEAD.
   final String? modsZipName;
   final int? modsZipSize;
 

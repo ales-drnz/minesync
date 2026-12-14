@@ -1,14 +1,14 @@
-// Validazione dei percorsi dei manifest: la stessa regola su client e hub,
-// applicata a tutto ciò che si manda e si riceve. Un percorso valido è anche
-// creabile su Windows, macOS e Linux.
+// Validation of manifest paths: the same rule on client and hub, applied
+// to everything that is sent and received. A valid path can also be created
+// on Windows, macOS and Linux.
 import 'dart:convert';
 
 import 'package:unorm_dart/unorm_dart.dart' as unorm;
 
-/// Lunghezza massima di un percorso, in byte UTF-8.
+/// Maximum length of a path, in UTF-8 bytes.
 const int maxPathBytes = 1024;
 
-/// Prefisso riservato alle cartelle di stato di MineSync: mai sincronizzato.
+/// Prefix reserved for MineSync's state folders: never synchronized.
 const String reservedPrefix = '.minesync';
 
 const _forbiddenChars = '<>:"|?*\\';
@@ -18,7 +18,7 @@ final _reservedDevice = RegExp(
   caseSensitive: false,
 );
 
-/// Motivo per cui un percorso non è valido.
+/// Reason why a path is not valid.
 enum PathProblem {
   empty,
   tooLong,
@@ -34,7 +34,7 @@ enum PathProblem {
   reservedPrefix,
 }
 
-/// Ritorna null se [path] è valido, altrimenti il primo problema trovato.
+/// Returns null if [path] is valid, otherwise the first problem found.
 PathProblem? checkPath(String path) {
   if (path.isEmpty) return PathProblem.empty;
   if (utf8.encode(path).length > maxPathBytes) return PathProblem.tooLong;
@@ -60,23 +60,23 @@ PathProblem? checkPath(String path) {
   return null;
 }
 
-/// Vero se [path] è valido.
+/// True if [path] is valid.
 bool isValidPath(String path) => checkPath(path) == null;
 
-/// Chiave di confronto per le collisioni di maiuscole/minuscole: due
-/// percorsi con la stessa chiave diventerebbero lo stesso file su Windows e
-/// macOS. Si usa la forma NFC in minuscolo (sufficiente per i nomi reali).
+/// Comparison key for upper/lower case collisions: two paths with the same
+/// key would become the same file on Windows and macOS. The lowercase NFC
+/// form is used (enough for real names).
 String caseFoldKey(String path) => unorm.nfc(path).toLowerCase();
 
-/// Coppie di percorsi in collisione su Windows e macOS: stessa [caseFoldKey],
-/// una cartella scritta con maiuscole diverse da quelle di un percorso
-/// precedente (`World/a` e `world/b`), o un file con il nome di una cartella
-/// (`Mods` e `mods/x.jar`, anche `a` e `a/b`). Il secondo elemento della
-/// coppia è il percorso che collide con uno visto prima (il primo); un
-/// percorso in collisione non conta per i successivi. Vuoto se nessuna.
+/// Pairs of paths colliding on Windows and macOS: same [caseFoldKey], a
+/// folder written with different casing from that of a previous path
+/// (`World/a` and `world/b`), or a file named like a folder (`Mods` and
+/// `mods/x.jar`, also `a` and `a/b`). The second element of the pair is the
+/// path that collides with one seen before (the first); a colliding path
+/// does not count for the following ones. Empty if none.
 List<(String, String)> caseCollisions(Iterable<String> paths) {
-  // chiave → percorso che l'ha registrata, per i file e per le cartelle
-  // (di una cartella si tiene anche la grafia, per confrontarla)
+  // key → path that registered it, for files and for folders
+  // (for a folder the spelling is kept too, to compare it)
   final files = <String, String>{};
   final dirs = <String, (String, String)>{};
   final out = <(String, String)>[];
@@ -87,8 +87,8 @@ List<(String, String)> caseCollisions(Iterable<String> paths) {
       out.add((prev, p));
       continue;
     }
-    // cartelle dalla più profonda: una già vista con la stessa grafia
-    // garantisce che anche le superiori siano a posto
+    // folders from the deepest: one already seen with the same spelling
+    // guarantees that the upper ones are fine too
     final pCuts = _slashes(p), kCuts = _slashes(k);
     final fresh = <(String, String)>[];
     String? clash;
@@ -119,14 +119,14 @@ List<(String, String)> caseCollisions(Iterable<String> paths) {
   return out;
 }
 
-/// Posizioni dei `/` in [s].
+/// Positions of the `/` in [s].
 List<int> _slashes(String s) => [
   for (var i = 0; i < s.length; i++)
     if (s.codeUnitAt(i) == 0x2f) i,
 ];
 
-/// Confronto tra percorsi nell'ordine dei byte UTF-8, che coincide con
-/// l'ordine dei code point (non con quello delle unità UTF-16 di Dart).
+/// Comparison of paths in UTF-8 byte order, which coincides with code point
+/// order (not with Dart's UTF-16 unit order).
 int comparePaths(String a, String b) {
   final ia = a.runes.iterator, ib = b.runes.iterator;
   while (true) {

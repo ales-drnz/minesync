@@ -1,12 +1,11 @@
-// Runtime Java: ricerca, verifica e scelta.
+// Java runtimes: search, verification and choice.
 //
-// Modello di fiducia: la cartella del server è sincronizzata dall'hub,
-// quindi chiunque possa pushare sullo spazio ne controlla il contenuto.
-// Premere Play significa fidarsi dei membri dello spazio: lo script, le mod
-// e l'eventuale runtime incluso nel pack vengono eseguiti. Prima del Play
-// MineSync non esegue NULLA che stia dentro la cartella (B-SESSION-28): un
-// java lì dentro viene riportato come trovato ma non verificato, con la
-// versione letta dal file `release` del runtime, che è testo.
+// Trust model: the server folder is synchronized by the hub, so anyone who
+// can push to the space controls its contents. Pressing Play means trusting
+// the space members: the script, the mods and any runtime bundled in the
+// pack get executed. Before Play MineSync runs NOTHING inside the folder
+// (B-SESSION-28): a java in there is reported as found but unverified, with
+// the version read from the runtime's `release` file, which is text.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -15,7 +14,7 @@ import 'package:path/path.dart' as p;
 
 import 'detect.dart';
 
-/// Un runtime Java trovato.
+/// A Java runtime that was found.
 final class JavaRuntime {
   const JavaRuntime({
     required this.path,
@@ -26,25 +25,25 @@ final class JavaRuntime {
     this.bits = 0,
   });
 
-  /// Percorso dell'eseguibile java.
+  /// Path of the java executable.
   final String path;
 
-  /// Major (8, 17, 21…), 0 se ignoto.
+  /// Major (8, 17, 21…), 0 if unknown.
   final int major;
 
-  /// Stringa di versione completa, vuota se ignota.
+  /// Full version string, empty if unknown.
   final String version;
 
-  /// Sta dentro la cartella sincronizzata del server.
+  /// Lives inside the server's synchronized folder.
   final bool insideServer;
 
-  /// La versione viene da `java -version` eseguito davvero.
+  /// The version comes from a `java -version` that was really run.
   final bool verified;
 
-  /// 64 o 32 bit, 0 se ignoto. Una JVM a 32 bit non regge un -Xmx grande.
+  /// 64 or 32 bit, 0 if unknown. A 32-bit JVM cannot handle a large -Xmx.
   final int bits;
 
-  /// Cartella home del runtime (quella sopra `bin`).
+  /// Home folder of the runtime (the one above `bin`).
   String get home => p.dirname(p.dirname(path));
 
   @override
@@ -53,16 +52,16 @@ final class JavaRuntime {
       '${verified ? ', verified' : ''})';
 }
 
-/// Attesa massima di un `java -version`: un runtime rotto o lento non deve
-/// bloccare il rilevamento.
+/// Maximum wait for a `java -version`: a broken or slow runtime must not
+/// block detection.
 const Duration javaProbeTimeout = Duration(seconds: 3);
 
 final _versionRe = RegExp(r'version "([^"]+)"');
 
-/// Esegue `<path> -version` e ne ricava la versione. Null se non parte, non
-/// risponde entro [timeout] o non stampa una versione. NON controlla dove
-/// sta il runtime: per quelli dentro la cartella del server va chiamata
-/// solo dopo il Play.
+/// Runs `<path> -version` and extracts the version. Null if it does not
+/// start, does not answer within [timeout] or prints no version. It does NOT
+/// check where the runtime lives: for those inside the server folder it must
+/// be called only after Play.
 Future<JavaRuntime?> probeJava(
   String path, {
   Duration timeout = javaProbeTimeout,
@@ -111,8 +110,8 @@ Future<JavaRuntime?> probeJava(
   );
 }
 
-/// [path] sta dentro [dir] o coincide con essa, su percorsi normalizzati:
-/// `dir + "x"` non è dentro `dir` (B-SESSION-29).
+/// [path] is inside [dir] or equal to it, on normalized paths:
+/// `dir + "x"` is not inside `dir` (B-SESSION-29).
 bool isInside(String path, String dir) {
   if (path.isEmpty || dir.isEmpty) return false;
   final cp = p.canonicalize(path);
@@ -120,16 +119,16 @@ bool isInside(String path, String dir) {
   return cp == cd || p.isWithin(cd, cp);
 }
 
-/// Cerca i runtime Java: quelli inclusi nel pack dentro [serverRoot], poi
-/// JAVA_HOME, PATH e le cartelle d'installazione tipiche del sistema
+/// Looks for Java runtimes: those bundled in the pack inside [serverRoot],
+/// then JAVA_HOME, PATH and the typical system install folders
 /// (Temurin/Adoptium, Zulu, Oracle, Microsoft, Corretto, /usr/lib/jvm,
-/// /Library/Java/JavaVirtualMachines, i runtime dei launcher Minecraft…).
+/// /Library/Java/JavaVirtualMachines, the Minecraft launchers' runtimes…).
 ///
-/// Esegue `java -version` SOLO sui runtime fuori dalla cartella del server
-/// (B-SESSION-28). [env] sostituisce l'ambiente del processo (i test lo
-/// usano per isolarsi); con [includeInstallDirs] falso si guardano solo pack,
-/// JAVA_HOME e PATH. Risultato: prima i runtime del pack, poi per major
-/// decrescente.
+/// Runs `java -version` ONLY on runtimes outside the server folder
+/// (B-SESSION-28). [env] replaces the process environment (tests use it to
+/// isolate themselves); with [includeInstallDirs] false only pack, JAVA_HOME
+/// and PATH are looked at. Result: pack runtimes first, then by decreasing
+/// major.
 Future<List<JavaRuntime>> findJavaRuntimes({
   String? serverRoot,
   Map<String, String>? env,
@@ -154,17 +153,18 @@ Future<List<JavaRuntime>> findJavaRuntimes({
     if (includeInstallDirs) ..._installDirJavas(environment, os, exe),
   ];
 
-  // deduplica sul percorso reale: i symlink di sistema (/usr/lib/jvm/default,
-  // /etc/alternatives) puntano a runtime già in lista
+  // dedupe on the real path: system symlinks (/usr/lib/jvm/default,
+  // /etc/alternatives) point to runtimes already in the list
   final seen = <String>{};
   final unique = <({String path, bool inside})>[];
   for (final c in cands) {
     if (!File(c).existsSync()) continue;
-    // senza permesso di esecuzione non parte (capita con i runtime inclusi
-    // nei pack copiati da Windows o da archivi zip): meglio non proporlo
+    // without execute permission it will not start (happens with runtimes
+    // bundled in packs copied from Windows or from zip archives): better not
+    // to offer it
     if (os != HostOs.windows && !_executable(c)) continue;
-    // su macOS /usr/bin/java è uno stub che, senza un JDK, apre la finestra
-    // "installa Java": i JDK veri si trovano comunque nelle loro cartelle
+    // on macOS /usr/bin/java is a stub that, without a JDK, opens the
+    // "install Java" window: real JDKs are found in their own folders anyway
     if (os == HostOs.macos && c == '/usr/bin/java') continue;
     String real;
     try {
@@ -207,7 +207,7 @@ String? _envValue(Map<String, String> env, String key, HostOs os) {
   return null;
 }
 
-/// Runtime incluso nel pack: mai eseguito, versione dal file `release`.
+/// Runtime bundled in the pack: never run, version from the `release` file.
 JavaRuntime _unverified(String path) {
   final home = p.dirname(p.dirname(path));
   var version = '';
@@ -226,7 +226,7 @@ JavaRuntime _unverified(String path) {
   return JavaRuntime(path: path, major: javaMajor(version), version: version, insideServer: true);
 }
 
-/// Vero se [path] ha almeno un bit di esecuzione (POSIX).
+/// True if [path] has at least one execute bit (POSIX).
 bool _executable(String path) {
   try {
     return FileStat.statSync(path).mode & 0x49 != 0; // 0o111
@@ -235,8 +235,8 @@ bool _executable(String path) {
   }
 }
 
-// Molti pack includono un runtime: se la macchina non ha Java di sistema è
-// l'unico modo di partire.
+// Many packs bundle a runtime: if the machine has no system Java it is the
+// only way to start.
 List<String> _bundledJavas(String root) {
   final out = <String>[];
   final dirPatterns = [
@@ -287,8 +287,8 @@ List<String> _installDirJavas(Map<String, String> env, HostOs os, String exe) {
       final local = _envValue(env, 'LOCALAPPDATA', os);
       final roaming = _envValue(env, 'APPDATA', os);
       add(user, '.jdks/*/bin/$exe');
-      // runtime dei launcher: sul PC di un giocatore il Java giusto c'è quasi
-      // sempre, ma è quello del launcher, non un JDK di sistema
+      // launcher runtimes: on a player's PC the right Java is almost always
+      // there, but it is the launcher's, not a system JDK
       for (final r in [local, roaming]) {
         add(r, '.minecraft/runtime/*/windows-x64/*/bin/$exe');
         add(
@@ -330,7 +330,7 @@ List<String> _installDirJavas(Map<String, String> env, HostOs os, String exe) {
   return out;
 }
 
-/// Espansione minima: `*` dentro un segmento, nessuna ricorsione.
+/// Minimal expansion: `*` inside a segment, no recursion.
 List<String> _glob(String base, List<String> segments) {
   var current = [base];
   for (var i = 0; i < segments.length; i++) {
@@ -365,12 +365,12 @@ List<String> _glob(String base, List<String> segments) {
   return current;
 }
 
-/// Sceglie il runtime per un server che vuole il major [required] (0 =
-/// ignoto) (B-SESSION-29): quello esatto, altrimenti il più vicino fra i più
-/// nuovi (di solito funzionano), solo in ultima istanza uno più vecchio (va
-/// in UnsupportedClassVersionError all'istante: il chiamante confronti il
-/// major e avvisi). Un runtime a 32 bit è penalizzato; a pari merito vince
-/// quello del pack, poi l'ordine della lista. Null se la lista è vuota.
+/// Chooses the runtime for a server that wants major [required] (0 =
+/// unknown) (B-SESSION-29): the exact one, otherwise the closest among the
+/// newer ones (they usually work), only as a last resort an older one (it
+/// fails with UnsupportedClassVersionError at once: the caller should compare
+/// the major and warn). A 32-bit runtime is penalized; on a tie the pack's
+/// wins, then list order. Null if the list is empty.
 JavaRuntime? pickJava(List<JavaRuntime> found, int required) {
   int rank(JavaRuntime j) {
     var r = 0;
@@ -378,7 +378,7 @@ JavaRuntime? pickJava(List<JavaRuntime> found, int required) {
       r = j.major > 0 ? 100 - j.major.clamp(0, 99) : 200;
       if (j.insideServer) r = 0;
     } else if (j.major == 0) {
-      r = 500; // versione ignota: meglio di uno sicuramente troppo vecchio
+      r = 500; // unknown version: better than one certainly too old
     } else if (j.major == required) {
       r = 0;
     } else if (j.major > required) {

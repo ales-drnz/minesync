@@ -8,7 +8,7 @@ import 'support/fixtures.dart';
 
 void main() {
   group('server.properties', () {
-    test('chiavi sconosciute, commenti, escape e separatori', () {
+    test('unknown keys, comments, escapes and separators', () {
       final dir = mk(tempDir(), {
         'server.properties':
             '\uFEFF#Minecraft server properties\n'
@@ -38,17 +38,17 @@ void main() {
       expect(serverPort(props), 25570);
     });
 
-    test('fine riga Windows', () {
+    test('Windows line endings', () {
       expect(parseProperties('a=1\r\nb=2\r\n'), {'a': '1', 'b': '2'});
     });
 
-    test('file mancante: mappa vuota, porta di default', () {
+    test('missing file: empty map, default port', () {
       final props = readServerProperties(tempDir());
       expect(props, isEmpty);
       expect(serverPort(props), 25565);
     });
 
-    test('porta non valida', () {
+    test('invalid port', () {
       expect(serverPort({'server-port': ''}), 25565);
       expect(serverPort({'server-port': ' 25566 '}), 25566);
       expect(serverPort({'server-port': 'abc'}), isNull);
@@ -58,7 +58,7 @@ void main() {
   });
 
   group('eula.txt', () {
-    test('accettata solo con eula=true', () {
+    test('accepted only with eula=true', () {
       final dir = tempDir();
       expect(isEulaAccepted(dir), isFalse);
       mk(dir, {'eula.txt': '#commento\neula=false\n'});
@@ -67,7 +67,7 @@ void main() {
       expect(isEulaAccepted(dir), isTrue);
     });
 
-    test('acceptEula conserva le altre righe', () async {
+    test('acceptEula keeps the other lines', () async {
       final dir = mk(tempDir(), {
         'eula.txt':
             '#By changing the setting below to TRUE you are indicating your agreement to our EULA.\r\n'
@@ -85,11 +85,11 @@ void main() {
         'altro=1\r\n',
       );
       expect(isEulaAccepted(dir), isTrue);
-      // nessun temporaneo lasciato in giro
+      // no temporary file left behind
       expect(Directory(dir).listSync().map((e) => p.basename(e.path)), ['eula.txt']);
     });
 
-    test('acceptEula crea il file se manca', () async {
+    test('acceptEula creates the file if missing', () async {
       final dir = tempDir();
       await acceptEula(dir);
       expect(isEulaAccepted(dir), isTrue);
@@ -98,7 +98,7 @@ void main() {
       expect(lines.first, startsWith('#'));
     });
 
-    test('acceptEula senza riga eula la aggiunge', () async {
+    test('acceptEula without an eula line adds it', () async {
       final dir = mk(tempDir(), {'eula.txt': '#solo un commento\n'});
       await acceptEula(dir);
       expect(File(p.join(dir, 'eula.txt')).readAsStringSync(), '#solo un commento\neula=true\n');

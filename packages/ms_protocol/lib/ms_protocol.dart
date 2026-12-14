@@ -1,6 +1,6 @@
-/// Contratto tra client e hub di MineSync: modelli dell'API v1, codici di
-/// errore, manifest con digest canonico e validazione dei percorsi.
-/// Puro Dart, usabile anche sul web.
+/// Contract between MineSync clients and hub: API v1 models, error codes,
+/// manifests with canonical digest and path validation.
+/// Pure Dart, usable on the web too.
 library;
 
 export 'src/admin.dart';

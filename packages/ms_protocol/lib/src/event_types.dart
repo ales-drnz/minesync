@@ -1,8 +1,8 @@
-// Tipi di evento dell'hub (`HubEvent.type`). I client mostrano un tipo
-// sconosciuto così com'è, quindi aggiungerne uno non rompe nessuno.
+// Hub event types (`HubEvent.type`). Clients show an unknown type as it is,
+// so adding one breaks nobody.
 
 abstract final class EventType {
-  // spazi e sessioni
+  // spaces and sessions
   static const push = 'push';
   static const lock = 'lock';
   static const unlock = 'unlock';
@@ -25,7 +25,7 @@ abstract final class EventType {
   static const ztnet = 'ztnet';
   static const telegramError = 'telegram.error';
 
-  /// Tutti, nell'ordine sopra.
+  /// All of them, in the order above.
   static const all = [
     push,
     lock,
