@@ -1,7 +1,6 @@
-// Testi della card «Pacchetto per i giocatori» nella scheda Mod del server:
-// download del .mrpack e delle sole mod, istruzioni per l'app, Prism e il
-// launcher ufficiale, server vanilla, mod da scaricare a mano, lato di ogni
-// mod.
+// Texts of the «Pacchetto per i giocatori» card in a server's Mods tab: .mrpack
+// and mods-only download, instructions for the app, Prism and the official
+// launcher, vanilla server, mods to download by hand, side of each mod.
 import 'package:ms_l10n/ms_l10n.dart';
 
 abstract final class PackStrings {
@@ -44,10 +43,10 @@ abstract final class PackStrings {
   String get optional;
   String get disabled;
 
-  /// Tooltip dell'icona di una mod solo sul server.
+  /// Tooltip of the icon of a server-only mod.
   String get sideServerTip;
 
-  /// Tooltip dell'icona di una mod solo per i giocatori.
+  /// Tooltip of the icon of a players-only mod.
   String get sideClientTip;
   String get manual;
 }

@@ -1,5 +1,5 @@
-// Panoramica: riepilogo, card per stato del lock, feed Attività con filtri
-// e pagine precedenti, "Nuovo server" solo per gli admin, golden.
+// Overview: summary, cards per lock state, Activity feed with filters and
+// previous pages, "Nuovo server" only for admins, golden.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minesync_hub_web/src/pages/overview/new_server_dialog.dart';
@@ -13,7 +13,7 @@ import 'support/harness.dart';
 void main() {
   setUpAll(loadFonts);
 
-  testWidgets('riepilogo: server, aperti ora, giocatori ora, disco', (t) async {
+  testWidgets('summary: servers, open now, players now, disk', (t) async {
     await pumpHub(t, testState());
     expect(find.bySemanticsLabel('3 Server'), findsOneWidget);
     expect(find.bySemanticsLabel('1 Aperti ora'), findsOneWidget);
@@ -22,13 +22,13 @@ void main() {
     expect(msText('liberi 1,2 TB su 2,0 TB'), findsOneWidget);
   });
 
-  testWidgets('card: in gioco con durata, libero con ultimo salvataggio, stale', (t) async {
+  testWidgets('card: in play with duration, free with last save, stale', (t) async {
     await pumpHub(t, testState());
     expect(msText('Survival'), findsWidgets);
     expect(msText('#41'), findsNothing);
     expect(msText('42 mod'), findsOneWidget);
     expect(msText('3 online'), findsOneWidget);
-    // aperto alle 16:46, ora sono le 18:00
+    // opened at 16:46, it is now 18:00
     expect(msTextContaining('1 h 14 min, ultimo salvataggio 4 min fa'), findsOneWidget);
     expect(msText('Ultimo salvataggio'), findsOneWidget);
     expect(msText('ieri 22:47'), findsOneWidget);
@@ -38,7 +38,7 @@ void main() {
     expect(msText('214 mod'), findsOneWidget);
   });
 
-  testWidgets('la card porta alla pagina del server', (t) async {
+  testWidgets('the card leads to the server page', (t) async {
     await pumpHub(t, testState());
     await t.tap(find.byWidgetPredicate((w) => w is MsCard && w.semanticLabel == 'Apri Creativo'));
     await settle(t);
@@ -46,10 +46,10 @@ void main() {
     expect(documentTitle(t), 'Creativo: Panoramica (Homelab)');
   });
 
-  testWidgets('attività: badge per tipo, frasi, filtri', (t) async {
+  testWidgets('activity: badge per type, sentences, filters', (t) async {
     await pumpHub(t, testState());
-    // colori come nell'app: la vita normale neutra, «non risponde» giallo,
-    // il ripristino d'accento
+    // colors as in the app: normal life neutral, «non risponde» yellow, the
+    // restore accent
     expect(find.byWidgetPredicate((w) => w is MsBadge && w.kind == MsBadgeKind.push), findsNothing);
     expect(find.byWidgetPredicate((w) => w is MsBadge && w.kind == MsBadgeKind.disk), findsWidgets);
     expect(
@@ -69,7 +69,7 @@ void main() {
     expect(msTextContaining('ha cambiato le impostazioni: Sessioni di gioco'), findsOneWidget);
   });
 
-  testWidgets('attività: un evento dal vivo compare in cima', (t) async {
+  testWidgets('activity: a live event appears at the top', (t) async {
     final s = testState();
     await pumpHub(t, s);
     s.debugSet(
@@ -88,7 +88,7 @@ void main() {
     expect(msText('alice ha reso admin bob'), findsOneWidget);
   });
 
-  testWidgets('"Mostra le precedenti" chiede all\'hub la pagina con before', (t) async {
+  testWidgets('"Mostra le precedenti" asks the hub for the page with before', (t) async {
     final older = [
       for (var i = 1; i <= 30; i++)
         HubEvent(
@@ -118,7 +118,7 @@ void main() {
     expect(s.events.length, 30);
   });
 
-  testWidgets('admin: "Nuovo server" crea e porta alla pagina del server', (t) async {
+  testWidgets('admin: "Nuovo server" creates and leads to the server page', (t) async {
     final s = testState();
     await pumpHub(t, s);
     await t.tap(find.bySemanticsLabel('Nuovo server').first);
@@ -136,13 +136,13 @@ void main() {
     );
   });
 
-  testWidgets('membro: niente "Nuovo server"', (t) async {
+  testWidgets('member: no "Nuovo server"', (t) async {
     await pumpHub(t, testState(me: bob));
     expect(msButton('Nuovo server'), findsNothing);
     expect(find.byWidgetPredicate((w) => w is MsCard && w.kind == MsCardKind.add), findsNothing);
   });
 
-  testWidgets('disco quasi pieno: avviso con la soglia', (t) async {
+  testWidgets('disk almost full: notice with the threshold', (t) async {
     await pumpHub(t, testState(api: FakeHubApi(hub: sampleHub(lowDisk: true))));
     expect(msText('Disco dell\'hub quasi pieno'), findsOneWidget);
   });
@@ -156,7 +156,7 @@ void main() {
     );
   });
 
-  testWidgets('golden: membro, tema chiaro, disco quasi pieno', (t) async {
+  testWidgets('golden: member, light theme, disk almost full', (t) async {
     final s = testState(
       api: FakeHubApi(hub: sampleHub(me: bob, lowDisk: true)),
       setup: (s) => s.setTheme(ThemeChoice.light),
@@ -164,7 +164,7 @@ void main() {
     await expectHubGolden(t, 'overview_member', s, size: const Size(1280, 1200));
   });
 
-  testWidgets('golden: nessun server', (t) async {
+  testWidgets('golden: no servers', (t) async {
     final s = testState(
       api: FakeHubApi(spaces: const [], events: const []),
     );
@@ -178,7 +178,7 @@ void main() {
     await expectHubGolden(t, 'overview_offline', s, size: const Size(1280, 1100));
   });
 
-  testWidgets('golden: telefono', (t) async {
+  testWidgets('golden: phone', (t) async {
     await expectHubGolden(t, 'overview_phone', testState(), size: const Size(375, 1600));
   });
 }

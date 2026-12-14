@@ -1,9 +1,9 @@
-// Area Admin (`/admin/<sezione>`), impaginata come le impostazioni dell'app:
-// barra laterale propria con la ricerca di un'impostazione, le sezioni con i
-// loro segnali (membri, disco, server con valori propri, Telegram), i server
-// e l'ultima modifica nel piede; a destra la sezione (titolo, testo, righe),
-// in Generale la strip di stato (ZTNET, disco, Telegram, aggiornamenti), e la
-// barra delle modifiche non salvate. I membri vedono «Area riservata agli admin».
+// Admin area (`/admin/<section>`), laid out like the app's settings: its own
+// sidebar with the search for a setting, the sections with their signals
+// (members, disk, servers with own values, Telegram), the servers and the last
+// change in the footer; on the right the section (title, text, rows), in
+// General the status strip (ZTNET, disk, Telegram, updates), and the unsaved
+// changes bar. Members see «Area riservata agli admin».
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -28,7 +28,7 @@ import 'sections/telegram_section.dart';
 class AdminPage extends StatelessWidget {
   const AdminPage({super.key, this.section});
 
-  /// null = l'area (`/admin`), che apre Generale.
+  /// null = the area (`/admin`), which opens General.
   final AdminSection? section;
 
   @override
@@ -90,7 +90,7 @@ class _AdminAreaState extends State<_AdminArea> {
   @override
   void didUpdateWidget(_AdminArea old) {
     super.didUpdateWidget(old);
-    // cambiando sezione le bozze rimaste si salvano subito
+    // when the section changes the remaining drafts are saved right away
     if (old.section != widget.section) unawaited(_data.flush());
   }
 
@@ -128,19 +128,19 @@ class _AdminAreaState extends State<_AdminArea> {
             placeholder: a.searchPlaceholder,
             semanticLabel: a.searchLabel,
           );
-          // la sezione come una pagina delle impostazioni dell'app: cercando,
-          // al suo posto i risultati
+          // the section like an app settings page: when searching, the results
+          // take its place
           final content = searching
               ? _SearchResults(query: _q.text, onPick: _q.clear)
               : MsStack(
                   gap: 16,
                   children: [
                     _sectionBody(d),
-                    // i quattro riquadri di stato in Generale, sotto le sue righe
+                    // the four status boxes in General, below its rows
                     if (_current == AdminSection.general) const _StatusStrip(),
                   ],
                 );
-          // spazio per la barra delle modifiche
+          // room for the changes bar
           final bottom = [if (d.pending > 0) SizedBox(height: g.d(72))];
           final title = widget.section == null
               ? a.title
@@ -149,7 +149,8 @@ class _AdminAreaState extends State<_AdminArea> {
             builder: (context, box) {
               final Widget body;
               if (box.maxWidth < g.d(820 + 64)) {
-                // stretta: l'indice sopra la sezione, tutto scorre insieme
+                // narrow: the index above the section, everything scrolls
+                // together
                 body = PageBody(
                   title: title,
                   children: [
@@ -162,9 +163,9 @@ class _AdminAreaState extends State<_AdminArea> {
                   ],
                 );
               } else {
-                // la barra delle sezioni a tutta altezza a sinistra, come
-                // nelle impostazioni dell'app: la ricerca in cima, le sezioni
-                // e i server; la sezione nell'area che scorre
+                // the sections bar at full height on the left, like in the app
+                // settings: search on top, sections and servers; the section in
+                // the scrolling area
                 body = Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -231,8 +232,8 @@ class _AdminAreaState extends State<_AdminArea> {
   }
 }
 
-/// «Modifiche a caldo» e l'ultima modifica: nel piede della barra delle
-/// sezioni o, stretta, sotto il titolo.
+/// «Modifiche a caldo» and the last change: in the footer of the sections bar
+/// or, when narrow, below the title.
 class _LastChange extends StatelessWidget {
   const _LastChange({this.sidebar = false});
 
@@ -258,8 +259,8 @@ class _LastChange extends StatelessWidget {
   }
 }
 
-/// Voci cercabili: sezione e testi delle sue impostazioni, più qualche
-/// parola chiave che non compare nei testi (es. «autosave»).
+/// Searchable entries: section and the texts of its settings, plus a few
+/// keywords that do not appear in the texts (e.g. «autosave»).
 List<(AdminSection, String, String)> searchIndex(AdminStrings a) => [
   for (final (sec, t) in _labels(a))
     (
@@ -355,14 +356,14 @@ class _SearchResults extends StatelessWidget {
   }
 }
 
-/// Menu delle sezioni e dei server.
+/// Menu of sections and servers.
 class _Menu extends StatelessWidget {
   const _Menu({required this.current, this.raised = true});
 
-  /// null cercando: nessuna voce piena.
+  /// null while searching: no full entry.
   final AdminSection? current;
 
-  /// Dentro la barra laterale (true) o, stretta, in un riquadro.
+  /// Inside the sidebar (true) or, when narrow, in a box.
   final bool raised;
 
   @override
@@ -381,7 +382,7 @@ class _Menu extends StatelessWidget {
           if (disk == null) return null;
           final tone = diskTone(disk);
           final pct = s.fmt.percentSpaced(diskUsed(disk));
-          // disco quasi pieno: pillola compatta, alta come le altre voci
+          // disk almost full: compact pill, as tall as the other entries
           return tone == MsStatusTone.ok
               ? MsNavTrail(text: pct)
               : MsCompact(child: MsPill(pct, tone: tone));
@@ -446,7 +447,7 @@ class _Menu extends StatelessWidget {
         ],
       ],
     );
-    // nella barra laterale il landmark lo dà MsSidebar
+    // in the sidebar the landmark is given by MsSidebar
     if (raised) return items;
     return Semantics(
       container: true,
@@ -459,7 +460,7 @@ class _Menu extends StatelessWidget {
   }
 }
 
-/// Quattro riquadri: ZTNET, disco, Telegram, aggiornamenti.
+/// Four boxes: ZTNET, disk, Telegram, updates.
 class _StatusStrip extends StatelessWidget {
   const _StatusStrip();
 
@@ -469,13 +470,13 @@ class _StatusStrip extends StatelessWidget {
     final d = AdminScope.of(context);
     final s = context.s;
     final a = s.admin;
-    // icona centrata su titolo e testo, colorata come lo stato; la pillola
-    // accanto al titolo; tutto va a capo, niente puntini
+    // icon centered on title and text, colored like the state; the pill next to
+    // the title; everything wraps, no ellipsis
     Widget card(AdminSection sec, MsIconData icon, MsPill pill, String title, String text) =>
         MsCard(
           semanticLabel: '$title: $text',
           onTap: () => context.go(HubRoutes.adminSection(sec)),
-          // nelle card alte uguali il contenuto sta al centro
+          // in equal-height cards the content sits in the middle
           child: Align(
             alignment: Alignment.centerLeft,
             child: MsIconRow(
@@ -563,7 +564,7 @@ class _StatusStrip extends StatelessWidget {
   }
 }
 
-/// Barra in basso con le modifiche in attesa: Annulla, Salva e applica.
+/// Bottom bar with the pending changes: Annulla, Salva e applica.
 class _SaveBar extends StatelessWidget {
   const _SaveBar();
 
@@ -607,7 +608,7 @@ class _SaveBar extends StatelessWidget {
   }
 }
 
-/// Pagina per chi non è admin: "Area riservata agli admin".
+/// Page for non-admins: "Area riservata agli admin".
 class AdminOnly extends StatelessWidget {
   const AdminOnly({super.key});
 

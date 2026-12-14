@@ -1,6 +1,6 @@
-// HubState: connessione (online, offline con nuovi tentativi, accesso
-// negato), latenza, eventi recenti e dal vivo, pagine precedenti, lingua e
-// tema salvati nel browser.
+// HubState: connection (online, offline with new attempts, access denied),
+// latency, recent and live events, previous pages, language and theme saved in
+// the browser.
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,7 +22,7 @@ HubState fresh(FakeHubApi api, {FakePlatform? platform}) => HubState(
 );
 
 void main() {
-  test('avvio: hub, server, attività recente e flusso dal vivo dopo l\'ultimo seq', () {
+  test('startup: hub, servers, recent activity and live stream after the last seq', () {
     fakeAsync((async) {
       final api = FakeHubApi();
       final s = fresh(api);
@@ -40,7 +40,7 @@ void main() {
     });
   });
 
-  test('evento dal vivo: in cima al feed, server riletti, ruolo → GET /hub', () {
+  test('live event: at the top of the feed, servers reread, role → GET /hub', () {
     fakeAsync((async) {
       final api = FakeHubApi();
       final s = fresh(api)..start();
@@ -64,7 +64,7 @@ void main() {
     });
   });
 
-  test('hub offline: banner, nuovo tentativo ogni 5 s, poi di nuovo online', () {
+  test('hub offline: banner, retry every 5 s, then online again', () {
     fakeAsync((async) {
       final api = FakeHubApi()..failWith = const HubOffline('down');
       final s = fresh(api)..start();
@@ -82,7 +82,7 @@ void main() {
     });
   });
 
-  test('401: accesso negato, nessun nuovo tentativo da solo; Riprova', () {
+  test('401: access denied, no automatic retry; Riprova', () {
     fakeAsync((async) {
       final api = FakeHubApi()..failWith = const ApiError(ErrorCode.unauthenticated, 'x');
       final s = fresh(api)..start();
@@ -99,7 +99,7 @@ void main() {
     });
   });
 
-  test('poll: GET /hub ogni 15 s mentre è online', () {
+  test('poll: GET /hub every 15 s while online', () {
     fakeAsync((async) {
       final api = FakeHubApi();
       final s = fresh(api)..start();
@@ -111,7 +111,7 @@ void main() {
     });
   });
 
-  test('pagine precedenti: before = seq più vecchio in memoria', () async {
+  test('previous pages: before = oldest seq in memory', () async {
     final older = [
       for (var i = 1; i <= 120; i++)
         HubEvent(seq: i, ts: at(10, 0) + i, type: EventType.push, data: {'n': i}),
@@ -129,7 +129,7 @@ void main() {
     expect(s.eventsMore, isFalse);
   });
 
-  group('lingua', () {
+  group('language', () {
     HubState withLangs(List<String> langs, {String hubLang = 'auto', Map<String, String>? prefs}) {
       final s = fresh(
         FakeHubApi(),
@@ -140,14 +140,14 @@ void main() {
       return s;
     }
 
-    test('dal browser se l\'hub è su auto, inglese se sconosciuta', () {
+    test('from the browser if the hub is on auto, English if unknown', () {
       expect(withLangs(['it-IT', 'en']).lang, Lang.it);
       expect(withLangs(['en-GB']).lang, Lang.en);
       expect(withLangs(['de-DE', 'fr']).lang, Lang.en);
       expect(withLangs(['de-DE', 'it']).lang, Lang.it);
     });
 
-    test('la lingua dell\'hub vince sul browser, la scelta salvata su tutto', () {
+    test('the hub language wins over the browser, the saved choice over everything', () {
       expect(withLangs(['en-US'], hubLang: 'it').lang, Lang.it);
       final s = withLangs(['en-US'], hubLang: 'it', prefs: {PrefKeys.lang: 'en'});
       expect(s.lang, Lang.en);
@@ -156,15 +156,15 @@ void main() {
       expect(fakePlatform(s).prefs.containsKey(PrefKeys.lang), isFalse);
     });
 
-    test('setLang salva nel browser', () {
+    test('setLang saves in the browser', () {
       final s = withLangs(['it']);
       s.setLang(Lang.en);
       expect(fakePlatform(s).prefs[PrefKeys.lang], 'en');
     });
   });
 
-  group('tema', () {
-    test('sistema di default, scelta salvata e riletta', () {
+  group('theme', () {
+    test('system by default, choice saved and reread', () {
       final p = FakePlatform();
       final s = fresh(FakeHubApi(), platform: p);
       addTearDown(s.dispose);
@@ -180,7 +180,7 @@ void main() {
       expect(p.prefs.containsKey(PrefKeys.theme), isFalse);
     });
 
-    test('storage bloccato: niente errori, la scelta vale per la visita', () {
+    test('blocked storage: no errors, the choice holds for the visit', () {
       final s = fresh(FakeHubApi(), platform: FakePlatform(storageBroken: true));
       addTearDown(s.dispose);
       s.setTheme(ThemeChoice.dark);

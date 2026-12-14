@@ -1,7 +1,7 @@
-// Testi dell'area Admin: cornice (menu, strip di stato, ricerca, barra delle
-// modifiche), parti comuni dei campi e le sezioni Generale, Storia e disco,
-// Sessioni, Protezioni, Statistiche. Membri e Sistema stanno in
-// admin_access_strings.dart, Telegram ed Esclusioni in admin_bot_strings.dart.
+// Admin area texts: frame (menu, status strip, search, changes bar), shared
+// parts of the fields and the General, History and disk, Sessions, Protections,
+// Statistics sections. Members and System are in admin_access_strings.dart,
+// Telegram and Exclusions in admin_bot_strings.dart.
 import 'package:ms_l10n/ms_l10n.dart';
 
 import 'admin_access_strings.dart';
@@ -18,10 +18,10 @@ abstract final class AdminStrings {
     Lang.en => const _En(),
   };
 
-  /// Accesso e membri, Sistema.
+  /// Access and members, System.
   AdminAccessStrings get access;
 
-  /// Telegram, Esclusioni.
+  /// Telegram, Exclusions.
   AdminBotStrings get bot;
 
   String get title;
@@ -31,7 +31,7 @@ abstract final class AdminStrings {
   String get history;
   String get sessions;
 
-  /// Voce del menu laterale: [sessions] per intero non entra nei 256 px.
+  /// Side menu entry: [sessions] in full does not fit in 256 px.
   String get sessionsNav;
   String get protection;
   String get exclusions;
@@ -39,7 +39,7 @@ abstract final class AdminStrings {
   String get stats;
   String get system;
 
-  // --- cornice -------------------------------------------------------------
+  // --- frame ---------------------------------------------------------------
   String eyebrow(String hub);
   String get leadHot;
   String lastChange(String who, String when);
@@ -69,7 +69,7 @@ abstract final class AdminStrings {
   String get navActive;
   String navOwn(int servers);
 
-  // --- campi ---------------------------------------------------------------
+  // --- fields --------------------------------------------------------------
   String defaultIs(String v);
   String get modified;
   String was(String v);
@@ -81,7 +81,7 @@ abstract final class AdminStrings {
   String get off;
   String get envSet;
 
-  // --- barra delle modifiche -----------------------------------------------
+  // --- changes bar ---------------------------------------------------------
   String unsaved(int n);
   String get autosaveSoon;
   String get saving;
@@ -91,7 +91,7 @@ abstract final class AdminStrings {
   String savedText(int n);
   String get unsavedRegion;
 
-  // --- unità e valori ------------------------------------------------------
+  // --- units and values ----------------------------------------------------
   String get unitHours;
   String get unitSeconds;
   String get unitMinutes;
@@ -109,7 +109,7 @@ abstract final class AdminStrings {
   String percent(int n) => '$n %';
   String gib(int n) => '$n GiB';
 
-  /// Numero intero con il separatore delle migliaia: 1.284 / 1,284.
+  /// Integer with the thousands separator: 1.284 / 1,284.
   String number(int n) {
     final s = n.abs().toString();
     final b = StringBuffer(n < 0 ? '-' : '');
@@ -122,7 +122,7 @@ abstract final class AdminStrings {
 
   String get _thousands;
 
-  // --- Generale ------------------------------------------------------------
+  // --- General -------------------------------------------------------------
   String get nameLabel;
   String get nameHint;
   String nameCount(int n, int max);
@@ -133,7 +133,7 @@ abstract final class AdminStrings {
   String get langIt;
   String get langEn;
 
-  // --- Storia e disco ------------------------------------------------------
+  // --- History and disk ----------------------------------------------------
   String get historyTitle;
   String get historyLead;
   String get diskCard;
@@ -185,7 +185,7 @@ abstract final class AdminStrings {
   String get gcConfirm;
   String gcDone(int generations, String size);
 
-  // --- Sessioni ------------------------------------------------------------
+  // --- Sessions ------------------------------------------------------------
   String get sessionsLead;
   String get autosave;
   String get autosaveHint;
@@ -210,7 +210,7 @@ abstract final class AdminStrings {
   String ovProtection(int pct);
   String openServer(String name);
 
-  // --- Protezioni ----------------------------------------------------------
+  // --- Protections ---------------------------------------------------------
   String get protectionLead;
   String get ratio;
   String get ratioHint;
@@ -220,7 +220,7 @@ abstract final class AdminStrings {
   String get minFiles;
   String get minFilesHint;
 
-  // --- Statistiche ---------------------------------------------------------
+  // --- Statistics ----------------------------------------------------------
   String get statsKept;
   String get statsKeptHint;
 }

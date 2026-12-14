@@ -1,5 +1,5 @@
-// Testi dell'area Admin: Accesso e membri (ZTNET, ruoli) e Sistema (valori
-// di sola lettura dalle variabili d'ambiente).
+// Admin area texts: Access and members (ZTNET, roles) and System (read-only
+// values from environment variables).
 import 'package:ms_l10n/ms_l10n.dart';
 
 abstract final class AdminAccessStrings {
@@ -27,7 +27,7 @@ abstract final class AdminAccessStrings {
   String get secretsNote;
   String get notSet;
 
-  // --- membri --------------------------------------------------------------
+  // --- members -------------------------------------------------------------
   String seenTitle(int n);
   String get searchMember;
   String get colMember;
@@ -64,7 +64,7 @@ abstract final class AdminAccessStrings {
   String get refreshHint;
   String refreshDefault(int s, int min);
 
-  // --- Sistema -------------------------------------------------------------
+  // --- System --------------------------------------------------------------
   String get systemLead;
   String get readOnly;
   String get version;

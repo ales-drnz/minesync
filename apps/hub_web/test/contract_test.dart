@@ -1,7 +1,7 @@
-// Contratto web ↔ hub: un hub vero in-process (apps/hub) su una porta
-// effimera e HttpHubApi sopra un trasporto dart:io. Ogni chiamata della web
-// UI deve passare per l'hub vero e decodificarsi nei modelli di
-// ms_protocol: se l'hub cambia forma, questo test lo dice prima del browser.
+// Web ↔ hub contract: a real in-process hub (apps/hub) on an ephemeral port and
+// HttpHubApi on top of a dart:io transport. Every web UI call must go through
+// the real hub and decode into the ms_protocol models: if the hub changes
+// shape, this test says so before the browser does.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -21,7 +21,7 @@ const _bob = Identity('b2b2b2b2b2', 'bob');
 
 String _sha(List<int> b) => sha256.convert(b).toString();
 
-/// Telegram finto: il bot non parte mai, ogni chiamata risponde 401.
+/// Fake Telegram: the bot never starts, every call answers 401.
 final class _NoTelegram implements TelegramTransport {
   @override
   Future<({int status, Object? body})> call(
@@ -57,10 +57,10 @@ void main() {
       disk: (_) => (free: 100 << 30, total: 200 << 30),
       options: const StoreOptions(maintenanceDelay: Duration(days: 1)),
       log: (_) {},
-      // nessuna connessione vera verso la porta di gioco
+      // no real connection to the game port
       portConnector: (host, port, timeout) async => false,
     );
-    // Telegram si aggancia fuori da Hub.start (come in bin/hub.dart)
+    // Telegram attaches outside Hub.start (as in bin/hub.dart)
     final file = TelegramConfigFile('${dir.path}/telegram.json');
     final bot = TelegramBot(
       transport: _NoTelegram(),
@@ -90,7 +90,7 @@ void main() {
     await dir.delete(recursive: true);
   });
 
-  /// Chiamata grezza (lock e push non sono nell'API della web UI).
+  /// Raw call (lock and push are not in the web UI API).
   Future<Map<String, Object?>> raw(String method, String path, [Object? body]) async {
     final r = await aliceT.send(
       method,
@@ -102,7 +102,7 @@ void main() {
     return r.body.isEmpty ? const {} : jsonDecode(r.body) as Map<String, Object?>;
   }
 
-  /// Push di [files] sulla HEAD di [space] con il lock [token].
+  /// Push of [files] to [space]'s HEAD with lock [token].
   Future<void> push(String space, String token, Map<String, List<int>> files) async {
     final head = await admin.generation(space);
     final m = Manifest({
@@ -126,7 +126,7 @@ void main() {
     await raw('POST', 'pushes/${b['pushId']}/commit');
   }
 
-  test('hub, spazi, creazione e dettaglio', () async {
+  test('hub, spaces, creation and detail', () async {
     final info = await admin.hub();
     expect(info.me.admin, isTrue);
     expect(info.api, apiVersion);
@@ -143,14 +143,14 @@ void main() {
     expect(det.inherited, isNotNull);
     expect(det.profileExclusions, isNotEmpty);
 
-    // un membro non crea server
+    // a member does not create servers
     await expectLater(
       member.createSpace('Creativo', Profile.generic),
       throwsA(isA<ApiError>().having((e) => e.code, 'code', ErrorCode.forbidden)),
     );
   });
 
-  test('spazio vuoto: mondo, giocatori, mod, statistiche, storia', () async {
+  test('empty space: world, players, mods, statistics, history', () async {
     final id = (await admin.createSpace('Vuoto', Profile.minecraft)).summary.id;
     final w = await member.world(id);
     expect(w.n, 0);
@@ -164,7 +164,7 @@ void main() {
     expect((await member.generation(id)).n, 0);
   });
 
-  test('storia: generazioni, diff, freed, zip, restore, elimina, pulizia', () async {
+  test('history: generations, diff, freed, zip, restore, delete, cleanup', () async {
     final id = (await admin.createSpace('Avventura', Profile.generic)).summary.id;
     final lock = await raw('POST', 'spaces/$id/lock', {
       'info': {'client': 'contract', 'action': 'push'},
@@ -230,7 +230,7 @@ void main() {
     expect(usage.disk.total, 200 << 30);
   });
 
-  test('modifica dello spazio: nome, esclusioni, sovrascritture, eliminazione', () async {
+  test('space edit: name, exclusions, overrides, deletion', () async {
     final id = (await admin.createSpace('Creativo', Profile.minecraft)).summary.id;
     final d = await admin.updateSpace(
       id,
@@ -250,7 +250,7 @@ void main() {
     expect(d.inherited!.sessions.autosaveMinutes, const SessionSettings().autosaveMinutes);
     expect((d.overrides['sessions']! as Map<String, Object?>)['autosaveMinutes'], 10);
 
-    // {} = di nuovo eredita
+    // {} = inherits again
     final back = await admin.updateSpace(id, const SpacePatch(overrides: {'sessions': {}}));
     expect(back.settings!.sessions.autosaveMinutes, const SessionSettings().autosaveMinutes);
     expect(back.settings!.history.keepLast, 5);
@@ -267,7 +267,7 @@ void main() {
       throwsA(isA<ApiError>().having((e) => e.code, 'code', ErrorCode.badRequest)),
     );
 
-    // con un lock vivo l'eliminazione è rifiutata
+    // with a live lock the deletion is refused
     final lock = await raw('POST', 'spaces/$id/lock', {
       'info': {'client': 'contract', 'action': 'push'},
     });
@@ -280,7 +280,7 @@ void main() {
     expect((await admin.spaces()).map((s) => s.id), isNot(contains(id)));
   });
 
-  test('lock: prova della porta e rilascio forzato', () async {
+  test('lock: port test and forced release', () async {
     final id = (await admin.createSpace('Porta', Profile.minecraft)).summary.id;
     await expectLater(
       member.portCheck(id),
@@ -292,8 +292,9 @@ void main() {
     final sp = (await member.spaces()).firstWhere((s) => s.id == id);
     expect(sp.lock!.name, 'alice');
     expect(sp.lock!.ip, '127.0.0.1');
-    // la presa del lock fa già partire una prova: quella chiesta subito dopo
-    // può essere rifiutata (al più una ogni 10 s); se parte, è sulla porta giusta
+    // taking the lock already starts a test: the one requested right after may
+    // be refused (at most one every 10 s); if it starts, it is on the right
+    // port
     try {
       final pc = await member.portCheck(id);
       expect(pc.port, 25565);
@@ -304,7 +305,7 @@ void main() {
       member.portCheck(id),
       throwsA(isA<ApiError>().having((e) => e.code, 'code', ErrorCode.rateLimited)),
     );
-    // un lock vivo di un altro lo forza solo un admin
+    // another's live lock can only be forced by an admin
     await expectLater(
       member.forceReleaseLock(id),
       throwsA(isA<ApiError>().having((e) => e.code, 'code', ErrorCode.forbidden)),
@@ -313,7 +314,7 @@ void main() {
     expect((await member.space(id)).summary.lock, isNull);
   });
 
-  test('membri, sistema, impostazioni, Telegram, download', () async {
+  test('members, system, settings, Telegram, downloads', () async {
     final m = await admin.members();
     expect(m.members.map((x) => x.name), contains('alice'));
     final sys = await admin.system();
@@ -334,9 +335,9 @@ void main() {
     expect(member.downloadUrl('x.exe').path, '/dl/x.exe');
   });
 
-  test('pacchetto per i giocatori: riassunto, .mrpack, solo le mod, file del pack', () async {
+  test('pack for players: summary, .mrpack, mods only, pack file', () async {
     final id = (await admin.createSpace('Survival', Profile.minecraft)).summary.id;
-    // senza minesync-pack.json: niente pacchetto, i file sono 404
+    // without minesync-pack.json: no pack, the files are 404
     final none = await member.pack(id);
     expect(none.available, isFalse);
     expect(await member.packFile(id), isNull);
@@ -409,7 +410,7 @@ void main() {
     expect(f.byFile['tweaks.jar']!.source, 'manual');
   });
 
-  test('eventi: pagine prima e dopo, flusso dal vivo', () async {
+  test('events: pages before and after, live stream', () async {
     final first = await member.events(after: 0, limit: 1000);
     expect(first.events, isNotEmpty);
     final last = first.last;

@@ -1,14 +1,14 @@
-// Interfaccia dell'hub per la web UI: tutto il contratto API v1 che serve
-// al browser (protocol.md, "Endpoints" e "Hub web, Admin area and extras
-// endpoints"). Le pagine parlano solo con HubApi; nel browser c'è
-// HttpHubApi, nei test un finto in memoria con dati di esempio.
+// Hub interface for the web UI: the whole API v1 contract the browser needs
+// (protocol.md, "Endpoints" and "Hub web, Admin area and extras endpoints").
+// Pages only talk to HubApi; in the browser that is HttpHubApi, in tests an
+// in-memory fake with sample data.
 import 'package:ms_protocol/ms_protocol.dart';
 
 import 'pack_file.dart';
 
 export 'pack_file.dart';
 
-/// L'hub non risponde (rete, ZeroTier spento, hub fermo).
+/// The hub does not respond (network, ZeroTier off, hub stopped).
 final class HubOffline implements Exception {
   const HubOffline(this.reason);
   final String reason;
@@ -17,20 +17,20 @@ final class HubOffline implements Exception {
   String toString() => 'HubOffline: $reason';
 }
 
-/// Una pagina di eventi (`GET /events?after=…` o `?before=…`).
+/// A page of events (`GET /events?after=…` or `?before=…`).
 final class EventPage {
   const EventPage({required this.events, this.last = 0, this.oldest, this.more = false});
 
-  /// Con `after` dal più vecchio; con `before` dal più nuovo (come l'hub).
+  /// With `after` oldest first; with `before` newest first (like the hub).
   final List<HubEvent> events;
 
-  /// Ultimo seq pubblicato dall'hub.
+  /// Last seq published by the hub.
   final int last;
 
-  /// Seq più vecchio ancora su disco.
+  /// Oldest seq still on disk.
   final int? oldest;
 
-  /// Con `before`: ci sono eventi ancora più vecchi.
+  /// With `before`: there are even older events.
   final bool more;
 
   factory EventPage.fromJson(Object? j) {
@@ -46,18 +46,18 @@ final class EventPage {
   }
 }
 
-/// Modifica di uno spazio (`PATCH /spaces/{id}`, admin): solo i campi
-/// presenti cambiano.
+/// Edit of a space (`PATCH /spaces/{id}`, admin): only the fields present
+/// change.
 final class SpacePatch {
   const SpacePatch({this.name, this.exclusions, this.overrides});
 
   final String? name;
 
-  /// Esclusioni proprie dello spazio (sostituiscono le precedenti).
+  /// The space's own exclusions (replace the previous ones).
   final List<String>? exclusions;
 
-  /// Sovrascritture per sezione (`sessions`, `history`, `protection`);
-  /// `{}` per una sezione = eredita.
+  /// Per-section overrides (`sessions`, `history`, `protection`); `{}` for a
+  /// section = inherit.
   final Map<String, Object?>? overrides;
 
   Map<String, Object?> toJson() => {
@@ -67,17 +67,17 @@ final class SpacePatch {
   };
 }
 
-/// Cancellazione di una generazione: quante e quanti byte liberati.
+/// Deletion of a generation: how many and how many bytes freed.
 typedef GenerationDeleted = ({int deleted, int bytes});
 
-/// L'hub visto dalla web UI. Ogni metodo lancia [ApiError] (codici di
-/// ms_protocol) se l'hub risponde con un errore e [HubOffline] se non
-/// risponde.
+/// The hub as seen by the web UI. Every method throws [ApiError] (ms_protocol
+/// codes) if the hub answers with an error and [HubOffline] if it does not
+/// answer.
 abstract interface class HubApi {
-  // --- hub e spazi --------------------------------------------------------
+  // --- hub and spaces -----------------------------------------------------
 
-  /// `GET /hub`: nome, versione, disco, chi chiama. 401
-  /// `unauthenticated` = il dispositivo non è nella rete.
+  /// `GET /hub`: name, version, disk, who is calling. 401 `unauthenticated` =
+  /// the device is not in the network.
   Future<HubInfo> hub();
 
   Future<List<SpaceSummary>> spaces();
@@ -87,90 +87,89 @@ abstract interface class HubApi {
 
   Future<SpaceDetails> space(String id);
 
-  /// `PATCH /spaces/{id}` (admin): rinomina, esclusioni, sovrascritture.
+  /// `PATCH /spaces/{id}` (admin): rename, exclusions, overrides.
   Future<SpaceDetails> updateSpace(String id, SpacePatch patch);
 
-  /// `DELETE /spaces/{id}` (admin; rifiutato con un lock vivo).
+  /// `DELETE /spaces/{id}` (admin; refused while a lock is live).
   Future<void> deleteSpace(String id);
 
-  // --- metadati della HEAD ------------------------------------------------
+  // --- HEAD metadata ------------------------------------------------------
 
   Future<WorldInfo> world(String id);
 
-  /// `server-icon.png` della HEAD (404 se non c'è).
+  /// The HEAD's `server-icon.png` (404 if absent).
   Uri iconUrl(String id);
 
   Future<PlayerList> players(String id);
   Future<ModList> mods(String id);
 
-  /// Icona di un jar (404 se non c'è).
+  /// Icon of a jar (404 if absent).
   Uri modIconUrl(String id, String file);
 
   Future<SpaceStats> stats(String id);
 
-  // --- pacchetto per i giocatori --------------------------------------------
+  // --- pack for players -----------------------------------------------------
 
-  /// `GET /spaces/{id}/pack`: il pacchetto della HEAD (`available: false`
-  /// senza minesync-pack.json, es. un server vanilla).
+  /// `GET /spaces/{id}/pack`: the HEAD's pack (`available: false` without
+  /// minesync-pack.json, e.g. a vanilla server).
   Future<ClientPack> pack(String id);
 
-  /// `/spaces/{id}/pack.mrpack`: si scarica con un link.
+  /// `/spaces/{id}/pack.mrpack`: downloaded through a link.
   Uri packUrl(String id);
 
-  /// `/spaces/{id}/pack-mods.zip`: solo le mod per i giocatori.
+  /// `/spaces/{id}/pack-mods.zip`: only the mods for players.
   Uri packModsUrl(String id);
 
-  /// Il minesync-pack.json della HEAD (manifest + blob), per il lato di ogni
-  /// mod; null se non c'è o non si legge.
+  /// The HEAD's minesync-pack.json (manifest + blobs), for each mod's side;
+  /// null if absent or unreadable.
   Future<PackFile?> packFile(String id);
 
-  // --- storia -------------------------------------------------------------
+  // --- history ------------------------------------------------------------
 
-  /// Dalla più nuova; [before] per le pagine successive.
+  /// Newest first; [before] for the following pages.
   Future<List<GenerationSummary>> generations(String id, {int? before, int? limit});
 
-  /// Generazione [n] con il manifest, o la HEAD se null.
+  /// Generation [n] with its manifest, or the HEAD if null.
   Future<Generation> generation(String id, {int? n});
 
   Future<GenerationChanges> diff(String id, int n, {int? limit});
 
-  /// ZIP della generazione [n] (o della HEAD): si scarica con un link.
+  /// ZIP of generation [n] (or of the HEAD): downloaded through a link.
   Uri zipUrl(String id, {int? n});
 
-  /// Byte che si libererebbero cancellando [n] (admin).
+  /// Bytes that would be freed by deleting [n] (admin).
   Future<int> freed(String id, int n);
 
-  /// Cancella una generazione non HEAD (admin, irreversibile).
+  /// Deletes a non-HEAD generation (admin, irreversible).
   Future<GenerationDeleted> deleteGeneration(String id, int n);
 
-  /// Nuova HEAD uguale alla generazione [n] (admin).
+  /// New HEAD identical to generation [n] (admin).
   Future<GenerationSummary> restore(String id, int n, {String message = ''});
 
-  /// Ripristina un solo file (admin).
+  /// Restores a single file (admin).
   Future<GenerationSummary> restoreFile(String id, RestoreFileRequest request);
 
   // --- lock ---------------------------------------------------------------
 
-  /// Rilascio forzato del lock di un altro (admin): con [expect] solo se il
-  /// lock è ancora quello mostrato nella conferma (409 `locked` altrimenti).
+  /// Forced release of someone else's lock (admin): with [expect] only if the
+  /// lock is still the one shown in the confirmation (409 `locked` otherwise).
   Future<void> forceReleaseLock(String id, {LockHolder? expect});
 
-  /// Rilancia il test della porta (409 `not_locked`, `feature_off`, 429).
+  /// Reruns the port test (409 `not_locked`, `feature_off`, 429).
   Future<PortCheck> portCheck(String id);
 
-  // --- pulizia e spazio ---------------------------------------------------
+  // --- cleanup and space --------------------------------------------------
 
-  /// Anteprima della pulizia di [space] o di tutto l'hub (admin): con
-  /// [keep] manuale, con [history] regole in bozza, senza nessuno dei due le
-  /// regole salvate.
+  /// Cleanup preview for [space] or the whole hub (admin): with a manual
+  /// [keep], with [history] draft rules, with neither the saved rules.
   Future<GcPreview> gcPreview({String? space, int? keep, HistorySettings? history});
 
-  /// Pulizia ora (admin).
+  /// Cleanup now (admin).
   Future<GcReport> gc({String? space, int? keep});
 
   Future<HubUsage> usage();
 
-  /// Prova un percorso contro le esclusioni (admin).
+  /// Tries a path against the exclusions (admin).
   Future<ExclusionTest> testExclusion({
     required String path,
     Profile? profile,
@@ -178,18 +177,18 @@ abstract interface class HubApi {
     List<String>? patterns,
   });
 
-  // --- membri, sistema, impostazioni (admin) ------------------------------
+  // --- members, system, settings (admin) ----------------------------------
 
   Future<MemberList> members();
   Future<MemberInfo> setRole(String memberId, MemberRole role);
 
-  /// Rilegge subito i membri da ZTNET ("controlla ora").
+  /// Rereads the members from ZTNET right away ("check now").
   Future<ZtnetStatus> refreshMembers();
 
   Future<SystemInfo> system();
   Future<HubSettings> settings();
 
-  /// `PATCH /settings/{section}` con i soli campi cambiati.
+  /// `PATCH /settings/{section}` with only the changed fields.
   Future<HubSettings> patchSettings(String section, Map<String, Object?> fields);
 
   // --- Telegram (admin) ---------------------------------------------------
@@ -197,7 +196,7 @@ abstract interface class HubApi {
   Future<TelegramStatus> telegram();
   Future<TelegramStatus> patchTelegram(TelegramPatch patch);
 
-  /// Messaggio di prova; i valori passati si provano senza salvarli.
+  /// Test message; the values passed are tried without saving them.
   Future<TelegramTestResult> testTelegram({
     String? token,
     String? chat,
@@ -206,20 +205,20 @@ abstract interface class HubApi {
     String? topic,
   });
 
-  /// Chat viste dal bot ("Trova chat").
+  /// Chats seen by the bot ("Find chats").
   Future<List<TelegramChat>> findTelegramChats({String? token});
 
   // --- download -----------------------------------------------------------
 
   Future<DlListing> downloads();
 
-  /// `/dl/<file>`, fuori da /api/v1.
+  /// `/dl/<file>`, outside /api/v1.
   Uri downloadUrl(String file);
 
-  // --- eventi -------------------------------------------------------------
+  // --- events -------------------------------------------------------------
 
-  /// `GET /events`: con [after] i nuovi dal più vecchio, con [before] i
-  /// precedenti dal più nuovo. [space] e [types] filtrano.
+  /// `GET /events`: with [after] the new ones oldest first, with [before] the
+  /// previous ones newest first. [space] and [types] filter.
   Future<EventPage> events({
     int? after,
     int? before,
@@ -228,8 +227,8 @@ abstract interface class HubApi {
     List<String>? types,
   });
 
-  /// Eventi dal vivo (SSE). Non finisce da solo: si riconnette e riprende
-  /// da dopo l'ultimo seq visto. Gli errori di connessione arrivano come
-  /// errori dello stream (che resta aperto); si chiude cancellando.
+  /// Live events (SSE). Never ends by itself: it reconnects and resumes after
+  /// the last seq seen. Connection errors arrive as stream errors (the stream
+  /// stays open); cancel to close.
   Stream<HubEvent> eventStream({int? after});
 }

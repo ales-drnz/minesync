@@ -1,8 +1,8 @@
-// Scheda Storia: generazioni dalla più nuova (#N, messaggio o ripristino,
-// HEAD, file danneggiati, autore · data · file · dimensione, +~−, barra
-// della dimensione), ricerca e filtri, pagine precedenti. Azioni: zip per
-// tutti; ripristina ed elimina per gli admin; differenze con la precedente
-// (al più 120 file per gruppo) con i file danneggiati e "Ripristina integro".
+// History tab: generations from newest (#N, message or restore, HEAD, damaged
+// files, author · date · files · size, +~−, size bar), search and filters,
+// previous pages. Actions: zip for everyone; restore and delete for admins;
+// differences with the previous one (at most 120 files per group) with damaged
+// files and "Ripristina integro".
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ms_protocol/ms_protocol.dart';
@@ -15,7 +15,7 @@ import '../../state/hub_state.dart';
 import '../../widgets/generation.dart';
 import 'server_data.dart';
 
-/// Generazioni chieste per pagina.
+/// Generations requested per page.
 const historyPageSize = 20;
 
 enum HistoryFilter { all, saves, restores, damaged }
@@ -114,7 +114,7 @@ class _HistoryTabState extends State<HistoryTab> {
     }
   });
 
-  /// Dopo un'azione: rilegge la storia, il server e i dati condivisi.
+  /// After an action: rereads the history, the server and the shared data.
   Future<void> _afterChange() async {
     final app = HubStateScope.read(context);
     final data = ServerData.of(app, sp.id);
@@ -284,7 +284,7 @@ class _HistoryTabState extends State<HistoryTab> {
         if (rules != null)
           MsSlot(
             padding: const EdgeInsets.all(16),
-            // pulsante compatto: la riga è alta come il testo
+            // compact button: the row is as tall as the text
             child: MsCompact(
               child: MsRow(
                 gap: 12,
@@ -382,13 +382,13 @@ class _GenerationRow extends StatelessWidget {
       gap: 4,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // pillole e chip compatti (24): le schede restano alte uguali
+        // compact pills and chips (24): the cards stay equally tall
         MsCompact(
           child: MsRow(
             gap: 8,
             children: [
               MsText(h.title(g), weight: 700),
-              // come nell'app: «Attuale», non il termine tecnico
+              // as in the app: «Attuale», not the technical term
               if (head) MsPill(h.current, tone: MsStatusTone.ok),
               if (g.restoredFrom != null)
                 MsChip(
@@ -481,14 +481,15 @@ class _GenerationRow extends StatelessWidget {
               }
               return Row(
                 children: [
-                  // colonna fissa di 56 (il numero e la distanza dal titolo)
+                  // fixed column of 56 (the number and the distance from the
+                  // title)
                   GenLevel(text: n, kind: g.kind),
                   const PixelGap(16, 0),
                   Expanded(child: main),
                   const PixelGap(16, 0),
                   changes,
                   const PixelGap(16, 0),
-                  // larghezza fissa: i conteggi restano in colonna
+                  // fixed width: the counts stay in a column
                   SizedBox(
                     width: PixelScope.of(context).d(app.isAdmin ? 340 : 150),
                     child: Align(alignment: Alignment.centerRight, child: actionsRow(wrap: false)),
@@ -662,7 +663,7 @@ class _DiffView extends StatelessWidget {
   }
 }
 
-/// Avviso "ora non si può" quando qualcuno ha il lock vivo.
+/// "Not possible now" notice when someone holds a live lock.
 Widget? _lockedAlert(BuildContext context, SpaceSummary sp, String what) {
   final l = sp.lock;
   if (l == null || l.stale) return null;

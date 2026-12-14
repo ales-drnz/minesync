@@ -1,8 +1,8 @@
-// Stato centrale della web UI: connessione all'hub (con latenza, eventi dal
-// vivo e riconnessione), chi sono, server, attività, lingua e tema salvati
-// nel browser. Le pagine lo leggono e chiamano i suoi metodi per i dati
-// condivisi; i dati di una sola pagina (storia, mod…) li chiede la pagina
-// direttamente a [HubState.api].
+// Central state of the web UI: connection to the hub (with latency, live events
+// and reconnection), who I am, servers, activity, language and theme saved in
+// the browser. Pages read it and call its methods for shared data; the data of
+// a single page (history, mods…) is requested by the page directly from
+// [HubState.api].
 import 'dart:async';
 import 'dart:collection';
 
@@ -14,23 +14,23 @@ import 'package:ms_ui/ms_ui.dart';
 import '../api/hub_api.dart';
 import '../platform/web_platform.dart';
 
-/// Stato della connessione all'hub.
+/// State of the connection to the hub.
 enum HubConnection {
-  /// Prima risposta non ancora arrivata.
+  /// First response not arrived yet.
   connecting,
   online,
 
-  /// L'hub non risponde: si riprova da soli.
+  /// The hub does not respond: retries by itself.
   offline,
 
-  /// L'hub risponde 401: questo dispositivo non è nella rete ZeroTier.
+  /// The hub answers 401: this device is not in the ZeroTier network.
   denied,
 }
 
-/// Tema scelto: come il sistema, chiaro o scuro.
+/// Chosen theme: like the system, light or dark.
 enum ThemeChoice { system, light, dark }
 
-/// Dipendenze, sostituibili nei test.
+/// Dependencies, replaceable in tests.
 final class HubDeps {
   HubDeps({
     required this.api,
@@ -43,29 +43,29 @@ final class HubDeps {
   final HubApi api;
   final WebPlatform platform;
 
-  /// Ogni quanto si rilegge `GET /hub` (latenza, disco, ruolo).
+  /// How often `GET /hub` is reread (latency, disk, role).
   final Duration pollEvery;
 
-  /// Attesa tra un tentativo di riconnessione e l'altro.
+  /// Wait between one reconnection attempt and the next.
   final Duration retryEvery;
 
-  /// Orologio del browser (fisso nei test).
+  /// Browser clock (fixed in tests).
   final DateTime Function() clock;
 }
 
-/// Chiavi nel localStorage.
+/// Keys in localStorage.
 abstract final class PrefKeys {
   static const lang = 'minesync.lang';
   static const theme = 'minesync.theme';
 }
 
-/// Eventi tenuti in memoria per il feed.
+/// Events kept in memory for the feed.
 const _maxEvents = 500;
 
-/// Eventi chiesti per pagina ("Mostra le precedenti").
+/// Events requested per page ("Mostra le precedenti").
 const eventPageSize = 50;
 
-/// Il più alto seq possibile, per chiedere gli eventi più recenti.
+/// The highest possible seq, to ask for the most recent events.
 const _maxSeq = 9007199254740991;
 
 final class HubState extends ChangeNotifier {
@@ -97,29 +97,29 @@ final class HubState extends ChangeNotifier {
   DateTime? _offlineSince;
   DateTime? get offlineSince => _offlineSince;
 
-  /// Ultimo errore (per i messaggi e la pagina di accesso negato).
+  /// Last error (for messages and the access denied page).
   Object? _lastError;
   Object? get lastError => _lastError;
 
-  /// Differenza tra l'orologio dell'hub e quello del browser.
+  /// Difference between the hub clock and the browser's.
   Duration _skew = Duration.zero;
 
   List<SpaceSummary> _spaces = const [];
   List<SpaceSummary> get spaces => _spaces;
   SpaceSummary? space(String id) => _spaces.where((s) => s.id == id).firstOrNull;
 
-  /// Server caricati almeno una volta (per distinguere "vuoto" da "non so").
+  /// Servers loaded at least once (to tell "empty" from "unknown").
   bool _spacesLoaded = false;
   bool get spacesLoaded => _spacesLoaded;
 
   final _events = SplayTreeMap<int, HubEvent>((a, b) => b.compareTo(a));
 
-  /// Attività dell'hub, la più nuova per prima.
+  /// Hub activity, newest first.
   List<HubEvent> get events => _events.values.toList();
 
   bool _eventsMore = false;
 
-  /// Ci sono eventi più vecchi da chiedere all'hub.
+  /// There are older events to ask the hub for.
   bool get eventsMore => _eventsMore;
 
   bool _loadingOlder = false;
@@ -128,8 +128,8 @@ final class HubState extends ChangeNotifier {
   Timer? _poll;
   Timer? _retry;
 
-  // riassunto del mondo ancora in calcolo sull'hub: l'elenco si rilegge tra
-  // poco, al più 30 volte di fila
+  // world summary still being computed on the hub: the list is reread shortly,
+  // at most 30 times in a row
   Timer? _worldPoll;
   var _worldTries = 0;
   Timer? _spacesDebounce;
@@ -137,23 +137,23 @@ final class HubState extends ChangeNotifier {
   bool _refreshing = false;
   bool _disposed = false;
 
-  // --- orologio -------------------------------------------------------------
+  // --- clock ----------------------------------------------------------------
 
-  /// Ora corrente, corretta sull'orologio dell'hub.
+  /// Current time, corrected to the hub clock.
   DateTime now() => deps.clock().add(_skew);
 
-  /// Un istante dell'hub (ms dall'epoch) nel fuso del browser.
+  /// A hub instant (ms since epoch) in the browser's time zone.
   DateTime localTime(int ms) => DateTime.fromMillisecondsSinceEpoch(ms);
 
-  // --- lingua e tema --------------------------------------------------------
+  // --- language and theme ---------------------------------------------------
 
   Lang? _langPref;
 
-  /// Lingua scelta in questo browser (null = automatica).
+  /// Language chosen in this browser (null = automatic).
   Lang? get langPref => _langPref;
 
-  /// Lingua in uso: la scelta salvata, poi quella dell'hub (Admin ›
-  /// Generale) se non è `auto`, poi quella del browser, poi l'inglese.
+  /// Language in use: the saved choice, then the hub's (Admin › Generale) if it
+  /// is not `auto`, then the browser's, then English.
   Lang get lang =>
       _langPref ??
       parseLang(_hub?.language == 'auto' ? null : _hub?.language) ??
@@ -175,7 +175,7 @@ final class HubState extends ChangeNotifier {
     _notify();
   }
 
-  /// Luminosità effettiva, dato quella del sistema.
+  /// Effective brightness, given the system's.
   Brightness brightnessFor(Brightness system) => switch (_theme) {
     ThemeChoice.light => Brightness.light,
     ThemeChoice.dark => Brightness.dark,
@@ -184,12 +184,12 @@ final class HubState extends ChangeNotifier {
 
   MsThemeData themeFor(Brightness system) => MsThemeData(brightness: brightnessFor(system));
 
-  // --- connessione ----------------------------------------------------------
+  // --- connection -----------------------------------------------------------
 
-  /// Prima connessione: hub, server, attività, eventi dal vivo.
+  /// First connection: hub, servers, activity, live events.
   Future<void> start() => _refreshHub();
 
-  /// Nuovo tentativo subito ("Riprova").
+  /// Retry right away ("Riprova").
   Future<void> retry() {
     _retry?.cancel();
     return _refreshHub();
@@ -204,7 +204,8 @@ final class HubState extends ChangeNotifier {
       _latencyMs = sw.elapsedMilliseconds;
       final local = deps.clock();
       _skew = Duration(milliseconds: info.time - local.millisecondsSinceEpoch - _latencyMs! ~/ 2);
-      // sotto il secondo non conta: niente durate che saltano tra un poll e l'altro
+      // below one second it does not count: no durations jumping between one
+      // poll and the next
       if (_skew.inSeconds.abs() < 2) _skew = Duration.zero;
       _hub = info;
       final wasOnline = online;
@@ -258,7 +259,7 @@ final class HubState extends ChangeNotifier {
     _poll = Timer(deps.pollEvery, _refreshHub);
   }
 
-  /// Rilegge l'elenco dei server.
+  /// Rereads the server list.
   Future<void> refreshSpaces() async {
     try {
       _spaces = await api.spaces();
@@ -289,12 +290,12 @@ final class HubState extends ChangeNotifier {
       }
       _trimEvents();
     } on Object {
-      // l'attività non è essenziale: resta vuota
+      // activity is not essential: it stays empty
     }
   }
 
-  /// Chiede all'hub la pagina di eventi precedente al più vecchio in
-  /// memoria. Restituisce quanti ne sono arrivati.
+  /// Asks the hub for the page of events before the oldest one in memory.
+  /// Returns how many arrived.
   Future<int> loadOlderEvents() async {
     if (_loadingOlder || _events.isEmpty) return 0;
     _loadingOlder = true;
@@ -320,7 +321,7 @@ final class HubState extends ChangeNotifier {
         .listen(
           _onLiveEvent,
           onError: (Object _) {
-            // il flusso si riconnette da solo; intanto si verifica l'hub
+            // the stream reconnects by itself; meanwhile the hub is checked
             if (online) unawaited(_refreshHub());
           },
         );
@@ -330,7 +331,7 @@ final class HubState extends ChangeNotifier {
     _events[e.seq] = e;
     _trimEvents();
     _scheduleSpacesRefresh();
-    // ruolo, nome dell'hub, disco: si rilegge GET /hub
+    // role, hub name, disk: GET /hub is reread
     if (e.type == EventType.memberRole ||
         e.type == EventType.settings ||
         e.type == EventType.disk) {
@@ -351,9 +352,9 @@ final class HubState extends ChangeNotifier {
     _spacesDebounce = Timer(const Duration(milliseconds: 250), refreshSpaces);
   }
 
-  // --- azioni condivise -----------------------------------------------------
+  // --- shared actions -------------------------------------------------------
 
-  /// Crea un server (admin) e aggiorna l'elenco.
+  /// Creates a server (admin) and updates the list.
   Future<SpaceDetails> createSpace(String name, Profile profile) async {
     final d = await api.createSpace(name, profile);
     _spaces = [..._spaces.where((s) => s.id != d.summary.id), d.summary];
@@ -362,13 +363,13 @@ final class HubState extends ChangeNotifier {
     return d;
   }
 
-  // --- servizio -------------------------------------------------------------
+  // --- service --------------------------------------------------------------
 
   void _notify() {
     if (!_disposed) notifyListeners();
   }
 
-  /// Imposta lo stato senza rete (test e anteprime).
+  /// Sets the state without network (tests and previews).
   @visibleForTesting
   void debugSet({
     HubConnection? connection,
@@ -398,7 +399,7 @@ final class HubState extends ChangeNotifier {
     _notify();
   }
 
-  /// Ferma timer e flusso dal vivo senza chiudere lo stato (test).
+  /// Stops the timers and the live stream without closing the state (tests).
   @visibleForTesting
   void debugStop() {
     _poll?.cancel();
@@ -419,16 +420,16 @@ final class HubState extends ChangeNotifier {
   }
 }
 
-/// Fornisce lo stato ai widget.
+/// Provides the state to the widgets.
 class HubStateScope extends InheritedNotifier<HubState> {
   const HubStateScope({super.key, required HubState state, required super.child})
     : super(notifier: state);
 
-  /// Lo stato, ricostruendo il widget a ogni cambiamento.
+  /// The state, rebuilding the widget on every change.
   static HubState of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<HubStateScope>()!.notifier!;
 
-  /// Lo stato senza dipendenza (callback, initState).
+  /// The state without dependency (callbacks, initState).
   static HubState read(BuildContext context) =>
       context.getInheritedWidgetOfExactType<HubStateScope>()!.notifier!;
 }

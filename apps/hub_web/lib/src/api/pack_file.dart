@@ -1,13 +1,13 @@
-// Il file minesync-pack.json della HEAD visto dalla web UI: solo quello che
-// serve alla scheda Mod (lato, facoltativa, spenta, sorgente di ogni mod).
-// Lettura tollerante: un campo che manca prende il default del formato
-// (docs/design/modpack.md); un file illeggibile vale come assente.
+// The HEAD's minesync-pack.json file as seen by the web UI: only what the Mods
+// tab needs (side, optional, disabled, source of each mod). Tolerant reading: a
+// missing field takes the format's default (docs/design/modpack.md); an
+// unreadable file counts as absent.
 import 'dart:convert';
 
-/// Nome del file del pack nella radice del server.
+/// Name of the pack file in the server root.
 const packFileName = 'minesync-pack.json';
 
-/// Una mod del pack.
+/// A mod of the pack.
 final class PackEntry {
   const PackEntry({
     required this.path,
@@ -20,26 +20,26 @@ final class PackEntry {
     this.size = 0,
   });
 
-  /// Percorso nell'istanza (`mods/x.jar`).
+  /// Path in the instance (`mods/x.jar`).
   final String path;
   final String? name;
 
-  /// `client`, `server` o `both`.
+  /// `client`, `server` or `both`.
   final String side;
   final bool optional;
   final bool disabled;
 
-  /// `modrinth`, `curseforge` o `manual`.
+  /// `modrinth`, `curseforge` or `manual`.
   final String source;
   final String? version;
   final int size;
 
-  /// Nome del jar.
+  /// Name of the jar.
   String get file => path.substring(path.lastIndexOf('/') + 1);
   bool get onClient => side != 'server';
 }
 
-/// Il pack: versione, loader e mod.
+/// The pack: version, loader and mods.
 final class PackFile {
   const PackFile({
     required this.mcVersion,
@@ -53,10 +53,10 @@ final class PackFile {
   final String? loaderVersion;
   final List<PackEntry> mods;
 
-  /// Mod per nome del jar (minuscolo).
+  /// Mods by jar name (lowercase).
   Map<String, PackEntry> get byFile => {for (final m in mods) m.file.toLowerCase(): m};
 
-  /// Il pack da JSON già decodificato, o null se non è un pack valido.
+  /// The pack from already decoded JSON, or null if it is not a valid pack.
   static PackFile? fromJson(Object? j) {
     if (j is! Map<String, Object?> || j['format'] != 1) return null;
     final mc = j['minecraft'], loader = j['loader'];

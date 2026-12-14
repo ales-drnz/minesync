@@ -1,6 +1,6 @@
-// Card di un server nella Panoramica: icona del mondo (o texture), nome,
-// #HEAD, versione e loader; sotto lo stato del lock con chi gioca e da
-// quanto, oppure l'ultimo salvataggio, oppure il lock stale.
+// Server card in the Overview: world icon (or texture), name, #HEAD, version
+// and loader; below, the lock state with who is playing and for how long, or
+// the last save, or the stale lock.
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ms_protocol/ms_protocol.dart';
@@ -38,7 +38,7 @@ class ServerCard extends StatelessWidget {
                   gap: 4,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // nome e dati vanno a capo, niente puntini
+                    // name and data wrap, no ellipsis
                     MsText.h3(sp.name),
                     MsMeta(worldItems(s, sp)),
                   ],
@@ -75,7 +75,7 @@ class _LockPart extends StatelessWidget {
       LockView.play => MsStack(
         gap: 8,
         children: [
-          // il lock e, fuori, quanti sono online
+          // the lock and, outside it, how many are online
           MsRow(
             gap: 8,
             children: [

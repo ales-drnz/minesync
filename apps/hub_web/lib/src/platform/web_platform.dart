@@ -1,35 +1,35 @@
-// Servizi del browser usati dall'app, astratti per i test: preferenze
-// locali, lingue del browser, sistema operativo, indirizzo della pagina,
-// scaricamenti, link esterni e appunti.
+// Browser services used by the app, abstract for the tests: local preferences,
+// browser languages, operating system, page address, downloads, external links
+// and clipboard.
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 abstract class WebPlatform {
-  /// Preferenza salvata nel browser (null se assente o se lo storage non è
-  /// disponibile, es. navigazione privata).
+  /// Preference saved in the browser (null if absent or if storage is
+  /// unavailable, e.g. private browsing).
   String? readPref(String key);
 
-  /// Salva (o con null toglie) una preferenza; gli errori si ignorano.
+  /// Saves (or with null removes) a preference; errors are ignored.
   void writePref(String key, String? value);
 
-  /// Lingue preferite del browser (come `Accept-Language`), in ordine.
+  /// Preferred browser languages (like `Accept-Language`), in order.
   List<String> get languages;
 
-  /// User agent, per riconoscere il sistema operativo.
+  /// User agent, to recognize the operating system.
   String get userAgent;
 
-  /// Indirizzo della pagina (l'hub).
+  /// Page address (the hub).
   Uri get origin;
 
-  /// Fa scaricare [url] al browser.
+  /// Makes the browser download [url].
   void download(Uri url, {String? filename});
 
-  /// Apre [url] in una nuova scheda.
+  /// Opens [url] in a new tab.
   void openExternal(Uri url);
 
-  /// Copia negli appunti.
+  /// Copies to the clipboard.
   Future<void> copy(String text) => Clipboard.setData(ClipboardData(text: text));
 
-  /// Immagine di rete (icone dei mondi e delle mod); null = non caricare.
+  /// Network image (world and mod icons); null = do not load.
   ImageProvider? networkImage(Uri url) => NetworkImage(url.toString());
 }

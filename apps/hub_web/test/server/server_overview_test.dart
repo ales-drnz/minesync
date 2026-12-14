@@ -1,7 +1,6 @@
-// Pagina Server, intestazione e Panoramica: chip e conteggi, lock in gioco
-// (indirizzi da copiare, prova della porta), rilascio forzato con doppia
-// conferma (admin) o una conferma (stale), mondo, server, statistiche,
-// aggiornamenti dal vivo, golden.
+// Server page, header and Overview: chips and counts, lock in play (addresses
+// to copy, port test), forced release with double confirmation (admin) or one
+// confirmation (stale), world, server, statistics, live updates, golden.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minesync_hub_web/src/l10n/l10n.dart';
@@ -18,7 +17,7 @@ const _tall = Size(1280, 2200);
 void main() {
   setUpAll(loadFonts);
 
-  testWidgets('intestazione: chip, #HEAD, lock, schede con conteggi, zip della HEAD', (t) async {
+  testWidgets('header: chips, #HEAD, lock, tabs with counts, HEAD zip', (t) async {
     final s = serverState();
     await pumpHub(t, s, location: '/server/survival', size: _tall);
     await settle(t);
@@ -36,10 +35,10 @@ void main() {
     );
   });
 
-  testWidgets('statistiche con le prime sessioni brevi: classifiche visibili', (t) async {
-    // come su un hub appena installato: due sessioni di pochi minuti (una in
-    // corso) e una voce a zero; prima nel web il tetto `1 << 62` valeva 0 e
-    // le due classifiche diventavano riquadri d'errore grigi
+  testWidgets('statistics with the first short sessions: rankings visible', (t) async {
+    // as on a freshly installed hub: two sessions of a few minutes (one in
+    // progress) and an entry at zero; before, on the web the `1 << 62` cap was
+    // 0 and the two rankings became gray error boxes
     final s = serverState(
       setup: (api) => api.spaceStats['survival'] = SpaceStats(
         kept: 40,
@@ -68,7 +67,7 @@ void main() {
     expect(msText('4 min'), findsWidgets);
   });
 
-  testWidgets('in gioco: giocatori, indirizzo fisso e IP diretto da copiare, porta', (t) async {
+  testWidgets('in play: players, fixed address and direct IP to copy, port', (t) async {
     final s = serverState();
     await pumpHub(t, s, location: '/server/survival', size: _tall);
     await settle(t);
@@ -84,7 +83,7 @@ void main() {
     expect(msText('porta 25565 verificata dall\'hub alle 17:52'), findsOneWidget);
   });
 
-  testWidgets('"Riprova" rilancia la prova della porta; un rifiuto diventa un avviso', (t) async {
+  testWidgets('"Riprova" reruns the port test; a refusal becomes a notice', (t) async {
     final s = serverState();
     await pumpHub(t, s, location: '/server/survival', size: _tall);
     await settle(t);
@@ -99,13 +98,13 @@ void main() {
     expect(toasts(t), contains('Troppe richieste: riprova tra qualche secondo'));
   });
 
-  testWidgets('admin: "Forza rilascio" chiede due conferme', (t) async {
+  testWidgets('admin: "Forza rilascio" asks for two confirmations', (t) async {
     final s = serverState();
     await pumpHub(t, s, location: '/server/survival', size: _tall);
     await settle(t);
     await tapOn(t, msButton('Forza rilascio'));
     expect(msText('Forzare il rilascio di Survival?'), findsOneWidget);
-    // annullare al primo passo non fa niente
+    // cancelling at the first step does nothing
     await tapOn(t, msButton('Annulla'));
     expect(fakeApi(s).calls, isNot(contains('forceReleaseLock survival')));
     await tapOn(t, msButton('Forza rilascio'));
@@ -120,7 +119,7 @@ void main() {
     expect(toasts(t), contains('Lock di Survival liberato'));
   });
 
-  testWidgets('membro: il lock attivo non si forza', (t) async {
+  testWidgets('member: the active lock cannot be forced', (t) async {
     final s = serverState(me: bob);
     await pumpHub(t, s, location: '/server/survival', size: _tall);
     await settle(t);
@@ -128,7 +127,7 @@ void main() {
     expect(msTextContaining('Solo un admin può forzare un lock attivo'), findsOneWidget);
   });
 
-  testWidgets('stale: chiunque lo libera con una conferma', (t) async {
+  testWidgets('stale: anyone frees it with one confirmation', (t) async {
     final s = serverState(me: bob);
     await pumpHub(t, s, location: '/server/avventura', size: _tall);
     await settle(t);
@@ -142,7 +141,7 @@ void main() {
     expect(fakeApi(s).calls, contains('forceReleaseLock avventura'));
   });
 
-  testWidgets('rilascio rifiutato dall\'hub: avviso con il motivo', (t) async {
+  testWidgets('release refused by the hub: notice with the reason', (t) async {
     final s = serverState(
       me: bob,
       setup: (a) => a.failOn['forceReleaseLock'] = const ApiError(ErrorCode.forbidden, 'x'),
@@ -157,7 +156,7 @@ void main() {
     expect(toasts(t), contains('Solo un admin può farlo'));
   });
 
-  testWidgets('libero: ultima sessione e come entrare', (t) async {
+  testWidgets('free: last session and how to join', (t) async {
     await pumpHub(t, serverState(), location: '/server/creativo', size: _tall);
     await settle(t);
     expect(msText('Nessuno ospita. Ultima sessione: carol, ieri 20:42–22:47.'), findsOneWidget);
@@ -168,7 +167,7 @@ void main() {
     expect(msButton('Forza rilascio'), findsNothing);
   });
 
-  testWidgets('mondo e server: level.dat, server.properties, seed da copiare', (t) async {
+  testWidgets('world and server: level.dat, server.properties, seed to copy', (t) async {
     final s = serverState();
     await pumpHub(t, s, location: '/server/survival', size: _tall);
     await settle(t);
@@ -184,7 +183,7 @@ void main() {
     expect(msText('12 chunk'), findsOneWidget);
   });
 
-  testWidgets('statistiche: classifiche, sessioni, quella in corso', (t) async {
+  testWidgets('statistics: rankings, sessions, the one in progress', (t) async {
     await pumpHub(t, serverState(), location: '/server/survival', size: _tall);
     await settle(t);
     expect(msText('Ore in gioco'), findsOneWidget);
@@ -194,7 +193,7 @@ void main() {
     expect(msText('Conservate le ultime 40 per server.'), findsOneWidget);
   });
 
-  testWidgets('dal vivo: una HEAD nuova rilegge mondo e storia', (t) async {
+  testWidgets('live: a new HEAD rereads world and history', (t) async {
     final s = serverState();
     await pumpHub(t, s, location: '/server/survival', size: _tall);
     await settle(t);
@@ -224,7 +223,7 @@ void main() {
     expect(api.calls.where((c) => c.startsWith('generations survival')).length, 2);
   });
 
-  testWidgets('in inglese', (t) async {
+  testWidgets('in English', (t) async {
     final s = serverState(setup: (_) {});
     s.setLang(Lang.en);
     await pumpHub(t, s, location: '/server/survival', size: _tall);
@@ -234,7 +233,7 @@ void main() {
     expect(msText('Normal (hardcore no)'), findsOneWidget);
   });
 
-  testWidgets('golden: Panoramica, admin', (t) async {
+  testWidgets('golden: Overview, admin', (t) async {
     await expectHubGolden(
       t,
       'server_overview_admin',
@@ -245,7 +244,7 @@ void main() {
     );
   });
 
-  testWidgets('golden: Panoramica, membro, server libero', (t) async {
+  testWidgets('golden: Overview, member, free server', (t) async {
     await expectHubGolden(
       t,
       'server_overview_member_free',
@@ -256,7 +255,7 @@ void main() {
     );
   });
 
-  testWidgets('golden: Panoramica, stale', (t) async {
+  testWidgets('golden: Overview, stale', (t) async {
     await expectHubGolden(
       t,
       'server_overview_stale',
@@ -267,7 +266,7 @@ void main() {
     );
   });
 
-  testWidgets('golden: Panoramica, telefono', (t) async {
+  testWidgets('golden: Overview, phone', (t) async {
     await expectHubGolden(
       t,
       'server_overview_phone',

@@ -1,5 +1,5 @@
-// Ricostruisce il figlio a intervalli regolari: durate dal vivo ("aperto
-// da 1 h 14 min", "4 min fa") senza ricaricare niente dall'hub.
+// Rebuilds the child at regular intervals: live durations ("aperto da 1 h 14
+// min", "4 min fa") without reloading anything from the hub.
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';

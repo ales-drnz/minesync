@@ -1,7 +1,7 @@
-// Storia e disco: disco dell'hub con lo spazio per server (`/usage`),
-// regole di retention con l'anteprima dal vivo (`POST /gc/preview` con le
-// regole in bozza), soglia di spazio libero (vale il più alto dei due
-// valori), pulizia manuale «mantieni le ultime N» con conferma.
+// History and disk: hub disk with the space per server (`/usage`), retention
+// rules with the live preview (`POST /gc/preview` with the draft rules), free
+// space threshold (the higher of the two values applies), manual cleanup
+// «mantieni le ultime N» with confirmation.
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -16,13 +16,13 @@ import '../admin_data.dart';
 import '../admin_dialogs.dart';
 import '../admin_widgets.dart';
 
-/// Generazioni tenute dalla pulizia manuale, se non si cambia.
+/// Generations kept by the manual cleanup, if not changed.
 const defaultManualKeep = 20;
 
 class HistorySection extends StatefulWidget {
   const HistorySection({super.key, this.previewDelay = const Duration(milliseconds: 400)});
 
-  /// Attesa dopo l'ultima modifica prima di chiedere un'anteprima.
+  /// Wait after the last edit before asking for a preview.
   final Duration previewDelay;
 
   @override
@@ -180,8 +180,8 @@ class _HistorySectionState extends State<HistorySection> {
           text: (v) => s.days(v! as int),
           last: true,
         ),
-        // l'anteprima segue le regole (l'ultima non ha spazio sotto); la riga
-        // dopo aggiunge i suoi 12
+        // the preview follows the rules (the last one has no space below); the
+        // next row adds its own 12
         Padding(
           padding: EdgeInsets.only(
             top: PixelScope.of(context).d(16),
@@ -253,7 +253,7 @@ class _HistorySectionState extends State<HistorySection> {
   }
 }
 
-/// Disco dell'hub e spazio per server.
+/// Hub disk and space per server.
 class _DiskRow extends StatelessWidget {
   const _DiskRow();
 
@@ -316,7 +316,7 @@ class _DiskRow extends StatelessWidget {
             tone: MsTextTone.secondary,
           )
         : _perServer(context, u);
-    // prima riga del riquadro: niente spazio sopra, 12 sotto come le righe
+    // first row of the box: no space above, 12 below like the rows
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -369,7 +369,7 @@ class _DiskRow extends StatelessWidget {
   }
 }
 
-/// Anteprima della pulizia con le regole in bozza.
+/// Cleanup preview with the draft rules.
 class _RulesPreview extends StatelessWidget {
   const _RulesPreview({required this.preview, required this.error});
 
@@ -475,7 +475,7 @@ class _RulesPreview extends StatelessWidget {
   }
 }
 
-/// Spazio libero minimo: GiB oppure % del disco, con il valore di oggi.
+/// Minimum free space: GiB or % of the disk, with today's value.
 class _MinFreeRow extends StatelessWidget {
   const _MinFreeRow();
 
@@ -493,7 +493,7 @@ class _MinFreeRow extends StatelessWidget {
     if (disk != null) {
       final rule = DiskSettings(minFreeGiB: gib, minFreePercent: pct);
       final bytes = rule.thresholdFor(disk.total);
-      // moltiplicazione, non `<< 30`: in JavaScript lo spostamento è a 32 bit
+      // multiplication, not `<< 30`: in JavaScript the shift is 32-bit
       final byGib = gib * gibBytes >= disk.total ~/ 100 * pct;
       today = a.todayWorth(
         s.fmt.size(bytes),

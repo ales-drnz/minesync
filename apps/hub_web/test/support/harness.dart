@@ -1,6 +1,6 @@
-// Supporto ai test della web UI: stato con dati di esempio (nessuna rete),
-// app montata su un percorso, caratteri del design system e golden ai dpr
-// 1.0 e 1.5 come per l'app desktop. Golden generati su Linux con TZ=UTC.
+// Web UI test support: state with sample data (no network), app mounted on a
+// path, design system fonts and goldens at dpr 1.0 and 1.5 as for the desktop
+// app. Goldens generated on Linux with TZ=UTC.
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -19,7 +19,7 @@ export 'fake_platform.dart';
 export 'finders.dart';
 export 'fixtures.dart';
 
-/// Carica i caratteri di ms_ui nel motore di test.
+/// Loads the ms_ui fonts into the test engine.
 Future<void> loadFonts() async {
   Future<void> fam(String name, List<String> files) async {
     final l = FontLoader('packages/ms_ui/$name');
@@ -36,8 +36,9 @@ Future<void> loadFonts() async {
   await fam('JetBrainsMono', ['JetBrainsMono-wght.ttf']);
 }
 
-/// Stato con hub, server e attività di esempio, già "online", senza timer.
-/// [me] sceglie chi guarda (alice admin, bob membro); [setup] lo modifica.
+/// State with sample hub, servers and activity, already "online", without
+/// timers. [me] chooses who is looking (alice admin, bob member); [setup]
+/// modifies it.
 HubState testState({
   Me me = alice,
   FakeHubApi? api,
@@ -58,13 +59,13 @@ HubState testState({
   return s;
 }
 
-/// L'API finta dietro [s].
+/// The fake API behind [s].
 FakeHubApi fakeApi(HubState s) => s.api as FakeHubApi;
 
-/// La piattaforma finta dietro [s].
+/// The fake platform behind [s].
 FakePlatform fakePlatform(HubState s) => s.platform as FakePlatform;
 
-/// Monta l'app su [location] a [dpr] in una finestra logica di [size].
+/// Mounts the app on [location] at [dpr] in a logical window of [size].
 Future<void> pumpHub(
   WidgetTester t,
   HubState state, {
@@ -88,7 +89,7 @@ Future<void> pumpHub(
   await t.pump();
 }
 
-/// Golden della finestra intera a dpr 1.0 e 1.5 (alla risoluzione fisica).
+/// Golden of the whole window at dpr 1.0 and 1.5 (at physical resolution).
 Future<void> expectHubGolden(
   WidgetTester t,
   String name,
@@ -108,11 +109,11 @@ Future<void> expectHubGolden(
   }
 }
 
-/// Titolo della scheda del browser della pagina mostrata.
+/// Browser tab title of the page shown.
 String documentTitle(WidgetTester t) => t.widgetList<Title>(find.byType(Title)).last.title;
 
-/// Lascia finire animazioni brevi (dialoghi, notifiche). Non si usa
-/// pumpAndSettle: la pillola "dal vivo" pulsa sempre.
+/// Lets short animations (dialogs, notifications) finish. pumpAndSettle is not
+/// used: the "dal vivo" pill always pulses.
 Future<void> settle(WidgetTester t) async {
   await t.pump();
   for (var i = 0; i < 5; i++) {

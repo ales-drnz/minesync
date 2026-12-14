@@ -1,7 +1,7 @@
-// Scheda Panoramica di un server: sessione e indirizzo (lock dal vivo,
-// giocatori, indirizzo fisso e IP diretto da copiare, prova della porta,
-// rilascio forzato), mondo (level.dat), server (server.properties),
-// statistiche delle sessioni, storia recente, regole e spazio.
+// A server's Overview tab: session and address (live lock, players, fixed
+// address and direct IP to copy, port test, forced release), world (level.dat),
+// server (server.properties), session statistics, recent history, rules and
+// space.
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ms_protocol/ms_protocol.dart';
@@ -17,7 +17,7 @@ import '../../widgets/page.dart';
 import '../../widgets/ticking.dart';
 import 'server_data.dart';
 
-/// Porta di gioco quando chi ospita non la dichiara.
+/// Game port when the host does not declare it.
 const defaultGamePort = 25565;
 
 class ServerOverviewTab extends StatelessWidget {
@@ -49,7 +49,7 @@ class ServerOverviewTab extends StatelessWidget {
 
 // ------------------------------------------------------------------ lock
 
-/// Sessione e indirizzo: stato del lock con le azioni.
+/// Session and address: lock state with the actions.
 class LockPanel extends StatefulWidget {
   const LockPanel({super.key, required this.space});
   final SpaceSummary space;
@@ -59,7 +59,7 @@ class LockPanel extends StatefulWidget {
 }
 
 class _LockPanelState extends State<LockPanel> {
-  /// Esito di "Ripeti il test" finché il riassunto dal vivo non lo supera.
+  /// Outcome of "Ripeti il test" until the live summary overrides it.
   PortCheck? _port;
   int? _portSince;
   bool _testing = false;
@@ -70,7 +70,7 @@ class _LockPanelState extends State<LockPanel> {
   @override
   void didUpdateWidget(LockPanel old) {
     super.didUpdateWidget(old);
-    // nuova sessione: l'esito locale non vale più
+    // new session: the local outcome no longer applies
     if (sp.lock?.since != _portSince) _port = null;
   }
 
@@ -238,7 +238,7 @@ class _LockPanelState extends State<LockPanel> {
     return MsPanel(title: v.lockTitle, semanticLabel: v.lockTitle, foot: foot, child: body);
   }
 
-  // nota a sinistra, azione a destra come nei piedi dell'app
+  // note on the left, action on the right as in the app feet
   Widget _footRow(Widget button, String note) => Row(
     children: [
       Expanded(child: MsText.small(note, tone: MsTextTone.secondary)),
@@ -302,8 +302,8 @@ class _LockPanelState extends State<LockPanel> {
               ], kind: MsTextKind.small),
             ],
           ),
-        // ogni indirizzo nel suo riquadro con «Copia» accanto, come nell'app:
-        // niente riquadro grande attorno
+        // each address in its own box with «Copia» beside it, as in the app: no
+        // big box around
         if (!push && (sp.dnsName != null || ip != null))
           MsStack(
             gap: 12,
@@ -330,7 +330,7 @@ class _LockPanelState extends State<LockPanel> {
                 ),
             ],
           ),
-        // pillola e pulsante compatti (24): la riga è alta come il testo
+        // compact pill and button (24): the row is as tall as the text
         if (!push && check != null)
           MsCompact(
             child: MsRow(
@@ -371,7 +371,7 @@ class _LockPanelState extends State<LockPanel> {
   }
 }
 
-/// Conferma semplice (una sola domanda).
+/// Simple confirmation (a single question).
 Future<bool> _confirmOnce(
   BuildContext context, {
   required String title,
@@ -400,7 +400,7 @@ Future<bool> _confirmOnce(
   return r ?? false;
 }
 
-// ------------------------------------------------------------------ mondo
+// ------------------------------------------------------------------ world
 
 class _WorldPanel extends StatelessWidget {
   const _WorldPanel();
@@ -533,7 +533,7 @@ class _PropertiesPanel extends StatelessWidget {
   }
 }
 
-// ------------------------------------------------------------------ statistiche
+// ------------------------------------------------------------------ statistics
 
 class _StatsPanel extends StatelessWidget {
   const _StatsPanel();
@@ -564,8 +564,8 @@ class _StatsPanel extends StatelessWidget {
     final avg = ended.isEmpty ? null : ended.map(lengthOf).reduce((a, b) => a + b) ~/ ended.length;
     final longest = st.sessions.reduce((a, b) => lengthOf(a) >= lengthOf(b) ? a : b);
     final last = st.sessions.first;
-    // solo le classifiche con dati: una colonna vuota sprecava un terzo del
-    // pannello; di quelle vuote resta una riga in fondo
+    // only the rankings with data: an empty column wasted a third of the panel;
+    // for the empty ones a row remains at the bottom
     final rankings = [
       (v.playHours, v.playHoursNote, st.play),
       (v.hostHours, v.hostHoursNote, st.hosting),
@@ -624,7 +624,7 @@ class _StatsPanel extends StatelessWidget {
   }
 }
 
-/// Classifica: posizione, avatar, nome, ore, barra rispetto al primo.
+/// Ranking: position, avatar, name, hours, bar relative to the first.
 class _Ranking extends StatelessWidget {
   const _Ranking({required this.title, required this.note, required this.entries});
 
@@ -635,8 +635,8 @@ class _Ranking extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.s;
-    // niente `1 << 62` come tetto: nel web compilato in JavaScript gli
-    // spostamenti sono a 32 bit, darebbe 0 e clamp(1, 0) lancerebbe
+    // no `1 << 62` as a cap: in the web build compiled to JavaScript shifts are
+    // 32-bit, it would give 0 and clamp(1, 0) would throw
     final top = entries.isEmpty || entries.first.ms < 1 ? 1 : entries.first.ms;
     return MsStack(
       gap: 12,
@@ -654,7 +654,7 @@ class _Ranking extends StatelessWidget {
   }
 }
 
-/// Una riga di classifica (usata anche dai Giocatori).
+/// A ranking row (also used by Players).
 class RankRow extends StatelessWidget {
   const RankRow({
     super.key,
@@ -669,8 +669,8 @@ class RankRow extends StatelessWidget {
   final String value;
   final double fraction;
 
-  // una riga sola: posizione, avatar, nome, barra, ore (la barra sotto
-  // raddoppiava l'altezza di ogni voce)
+  // a single row: position, avatar, name, bar, hours (the bar below doubled the
+  // height of every entry)
   @override
   Widget build(BuildContext context) {
     final g = PixelScope.of(context);
@@ -682,8 +682,8 @@ class RankRow extends StatelessWidget {
         ),
         MsAvatar(name, size: MsAvatarSize.small),
         const PixelGap(12, 0),
-        // colonna fissa: le barre partono tutte dallo stesso punto; un nome
-        // lungo va a capo invece di essere tagliato
+        // fixed column: the bars all start at the same point; a long name wraps
+        // instead of being cut
         SizedBox(width: g.d(96), child: MsText(name)),
         const PixelGap(8, 0),
         Expanded(
@@ -700,7 +700,7 @@ class RankRow extends StatelessWidget {
   }
 }
 
-// ------------------------------------------------------------------ storia
+// ------------------------------------------------------------------ history
 
 class _RecentPanel extends StatefulWidget {
   const _RecentPanel({required this.space});
@@ -778,7 +778,7 @@ class _RecentPanelState extends State<_RecentPanel> {
   }
 }
 
-/// Regole di conservazione e spazio occupato.
+/// Retention rules and space used.
 class _SpacePanel extends StatelessWidget {
   const _SpacePanel({required this.space});
   final SpaceSummary space;
@@ -819,7 +819,7 @@ class _SpacePanel extends StatelessWidget {
               ),
             ],
           ),
-          // un solo elenco: i termini stanno nella stessa colonna
+          // a single list: the terms sit in the same column
           if (u != null || (disk != null && disk.total > 0))
             MsFacts([
               if (u != null) ...[
@@ -873,7 +873,7 @@ class _SpacePanel extends StatelessWidget {
   }
 }
 
-/// Frasi brevi in una sola frase: «Sempre le ultime 10 versioni, tutte
+/// Short phrases in a single sentence: «Sempre le ultime 10 versioni, tutte
 /// quelle delle ultime 24 ore.».
 String _sentence(List<String> parts) {
   final t = parts.join(', ');

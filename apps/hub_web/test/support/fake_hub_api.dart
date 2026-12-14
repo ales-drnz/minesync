@@ -1,8 +1,8 @@
-// HubApi finto in memoria per i test delle pagine. Hub, server, eventi e
-// download hanno dati di esempio; per gli altri endpoint si assegna il campo
-// corrispondente (es. `api.worlds['survival'] = ...`), altrimenti rispondono
-// 404 `not_found`. Ogni chiamata finisce in [calls]; [failWith] fa fallire
-// tutte le chiamate (hub offline, accesso negato…).
+// In-memory fake HubApi for the page tests. Hub, servers, events and downloads
+// have sample data; for the other endpoints the matching field is assigned
+// (e.g. `api.worlds['survival'] = ...`), otherwise they answer 404 `not_found`.
+// Every call ends up in [calls]; [failWith] makes all calls fail (hub offline,
+// access denied…).
 import 'dart:async';
 
 import 'package:minesync_hub_web/src/api/hub_api.dart';
@@ -10,7 +10,7 @@ import 'package:ms_protocol/ms_protocol.dart';
 
 import 'fixtures.dart';
 
-// non final: l'area Admin la estende in admin_fixtures.dart
+// not final: the Admin area extends it in admin_fixtures.dart
 class FakeHubApi implements HubApi {
   FakeHubApi({HubInfo? hub, List<SpaceSummary>? spaces, List<HubEvent>? events, DlListing? dl})
     : hubInfo = hub ?? sampleHub(),
@@ -21,7 +21,7 @@ class FakeHubApi implements HubApi {
   HubInfo hubInfo;
   List<SpaceSummary> spaceList;
 
-  /// Eventi dal più vecchio.
+  /// Events from the oldest.
   List<HubEvent> eventLog;
   DlListing dl;
 
@@ -40,17 +40,17 @@ class FakeHubApi implements HubApi {
   TelegramStatus? telegramStatus;
   HubUsage? hubUsage;
 
-  /// Se non null ogni chiamata lancia questo (es. `HubOffline('x')` o
+  /// If not null every call throws this (e.g. `HubOffline('x')` or
   /// `ApiError(ErrorCode.unauthenticated, '')`).
   Object? failWith;
 
-  /// Chiamate ricevute: nome del metodo e argomenti principali.
+  /// Calls received: method name and main arguments.
   final calls = <String>[];
 
-  /// Errore per un solo metodo (chiave = nome del metodo, es. `restore`).
+  /// Error for a single method (key = method name, e.g. `restore`).
   final failOn = <String, Object>{};
 
-  /// Risposte di alcune azioni (pagina Server); senza, i default sotto.
+  /// Answers of some actions (Server page); without them, the defaults below.
   final freedBytes = <(String, int), int>{};
   GcPreview? gcPreviewResult;
   GcReport? gcResult;
@@ -58,10 +58,10 @@ class FakeHubApi implements HubApi {
   GenerationSummary Function(String id, RestoreFileRequest r)? onRestoreFile;
   SpaceDetails Function(String id, SpacePatch p)? onUpdateSpace;
 
-  /// Eventi dal vivo: `api.live.add(evento)`.
+  /// Live events: `api.live.add(event)`.
   final live = StreamController<HubEvent>.broadcast();
 
-  /// `after` dell'ultima apertura dello stream.
+  /// `after` of the last stream opening.
   int? streamAfter;
 
   Future<T> _r<T>(String call, T Function() f) async {

@@ -1,5 +1,5 @@
-// Trasporto del browser: fetch (stessa origine, niente cache) con timeout
-// e EventSource. Solo per il web: i test sulla VM usano un finto.
+// Browser transport: fetch (same origin, no cache) with a timeout, and
+// EventSource. Web only: VM tests use a fake.
 import 'dart:async';
 import 'dart:js_interop';
 
@@ -10,7 +10,7 @@ import 'transport.dart';
 final class BrowserTransport implements HubTransport {
   BrowserTransport({this.timeout = const Duration(seconds: 20)});
 
-  /// Oltre questo tempo senza risposta la richiesta si annulla.
+  /// After this much time without a response the request is aborted.
   final Duration timeout;
 
   @override
@@ -47,7 +47,7 @@ final class BrowserTransport implements HubTransport {
       if (ct != null) out['content-type'] = ct;
       return TransportResponse(res.status, text, headers: out);
     } on Object catch (e) {
-      // TypeError di fetch (rete) o AbortError (timeout)
+      // fetch TypeError (network) or AbortError (timeout)
       throw TransportFailure('$e');
     } finally {
       timer.cancel();
@@ -69,7 +69,7 @@ final class BrowserTransport implements HubTransport {
     }
 
     final onMessage = message.toJS;
-    // l'hub manda `event: <tipo>`: onmessage da solo non li riceverebbe
+    // the hub sends `event: <type>`: onmessage alone would not receive them
     for (final t in ['message', ...eventTypes]) {
       es.addEventListener(t, onMessage);
     }

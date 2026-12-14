@@ -1,6 +1,6 @@
-// Testi della scheda Amministrazione di un server (solo admin): identità,
-// valori propri o ereditati, esclusioni, disco e pulizia, eliminazione.
-// Diversi dall'area Admin dell'hub (admin_strings.dart).
+// Texts of a server's Administration tab (admin only): identity, own or
+// inherited values, exclusions, disk and cleanup, deletion. Different from the
+// hub's Admin area (admin_strings.dart).
 import 'package:ms_l10n/ms_l10n.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 
@@ -10,7 +10,7 @@ abstract final class ServerAdminStrings {
     Lang.en => const _En(),
   };
 
-  // identità
+  // identity
   String get identityTitle;
   String get name;
   String get nameHint;
@@ -23,7 +23,7 @@ abstract final class ServerAdminStrings {
   String get readOnly;
   String get profileHint;
 
-  // valori per questo server
+  // values for this server
   String get overridesTitle;
   String get overridesNote;
   String get overridesSaved;
@@ -56,7 +56,7 @@ abstract final class ServerAdminStrings {
   String get ratioUnit;
   String get minFilesUnit;
 
-  // esclusioni
+  // exclusions
   String get exclusionsTitle;
   String get system;
   String get fromProfile;
@@ -70,7 +70,7 @@ abstract final class ServerAdminStrings {
   String patternRemoved(String p);
   String exclusionsNote(String server);
 
-  // disco e pulizia
+  // disk and cleanup
   String get diskTitle;
   String get usagePending;
   String generations(int n);
@@ -92,7 +92,7 @@ abstract final class ServerAdminStrings {
   String get gcDone;
   String gcDoneText(int n, String size);
 
-  // eliminazione
+  // deletion
   String get dangerTitle;
   String get deleteServer;
   String deleteText(String server, int? gens, String? size);

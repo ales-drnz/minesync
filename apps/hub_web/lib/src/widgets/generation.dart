@@ -1,20 +1,20 @@
-// Pezzi comuni alle righe di una versione (Panoramica, Storia): numero nel
-// colore del tipo, in una colonna fissa, e autore nel suo colore seguito
-// dagli altri dati. Come nell'app.
+// Parts shared by version rows (Overview, History): number in the type's color,
+// in a fixed column, and author in their color followed by the other data. As
+// in the app.
 import 'package:flutter/widgets.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
 
-/// Colore del numero di una versione: verde salvataggio, blu automatico,
-/// giallo ripristino (il titolo lo dice a parole).
+/// Color of a version's number: green save, blue automatic, yellow restore (the
+/// title says it in words).
 MsLevelTone levelTone(GenerationKind kind) => switch (kind) {
   GenerationKind.push => MsLevelTone.accent,
   GenerationKind.autosave => MsLevelTone.info,
   GenerationKind.restore => MsLevelTone.warn,
 };
 
-/// Numero di una versione in una colonna larga 72 (ci sta «#9999»): i titoli restano
-/// allineati anche con #10 e oltre.
+/// Version number in a 72-wide column («#9999» fits): titles stay aligned even
+/// with #10 and beyond.
 class GenLevel extends StatelessWidget {
   const GenLevel({super.key, required this.text, required this.kind, this.semanticLabel});
 
@@ -32,8 +32,8 @@ class GenLevel extends StatelessWidget {
   );
 }
 
-/// Autore nel suo colore ([MsNameTag]) e gli altri dati ([MsMeta]) in una
-/// fila che va a capo.
+/// Author in their color ([MsNameTag]) and the other data ([MsMeta]) in a row
+/// that wraps.
 class GenMeta extends StatelessWidget {
   const GenMeta({super.key, required this.author, required this.items});
 

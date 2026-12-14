@@ -1,6 +1,6 @@
-// Scheda Giocatori: una card per giocatore (avatar generato dal nome, mai
-// la skin di Mojang; OP, whitelist, online; tempo di gioco, morti, mob
-// uccisi, distanza), ricerca, ordinamento e classifiche per gioco.
+// Players tab: one card per player (avatar generated from the name, never the
+// Mojang skin; OP, whitelist, online; play time, deaths, mobs killed,
+// distance), search, sorting and rankings per game.
 import 'package:flutter/widgets.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
@@ -11,7 +11,7 @@ import '../../widgets/page.dart';
 import 'overview_tab.dart' show RankRow;
 import 'server_data.dart';
 
-/// Criterio di ordinamento delle card.
+/// Sort criterion of the cards.
 enum PlayerSort { time, deaths, mobs, distance }
 
 int _metric(PlayerInfo p, PlayerSort k) => switch (k) {
@@ -21,7 +21,7 @@ int _metric(PlayerInfo p, PlayerSort k) => switch (k) {
   PlayerSort.distance => p.distanceCm,
 };
 
-/// Nome da mostrare: quello noto o l'inizio dell'uuid.
+/// Name to show: the known one or the start of the uuid.
 String playerName(PlayerInfo p) => p.name ?? p.uuid.split('-').first;
 
 class PlayersTab extends StatefulWidget {
@@ -51,7 +51,7 @@ class _PlayersTabState extends State<PlayersTab> {
   @override
   void didUpdateWidget(PlayersTab old) {
     super.didUpdateWidget(old);
-    // nuova HEAD o qualcuno è entrato/uscito: si rilegge
+    // new HEAD or someone joined/left: reread
     if (old.space.headDigest != widget.space.headDigest ||
         old.space.lock?.info.players.join() != widget.space.lock?.info.players.join()) {
       setState(_load);
@@ -164,7 +164,7 @@ class _PlayersTabState extends State<PlayersTab> {
                 PlayerCard(player: p, whitelistOn: whitelistOn, host: playerName(p) == host),
             ],
           ),
-        // prima di un titolo di sezione 24 (16 + 8)
+        // before a section title 24 (16 + 8)
         Padding(
           padding: EdgeInsets.only(top: PixelScope.of(context).d(8)),
           child: _Leaderboards(players: all),
@@ -189,8 +189,8 @@ class PlayerCard extends StatelessWidget {
     final p = player;
     final name = playerName(p);
     final outside = whitelistOn && !p.whitelisted;
-    // una sola riga di dati: ultima volta (o chi ospita), OP, whitelist;
-    // «Online» è la sola pillola
+    // a single data row: last time (or the host), OP, whitelist; «Online» is
+    // the only pill
     final status = [
       if (p.online && host) v.hostShort,
       if (!p.online && p.lastSeen != null) s.fmt.when(app.localTime(p.lastSeen!), app.now()),

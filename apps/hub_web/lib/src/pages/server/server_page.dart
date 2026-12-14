@@ -1,8 +1,8 @@
-// Pagina di un server: percorso, intestazione (icona, nome, #HEAD, lock,
-// chip versione/loader/mod/spazio, zip della HEAD) e schede Panoramica,
-// Giocatori, Mod, Storia, Amministrazione (solo admin), ognuna con il suo
-// URL `/server/<id>/<scheda>`. I dati condivisi stanno in [ServerData] e si
-// aggiornano dal vivo con gli eventi dell'hub.
+// A server's page: path, header (icon, name, #HEAD, lock,
+// version/loader/mods/space chips, HEAD zip) and the Overview, Players, Mods,
+// History, Administration (admin only) tabs, each with its own URL
+// `/server/<id>/<tab>`. Shared data lives in [ServerData] and updates live with
+// the hub events.
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
@@ -34,7 +34,7 @@ class ServerPage extends StatelessWidget {
     final s = context.s.server;
     final sp = app.space(id);
     if (sp == null && app.spacesLoaded) return const NotFoundPage();
-    // la scheda Amministrazione è solo per gli admin
+    // the Administration tab is for admins only
     if (tab == ServerTab.admin && !app.isAdmin && app.me != null) return const NotFoundPage();
     final data = ServerData.of(app, id)..sync(sp);
     final name = sp?.name ?? id;
@@ -99,7 +99,7 @@ class ServerPage extends StatelessWidget {
   }
 }
 
-/// Percorso, icona, nome, #HEAD, lock e chip.
+/// Path, icon, name, #HEAD, lock and chips.
 class _Heading extends StatelessWidget {
   const _Heading({required this.id, required this.space, required this.name});
 
@@ -164,8 +164,8 @@ class _Heading extends StatelessWidget {
       gap: 16,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // percorso: il primo testo parte dal bordo del contenuto e la barra
-        // ha lo stesso spazio ai due lati
+        // path: the first text starts at the content edge and the bar has the
+        // same space on both sides
         MsRow(
           gap: 8,
           children: [
@@ -177,7 +177,7 @@ class _Heading extends StatelessWidget {
         LayoutBuilder(
           builder: (context, c) {
             final narrow = designWidth(context, c.maxWidth) < 720;
-            // icona, titolo e «Scarica zip» centrati fra loro
+            // icon, title and «Scarica zip» centered with each other
             final left = Row(
               children: [
                 SpaceIcon(id: id, size: 64),
@@ -207,9 +207,9 @@ class _Heading extends StatelessWidget {
   }
 }
 
-/// Voce cliccabile del percorso: testo senza cornice (il pulsante ghost
-/// aggiungerebbe il suo margine interno a sinistra e a destra), sottolineato
-/// al passaggio del mouse e con il contorno di focus fuori dal testo.
+/// Clickable path entry: text without a frame (the ghost button would add its
+/// inner margin left and right), underlined on mouse hover and with the focus
+/// outline outside the text.
 class _Crumb extends StatefulWidget {
   const _Crumb({required this.label, required this.onTap});
 
@@ -253,7 +253,7 @@ class _CrumbState extends State<_Crumb> {
             clipBehavior: Clip.none,
             children: [
               Padding(
-                // 4 sopra, 2 sotto più i 2 della sottolineatura: testo centrato
+                // 4 above, 2 below plus the underline's 2: centered text
                 padding: EdgeInsets.only(top: g.d(4), bottom: g.d(2)),
                 child: DecoratedBox(
                   decoration: BoxDecoration(

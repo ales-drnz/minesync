@@ -1,7 +1,7 @@
-// Card «Pacchetto per i giocatori» della scheda Mod: download del .mrpack e
-// delle sole mod dagli endpoint dell'hub, generazione, istruzioni per app,
-// Prism e launcher ufficiale, mod CurseForge da scaricare a mano, lato di
-// ogni mod, server vanilla, vista da membro e da admin, golden.
+// «Pacchetto per i giocatori» card of the Mods tab: download of the .mrpack and
+// of the mods only from the hub endpoints, generation, instructions for the
+// app, Prism and official launcher, CurseForge mods to download by hand, side
+// of each mod, vanilla server, member and admin view, golden.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minesync_hub_web/src/api/pack_file.dart';
@@ -58,7 +58,7 @@ void _withPack(FakeHubApi api, {ClientPack pack = survivalPack}) {
 void main() {
   setUpAll(loadFonts);
 
-  testWidgets('membro: scarica .mrpack e solo le mod dagli endpoint dell\'hub', (t) async {
+  testWidgets('member: downloads .mrpack and mods only from the hub endpoints', (t) async {
     final s = serverState(me: bob, setup: _withPack);
     await pumpHub(t, s, location: '/server/survival/mods', size: _tall);
     await settle(t);
@@ -71,11 +71,11 @@ void main() {
       '/api/v1/spaces/survival/pack.mrpack',
       '/api/v1/spaces/survival/pack-mods.zip',
     ]);
-    // la nota per gli admin non c'è
+    // the note for admins is not there
     expect(msTextContaining('Le mod si modificano dalla scheda Mod'), findsNothing);
   });
 
-  testWidgets('lato di ogni mod dal minesync-pack.json', (t) async {
+  testWidgets('side of each mod from minesync-pack.json', (t) async {
     await pumpHub(
       t,
       serverState(setup: _withPack),
@@ -83,8 +83,8 @@ void main() {
       size: _tall,
     );
     await settle(t);
-    // come nell'app: le eccezioni con un'icona (il significato nel
-    // tooltip), «client e server» senza niente, lo stato a parole
+    // as in the app: exceptions with an icon (the meaning in the tooltip),
+    // «client e server» with nothing, the state in words
     Finder tag(String tip) => find.byWidgetPredicate((w) => w is MsIconTag && w.tooltip == tip);
     expect(tag('Solo sul server: i giocatori non la scaricano'), findsWidgets);
     expect(tag('Solo per i giocatori: il server non la carica'), findsWidgets);
@@ -93,7 +93,7 @@ void main() {
     expect(msTextContaining('Le mod si modificano dalla scheda Mod'), findsOneWidget);
   });
 
-  testWidgets('mod CurseForge da scaricare a mano: link alla pagina', (t) async {
+  testWidgets('CurseForge mods to download by hand: link to the page', (t) async {
     final s = serverState(
       me: bob,
       setup: (api) => _withPack(
@@ -125,14 +125,14 @@ void main() {
     expect(fakePlatform(s).opened.single.host, 'www.curseforge.com');
   });
 
-  testWidgets('server vanilla: niente da scaricare', (t) async {
+  testWidgets('vanilla server: nothing to download', (t) async {
     await pumpHub(t, serverState(me: bob), location: '/server/creativo/mods');
     await settle(t);
     expect(msText('Nessun pacchetto da scaricare'), findsOneWidget);
     expect(msButton('Scarica Survival-41.mrpack'), findsNothing);
   });
 
-  testWidgets('golden: pacchetto, vista da membro', (t) async {
+  testWidgets('golden: pack, member view', (t) async {
     await expectHubGolden(
       t,
       'server_pack_member',
@@ -143,7 +143,7 @@ void main() {
     );
   });
 
-  testWidgets('golden: pacchetto, vista da admin', (t) async {
+  testWidgets('golden: pack, admin view', (t) async {
     await expectHubGolden(
       t,
       'server_pack_admin',
@@ -154,7 +154,7 @@ void main() {
     );
   });
 
-  testWidgets('golden: server vanilla', (t) async {
+  testWidgets('golden: vanilla server', (t) async {
     await expectHubGolden(
       t,
       'server_pack_vanilla',

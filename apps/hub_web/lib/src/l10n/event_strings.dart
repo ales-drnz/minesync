@@ -1,6 +1,6 @@
-// Testi degli eventi dell'hub (feed Attività della Panoramica, poi Storia e
-// Admin): etichetta del badge, frase con i nomi in grassetto, riga sotto.
-// Un tipo sconosciuto si mostra così com'è.
+// Hub event texts (Overview Activity feed, later History and Admin): badge
+// label, sentence with names in bold, line below. An unknown type is shown as
+// is.
 import 'package:ms_l10n/ms_l10n.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 
@@ -12,22 +12,23 @@ abstract final class EventStrings {
     Lang.en => const _En(),
   };
 
-  /// Etichetta breve del badge (`EventType`).
+  /// Short badge label (`EventType`).
   String badge(String type, {bool upload = false, bool resume = false});
 
-  /// La frase: [space] è il nome del server (o l'id se non c'è più).
+  /// The sentence: [space] is the server name (or the id if it no longer
+  /// exists).
   Rich text(HubEvent e, String? space, FormatStrings f);
 
-  /// Riga sotto la frase: server e dettaglio, o "Hub" / "Admin".
+  /// Line below the sentence: server and detail, or "Hub" / "Admin".
   List<String> meta(HubEvent e, String? space, {String? dnsName});
 
-  /// Nome di una sezione delle impostazioni (`settings.section`).
+  /// Name of a settings section (`settings.section`).
   String section(String s);
 }
 
 int _int(Object? v) => v is int ? v : 0;
 
-/// Un campo dei dati per le frasi; "?" se l'hub non l'ha mandato.
+/// A data field for the sentences; "?" if the hub did not send it.
 String _v(Map<String, Object?> d, String k) => '${d[k] ?? '?'}';
 String _str(Object? v, [String fallback = '?']) => v is String && v.isNotEmpty ? v : fallback;
 

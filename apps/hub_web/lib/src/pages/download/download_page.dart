@@ -1,7 +1,7 @@
-// Download (`/dl`): l'app desktop per questo PC (sistema riconosciuto
-// dallo user agent), tre passi, tutte le piattaforme con SHA-256, requisiti
-// (ZeroTier, Java, spazio), aggiornamento automatico e nota per i telefoni.
-// Senza file in MINESYNC_DL: stato vuoto.
+// Download (`/dl`): the desktop app for this PC (system recognized from the
+// user agent), three steps, all platforms with SHA-256, requirements (ZeroTier,
+// Java, space), automatic update and a note for phones. Without files in
+// MINESYNC_DL: empty state.
 import 'package:flutter/widgets.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
@@ -114,7 +114,7 @@ class _Listing extends StatelessWidget {
         ],
       );
     }
-    // fra i blocchi 24: quasi tutti si aprono con un titolo
+    // 24 between blocks: almost all open with a title
     return MsStack(
       gap: 24,
       children: [
@@ -240,8 +240,8 @@ class _Steps extends StatelessWidget {
     final app = HubStateScope.of(context);
     final s = context.s.download;
     final c = MsTheme.colorsOf(context);
-    // numero, icona colorata per concetto (scarica blu, rete e gioco verdi)
-    // e titolo, a 16 l'uno dall'altro
+    // number, icon colored by concept (download blue, network and game green)
+    // and title, 16 apart
     Widget step(int n, MsIconData icon, MsTextTone tone, String title, String text) => MsPanel(
       child: MsStack(
         gap: 12,
@@ -352,7 +352,7 @@ class _IntegrityState extends State<_Integrity> {
             icon: const MsIcon(MsIcons.shield),
             onPressed: () => setState(() => _open = !_open),
           ),
-          // nome sopra l'impronta, che va a capo intera: niente puntini
+          // name above the fingerprint, which wraps in full: no ellipsis
           if (_open)
             for (final f in widget.files)
               if (f.sha256 != null)

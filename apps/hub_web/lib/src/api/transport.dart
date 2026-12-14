@@ -1,19 +1,19 @@
-// Trasporto HTTP e SSE dell'hub web, astratto: nel browser è fetch +
-// EventSource (browser_transport.dart), nei test un finto in memoria. Così
-// la decodifica e la riconnessione si provano sulla VM, senza browser.
+// Abstract HTTP and SSE transport of the web hub: in the browser it is fetch +
+// EventSource (browser_transport.dart), in tests an in-memory fake. This way
+// decoding and reconnection can be tested on the VM, without a browser.
 
-/// Risposta HTTP: stato e corpo già letto come testo.
+/// HTTP response: status and body already read as text.
 final class TransportResponse {
   const TransportResponse(this.status, this.body, {this.headers = const {}});
 
   final int status;
   final String body;
 
-  /// Intestazioni con nome in minuscolo.
+  /// Headers with lowercase names.
   final Map<String, String> headers;
 }
 
-/// La richiesta non è arrivata all'hub (rete, timeout, hub spento).
+/// The request did not reach the hub (network, timeout, hub off).
 final class TransportFailure implements Exception {
   const TransportFailure(this.reason);
   final String reason;
@@ -22,28 +22,28 @@ final class TransportFailure implements Exception {
   String toString() => 'TransportFailure: $reason';
 }
 
-/// Chi riceve gli eventi di una connessione SSE.
+/// Receiver of the events of an SSE connection.
 abstract interface class EventSourceListener {
-  /// La connessione è aperta (anche dopo una riconnessione del browser).
+  /// The connection is open (also after a browser reconnection).
   void onOpen();
 
-  /// Un messaggio: `id:` (null se assente) e `data:`.
+  /// A message: `id:` (null if absent) and `data:`.
   void onMessage(String? id, String data);
 
-  /// Errore. [closed]: il browser non riproverà da solo (es. risposta
-  /// HTTP di errore); altrimenti sta già riprovando con `Last-Event-ID`.
+  /// Error. [closed]: the browser will not retry by itself (e.g. HTTP error
+  /// response); otherwise it is already retrying with `Last-Event-ID`.
   void onError({required bool closed});
 }
 
-/// Una connessione SSE aperta.
+/// An open SSE connection.
 abstract interface class EventSourceConnection {
   void close();
 }
 
-/// Trasporto verso l'hub.
+/// Transport to the hub.
 abstract interface class HubTransport {
-  /// Una richiesta. [body] è JSON già codificato. Lancia
-  /// [TransportFailure] se l'hub non risponde.
+  /// A request. [body] is already-encoded JSON. Throws [TransportFailure] if
+  /// the hub does not answer.
   Future<TransportResponse> send(
     String method,
     Uri url, {
@@ -51,8 +51,8 @@ abstract interface class HubTransport {
     String? body,
   });
 
-  /// Apre uno stream SSE su [url]. [eventTypes] sono i nomi `event:` da
-  /// ascoltare oltre ai messaggi senza nome.
+  /// Opens an SSE stream on [url]. [eventTypes] are the `event:` names to
+  /// listen to besides unnamed messages.
   EventSourceConnection openEvents(
     Uri url,
     EventSourceListener listener, {

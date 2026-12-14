@@ -1,7 +1,6 @@
-// Scheda Amministrazione di un server: rinomina, valori propri o ereditati,
-// esclusioni (di sistema e del profilo bloccate, proprie modificabili),
-// pulizia con anteprima, eliminazione (scrivendo il nome; bloccata con un
-// lock vivo), golden. Solo admin.
+// A server's Administration tab: rename, own or inherited values, exclusions
+// (system and profile ones locked, own editable), cleanup with preview,
+// deletion (by typing the name; blocked with a live lock), golden. Admin only.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minesync_hub_web/src/pages/not_found_page.dart';
@@ -16,7 +15,7 @@ import '../support/server_helpers.dart';
 const _tall = Size(1280, 2400);
 const _loc = '/server/survival/admin';
 
-/// Campo di testo con l'etichetta accessibile [label].
+/// Text field with the accessible label [label].
 Finder _input(String label) => find.descendant(
   of: find.byWidgetPredicate((w) => w is MsTextInput && w.semanticLabel == label),
   matching: find.byType(EditableText),
@@ -28,13 +27,13 @@ Finder _seg(String label) =>
 void main() {
   setUpAll(loadFonts);
 
-  testWidgets('membro: la scheda non esiste', (t) async {
+  testWidgets('member: the tab does not exist', (t) async {
     await pumpHub(t, serverState(me: bob), location: _loc);
     await settle(t);
     expect(find.byType(NotFoundPage), findsOneWidget);
   });
 
-  testWidgets('rinomina', (t) async {
+  testWidgets('rename', (t) async {
     final s = serverState();
     await pumpHub(t, s, location: _loc, size: _tall);
     await settle(t);
@@ -47,11 +46,11 @@ void main() {
     expect(msText('Survival 2'), findsWidgets);
   });
 
-  testWidgets('valori: eredita o personalizza, salvataggio con le sezioni', (t) async {
+  testWidgets('values: inherit or customize, saving with the sections', (t) async {
     final s = serverState();
     await pumpHub(t, s, location: _loc, size: _tall);
     await settle(t);
-    // la conservazione è già personalizzata (20 · 24 · 3)
+    // retention is already customized (20 · 24 · 3)
     expect(msText('Globale: ultime 30, 24 h, 7 giorni'), findsOneWidget);
     expect(msText('ogni 5 min'), findsOneWidget);
     await tapOn(
@@ -70,7 +69,7 @@ void main() {
     expect(toasts(t), contains('Salvato e attivo'));
   });
 
-  testWidgets('valori: tornare a "Eredita" manda la sezione vuota', (t) async {
+  testWidgets('values: going back to "Eredita" sends the empty section', (t) async {
     final s = serverState();
     await pumpHub(t, s, location: _loc, size: _tall);
     await settle(t);
@@ -85,7 +84,7 @@ void main() {
     expect(lastPatch(fakeApi(s), 'survival'), contains('history: {}'));
   });
 
-  testWidgets('valori: numero non valido o rifiutato dall\'hub', (t) async {
+  testWidgets('values: invalid number or rejected by the hub', (t) async {
     final s = serverState(
       setup: (a) => a.failOn['updateSpace'] = const ApiError(
         ErrorCode.badRequest,
@@ -104,9 +103,7 @@ void main() {
     expect(msText('Valore non valido: overrides.history.keepLast'), findsOneWidget);
   });
 
-  testWidgets('esclusioni: di sistema e del profilo bloccate, proprie da aggiungere e togliere', (
-    t,
-  ) async {
+  testWidgets('exclusions: system and profile ones locked, own ones to add and remove', (t) async {
     final s = serverState();
     await pumpHub(t, s, location: _loc, size: _tall);
     await settle(t);
@@ -134,7 +131,7 @@ void main() {
     expect(toasts(t), contains('bluemap/** di nuovo sincronizzato'));
   });
 
-  testWidgets('pulizia: anteprima, conferma, esito', (t) async {
+  testWidgets('cleanup: preview, confirmation, outcome', (t) async {
     final s = serverState();
     await pumpHub(t, s, location: _loc, size: _tall);
     await settle(t);
@@ -157,14 +154,14 @@ void main() {
     expect(toastTexts(t), contains('Eliminate 21 versioni, liberati 3,0 GB'));
   });
 
-  testWidgets('eliminazione: bloccata con un lock vivo', (t) async {
+  testWidgets('deletion: blocked with a live lock', (t) async {
     await pumpHub(t, serverState(), location: _loc, size: _tall);
     await settle(t);
     expect(msText('Non disponibile durante una partita'), findsOneWidget);
     expect(disabled(t, msButton('Elimina Survival…')), isTrue);
   });
 
-  testWidgets('eliminazione: scrivendo il nome, poi la Panoramica', (t) async {
+  testWidgets('deletion: by typing the name, then the Overview', (t) async {
     final s = serverState();
     await pumpHub(t, s, location: '/server/creativo/admin', size: _tall);
     await settle(t);
@@ -186,7 +183,7 @@ void main() {
     expect(find.byType(OverviewPage), findsOneWidget);
   });
 
-  testWidgets('eliminazione rifiutata dall\'hub: avviso', (t) async {
+  testWidgets('deletion refused by the hub: notice', (t) async {
     final s = serverState(setup: (a) => a.failOn['deleteSpace'] = lockedError);
     await pumpHub(t, s, location: '/server/creativo/admin', size: _tall);
     await settle(t);
@@ -203,7 +200,7 @@ void main() {
     expect(toasts(t), contains('bob sta giocando su questo server'));
   });
 
-  testWidgets('golden: Amministrazione', (t) async {
+  testWidgets('golden: Administration', (t) async {
     await expectHubGolden(
       t,
       'server_admin',

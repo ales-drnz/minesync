@@ -1,8 +1,8 @@
-// Header dell'hub web: marchio, schede Server / Download / Admin (solo
-// admin), pillola dal vivo con la latenza, "nome · ruolo", IT/EN e tema.
-// Sotto i 760 px di design diventa due righe (marchio e comandi, poi le
-// schede); sotto i 480 resta solo il logo e la pillola dal vivo passa
-// accanto alle schede. Il nome utente compare solo con l'header largo.
+// Web hub header: brand, Server / Download / Admin tabs (admin only), live pill
+// with the latency, "name · role", IT/EN and theme. Below 760 design px it
+// becomes two rows (brand and controls, then the tabs); below 480 only the logo
+// remains and the live pill moves next to the tabs. The user name appears only
+// with the wide header.
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ms_protocol/ms_protocol.dart' show Me;
@@ -13,10 +13,10 @@ import '../router.dart';
 import '../state/hub_state.dart';
 import '../widgets/page.dart';
 
-/// Versione della web UI (quella del pacchetto).
+/// Web UI version (the package's).
 const webVersion = '0.1.7';
 
-/// Scheda principale corrente da un percorso.
+/// Current main tab from a path.
 enum HubNav { servers, download, admin, none }
 
 HubNav navFor(String path) {
@@ -68,7 +68,7 @@ class HubHeader extends StatelessWidget {
         final narrow = w < 760;
         final tiny = w < 480;
         final brand = MsHeaderBrand(
-          // sul telefono solo il logo: il nome dell'hub è in cima alla pagina
+          // on the phone only the logo: the hub name is at the top of the page
           name: tiny ? '' : _short(app.hub?.name ?? 'MineSync', narrow ? 18 : 28),
           version: narrow ? null : s.version(app.hub?.version ?? webVersion),
           logo: const MsLogo(size: 32),
@@ -92,7 +92,7 @@ class HubHeader extends StatelessWidget {
               MsHeader(
                 navLabel: s.navLabel,
                 nav: nav,
-                // sul telefono la pillola dal vivo sta accanto alle schede
+                // on the phone the live pill sits next to the tabs
                 end: [if (tiny) const _LivePill(compact: true)],
               ),
           ],
@@ -102,7 +102,7 @@ class HubHeader extends StatelessWidget {
   }
 }
 
-/// [name] al massimo di [max] caratteri, con i puntini.
+/// [name] at most [max] characters long, with ellipsis.
 String _short(String name, int max) =>
     name.characters.length <= max ? name : '${name.characters.take(max - 1)}…';
 
@@ -166,7 +166,7 @@ class _ThemeButton extends StatelessWidget {
     final app = HubStateScope.of(context);
     final s = context.s.shell;
     final dark = MsTheme.of(context).brightness == Brightness.dark;
-    // stessa cornice e stessa altezza del selettore IT/EN accanto
+    // same frame and same height as the IT/EN selector beside it
     return MsSegmentedButton(
       icon: const MsIcon(MsIcons.sun),
       semanticLabel: dark ? s.toLight : s.toDark,

@@ -1,17 +1,17 @@
-// Riconosce il sistema del visitatore dallo user agent, per proporre il
-// download giusto. Telefoni e tablet non hanno un'app: null.
+// Recognizes the visitor's system from the user agent, to offer the right
+// download. Phones and tablets have no app: null.
 import 'package:ms_protocol/ms_protocol.dart';
 
-/// Sistema e architettura del visitatore.
+/// The visitor's system and architecture.
 final class ClientOs {
   const ClientOs(this.os, {this.arch});
 
   final DlOs os;
 
-  /// `x64` o `arm64` quando lo user agent lo dice (spesso non lo dice).
+  /// `x64` or `arm64` when the user agent says so (often it does not).
   final String? arch;
 
-  /// Da [userAgent]; null per telefoni, tablet e sistemi sconosciuti.
+  /// From [userAgent]; null for phones, tablets and unknown systems.
   static ClientOs? detect(String userAgent) {
     final ua = userAgent.toLowerCase();
     if (ua.contains('android') ||
@@ -37,14 +37,14 @@ final class ClientOs {
     return null;
   }
 
-  /// Il file migliore per questo sistema tra [files], o null.
+  /// The best file for this system among [files], or null.
   DlFile? pick(List<DlFile> files) {
     final mine = files.where((f) => f.os == os).toList();
     if (mine.isEmpty) return null;
     int score(DlFile f) {
       if (arch != null && f.arch == arch) return 3;
       if (f.arch == 'universal') return 2;
-      // senza indicazioni si propone x64 (Windows, Linux) o arm64 (Mac)
+      // without hints x64 is offered (Windows, Linux) or arm64 (Mac)
       if (arch == null && f.arch == (os == DlOs.macos ? 'arm64' : 'x64')) return 2;
       if (f.arch == null) return 1;
       return 0;

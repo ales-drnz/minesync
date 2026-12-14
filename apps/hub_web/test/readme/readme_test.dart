@@ -1,5 +1,5 @@
-// Schermate del README dell'hub web, in inglese: golden che stanno in imgs/
-// alla radice del repository. Dopo un cambio grafico:
+// Screenshots of the web hub README, in English: goldens that live in imgs/ at
+// the repository root. After a graphics change:
 //   flutter test --update-goldens test/readme
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,7 +10,7 @@ import '../admin_test.dart' show adminState;
 import '../support/harness.dart';
 import '../support/server_fixtures.dart';
 
-/// Disegna [state] in inglese, tema scuro, e lo confronta con imgs/[name].png.
+/// Draws [state] in English, dark theme, and compares it with imgs/[name].png.
 Future<void> shot(
   WidgetTester t,
   String name,
@@ -30,13 +30,13 @@ Future<void> shot(
   img.dispose();
 }
 
-/// Uno schermo di telefono vero, non tutta la pagina.
+/// A real phone screen, not the whole page.
 const _phone = Size(390, 844);
 
 void main() {
   setUpAll(loadFonts);
 
-  testWidgets('panoramica', (t) async {
+  testWidgets('overview', (t) async {
     await shot(t, 'hub', testState(), size: const Size(1280, 1000));
   });
 
@@ -45,11 +45,11 @@ void main() {
     await shot(t, 'hub-admin', s, location: '/admin/general', size: const Size(1280, 1000));
   });
 
-  testWidgets('telefono: panoramica', (t) async {
+  testWidgets('phone: overview', (t) async {
     await shot(t, 'phone-home', testState(), size: _phone, dpr: 2);
   });
 
-  testWidgets('telefono: server', (t) async {
+  testWidgets('phone: server', (t) async {
     await shot(
       t,
       'phone-server',
@@ -60,7 +60,7 @@ void main() {
     );
   });
 
-  testWidgets('telefono: download', (t) async {
+  testWidgets('phone: download', (t) async {
     final s = testState(platform: FakePlatform(userAgent: uaIphone));
     await shot(t, 'phone-download', s, location: '/dl', size: _phone, dpr: 2);
   });

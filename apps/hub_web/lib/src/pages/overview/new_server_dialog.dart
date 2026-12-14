@@ -1,5 +1,5 @@
-// Dialogo "Nuovo server" (admin): nome fino a 40 caratteri e tipo. Alla
-// creazione porta alla pagina del server.
+// "Nuovo server" dialog (admin): name up to 40 characters and type. On creation
+// it leads to the server page.
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ms_protocol/ms_protocol.dart';
@@ -10,7 +10,7 @@ import '../../router.dart';
 import '../../shell/feedback.dart';
 import '../../state/hub_state.dart';
 
-/// Lunghezza massima del nome di un server (design).
+/// Maximum length of a server name (design).
 const maxServerName = 40;
 
 Future<void> showNewServerDialog(BuildContext context) async {

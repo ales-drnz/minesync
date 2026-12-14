@@ -1,9 +1,9 @@
-// Card «Pacchetto per i giocatori» della scheda Mod: il .mrpack e lo ZIP
-// delle sole mod dagli endpoint dell'hub, la generazione da cui sono fatti,
-// come usarli (app MineSync, Prism, launcher ufficiale), le mod che vanno
-// scaricate a mano (CurseForge), il server vanilla. Uguale per membri e
-// admin: scaricare non richiede permessi; l'admin legge in più dove si
-// cambiano le mod.
+// «Pacchetto per i giocatori» card of the Mods tab: the .mrpack and the ZIP of
+// the mods only from the hub endpoints, the generation they are made from, how
+// to use them (MineSync app, Prism, official launcher), the mods to download by
+// hand (CurseForge), the vanilla server. Same for members and admins:
+// downloading needs no permissions; the admin also reads where mods are
+// changed.
 import 'package:flutter/widgets.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';

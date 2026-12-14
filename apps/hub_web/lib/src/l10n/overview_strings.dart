@@ -1,5 +1,5 @@
-// Testi della Panoramica: intestazione, riepilogo, card dei server, feed
-// Attività, dialogo "Nuovo server".
+// Overview texts: header, summary, server cards, Activity feed, "Nuovo server"
+// dialog.
 import 'package:ms_l10n/ms_l10n.dart';
 
 abstract final class OverviewStrings {

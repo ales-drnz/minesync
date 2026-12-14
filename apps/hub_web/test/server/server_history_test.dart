@@ -1,7 +1,7 @@
-// Scheda Storia: righe (HEAD, ripristino di, file danneggiati, +~−), zip per
-// tutti, differenze con la precedente e file danneggiati, ripristino ed
-// eliminazione (admin, conferme, bloccati da un lock vivo), "Ripristina
-// integro", ricerca e filtri, pagine precedenti, stato vuoto, golden.
+// History tab: rows (HEAD, restore of, damaged files, +~−), zip for everyone,
+// differences with the previous one and damaged files, restore and deletion
+// (admin, confirmations, blocked by a live lock), "Ripristina integro", search
+// and filters, previous pages, empty state, golden.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ms_protocol/ms_protocol.dart';
@@ -14,7 +14,7 @@ import '../support/server_helpers.dart';
 const _tall = Size(1280, 2000);
 const _loc = '/server/survival/history';
 
-/// Survival senza lock: si può ripristinare.
+/// Survival without a lock: it can be restored.
 void _free(FakeHubApi a) => a.spaceList = [
   for (final sp in a.spaceList)
     sp.id != 'survival'
@@ -36,7 +36,7 @@ Finder _dialogButton(String label) =>
 void main() {
   setUpAll(loadFonts);
 
-  testWidgets('righe: HEAD, ripristino di, danneggiati, autore e dimensione, zip', (t) async {
+  testWidgets('rows: HEAD, restore of, damaged, author and size, zip', (t) async {
     final s = serverState(me: bob);
     await pumpHub(t, s, location: _loc, size: _tall);
     await settle(t);
@@ -55,7 +55,7 @@ void main() {
     expect(msText('oggi 17:56'), findsWidgets);
     expect(msText('1.284 file'), findsWidgets);
     expect(find.bySemanticsLabel('0 aggiunti, 48 modificati, 3 rimossi'), findsOneWidget);
-    // un membro scarica ma non ripristina né elimina
+    // a member downloads but neither restores nor deletes
     expect(msButton('Ripristina'), findsNothing);
     expect(msButtonSem('Elimina la versione #39'), findsNothing);
     await tapOn(t, msButtonSem('Scarica lo zip di #39'));
@@ -65,7 +65,7 @@ void main() {
     );
   });
 
-  testWidgets('admin: niente ripristino né eliminazione sulla HEAD', (t) async {
+  testWidgets('admin: no restore or deletion on the HEAD', (t) async {
     await pumpHub(t, serverState(), location: _loc, size: _tall);
     await settle(t);
     expect(msButtonSem('Ripristina #41'), findsNothing);
@@ -74,7 +74,7 @@ void main() {
     expect(msButtonSem('Elimina la versione #40'), findsOneWidget);
   });
 
-  testWidgets('differenze: gruppi con totali, al più 120 righe, file danneggiati', (t) async {
+  testWidgets('differences: groups with totals, at most 120 rows, damaged files', (t) async {
     final s = serverState();
     await pumpHub(t, s, location: _loc, size: _tall);
     await settle(t);
@@ -87,14 +87,14 @@ void main() {
     expect(msText('world/data/raids.dat'), findsOneWidget);
     expect(msText('2 file danneggiati in questa versione'), findsOneWidget);
     expect(msText('3 su 1.024'), findsOneWidget);
-    // senza una generazione integra il pulsante è spento
+    // without an intact generation the button is disabled
     expect(disabled(t, msButtonSem('Ripristina world/region/r.-1.2.mca da #39')), isFalse);
     expect(disabled(t, msButtonSem('Ripristina integro')), isTrue);
     await tapOn(t, msButtonSem('Nascondi le differenze di #40'));
     expect(msText('Differenze con #39'), findsNothing);
   });
 
-  testWidgets('membro: i file danneggiati chiedono un admin', (t) async {
+  testWidgets('member: damaged files ask for an admin', (t) async {
     await pumpHub(
       t,
       serverState(me: bob),
@@ -107,7 +107,7 @@ void main() {
     expect(msButton('Ripristina integro'), findsNothing);
   });
 
-  testWidgets('ripristino: bloccato mentre qualcuno gioca', (t) async {
+  testWidgets('restore: blocked while someone plays', (t) async {
     final s = serverState();
     await pumpHub(t, s, location: _loc, size: _tall);
     await settle(t);
@@ -119,7 +119,7 @@ void main() {
     expect(fakeApi(s).calls.where((c) => c.startsWith('restore ')), isEmpty);
   });
 
-  testWidgets('ripristino: crea una generazione nuova', (t) async {
+  testWidgets('restore: creates a new generation', (t) async {
     final s = serverState(setup: _free);
     await pumpHub(t, s, location: _loc, size: _tall);
     await settle(t);
@@ -129,11 +129,11 @@ void main() {
     await tapOn(t, _dialogButton('Ripristina'));
     expect(fakeApi(s).calls, contains('restore survival 37'));
     expect(toasts(t), contains('#37 ripristinata come #42'));
-    // la storia si rilegge
+    // the history is reread
     expect(fakeApi(s).calls.where((c) => c.startsWith('generations survival')).length, 2);
   });
 
-  testWidgets('ripristino rifiutato dall\'hub: avviso con chi gioca', (t) async {
+  testWidgets('restore refused by the hub: notice with who is playing', (t) async {
     final s = serverState(
       setup: (a) {
         _free(a);
@@ -147,7 +147,7 @@ void main() {
     expect(toasts(t), contains('bob sta giocando su questo server'));
   });
 
-  testWidgets('eliminazione: irreversibile, mostra quanto libera', (t) async {
+  testWidgets('deletion: irreversible, shows how much it frees', (t) async {
     final s = serverState();
     await pumpHub(t, s, location: _loc, size: _tall);
     await settle(t);
@@ -161,7 +161,7 @@ void main() {
     expect(toastTexts(t), contains('Liberati 120 MB'));
   });
 
-  testWidgets('"Ripristina integro" riprende un solo file', (t) async {
+  testWidgets('"Ripristina integro" restores a single file', (t) async {
     final s = serverState(setup: _free);
     await pumpHub(t, s, location: _loc, size: _tall);
     await settle(t);
@@ -173,7 +173,7 @@ void main() {
     expect(toasts(t), contains('world/region/r.-1.2.mca ripristinato'));
   });
 
-  testWidgets('ricerca per #N e filtri', (t) async {
+  testWidgets('search by #N and filters', (t) async {
     await pumpHub(t, serverState(), location: _loc, size: _tall);
     await settle(t);
     await t.enterText(find.byType(EditableText).first, '#37');
@@ -189,7 +189,7 @@ void main() {
     expect(find.byWidgetPredicate((w) => w is MsLevel && w.text == '#40'), findsOneWidget);
   });
 
-  testWidgets('pagine precedenti con before', (t) async {
+  testWidgets('previous pages with before', (t) async {
     final s = serverState(
       setup: (a) =>
           a.history['survival'] = [for (var n = 41; n >= 1; n--) sampleGen(n, ts: at(10, 0))],
@@ -203,13 +203,13 @@ void main() {
     expect(find.byWidgetPredicate((w) => w is MsLevel && w.text == '#21'), findsOneWidget);
   });
 
-  testWidgets('nessuna generazione: stato vuoto', (t) async {
+  testWidgets('no generation: empty state', (t) async {
     await pumpHub(t, serverState(), location: '/server/creativo/history');
     await settle(t);
     expect(msText('Nessuna versione'), findsOneWidget);
   });
 
-  testWidgets('golden: Storia, admin, differenze aperte', (t) async {
+  testWidgets('golden: History, admin, differences open', (t) async {
     await expectHubGolden(
       t,
       'server_history_admin',
@@ -224,7 +224,7 @@ void main() {
     );
   });
 
-  testWidgets('golden: Storia, membro', (t) async {
+  testWidgets('golden: History, member', (t) async {
     await expectHubGolden(
       t,
       'server_history_member',
@@ -235,7 +235,7 @@ void main() {
     );
   });
 
-  testWidgets('golden: Storia, telefono', (t) async {
+  testWidgets('golden: History, phone', (t) async {
     await expectHubGolden(
       t,
       'server_history_phone',
@@ -246,7 +246,7 @@ void main() {
     );
   });
 
-  testWidgets('golden: Storia, vuota', (t) async {
+  testWidgets('golden: History, empty', (t) async {
     await expectHubGolden(
       t,
       'server_history_empty',
@@ -257,7 +257,7 @@ void main() {
     );
   });
 
-  testWidgets('golden: conferma di eliminazione', (t) async {
+  testWidgets('golden: deletion confirmation', (t) async {
     await expectHubGolden(
       t,
       'server_history_delete_dialog',

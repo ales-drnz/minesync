@@ -1,5 +1,5 @@
-// Testi della cornice: header, stato della connessione, hub offline,
-// accesso negato, pagina non trovata, area riservata, titoli delle pagine.
+// Frame texts: header, connection state, hub offline, access denied, page not
+// found, reserved area, page titles.
 import 'package:ms_l10n/ms_l10n.dart';
 
 abstract final class ShellStrings {
@@ -26,7 +26,7 @@ abstract final class ShellStrings {
   String get close;
   String get copied;
 
-  /// Titolo della scheda del browser: "Hub di casa · Server".
+  /// Browser tab title: "Hub di casa · Server".
   String pageTitle(String page, String? hub);
 
   String get offlineTitle;

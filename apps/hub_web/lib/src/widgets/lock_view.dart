@@ -1,5 +1,5 @@
-// Come appare il lock di un server: libero, in gioco, stale. Usato dalle
-// card della Panoramica e dalla pagina Server.
+// How a server's lock looks: free, in play, stale. Used by the Overview cards
+// and the Server page.
 import 'package:flutter/widgets.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
@@ -14,14 +14,14 @@ LockView lockViewOf(SpaceSummary sp) {
   return l.stale ? LockView.stale : LockView.play;
 }
 
-/// Il server è aperto in gioco adesso (lock vivo di una sessione, non di
-/// un salvataggio dall'app).
+/// The server is open in play right now (live lock of a session, not of a save
+/// from the app).
 bool isOpenNow(SpaceSummary sp) {
   final l = sp.lock;
   return l != null && !l.stale && l.info.action != 'push';
 }
 
-/// Il lock di [sp] come [MsLock].
+/// The lock of [sp] as [MsLock].
 Widget lockBadge(BuildContext context, SpaceSummary sp, {bool big = false}) {
   final s = context.s.overview;
   final l = sp.lock;
@@ -32,8 +32,8 @@ Widget lockBadge(BuildContext context, SpaceSummary sp, {bool big = false}) {
   };
 }
 
-/// Minecraft 1.21.1, Fabric, 42 mod: i dati del chip della HEAD, da
-/// mostrare come etichette ([MsMeta]).
+/// Minecraft 1.21.1, Fabric, 42 mods: the HEAD chip data, to show as labels
+/// ([MsMeta]).
 List<String> worldItems(WebStrings s, SpaceSummary sp) {
   final o = s.overview;
   if (sp.profile == Profile.generic) return [o.genericFolder];

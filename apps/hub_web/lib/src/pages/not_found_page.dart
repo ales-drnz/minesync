@@ -1,4 +1,4 @@
-// Percorso sconosciuto o server che non esiste (più).
+// Unknown path or a server that does not exist (any more).
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ms_ui/ms_ui.dart';

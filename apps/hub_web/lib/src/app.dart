@@ -1,5 +1,5 @@
-// L'app: router, tema (chiaro/scuro/sistema) e lingua dallo stato, testi,
-// notifiche a comparsa. Le pagine stanno dentro la cornice (shell/).
+// The app: router, theme (light/dark/system) and language from the state,
+// texts, popup notifications. Pages live inside the frame (shell/).
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ms_ui/ms_ui.dart';
@@ -14,7 +14,7 @@ class HubWebApp extends StatefulWidget {
 
   final HubState state;
 
-  /// Router già costruito (test: percorso iniziale); di default il suo.
+  /// Already built router (tests: initial path); by default its own.
   final GoRouter? router;
 
   @override

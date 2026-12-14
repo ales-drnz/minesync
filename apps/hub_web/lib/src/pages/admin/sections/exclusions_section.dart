@@ -1,6 +1,6 @@
-// Esclusioni predefinite per profilo (minecraft/generico, con quanti server
-// le usano): pattern di sistema bloccati, aggiungi/togli, «prova un
-// percorso» con `POST /exclusions/test` sulla lista in bozza.
+// Default exclusions per profile (minecraft/generic, with how many servers use
+// them): locked system patterns, add/remove, «prova un percorso» with `POST
+// /exclusions/test` on the draft list.
 import 'package:flutter/widgets.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';

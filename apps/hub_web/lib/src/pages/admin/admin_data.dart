@@ -1,9 +1,8 @@
-// Dati dell'area Admin: impostazioni, membri, Telegram, uso del disco,
-// sistema e valori propri dei server, caricati insieme all'apertura di una
-// sezione e riletti quando arriva un evento che li cambia (anche da un altro
-// admin). Le modifiche passano da bozze per campo: salvataggio automatico
-// dopo una breve pausa (PATCH per sezione con i soli campi cambiati) oppure
-// subito con «Salva e applica».
+// Admin area data: settings, members, Telegram, disk usage, system and the
+// servers' own values, loaded together when a section opens and reread when an
+// event that changes them arrives (even from another admin). Edits go through
+// per-field drafts: autosave after a short pause (PATCH per section with only
+// the changed fields) or immediately with «Salva e applica».
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -11,7 +10,8 @@ import 'package:ms_protocol/ms_protocol.dart';
 
 import '../../state/hub_state.dart';
 
-/// Limiti dei campi numerici (gli stessi dell'hub, protocol.md "Settings").
+/// Limits of the numeric fields (the same as the hub's, protocol.md
+/// "Settings").
 const Map<String, (int, int)> fieldRanges = {
   'members.trustHours': (0, 8760),
   'members.refreshSeconds': (10, 3600),
@@ -30,14 +30,14 @@ const Map<String, (int, int)> fieldRanges = {
   'telegram.pushWarnMinutes': (5, 1440),
 };
 
-/// Lunghezza massima del nome dell'hub.
+/// Maximum length of the hub name.
 const maxHubName = 40;
 
-/// Sezione «finta» per le impostazioni di Telegram, che hanno un endpoint
-/// proprio (`PATCH /telegram`).
+/// "Fake" section for the Telegram settings, which have their own endpoint
+/// (`PATCH /telegram`).
 const telegramSection = 'telegram';
 
-/// Uguaglianza profonda per i valori delle bozze (liste di pattern).
+/// Deep equality for draft values (lists of patterns).
 bool sameValue(Object? a, Object? b) {
   if (a is List && b is List) {
     if (a.length != b.length) return false;
@@ -58,10 +58,10 @@ final class AdminData extends ChangeNotifier {
 
   final HubState app;
 
-  /// Pausa dopo l'ultima modifica prima del salvataggio automatico.
+  /// Pause after the last edit before autosaving.
   final Duration debounce;
 
-  /// Chiamati dopo un salvataggio riuscito (quanti campi) o fallito.
+  /// Called after a successful save (how many fields) or a failed one.
   void Function(int fields)? onSaved;
   void Function(Object error)? onSaveError;
 
@@ -76,7 +76,7 @@ final class AdminData extends ChangeNotifier {
   SystemInfo? system;
   Object? systemError;
 
-  /// Dettagli dei server (valori propri), caricati con [loadDetails].
+  /// Details of the servers (own values), loaded with [loadDetails].
   Map<String, SpaceDetails>? details;
 
   bool _loading = false;
@@ -84,9 +84,9 @@ final class AdminData extends ChangeNotifier {
   bool _disposed = false;
   int _lastSeq = 0;
 
-  // --- caricamento ----------------------------------------------------------
+  // --- loading --------------------------------------------------------------
 
-  /// Carica tutto in parallelo; un pezzo che fallisce non ferma gli altri.
+  /// Loads everything in parallel; a piece that fails does not stop the others.
   Future<void> load() async {
     _loading = true;
     _notify();
@@ -140,14 +140,14 @@ final class AdminData extends ChangeNotifier {
     systemError = null;
   }, (e) => systemError = e);
 
-  /// Dettagli di ogni server, per sapere chi ha valori propri.
+  /// Details of each server, to know which have their own values.
   Future<void> loadDetails() async {
     final out = <String, SpaceDetails>{};
     Future<void> one(String id) async {
       try {
         out[id] = await app.api.space(id);
       } on Object {
-        // un server che non risponde conta come «eredita»
+        // a server that does not respond counts as «inherits»
       }
     }
 
@@ -156,8 +156,8 @@ final class AdminData extends ChangeNotifier {
     _notify();
   }
 
-  /// Server con valori propri in [section] (`sessions`, `history`,
-  /// `protection`), con i campi sovrascritti.
+  /// Servers with their own values in [section] (`sessions`, `history`,
+  /// `protection`), with the overridden fields.
   List<(SpaceSummary, Map<String, Object?>)> overriding(String section) {
     final d = details;
     if (d == null) return const [];
@@ -168,7 +168,7 @@ final class AdminData extends ChangeNotifier {
     ];
   }
 
-  /// Aggiorna lo stato di ZTNET dopo «Verifica ora».
+  /// Updates the ZTNET state after «Verifica ora».
   void setZtnet(ZtnetStatus z) {
     final m = members;
     if (m != null) members = MemberList(members: m.members, ztnet: z);
@@ -180,7 +180,7 @@ final class AdminData extends ChangeNotifier {
     _notify();
   }
 
-  // --- eventi dal vivo -------------------------------------------------------
+  // --- live events -----------------------------------------------------------
 
   int _newestSeq() => app.events.isEmpty ? 0 : app.events.first.seq;
 
@@ -213,21 +213,21 @@ final class AdminData extends ChangeNotifier {
     if (types.contains(EventType.spaceUpdate) && details != null) unawaited(loadDetails());
   }
 
-  // --- bozze -----------------------------------------------------------------
+  // --- drafts ----------------------------------------------------------------
 
   final _draft = <String, Map<String, Object?>>{};
   final _was = <String, Object?>{};
 
-  /// Errori per campo (`sezione.campo`), locali o restituiti dall'hub.
+  /// Errors per field (`section.field`), local or returned by the hub.
   final errors = <String, String>{};
   Timer? _timer;
   bool _saving = false;
   bool get saving => _saving;
 
-  /// Campi in attesa di salvataggio.
+  /// Fields waiting to be saved.
   int get pending => _draft.values.fold(0, (n, m) => n + m.length);
 
-  /// Campi in attesa, come chiavi `sezione.campo`.
+  /// Fields waiting, as `section.field` keys.
   List<String> get pendingKeys => [
     for (final s in _draft.entries)
       for (final f in s.value.keys) '${s.key}.$f',
@@ -250,20 +250,20 @@ final class AdminData extends ChangeNotifier {
     return _withPercent(section, all[section]! as Map<String, Object?>);
   }
 
-  // la soglia si mostra in percentuale intera: un campo derivato
+  // the threshold is shown as a whole percentage: a derived field
   static Map<String, Object?> _withPercent(String section, Map<String, Object?> m) =>
       section == 'protection'
       ? {...m, 'massDeletePercent': ((m['massDeleteRatio']! as num) * 100).round()}
       : m;
 
-  /// Valore salvato sull'hub.
+  /// Value saved on the hub.
   Object? saved(String section, String field) {
     final v = _savedSection(section)[field];
     if (v == null && field.startsWith('topics.')) return '';
     return v;
   }
 
-  /// Valore di fabbrica («Predefinito: …»).
+  /// Factory value («Predefinito: …»).
   Object? defaultOf(String section, String field) {
     if (section == telegramSection) {
       const t = TelegramSettings();
@@ -280,7 +280,7 @@ final class AdminData extends ChangeNotifier {
     return _withPercent(section, all[section]! as Map<String, Object?>)[field];
   }
 
-  /// Valore mostrato: la bozza se c'è, altrimenti quello salvato.
+  /// Value shown: the draft if there is one, otherwise the saved one.
   Object? value(String section, String field) {
     final d = _draft[section];
     if (d != null && d.containsKey(field)) return d[field];
@@ -291,7 +291,7 @@ final class AdminData extends ChangeNotifier {
 
   bool isDraft(String section, String field) => _draft[section]?.containsKey(field) ?? false;
 
-  /// Cambiato in questa visita: il valore com'era prima, altrimenti null.
+  /// Changed in this visit: the value as it was before, otherwise null.
   ({Object? was})? modified(String section, String field) {
     final k = '$section.$field';
     if (!_was.containsKey(k)) return null;
@@ -301,8 +301,8 @@ final class AdminData extends ChangeNotifier {
 
   String? errorOf(String section, String field) => errors['$section.$field'];
 
-  /// Nuovo valore di un campo; [invalid] = testo dell'errore se il valore
-  /// scritto non è accettabile (non si salva).
+  /// New value of a field; [invalid] = error text if the written value is not
+  /// acceptable (it is not saved).
   void set(String section, String field, Object? v, {String? invalid}) {
     final k = '$section.$field';
     final saved = this.saved(section, field);
@@ -325,7 +325,7 @@ final class AdminData extends ChangeNotifier {
     _notify();
   }
 
-  /// Toglie tutte le bozze («Annulla»).
+  /// Drops all the drafts («Annulla»).
   void discard() {
     _timer?.cancel();
     errors.clear();
@@ -339,7 +339,7 @@ final class AdminData extends ChangeNotifier {
     _timer = Timer(debounce, () => unawaited(flush()));
   }
 
-  /// Salva subito tutte le bozze, una PATCH per sezione.
+  /// Saves all the drafts right away, one PATCH per section.
   Future<void> flush() async {
     _timer?.cancel();
     if (_saving || _draft.isEmpty) return;
@@ -366,7 +366,7 @@ final class AdminData extends ChangeNotifier {
           done += sent.length;
         } on ApiError catch (e) {
           final f = e.details['field'];
-          // '' = rifiutato dall'hub: il testo lo sceglie il campo
+          // '' = rejected by the hub: the field chooses the text
           if (e.code == ErrorCode.badRequest && f is String) {
             errors[_errorKey(section, f)] = '';
           }
@@ -383,7 +383,7 @@ final class AdminData extends ChangeNotifier {
     if (done > 0) onSaved?.call(done);
   }
 
-  /// Chiave dell'errore da `details.field` (`general.name`, `topics.x`).
+  /// Error key from `details.field` (`general.name`, `topics.x`).
   static String _errorKey(String section, String field) {
     if (section == telegramSection) return '$telegramSection.$field';
     if (field == 'protection.massDeleteRatio') return 'protection.massDeletePercent';
@@ -433,8 +433,8 @@ final class AdminData extends ChangeNotifier {
 
   @override
   void dispose() {
-    // le bozze rimaste si salvano uscendo dalla sezione (senza più avvisare
-    // i widget, che non ci sono più)
+    // the remaining drafts are saved when leaving the section (without
+    // notifying the widgets any more, which are gone)
     _disposed = true;
     onSaved = null;
     onSaveError = null;
@@ -445,7 +445,7 @@ final class AdminData extends ChangeNotifier {
   }
 }
 
-/// Fornisce i dati dell'area Admin alle sezioni.
+/// Provides the Admin area data to the sections.
 class AdminScope extends InheritedNotifier<AdminData> {
   const AdminScope({super.key, required AdminData data, required super.child})
     : super(notifier: data);

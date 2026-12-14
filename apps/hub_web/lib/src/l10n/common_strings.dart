@@ -1,6 +1,6 @@
-// Testi comuni a tutte le pagine: errori dell'hub per codice (lo switch è
-// esaustivo: un codice nuovo in ms_protocol non compila finché non ha il
-// suo testo), azioni ricorrenti, conferme.
+// Texts common to all pages: hub errors by code (the switch is exhaustive: a
+// new code in ms_protocol does not compile until it has its text), recurring
+// actions, confirmations.
 import 'package:ms_l10n/ms_l10n.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 
@@ -10,8 +10,8 @@ abstract final class CommonStrings {
     Lang.en => const _En(),
   };
 
-  /// Testo per l'utente di un errore dell'hub. [details] è
-  /// `ApiError.details` (es. chi tiene il lock).
+  /// User text for a hub error. [details] is `ApiError.details` (e.g. who holds
+  /// the lock).
   String apiError(ErrorCode code, Map<String, Object?> details);
 
   String get offlineError;
@@ -24,7 +24,7 @@ abstract final class CommonStrings {
   String get retry;
   String get loading;
 
-  /// "Per confermare scrivi `nome` qui sotto".
+  /// "To confirm type `name` below".
   String get typeBefore;
   String get typeAfter;
 }

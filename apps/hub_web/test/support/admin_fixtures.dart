@@ -1,7 +1,7 @@
-// Dati e API finta dell'area Admin: impostazioni, membri alice/bob/carol,
-// ZTNET, Telegram (token mai vero: solo le ultime 4 cifre finte), uso del
-// disco, sistema, anteprime di pulizia, prova delle esclusioni. Gli errori
-// da provare si impostano nei campi `…Error`.
+// Admin area data and fake API: settings, members alice/bob/carol, ZTNET,
+// Telegram (never a real token: only the last 4 fake digits), disk usage,
+// system, cleanup previews, exclusions test. The errors to try are set in the
+// `…Error` fields.
 import 'package:minesync_hub_web/src/api/hub_api.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 
@@ -117,7 +117,7 @@ SystemInfo sampleSystem() => SystemInfo(
   disk: sampleHub().disk,
   http: ':8084',
   dns: const DnsStatus(on: true, zone: 'minesync.internal', addr: ':53'),
-  // percorso lungo: deve stare su una riga accanto all'etichetta
+  // long path: it must fit on one row next to the label
   dataDir: '/home/alice/minesync/hub-data',
   allowedHosts: const ['hub.minesync.internal'],
   admins: const ['alice'],
@@ -132,7 +132,7 @@ SystemInfo sampleSystem() => SystemInfo(
   webBuild: '3f9a1c2b7d4e',
 );
 
-/// Avventura ha valori propri per le sessioni.
+/// Avventura has its own values for the sessions.
 SpaceDetails avventuraDetails() => SpaceDetails(
   sampleSpaces()[2],
   exclusions: const [],
@@ -146,8 +146,8 @@ const sampleChats = [
   TelegramChat(id: '-1000000000002', type: 'supergroup', title: 'Gruppo di prova'),
 ];
 
-/// API finta con i dati dell'area Admin e risposte credibili per le
-/// azioni (PATCH applicate davvero, anteprime calcolate).
+/// Fake API with the Admin area data and believable answers for the actions
+/// (PATCHes really applied, previews computed).
 class AdminFakeApi extends FakeHubApi {
   AdminFakeApi({super.hub}) {
     hubSettings = sampleSettings();
@@ -163,7 +163,7 @@ class AdminFakeApi extends FakeHubApi {
   Object? telegramTestError;
   Object? gcError;
 
-  /// Corpi delle PATCH ricevute: (sezione, campi).
+  /// Bodies of the received PATCHes: (section, fields).
   final patches = <(String, Map<String, Object?>)>[];
   final telegramPatches = <Map<String, Object?>>[];
 
@@ -320,7 +320,7 @@ class AdminFakeApi extends FakeHubApi {
   }
 }
 
-/// Un'altra admin ha cambiato le impostazioni (evento `settings`).
+/// Another admin changed the settings (`settings` event).
 HubEvent settingsEvent(int seq, String section) => HubEvent(
   seq: seq,
   ts: at(18, 0),
@@ -332,13 +332,13 @@ HubEvent settingsEvent(int seq, String section) => HubEvent(
   },
 );
 
-/// Errore di Telegram come lo restituisce l'hub.
+/// Telegram error as the hub returns it.
 ApiError upstreamError(String text) =>
     ApiError(ErrorCode.upstream, 'telegram', details: {'error': text});
 
-/// Errore di un campo come lo restituisce l'hub.
+/// Field error as the hub returns it.
 ApiError fieldError(String field) =>
     ApiError(ErrorCode.badRequest, 'invalid', details: {'field': field});
 
-/// Hub che non risponde.
+/// Hub that does not respond.
 const offline = HubOffline('test');

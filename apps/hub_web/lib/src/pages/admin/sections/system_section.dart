@@ -1,8 +1,7 @@
-// Sistema (sola lettura): versione, uptime, disco, indirizzo HTTP, DNS,
-// host ammessi, cartella dati, admin iniziali, download e firma degli
-// aggiornamenti, fuso orario, build della web UI. Sotto l'etichetta dei
-// valori che vengono dalle variabili d'ambiente c'è il nome della variabile
-// con il lucchetto.
+// System (read-only): version, uptime, disk, HTTP address, DNS, allowed hosts,
+// data folder, initial admins, download and signature of updates, time zone,
+// web UI build. Below the label of values that come from environment variables
+// sits the variable name with the padlock.
 import 'package:flutter/widgets.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
@@ -12,7 +11,7 @@ import '../../../shell/feedback.dart';
 import '../admin_data.dart';
 import '../admin_widgets.dart';
 
-/// Stato della firma degli aggiornamenti pubblicati.
+/// Signature state of the published updates.
 enum SigningState { none, all, some, unsigned }
 
 SigningState signingOf(List<UpdateChannel> u) {
@@ -44,8 +43,8 @@ class SystemSection extends StatelessWidget {
       );
     }
     Widget mono(String t) => MsText(t, kind: MsTextKind.mono);
-    // valori di sola lettura: pillole e chip compatti, così ogni riga ha la
-    // stessa altezza; il valore va a capo solo se non c'è posto
+    // read-only values: compact pills and chips, so every row has the same
+    // height; the value wraps only if there is no room
     Widget row(String label, Widget value, {String? hint, String? env, bool last = false}) =>
         SettingRow(label: label, hint: hint, source: env, compact: true, last: last, child: value);
     final copy = MsButton(
@@ -61,8 +60,8 @@ class SystemSection extends StatelessWidget {
       title: s.admin.system,
       icon: MsIcons.terminal,
       hot: false,
-      // «Copia diagnostica» piccolo nel piede: nella testa il pulsante, con il
-      // suo rilievo, non si allinea al chip «Sola lettura»
+      // small «Copia diagnostica» in the foot: in the head the button, with its
+      // elevation, does not align with the «Sola lettura» chip
       actions: const [ReadOnlyChip()],
       foot: [copy],
       lead: a.systemLead,
@@ -153,8 +152,8 @@ class SystemSection extends StatelessWidget {
   }
 }
 
-/// Testo da incollare in una segnalazione: niente nomi né indirizzi dei
-/// membri, solo la configurazione dell'hub.
+/// Text to paste into a report: no member names or addresses, only the hub
+/// configuration.
 String diagnostics(SystemInfo s) => [
   'MineSync hub ${s.version}${s.build == null ? '' : ' (${s.build})'}',
   'uptime_s: ${(s.time - s.startedAt) ~/ 1000}',

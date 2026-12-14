@@ -1,5 +1,5 @@
-// Testi della scheda Storia di un server: elenco delle generazioni, filtri,
-// differenze, file danneggiati, conferme di ripristino ed eliminazione.
+// Texts of a server's History tab: list of generations, filters, differences,
+// damaged files, restore and delete confirmations.
 import 'package:ms_l10n/ms_l10n.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 
@@ -9,13 +9,13 @@ abstract final class HistoryStrings {
     Lang.en => const _En(),
   };
 
-  // elenco
+  // list
   String title(GenerationSummary g);
   String count(int n);
   String lead(String logical, String referenced);
   String get search;
 
-  /// La versione attuale (la testa), come nell'app.
+  /// The current version (the head), as in the app.
   String get current;
   String get searchLabel;
   String get filterLabel;
@@ -44,7 +44,7 @@ abstract final class HistoryStrings {
   String get emptyTitle;
   String get emptyText;
 
-  // differenze
+  // differences
   String diffWith(String gen);
   String get diffWithEmpty;
   String diffLimit(int n);
@@ -69,7 +69,7 @@ abstract final class HistoryStrings {
   String get restoreIntact;
   String restoreIntactLabel(String path, String gen);
 
-  // conferme e risultati
+  // confirmations and results
   String restoreTitle(String gen);
   String get restoreBody1;
   String restoreBody2(String who, String when);

@@ -1,9 +1,9 @@
-// Dati di esempio della web UI: hub, membri alice/bob/carol, server
-// Survival/Creativo/Avventura, attività, download. Solo nomi generici e
-// indirizzi di documentazione (192.0.2.x).
+// Web UI sample data: hub, members alice/bob/carol, servers
+// Survival/Creativo/Avventura, activity, downloads. Only generic names and
+// documentation addresses (192.0.2.x).
 import 'package:ms_protocol/ms_protocol.dart';
 
-/// Ora fissa dei test: 22 novembre 2026, 18:00 UTC.
+/// Fixed time of the tests: 22 November 2026, 18:00 UTC.
 final testNow = DateTime.utc(2026, 11, 22, 18);
 int at(int h, int m, {int day = 22}) => DateTime.utc(2026, 11, day, h, m).millisecondsSinceEpoch;
 
@@ -83,7 +83,7 @@ List<SpaceSummary> sampleSpaces() => [
   ),
 ];
 
-/// Attività di esempio, dalla più vecchia (una per tipo usato nel design).
+/// Sample activity, from the oldest (one per type used in the design).
 List<HubEvent> sampleEvents() => [
   HubEvent(
     seq: 1,
@@ -184,7 +184,7 @@ DlListing sampleDownloads() => const DlListing(
   signedSums: true,
 );
 
-/// User agent di prova.
+/// Test user agent.
 const uaWindows =
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) '
     'Chrome/140.0 Safari/537.36';

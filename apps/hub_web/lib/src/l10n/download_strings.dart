@@ -1,4 +1,4 @@
-// Testi della pagina Download dell'app desktop.
+// Texts of the desktop app Download page.
 import 'package:ms_l10n/ms_l10n.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 

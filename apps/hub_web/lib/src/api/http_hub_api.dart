@@ -1,6 +1,6 @@
-// HubApi sopra un HubTransport: JSON, `X-MineSync: 1` sulle richieste che
-// cambiano stato, errori decodificati in ApiError, SSE con riconnessione.
-// Puro Dart: nel browser il trasporto è fetch, nei test un finto.
+// HubApi on top of a HubTransport: JSON, `X-MineSync: 1` on state-changing
+// requests, errors decoded into ApiError, SSE with reconnection. Pure Dart: in
+// the browser the transport is fetch, in tests a fake.
 import 'dart:convert';
 
 import 'package:ms_protocol/ms_protocol.dart';
@@ -10,7 +10,7 @@ import 'live_events.dart';
 import 'transport.dart';
 
 final class HttpHubApi implements HubApi {
-  /// [origin] è l'indirizzo dell'hub (nel browser: quello della pagina).
+  /// [origin] is the hub address (in the browser: the page's).
   HttpHubApi(this.transport, Uri origin)
     : _api = origin.replace(path: '/api/v1/', query: null, fragment: null),
       _origin = origin.replace(path: '/', query: null, fragment: null);
@@ -30,7 +30,7 @@ final class HttpHubApi implements HubApi {
     return q.isEmpty ? u : u.replace(queryParameters: q);
   }
 
-  /// Chiamata JSON: restituisce il corpo decodificato (null se vuoto).
+  /// JSON call: returns the decoded body (null if empty).
   Future<Object?> _json(
     String method,
     String path, {
@@ -64,7 +64,7 @@ final class HttpHubApi implements HubApi {
     }
     if (res.status >= 400) {
       if (decoded == null) {
-        // un proxy o un hub fermo a metà: niente corpo JSON
+        // a proxy or a half-stopped hub: no JSON body
         throw ApiError(_codeForStatus(res.status), 'HTTP ${res.status}', status: res.status);
       }
       throw ApiError.fromJson(decoded, status: res.status);
@@ -94,7 +94,7 @@ final class HttpHubApi implements HubApi {
     return v is List<Object?> ? v : throw FormatException('$key: attesa una lista');
   }
 
-  // --- hub e spazi ----------------------------------------------------------
+  // --- hub and spaces -------------------------------------------------------
 
   @override
   Future<HubInfo> hub() async => HubInfo.fromJson(await _json('GET', 'hub'));
@@ -120,7 +120,7 @@ final class HttpHubApi implements HubApi {
   @override
   Future<void> deleteSpace(String id) => _json('DELETE', 'spaces/${_seg(id)}');
 
-  // --- metadati -------------------------------------------------------------
+  // --- metadata -------------------------------------------------------------
 
   @override
   Future<WorldInfo> world(String id) async =>
@@ -166,7 +166,7 @@ final class HttpHubApi implements HubApi {
   Future<SpaceStats> stats(String id) async =>
       SpaceStats.fromJson(await _json('GET', 'spaces/${_seg(id)}/stats'));
 
-  // --- storia ---------------------------------------------------------------
+  // --- history --------------------------------------------------------------
 
   @override
   Future<List<GenerationSummary>> generations(String id, {int? before, int? limit}) async => [
@@ -241,7 +241,7 @@ final class HttpHubApi implements HubApi {
   Future<PortCheck> portCheck(String id) async =>
       PortCheck.fromJson(await _json('POST', 'spaces/${_seg(id)}/lock/port-check'));
 
-  // --- pulizia e spazio -----------------------------------------------------
+  // --- cleanup and space ----------------------------------------------------
 
   String _gcBase(String? space) => space == null ? 'gc' : 'spaces/${_seg(space)}/gc';
 
@@ -276,7 +276,7 @@ final class HttpHubApi implements HubApi {
     ),
   );
 
-  // --- membri, sistema, impostazioni ----------------------------------------
+  // --- members, system, settings --------------------------------------------
 
   @override
   Future<MemberList> members() async => MemberList.fromJson(await _json('GET', 'members'));
@@ -348,7 +348,7 @@ final class HttpHubApi implements HubApi {
   @override
   Uri downloadUrl(String file) => _origin.resolve('dl/${_seg(file)}');
 
-  // --- eventi ---------------------------------------------------------------
+  // --- events ---------------------------------------------------------------
 
   @override
   Future<EventPage> events({

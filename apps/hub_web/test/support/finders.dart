@@ -1,5 +1,5 @@
-// Ricerca dei testi del design system nei test: MsText (anche con parti in
-// grassetto), pulsanti, eyebrow e codice, per testo esatto o parziale.
+// Finding design system texts in tests: MsText (also with bold parts), buttons,
+// eyebrow and code, by exact or partial text.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ms_ui/ms_ui.dart';
@@ -15,17 +15,17 @@ String? _textOf(Widget w) => switch (w) {
   _ => null,
 };
 
-/// Widget del design system con il testo [text] (stringa esatta o RegExp).
+/// Design system widget with the text [text] (exact string or RegExp).
 Finder msText(Pattern text) => find.byWidgetPredicate((w) {
   final t = _textOf(w);
   if (t == null) return false;
   return text is String ? t == text : text.allMatches(t).isNotEmpty;
 }, description: 'testo "$text"');
 
-/// Widget del design system il cui testo contiene [part].
+/// Design system widget whose text contains [part].
 Finder msTextContaining(String part) => msText(RegExp(RegExp.escape(part)));
 
-/// Pulsante con l'etichetta [label].
+/// Button with the label [label].
 Finder msButton(String label) => find.byWidgetPredicate(
   (w) => w is MsButton && w.label == label,
   description: 'pulsante "$label"',

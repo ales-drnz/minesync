@@ -1,5 +1,5 @@
-// Download: file per questo PC dal sistema riconosciuto, tutte le
-// piattaforme, SHA-256, stati senza file e da telefono, golden.
+// Download: files for this PC from the recognized system, all platforms,
+// SHA-256, states without files and from a phone, golden.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minesync_hub_web/src/platform/client_os.dart';
@@ -13,8 +13,8 @@ import 'support/harness.dart';
 void main() {
   setUpAll(loadFonts);
 
-  group('sistema del visitatore', () {
-    test('desktop riconosciuti, telefoni no', () {
+  group('visitor system', () {
+    test('desktops recognized, phones not', () {
       expect(ClientOs.detect(uaWindows)?.os, DlOs.windows);
       expect(ClientOs.detect(uaWindows)?.arch, 'x64');
       expect(ClientOs.detect(uaMac)?.os, DlOs.macos);
@@ -24,7 +24,7 @@ void main() {
       expect(ClientOs.detect(''), isNull);
     });
 
-    test('scelta del file: architettura, universal, nessun file', () {
+    test('file choice: architecture, universal, no file', () {
       final files = [
         const DlFile(name: 'a-arm64.AppImage', os: DlOs.linux, size: 1, arch: 'arm64'),
         const DlFile(name: 'a-x64.AppImage', os: DlOs.linux, size: 1, arch: 'x64'),
@@ -37,7 +37,7 @@ void main() {
     });
   });
 
-  testWidgets('per questo PC: Windows, Scarica porta a /dl/<file>', (t) async {
+  testWidgets('for this PC: Windows, Scarica leads to /dl/<file>', (t) async {
     final s = testState();
     await pumpHub(t, s, location: '/dl', size: const Size(1280, 1800));
     await t.pump();
@@ -48,7 +48,7 @@ void main() {
     expect(documentTitle(t), 'Download (Homelab)');
   });
 
-  testWidgets('tutte le piattaforme e SHA-256 copiabile', (t) async {
+  testWidgets('all platforms and copyable SHA-256', (t) async {
     final s = testState(platform: FakePlatform(userAgent: uaLinux));
     await pumpHub(t, s, location: '/dl', size: const Size(1280, 2000));
     await t.pump();
@@ -65,7 +65,7 @@ void main() {
     );
   });
 
-  testWidgets('dal telefono: niente "per questo PC", c\'è la nota', (t) async {
+  testWidgets('from the phone: no "per questo PC", the note is there', (t) async {
     final s = testState(platform: FakePlatform(userAgent: uaAndroid));
     await pumpHub(t, s, location: '/dl', size: const Size(375, 2400));
     await t.pump();
@@ -73,7 +73,7 @@ void main() {
     expect(msText('Da telefono'), findsOneWidget);
   });
 
-  testWidgets('niente requisiti né riquadri in fondo: solo download e primi passi', (t) async {
+  testWidgets('no requirements or boxes at the bottom: only download and first steps', (t) async {
     await pumpHub(t, testState(), location: '/dl', size: const Size(1280, 2400));
     await t.pump();
     for (final gone in ['Requisiti', 'Aggiornamenti automatici dall\'hub', 'Da telefono']) {
@@ -82,7 +82,7 @@ void main() {
     expect(msTextContaining('Primi passi'), findsOneWidget);
   });
 
-  testWidgets('nessun file: stato vuoto diverso per admin e membri', (t) async {
+  testWidgets('no files: empty state differs for admins and members', (t) async {
     await pumpHub(
       t,
       testState(
@@ -95,7 +95,7 @@ void main() {
     expect(msTextContaining('MINESYNC_DL'), findsOneWidget);
   });
 
-  testWidgets('errore di lettura: avviso con Riprova', (t) async {
+  testWidgets('read error: notice with Riprova', (t) async {
     final api = FakeHubApi();
     final s = testState(api: api);
     api.failWith = const ApiError(ErrorCode.internal, 'boom');
@@ -120,7 +120,7 @@ void main() {
     );
   });
 
-  testWidgets('golden: download senza file, tema scuro, inglese', (t) async {
+  testWidgets('golden: download without files, dark theme, English', (t) async {
     final s = testState(
       me: bob,
       api: FakeHubApi(
@@ -141,7 +141,7 @@ void main() {
     );
   });
 
-  testWidgets('golden: download da telefono', (t) async {
+  testWidgets('golden: download from phone', (t) async {
     final s = testState(platform: FakePlatform(userAgent: uaIphone));
     await expectHubGolden(
       t,

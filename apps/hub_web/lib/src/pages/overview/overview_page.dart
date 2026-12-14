@@ -1,6 +1,6 @@
-// Panoramica (`/`): intestazione con "Nuovo server" (admin), avviso disco
-// dell'hub quasi pieno, riepilogo (server, aperti ora, giocatori ora,
-// disco), card dei server e feed Attività dal vivo.
+// Overview (`/`): header with "Nuovo server" (admin), hub disk almost full
+// notice, summary (servers, open now, players now, disk), server cards and live
+// Activity feed.
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ms_protocol/ms_protocol.dart';
@@ -15,8 +15,8 @@ import 'activity_panel.dart';
 import 'new_server_dialog.dart';
 import 'server_card.dart';
 
-/// Disco quasi pieno: meno del 10 % libero o meno di due volte la soglia
-/// sotto cui l'hub rifiuta i salvataggi (come l'evento `disk`).
+/// Disk almost full: less than 10 % free or less than twice the threshold below
+/// which the hub refuses saves (like the `disk` event).
 bool hubDiskLow(DiskInfo? d) =>
     d != null && d.total > 0 && (d.free < d.total ~/ 10 || d.free < d.minFree * 2);
 
@@ -34,7 +34,7 @@ class OverviewPage extends StatelessWidget {
     final Widget worlds = empty
         ? const _EmptyWorlds()
         : AutoGrid(
-            // card della stessa riga alte uguali, anche il riquadro «Nuovo server»
+            // cards in the same row equally tall, also the «Nuovo server» box
             equal: true,
             children: [
               for (final sp in app.spaces) ServerCard(key: ValueKey(sp.id), space: sp),
@@ -67,7 +67,8 @@ class OverviewPage extends StatelessWidget {
               icon: const MsIcon(MsIcons.plus),
               onPressed: () => showNewServerDialog(context),
             );
-            // come ms-row con flex 1 1 320px: il pulsante va sotto se non c'è posto
+            // like ms-row with flex 1 1 320px: the button goes below if there
+            // is no room
             if (!app.isAdmin || designWidth(context, c.maxWidth) < 560) {
               return MsStack(
                 gap: 16,
@@ -87,15 +88,16 @@ class OverviewPage extends StatelessWidget {
         ),
         if (hubDiskLow(hub?.disk)) _DiskAlert(disk: hub!.disk),
         if (hub != null) const _Stats(),
-        // il titolo sopra le due colonne: le card e l'Attività partono alla
-        // stessa altezza
+        // the title above the two columns: the cards and Activity start at the
+        // same height
         MsStack(
           gap: 12,
           children: [
             MsText.label(o.worlds, tone: MsTextTone.secondary),
             LayoutBuilder(
               builder: (context, c) {
-                // come flex 999 1 560px / 1 1 360px: affiancati se c'è posto
+                // like flex 999 1 560px / 1 1 360px: side by side if there is
+                // room
                 if (designWidth(context, c.maxWidth) < 560 + 16 + 360) {
                   return MsStack(gap: 16, children: [worlds, const ActivityPanel()]);
                 }
@@ -164,8 +166,8 @@ class _Stats extends StatelessWidget {
     final used = disk.total <= 0 ? 0.0 : (disk.total - disk.free) / disk.total;
     return MsPanel(
       semanticLabel: o.statsLabel,
-      // colori per concetto come nell'app: server accento, gioco e
-      // giocatori verde, disco blu (giallo se quasi pieno)
+      // colors per concept as in the app: server accent, game and players
+      // green, disk blue (yellow if almost full)
       child: AutoGrid(
         minWidth: 200,
         children: [

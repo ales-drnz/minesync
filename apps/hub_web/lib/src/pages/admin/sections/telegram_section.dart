@@ -1,8 +1,8 @@
-// Telegram: stato del bot (spento, attivo con chat e ultimo messaggio,
-// errore), interruttore, token mai mostrato (ultime 4 cifre, Sostituisci,
-// Rimuovi), chat con «Trova chat», lingua, cosa annunciare, tempi, topic
-// per server con la prova riga per riga, anteprima e messaggio di prova.
-// Gli errori di Telegram (400, 429, 502) si vedono sotto il pulsante.
+// Telegram: bot state (off, active with chat and last message, error), switch,
+// token never shown (last 4 digits, Sostituisci, Rimuovi), chat with «Trova
+// chat», language, what to announce, times, per-server topics with row-by-row
+// test, preview and test message. Telegram errors (400, 429, 502) show below
+// the button.
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -26,7 +26,7 @@ class TelegramSection extends StatefulWidget {
   State<TelegramSection> createState() => _TelegramSectionState();
 }
 
-/// Esito della prova di un topic.
+/// Outcome of a topic test.
 typedef _RowResult = ({bool ok, String text});
 
 class _TelegramSectionState extends State<TelegramSection> {
@@ -41,7 +41,7 @@ class _TelegramSectionState extends State<TelegramSection> {
 
   AdminData get _d => AdminScope.read(context);
 
-  /// Valori in bozza da provare senza salvarli.
+  /// Draft values to try without saving them.
   ({String? chat, String? language}) _drafts() => (
     chat: _d.isDraft(_tg, 'chat') ? _d.value(_tg, 'chat') as String? : null,
     language: _d.isDraft(_tg, 'language') ? _d.value(_tg, 'language') as String? : null,
@@ -349,8 +349,8 @@ class _TelegramSectionState extends State<TelegramSection> {
       return v.isEmpty ? MsText.small(b.mainChat, tone: MsTextTone.tertiary) : const SizedBox();
     }
 
-    // colonna dei nomi larga quanto il nome più lungo (che va a capo, senza
-    // puntini); su schermi stretti il nome va sopra la casella
+    // names column as wide as the longest name (which wraps, no ellipsis); on
+    // narrow screens the name goes above the box
     Widget field(SpaceSummary sp) => MsStack(
       gap: 4,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -380,7 +380,7 @@ class _TelegramSectionState extends State<TelegramSection> {
         if (fieldError(context, d, _tg, 'topics.${sp.id}') case final e?) MsFieldError(e),
       ],
     );
-    // il nome si centra sulla casella (48): scende di (48 - 24) / 2
+    // the name is centered on the box (48): it moves down by (48 - 24) / 2
     Widget name(SpaceSummary sp) => Padding(
       padding: EdgeInsets.only(top: g.d(12), right: g.d(12)),
       child: MsText(sp.name, weight: 600),
@@ -520,8 +520,8 @@ class _StateAlert extends StatelessWidget {
   }
 }
 
-/// Dialogo per un token nuovo: si salva con `PATCH /telegram`, l'errore
-/// dell'hub resta nel campo.
+/// Dialog for a new token: saved with `PATCH /telegram`, the hub error stays in
+/// the field.
 class _TokenDialog extends StatefulWidget {
   const _TokenDialog();
 

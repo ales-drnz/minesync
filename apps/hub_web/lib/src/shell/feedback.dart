@@ -1,5 +1,5 @@
-// Riscontri comuni a tutte le pagine: notifiche a comparsa, copia negli
-// appunti, testo degli errori, conferma digitando il nome.
+// Feedback common to all pages: popup notifications, copy to clipboard, error
+// text, confirmation by typing the name.
 import 'package:flutter/widgets.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
@@ -8,7 +8,7 @@ import '../api/hub_api.dart';
 import '../l10n/l10n.dart';
 import '../state/hub_state.dart';
 
-/// Accesso al controller delle notifiche a comparsa.
+/// Access to the popup notifications controller.
 class ToastScope extends InheritedWidget {
   const ToastScope({super.key, required this.controller, required super.child});
   final MsToastController controller;
@@ -20,15 +20,15 @@ class ToastScope extends InheritedWidget {
   bool updateShouldNotify(ToastScope old) => old.controller != controller;
 }
 
-/// Mostra una notifica a comparsa.
+/// Shows a popup notification.
 void toast(BuildContext context, String title, {String? text, MsToastTone tone = MsToastTone.ok}) =>
     ToastScope.of(context).show(MsToastData(title: title, text: text, tone: tone));
 
-/// Notifica di errore per [e] (ApiError, hub offline o altro).
+/// Error notification for [e] (ApiError, hub offline or other).
 void toastError(BuildContext context, Object e) =>
     toast(context, errorText(context.s, e), tone: MsToastTone.err);
 
-/// Copia [text] negli appunti e lo dice con una notifica.
+/// Copies [text] to the clipboard and says so with a notification.
 Future<void> copyText(BuildContext context, String text) async {
   final s = context.s;
   final toasts = ToastScope.of(context);
@@ -36,15 +36,15 @@ Future<void> copyText(BuildContext context, String text) async {
   toasts.show(MsToastData(title: s.shell.copied, tone: MsToastTone.ok));
 }
 
-/// Testo per l'utente di un errore.
+/// User text for an error.
 String errorText(WebStrings s, Object e) => switch (e) {
   ApiError() => s.common.apiError(e.code, e.details),
   HubOffline() => s.common.offlineError,
   _ => s.common.unexpected('$e'),
 };
 
-/// Conferma un'azione irreversibile facendo scrivere [name] (es. eliminare
-/// un server). true se confermata.
+/// Confirms an irreversible action by making the user type [name] (e.g.
+/// deleting a server). true if confirmed.
 Future<bool> confirmByName(
   BuildContext context, {
   required String title,

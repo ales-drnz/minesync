@@ -1,4 +1,4 @@
-// Testi dell'area Admin: Esclusioni predefinite e bot Telegram.
+// Admin area texts: default Exclusions and the Telegram bot.
 import 'package:ms_l10n/ms_l10n.dart';
 
 abstract final class AdminBotStrings {
@@ -9,11 +9,11 @@ abstract final class AdminBotStrings {
     Lang.en => const _En(),
   };
 
-  // --- Esclusioni ----------------------------------------------------------
+  // --- Exclusions ----------------------------------------------------------
   String get exTitle;
   String get exLead;
 
-  /// Sintassi: (esempio, cosa vuol dire).
+  /// Syntax: (example, what it means).
   List<(String, String)> get exSyntax;
   String get profile;
   String profileCount(String name, int n);
@@ -36,7 +36,7 @@ abstract final class AdminBotStrings {
   String get goesToHub;
   String get exNote;
 
-  // --- Telegram: stato -----------------------------------------------------
+  // --- Telegram: status ----------------------------------------------------
   String get pillActive;
   String get pillOff;
   String get pillIncomplete;
@@ -52,7 +52,7 @@ abstract final class AdminBotStrings {
   String errorText(String when, String error);
   String missingTopics(String names);
 
-  // --- Telegram: campi -----------------------------------------------------
+  // --- Telegram: fields ----------------------------------------------------
   String get enabled;
   String get enabledHint;
   String get token;
@@ -99,7 +99,7 @@ abstract final class AdminBotStrings {
   String get colResult;
   String topicPlaceholder(String name);
 
-  /// Segnaposto corto della casella del topic.
+  /// Short placeholder of the topic box.
   String get topicField;
   String testTopicFor(String name);
   String get testRow;

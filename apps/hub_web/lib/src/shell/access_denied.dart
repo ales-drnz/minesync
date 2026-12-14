@@ -1,7 +1,7 @@
-// "Non ti riconosco": l'hub ha risposto 401 a GET /hub, quindi questo
-// dispositivo non è un membro della rete ZeroTier. Tre passi e Riprova.
-// L'indirizzo e la rete compaiono solo se l'hub li manda nei dettagli
-// dell'errore (`details.ip`, `details.network`).
+// "Non ti riconosco": the hub answered 401 to GET /hub, so this device is not a
+// member of the ZeroTier network. Three steps and Riprova. The address and the
+// network appear only if the hub sends them in the error details (`details.ip`,
+// `details.network`).
 import 'package:flutter/widgets.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
@@ -10,7 +10,7 @@ import '../l10n/l10n.dart';
 import '../state/hub_state.dart';
 import '../widgets/page.dart';
 
-/// Pagina informativa di ZeroTier.
+/// ZeroTier information page.
 final zeroTierInfo = Uri.parse('https://www.zerotier.com/');
 
 class AccessDeniedPage extends StatelessWidget {

@@ -1,7 +1,6 @@
-// Cornice e percorsi: schede dell'header (Admin solo per gli admin), URL
-// veri con titoli della scheda del browser, indietro, pagine stub del
-// server e dell'admin, pagina non trovata, accesso negato, lingua e tema
-// dall'header, golden della cornice.
+// Frame and paths: header tabs (Admin only for admins), real URLs with browser
+// tab titles, back, server and admin stub pages, page not found, access denied,
+// language and theme from the header, frame golden.
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,7 +25,7 @@ GoRouter routerOf(WidgetTester t) => GoRouter.of(t.element(find.byType(HubHeader
 void main() {
   setUpAll(loadFonts);
 
-  test('URL delle pagine', () {
+  test('page URLs', () {
     expect(HubRoutes.server('survival'), '/server/survival');
     expect(HubRoutes.server('survival', ServerTab.mods), '/server/survival/mods');
     expect(HubRoutes.adminSection(AdminSection.telegram), '/admin/telegram');
@@ -38,7 +37,7 @@ void main() {
     expect(navFor('/admin/system'), HubNav.admin);
   });
 
-  testWidgets('schede dell\'header e titoli delle pagine; indietro', (t) async {
+  testWidgets('header tabs and page titles; back', (t) async {
     await pumpHub(t, testState());
     expect(find.byType(OverviewPage), findsOneWidget);
     expect(documentTitle(t), 'Server (Homelab)');
@@ -50,17 +49,16 @@ void main() {
     await settle(t);
     expect(find.byType(AdminPage), findsOneWidget);
     expect(documentTitle(t), 'Amministrazione (Homelab)');
-    // si naviga per URL (il tasto indietro del browser cambia l'URL)
-    // cambiare sezione aggiorna la stessa pagina: niente dati ricaricati e
-    // niente testa che cambia altezza a ogni clic
+    // navigating by URL (the browser back button changes the URL)
+    // changing section updates the same page: no data reloaded and no head
+    // changing height at every click
     final area = find.byWidgetPredicate((w) => '${w.runtimeType}' == '_AdminArea');
     final page = t.state(area);
     routerOf(t).go(HubRoutes.adminSection(AdminSection.telegram));
     await settle(t);
     expect(documentTitle(t), 'Telegram (Homelab)');
     expect(t.state(area), same(page));
-    // la ricerca in cima alla barra delle sezioni, come nelle impostazioni
-    // dell'app
+    // the search at the top of the sections bar, as in the app settings
     final sidebar = t.getRect(find.byType(MsSidebar));
     final search = t.getRect(find.byType(MsTextInput).first);
     expect(sidebar.contains(search.center), isTrue);
@@ -70,21 +68,21 @@ void main() {
     expect(documentTitle(t), 'Amministrazione (Homelab)');
   });
 
-  testWidgets('membro: niente scheda Admin, /admin dice "riservata agli admin"', (t) async {
+  testWidgets('member: no Admin tab, /admin says "riservata agli admin"', (t) async {
     await pumpHub(t, testState(me: bob), location: '/admin/members');
     expect(find.bySemanticsLabel('Admin'), findsNothing);
     expect(find.byType(AdminOnly), findsOneWidget);
     expect(msText('Area riservata agli admin'), findsWidgets);
   });
 
-  testWidgets('pagina server: schede con URL, Amministrazione solo admin', (t) async {
+  testWidgets('server page: tabs with URL, Administration admin only', (t) async {
     await pumpHub(t, testState(), location: '/server/survival/history');
     expect(
       find.byWidgetPredicate((w) => w is ServerPage && w.tab == ServerTab.history),
       findsOneWidget,
     );
-    // una sola pagina nella pila (niente Panoramica sotto la scheda): al
-    // cambio di scheda non resta disegnata quella vecchia
+    // a single page on the stack (no Overview under the tab): when the tab
+    // changes the old one does not stay drawn
     expect(find.byType(ServerPage, skipOffstage: false), findsOneWidget);
     expect(documentTitle(t), 'Survival: Storia (Homelab)');
     await t.tap(find.bySemanticsLabel(RegExp(r'^Mod\b')).first);
@@ -97,12 +95,12 @@ void main() {
     expect(routerOf(t).routerDelegate.currentConfiguration.uri.path, '/server/survival/mods');
   });
 
-  testWidgets('membro: niente scheda Amministrazione del server', (t) async {
+  testWidgets('member: no server Administration tab', (t) async {
     await pumpHub(t, testState(me: bob), location: '/server/survival/admin');
     expect(find.byType(NotFoundPage), findsOneWidget);
   });
 
-  testWidgets('percorso o server sconosciuto: pagina non trovata', (t) async {
+  testWidgets('unknown path or server: page not found', (t) async {
     await pumpHub(t, testState(), location: '/nope/really');
     expect(find.byType(NotFoundPage), findsOneWidget);
     await t.tap(msButton('Torna ai server'));
@@ -113,7 +111,7 @@ void main() {
     expect(find.byType(NotFoundPage), findsOneWidget);
   });
 
-  testWidgets('accesso negato su ogni percorso, Riprova e link a ZeroTier', (t) async {
+  testWidgets('access denied on every path, Riprova and ZeroTier link', (t) async {
     final s = testState(
       setup: (s) => s.debugSet(
         connection: HubConnection.denied,
@@ -139,7 +137,7 @@ void main() {
     s.debugStop();
   });
 
-  testWidgets('IT/EN e tema dall\'header', (t) async {
+  testWidgets('IT/EN and theme from the header', (t) async {
     final s = testState();
     await pumpHub(t, s);
     await t.tap(find.bySemanticsLabel('English'));
@@ -154,7 +152,7 @@ void main() {
     expect(s.themeChoice, light ? ThemeChoice.dark : ThemeChoice.light);
   });
 
-  testWidgets('pillola: dal vivo con latenza, offline, connessione', (t) async {
+  testWidgets('pill: live with latency, offline, connecting', (t) async {
     final s = testState();
     await pumpHub(t, s);
     expect(find.byWidgetPredicate((w) => w is MsLive && w.label == '18 ms'), findsOneWidget);
@@ -167,7 +165,7 @@ void main() {
     expect(msText('Hub non raggiungibile'), findsOneWidget);
   });
 
-  testWidgets('golden: accesso negato', (t) async {
+  testWidgets('golden: access denied', (t) async {
     final s = testState(
       setup: (s) => s.debugSet(
         connection: HubConnection.denied,
@@ -177,7 +175,7 @@ void main() {
     await expectHubGolden(t, 'access_denied', s);
   });
 
-  testWidgets('golden: accesso negato, telefono', (t) async {
+  testWidgets('golden: access denied, phone', (t) async {
     final s = testState(
       setup: (s) => s.debugSet(
         connection: HubConnection.denied,
@@ -187,7 +185,7 @@ void main() {
     await expectHubGolden(t, 'access_denied_phone', s, size: const Size(375, 1100));
   });
 
-  testWidgets('golden: cornice con pagina server, tema scuro', (t) async {
+  testWidgets('golden: frame with server page, dark theme', (t) async {
     final s = testState(setup: (s) => s.setTheme(ThemeChoice.dark));
     await expectHubGolden(
       t,
@@ -198,7 +196,7 @@ void main() {
     );
   });
 
-  testWidgets('golden: header a 600 px (due righe)', (t) async {
+  testWidgets('golden: header at 600 px (two rows)', (t) async {
     await expectHubGolden(
       t,
       'shell_narrow',

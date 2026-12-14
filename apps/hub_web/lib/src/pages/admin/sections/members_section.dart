@@ -1,7 +1,7 @@
-// Accesso e membri: stato di ZTNET con «Verifica ora», URL/token/rete in
-// sola lettura (mascherati, dalle variabili d'ambiente), tabella dei membri
-// con ricerca e cambio di ruolo (gli admin da configurazione non si
-// toccano), tempi di fiducia e di aggiornamento.
+// Access and members: ZTNET state with «Verifica ora», read-only
+// URL/token/network (masked, from environment variables), members table with
+// search and role change (admins from configuration cannot be touched), trust
+// and refresh times.
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -81,7 +81,8 @@ class _MembersSectionState extends State<MembersSection> {
       await app.api.setRole(m.id, role);
       if (mounted) toast(context, s.roleDone(name, promote));
       await d.reloadMembers();
-      // il proprio ruolo cambia anche l'header e l'accesso a questa pagina
+      // changing one's own role also changes the header and the access to this
+      // page
       if (self) unawaited(app.retry());
     } on Object catch (e) {
       if (mounted) toastError(context, e);
@@ -131,7 +132,7 @@ class _MembersSectionState extends State<MembersSection> {
             'ZTNET_NETWORK_ID',
             last: true,
           ),
-          // la nota sui segreti chiude il gruppo delle righe da configurazione
+          // the note about secrets closes the group of rows from configuration
           Padding(
             padding: EdgeInsets.only(top: g.d(8), bottom: g.d(12)),
             child: MsText.small(a.secretsNote, tone: MsTextTone.secondary),
@@ -210,7 +211,7 @@ class _MembersSectionState extends State<MembersSection> {
       gap: 4,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // stesso elemento per i due ruoli: icona 16 e testo piccolo
+        // same element for the two roles: 16 icon and small text
         MsRow(
           gap: 8,
           wrap: false,
@@ -262,7 +263,7 @@ class _MembersSectionState extends State<MembersSection> {
             wrap: false,
             children: [
               MsAvatar(m.name.isEmpty ? m.id : m.name, size: MsAvatarSize.small),
-              // il node id sotto il nome: la tabella resta larga come il riquadro
+              // the node id below the name: the table stays as wide as the box
               MsStack(
                 gap: 0,
                 crossAxisAlignment: CrossAxisAlignment.start,

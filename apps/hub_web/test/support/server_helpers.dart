@@ -1,17 +1,17 @@
-// Aiuti per i test della pagina Server: tocchi su elementi fuori schermo,
-// pulsanti per etichetta accessibile, testo delle notifiche.
+// Helpers for the Server page tests: taps on off-screen elements, buttons by
+// accessible label, notification text.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ms_ui/ms_ui.dart';
 
 import 'harness.dart';
 
-/// Pulsante con l'etichetta accessibile [label] (icone, "Copia …").
+/// Button with the accessible label [label] (icons, "Copia …").
 Finder msButtonSem(String label) => find.byWidgetPredicate(
   (w) => w is MsButton && w.semanticLabel == label,
   description: 'pulsante [$label]',
 );
 
-/// Porta [f] nella vista, lo tocca e lascia finire le animazioni.
+/// Brings [f] into view, taps it and lets the animations finish.
 Future<void> tapOn(WidgetTester t, Finder f) async {
   await t.ensureVisible(f.first);
   await t.pump();
@@ -19,15 +19,15 @@ Future<void> tapOn(WidgetTester t, Finder f) async {
   await settle(t);
 }
 
-/// Il pulsante [f] è disattivato.
+/// The button [f] is disabled.
 bool disabled(WidgetTester t, Finder f) => t.widget<MsButton>(f.first).onPressed == null;
 
-/// Titoli delle notifiche mostrate.
+/// Titles of the notifications shown.
 List<String> toasts(WidgetTester t) => [
   for (final w in t.widgetList<MsToast>(find.byType(MsToast))) w.title,
 ];
 
-/// Testi delle notifiche mostrate (sottotitoli).
+/// Texts of the notifications shown (subtitles).
 List<String?> toastTexts(WidgetTester t) => [
   for (final w in t.widgetList<MsToast>(find.byType(MsToast))) w.text,
 ];

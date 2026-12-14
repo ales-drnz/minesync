@@ -1,7 +1,7 @@
-// Percorsi della web UI con URL veri (l'hub serve index.html per ogni
-// percorso senza estensione): il tasto indietro del browser e i link
-// diretti funzionano. Per una pagina nuova: una costante o un costruttore in
-// [HubRoutes], una GoRoute sotto, la pagina avvolta in PageTitle.
+// Web UI paths with real URLs (the hub serves index.html for every path without
+// an extension): the browser back button and direct links work. For a new page:
+// a constant or a constructor in [HubRoutes], a GoRoute below, the page wrapped
+// in PageTitle.
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
@@ -12,7 +12,7 @@ import 'pages/overview/overview_page.dart';
 import 'pages/server/server_page.dart';
 import 'shell/shell.dart';
 
-/// Schede della pagina di un server, con il loro pezzo di URL.
+/// Tabs of a server page, with their URL piece.
 enum ServerTab {
   overview(''),
   players('players'),
@@ -27,7 +27,7 @@ enum ServerTab {
       s == null || s.isEmpty ? overview : values.where((t) => t.slug == s).firstOrNull;
 }
 
-/// Sezioni dell'area Admin (`/admin/<slug>`), nell'ordine del design.
+/// Sections of the Admin area (`/admin/<slug>`), in design order.
 enum AdminSection {
   general('general'),
   members('members'),
@@ -45,7 +45,7 @@ enum AdminSection {
   static AdminSection? fromSlug(String? s) => values.where((t) => t.slug == s).firstOrNull;
 }
 
-/// Gli URL delle pagine.
+/// The page URLs.
 abstract final class HubRoutes {
   static const overview = '/';
   static const download = '/dl';
@@ -58,20 +58,19 @@ abstract final class HubRoutes {
   static String adminSection(AdminSection s) => '/admin/${s.slug}';
 }
 
-/// Sempre la stessa pagina (stessa chiave) con il contenuto dell'URL: il
-/// navigatore non scambia mai due route, così al cambio di sezione non resta
-/// per un frame la pagina vecchia disegnata sopra quella nuova (le pagine
-/// sono trasparenti sullo sfondo della shell). Il contenuto riparte da zero
-/// quando cambia la famiglia della pagina ([pageFamily]).
+/// Always the same page (same key) with the URL's content: the navigator never
+/// swaps two routes, so when the section changes the old page does not stay
+/// drawn for a frame over the new one (pages are transparent over the shell
+/// background). The content restarts from zero when the page family
+/// ([pageFamily]) changes.
 Page<void> _page(GoRouterState s, Widget child) => NoTransitionPage<void>(
   key: const ValueKey('hub-page'),
   child: KeyedSubtree(key: ValueKey(pageFamily(s.uri)), child: child),
 );
 
-/// La «famiglia» di una pagina: Admin, un server, il Download… Cambiare
-/// sezione dell'Admin o scheda di un server aggiorna la stessa pagina invece
-/// di ricrearla: ricrearla ricaricava i dati e la testa dell'Admin cambiava
-/// altezza a ogni clic.
+/// A page's "family": Admin, a server, Download… Changing the Admin section or
+/// a server tab updates the same page instead of recreating it: recreating it
+/// reloaded the data and the Admin head changed height at every click.
 String pageFamily(Uri u) {
   final seg = u.pathSegments.where((s) => s.isNotEmpty).toList();
   if (seg.isEmpty) return '/';
@@ -79,10 +78,10 @@ String pageFamily(Uri u) {
   return '/${seg[0]}';
 }
 
-/// Il router della web UI; [initialLocation] serve ai test.
+/// The web UI router; [initialLocation] is for tests.
 GoRouter buildRouter({String? initialLocation}) => GoRouter(
   initialLocation: initialLocation,
-  // fuori dalla shell, nel navigatore principale: chiave sua
+  // outside the shell, in the main navigator: its own key
   errorPageBuilder: (context, s) => NoTransitionPage<void>(
     key: s.pageKey,
     child: HubShell(location: s.uri.path, child: const NotFoundPage()),
@@ -93,8 +92,8 @@ GoRouter buildRouter({String? initialLocation}) => GoRouter(
       routes: [
         GoRoute(path: HubRoutes.overview, pageBuilder: (c, s) => _page(s, const OverviewPage())),
         GoRoute(path: HubRoutes.download, pageBuilder: (c, s) => _page(s, const DownloadPage())),
-        // schede e sezioni allo stesso livello, non annidate: una sola pagina
-        // nella pila, mai la Panoramica sotto una scheda
+        // tabs and sections at the same level, not nested: a single page on the
+        // stack, never the Overview under a tab
         GoRoute(
           path: '/server/:id',
           pageBuilder: (c, s) => _page(s, ServerPage(id: s.pathParameters['id']!)),

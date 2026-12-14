@@ -1,6 +1,6 @@
-// Testi della pagina di un server: intestazione e schede Panoramica,
-// Giocatori e Mod. La Storia e l'Amministrazione hanno i loro file
-// (history_strings.dart, server_admin_strings.dart), raggiungibili da qui.
+// Texts of a server's page: header and the Overview, Players and Mods tabs.
+// History and Administration have their own files (history_strings.dart,
+// server_admin_strings.dart), reachable from here.
 import 'package:ms_l10n/ms_l10n.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 
@@ -11,7 +11,7 @@ import 'server_admin_strings.dart';
 export 'history_strings.dart';
 export 'server_admin_strings.dart';
 
-/// Numero con il separatore delle migliaia: 1.842 (IT) / 1,842 (EN).
+/// Number with the thousands separator: 1.842 (IT) / 1,842 (EN).
 String groupInt(Lang l, int n) {
   final d = n.abs().toString();
   final sep = l == Lang.it ? '.' : ',';
@@ -23,11 +23,11 @@ String groupInt(Lang l, int n) {
   return b.toString();
 }
 
-/// Ore intere da tick di gioco (20 al secondo); sotto l'ora la durata.
+/// Whole hours from game ticks (20 per second); under an hour the duration.
 String _hours(FormatStrings f, int ticks) =>
     ticks >= 72000 ? '${ticks ~/ 72000} h' : f.duration(Duration(seconds: ticks ~/ 20));
 
-/// Distanza da centimetri: km sopra il chilometro, altrimenti metri.
+/// Distance from centimeters: km above a kilometer, otherwise meters.
 String _distance(Lang l, int cm) =>
     cm >= 100000 ? '${groupInt(l, cm ~/ 100000)} km' : '${groupInt(l, cm ~/ 100)} m';
 
@@ -37,13 +37,13 @@ abstract final class ServerStrings {
     Lang.en => const _En(),
   };
 
-  /// Scheda Storia.
+  /// History tab.
   HistoryStrings get history;
 
-  /// Scheda Amministrazione.
+  /// Administration tab.
   ServerAdminStrings get admin;
 
-  // intestazione e schede
+  // header and tabs
   String get crumb;
   String tabsLabel(String server);
   String get tabOverview;
@@ -58,7 +58,7 @@ abstract final class ServerStrings {
   String changesLabel(int added, int changed, int removed);
   String step(int i, int of);
 
-  // Panoramica: sessione e indirizzo
+  // Overview: session and address
   String get lockTitle;
   String get lockPush;
   String get sessionSince;
@@ -96,7 +96,7 @@ abstract final class ServerStrings {
   String get play;
   String freeHowTo2(String? address);
 
-  // Panoramica: mondo e server
+  // Overview: world and server
   String get worldTitle;
   String fromLevel(String gen);
   String get noSaveYet;
@@ -128,7 +128,7 @@ abstract final class ServerStrings {
   String get simulationDistance;
   String chunks(int n);
 
-  // Panoramica: statistiche, storia recente, spazio
+  // Overview: statistics, recent history, space
   String get statsTitle;
   String get noSessions;
   String get playHours;
@@ -160,7 +160,7 @@ abstract final class ServerStrings {
   String get adminChanges;
   String get editRules;
 
-  // Giocatori
+  // Players
   String playersCount(int n);
   String playersLead(int online, int ops, bool whitelist, String gen, String? at);
   String get searchPlayer;
@@ -188,7 +188,7 @@ abstract final class ServerStrings {
   String get boardsTitle;
   String get boardsNote;
 
-  // Mod
+  // Mods
   String get modsLabel;
   String get modsTotal;
   String loaderLabel(String? version);

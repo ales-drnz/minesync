@@ -1,7 +1,6 @@
-// Schede Giocatori e Mod: card con avatar generato (mai skin), ricerca e
-// ordinamento, classifiche; elenco delle mod con filtri e dettaglio (sito
-// solo http/https aperto in una scheda nuova, "nessun metadato"), stati
-// vuoti, golden.
+// Players and Mods tabs: cards with generated avatar (never a skin), search and
+// sorting, rankings; mods list with filters and detail (site only http/https
+// opened in a new tab, "nessun metadato"), empty states, golden.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minesync_hub_web/src/pages/server/mods_tab.dart';
@@ -24,22 +23,21 @@ Finder _row(String title) =>
 void main() {
   setUpAll(loadFonts);
 
-  group('Giocatori', () {
-    testWidgets('card: avatar generato, OP, whitelist, statistiche', (t) async {
+  group('Players', () {
+    testWidgets('card: generated avatar, OP, whitelist, statistics', (t) async {
       await pumpHub(t, serverState(), location: '/server/survival/players', size: _tall);
       await settle(t);
       expect(msText('4 giocatori'), findsOneWidget);
       expect(msTextContaining('3 online, 2 OP, whitelist attiva'), findsOneWidget);
       expect(find.byType(PlayerCard), findsNWidgets(4));
-      // avatar generati dal nome: nessuna immagine di rete
+      // avatars generated from the name: no network image
       expect(find.byType(Image), findsNothing);
       expect(find.byWidgetPredicate((w) => w is MsAvatar && w.name == 'bob'), findsWidgets);
       expect(msText('61 h 12 min'), findsOneWidget);
       expect(msText('1.842'), findsWidgets);
       expect(msText('412 km'), findsWidgets);
       expect(msText('800 m'), findsWidgets);
-      // una sola pillola «Online» e una riga di dati (chi ospita, OP,
-      // whitelist)
+      // a single «Online» pill and one data row (host, OP, whitelist)
       expect(find.byWidgetPredicate((w) => w is MsPill && w.label == 'Online'), findsNWidgets(3));
       expect(msText('in gioco ora'), findsNothing);
       expect(msText('host'), findsWidgets);
@@ -50,7 +48,7 @@ void main() {
       );
     });
 
-    testWidgets('ricerca e ordinamento', (t) async {
+    testWidgets('search and sorting', (t) async {
       await pumpHub(t, serverState(), location: '/server/survival/players', size: _tall);
       await settle(t);
       expect(_cardOrder(t), ['bob', 'carol', 'alice', 'dave']);
@@ -64,13 +62,13 @@ void main() {
       expect(msText('Nessun risultato con questi filtri.'), findsOneWidget);
     });
 
-    testWidgets('nessun giocatore: stato vuoto', (t) async {
+    testWidgets('no players: empty state', (t) async {
       await pumpHub(t, serverState(me: bob), location: '/server/creativo/players');
       await settle(t);
       expect(msText('Nessun giocatore'), findsOneWidget);
     });
 
-    testWidgets('errore dell\'hub: avviso con Riprova', (t) async {
+    testWidgets('hub error: notice with Riprova', (t) async {
       final s = serverState(setup: (a) => a.playerLists.remove('survival'));
       await pumpHub(t, s, location: '/server/survival/players');
       await settle(t);
@@ -80,7 +78,7 @@ void main() {
       expect(find.byType(PlayerCard), findsNWidgets(4));
     });
 
-    testWidgets('golden: Giocatori', (t) async {
+    testWidgets('golden: Players', (t) async {
       await expectHubGolden(
         t,
         'server_players',
@@ -91,7 +89,7 @@ void main() {
       );
     });
 
-    testWidgets('golden: Giocatori, vuoto', (t) async {
+    testWidgets('golden: Players, empty', (t) async {
       await expectHubGolden(
         t,
         'server_players_empty',
@@ -103,8 +101,8 @@ void main() {
     });
   });
 
-  group('Mod', () {
-    test('sito: solo http e https con un host', () {
+  group('Mods', () {
+    test('site: only http and https with a host', () {
       expect(safeHomepage('https://turbo-render.example/')?.host, 'turbo-render.example');
       expect(safeHomepage(' http://a.example/x '), isNotNull);
       expect(safeHomepage('javascript:alert(1)'), isNull);
@@ -113,13 +111,13 @@ void main() {
       expect(safeHomepage(null), isNull);
     });
 
-    testWidgets('riepilogo, elenco, dettaglio con sito aperto in una scheda nuova', (t) async {
+    testWidgets('summary, list, detail with the site opened in a new tab', (t) async {
       final s = serverState(me: bob);
       await pumpHub(t, s, location: '/server/survival/mods', size: _tall);
       await settle(t);
       expect(find.bySemanticsLabel(RegExp('318 MB')), findsWidgets);
       expect(find.byType(MsListRow), findsNWidgets(4));
-      // il primo per nome è selezionato
+      // the first by name is selected
       expect(msText('Biomi Lontani'), findsNWidgets(2));
       await tapOn(t, _row('Turbo Render'));
       expect(msText('studio-pixel, ninfea'), findsOneWidget);
@@ -129,7 +127,7 @@ void main() {
       expect(fakePlatform(s).opened.single.toString(), 'https://turbo-render.example/');
     });
 
-    testWidgets('jar senza metadati e chiusura del dettaglio', (t) async {
+    testWidgets('jar without metadata and closing the detail', (t) async {
       await pumpHub(t, serverState(), location: '/server/survival/mods', size: _tall);
       await settle(t);
       await tapOn(t, _row('server-tweak-local'));
@@ -140,7 +138,7 @@ void main() {
       expect(find.byType(ModDetail), findsNothing);
     });
 
-    testWidgets('ricerca per autore, filtri, ordinamento per dimensione', (t) async {
+    testWidgets('search by author, filters, sorting by size', (t) async {
       await pumpHub(t, serverState(), location: '/server/survival/mods', size: _tall);
       await settle(t);
       await t.enterText(find.byType(EditableText).first, 'ninfea');
@@ -149,7 +147,7 @@ void main() {
       expect(msText('1 di 4'), findsOneWidget);
       await t.enterText(find.byType(EditableText).first, '');
       await settle(t);
-      // filtri a segmenti, come nell'app
+      // segmented filters, as in the app
       Finder segment(String label) =>
           find.byWidgetPredicate((w) => w is PixelText && w.text == label);
       await tapOn(t, segment('Senza metadati 1'));
@@ -158,13 +156,13 @@ void main() {
       expect(t.widget<MsListRow>(find.byType(MsListRow)).title, 'Forziere Plus');
     });
 
-    testWidgets('nessuna mod: stato vuoto', (t) async {
+    testWidgets('no mods: empty state', (t) async {
       await pumpHub(t, serverState(), location: '/server/creativo/mods');
       await settle(t);
       expect(msText('Nessuna mod'), findsOneWidget);
     });
 
-    testWidgets('golden: Mod con dettaglio', (t) async {
+    testWidgets('golden: Mods with detail', (t) async {
       await expectHubGolden(
         t,
         'server_mods',
@@ -179,7 +177,7 @@ void main() {
       );
     });
 
-    testWidgets('golden: Mod, vuoto', (t) async {
+    testWidgets('golden: Mods, empty', (t) async {
       await expectHubGolden(
         t,
         'server_mods_empty',

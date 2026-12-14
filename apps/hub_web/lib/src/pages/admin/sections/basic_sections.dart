@@ -1,6 +1,6 @@
-// Sezioni Admin semplici: Generale (nome e lingua), Sessioni di gioco
-// (valori predefiniti, server con valori propri), Protezioni (soglia con
-// l'esempio su un server vero), Statistiche.
+// Simple Admin sections: General (name and language), Play sessions (default
+// values, servers with own values), Protections (threshold with the example on
+// a real server), Statistics.
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ms_protocol/ms_protocol.dart';
@@ -58,14 +58,14 @@ class GeneralSection extends StatelessWidget {
   }
 }
 
-/// Avviso «N server hanno valori propri» con il link alla loro scheda
-/// Amministrazione.
+/// «N server hanno valori propri» notice with the link to their Administration
+/// tab.
 class OwnValuesAlert extends StatelessWidget {
   const OwnValuesAlert({super.key, required this.section, required this.describe});
 
   final String section;
 
-  /// Descrizione dei campi sovrascritti di un server.
+  /// Description of a server's overridden fields.
   final String Function(Map<String, Object?> fields) describe;
 
   @override
@@ -75,7 +75,7 @@ class OwnValuesAlert extends StatelessWidget {
     final own = d.overriding(section);
     if (own.isEmpty) return const SizedBox.shrink();
     return Padding(
-      // dopo l'ultima riga, che non ha spazio sotto
+      // after the last row, which has no space below
       padding: EdgeInsets.only(top: PixelScope.of(context).d(16)),
       child: MsAlert(
         title: s.ownValues(own.length),
@@ -182,7 +182,7 @@ class SessionsSection extends StatelessWidget {
   }
 }
 
-/// Il server su cui fare l'esempio: quello con più file nella HEAD.
+/// The server to use for the example: the one with the most files in the HEAD.
 SpaceSummary? exampleSpace(List<SpaceSummary> spaces) {
   SpaceSummary? best;
   for (final sp in spaces) {

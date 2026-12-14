@@ -1,8 +1,8 @@
-// Eventi dal vivo via SSE con riconnessione. Il browser riprova da solo
-// (con Last-Event-ID, perché l'hub manda `id:`) finché la connessione è solo
-// caduta; se invece la chiude (risposta di errore, hub riavviato in modo
-// brusco) si riapre da qui con `?after=<ultimo seq>`, aspettando sempre di
-// più (1 s, 2 s, 4 s… fino a 30 s). Gli eventi già visti si scartano.
+// Live events via SSE with reconnection. The browser retries by itself (with
+// Last-Event-ID, since the hub sends `id:`) as long as the connection has
+// merely dropped; if it closes it instead (error response, abruptly restarted
+// hub) it reopens from here with `?after=<last seq>`, always waiting longer (1
+// s, 2 s, 4 s… up to 30 s). Events already seen are discarded.
 import 'dart:async';
 import 'dart:convert';
 
@@ -11,7 +11,7 @@ import 'package:ms_protocol/ms_protocol.dart';
 import 'hub_api.dart';
 import 'transport.dart';
 
-/// Attese tra un tentativo e l'altro, poi resta sull'ultima.
+/// Waits between attempts, then it stays on the last one.
 const liveRetryDelays = [
   Duration(seconds: 1),
   Duration(seconds: 2),
@@ -21,7 +21,7 @@ const liveRetryDelays = [
   Duration(seconds: 30),
 ];
 
-/// Stream di [HubEvent] su [transport]: `<base>events/stream`.
+/// Stream of [HubEvent] on [transport]: `<base>events/stream`.
 Stream<HubEvent> liveEvents(
   HubTransport transport,
   Uri streamUrl, {
@@ -75,7 +75,7 @@ final class _Live implements EventSourceListener {
     try {
       e = HubEvent.fromJson(jsonDecode(data));
     } on FormatException {
-      return; // evento non riconosciuto: si salta
+      return; // unrecognized event: skipped
     }
     if (lastSeq != null && e.seq <= lastSeq!) return;
     lastSeq = e.seq;
@@ -86,7 +86,7 @@ final class _Live implements EventSourceListener {
   void onError({required bool closed}) {
     if (_stopped) return;
     out.addError(const HubOffline('events stream interrupted'));
-    if (!closed) return; // il browser riprova da solo
+    if (!closed) return; // the browser retries by itself
     _conn?.close();
     _conn = null;
     final d = delays[_failures.clamp(0, delays.length - 1)];

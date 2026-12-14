@@ -1,7 +1,7 @@
-// Scheda Mod: riepilogo (quante, quanto pesano, loader, senza metadati),
-// elenco con icona del jar (o l'icona predefinita), ricerca, ordinamento e
-// filtri, dettaglio con versione, loader, autori, descrizione, sito (solo
-// http/https, aperto in una scheda nuova), licenza; oppure "nessun metadato".
+// Mods tab: summary (how many, how much they weigh, loader, without metadata),
+// list with the jar icon (or the default icon), search, sorting and filters,
+// detail with version, loader, authors, description, site (http/https only,
+// opened in a new tab), license; or "nessun metadato".
 import 'package:flutter/widgets.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
@@ -18,8 +18,8 @@ enum ModSort { name, size, recent }
 
 enum ModFilter { all, meta, bare, changed }
 
-/// Il sito di una mod se è un URL http/https valido (B-META-05: l'hub li
-/// filtra già, qui si ricontrolla prima di aprirlo).
+/// A mod's site if it is a valid http/https URL (B-META-05: the hub already
+/// filters them, here it is rechecked before opening it).
 Uri? safeHomepage(String? raw) {
   if (raw == null) return null;
   final u = Uri.tryParse(raw.trim());
@@ -58,7 +58,7 @@ class _ModsTabState extends State<ModsTab> {
     _list = api.mods(widget.space.id);
     _pack = () async {
       final p = await api.pack(widget.space.id);
-      // il file del pack serve solo per il lato di ogni mod
+      // the pack file is only needed for each mod's side
       final file = p.available
           ? await api.packFile(widget.space.id).catchError((Object _) => null)
           : null;
@@ -246,8 +246,8 @@ class _ModsTabState extends State<ModsTab> {
                     gap: 8,
                     wrap: false,
                     children: [
-                      // eccezioni a colpo d'occhio come nell'app: lato con
-                      // un'icona (il significato nel tooltip), stato a parole
+                      // exceptions at a glance as in the app: side with an icon
+                      // (the meaning in the tooltip), state in words
                       if (byFile[m.file.toLowerCase()] case final e?) ...[
                         if (e.disabled)
                           MsMeta([s.pack.disabled])
@@ -292,7 +292,7 @@ class _ModsTabState extends State<ModsTab> {
   }
 }
 
-/// Icona del jar (dall'hub) o l'icona predefinita delle mod.
+/// Jar icon (from the hub) or the default mod icon.
 class ModIcon extends StatelessWidget {
   const ModIcon({super.key, required this.space, required this.mod, this.size = 32});
 

@@ -1,8 +1,8 @@
-// Scheda Amministrazione di un server (solo admin): nome e profilo, valori
-// propri o ereditati (salvataggio automatico, spegnimento, riavvii, prova
-// della porta, conservazione, protezione dalle cancellazioni), esclusioni
-// proprie con quelle ereditate in vista, disco e pulizia con anteprima,
-// eliminazione del server (scrivendo il nome; bloccata con un lock vivo).
+// A server's Administration tab (admin only): name and profile, own or
+// inherited values (autosave, shutdown, restarts, port test, retention,
+// deletion protection), own exclusions with the inherited ones in view, disk
+// and cleanup with preview, deletion of the server (by typing the name; blocked
+// while a lock is live).
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -18,10 +18,10 @@ import '../../state/hub_state.dart';
 import '../../widgets/page.dart';
 import 'server_data.dart';
 
-/// Pulizia manuale predefinita: mantieni le ultime N.
+/// Default manual cleanup: keep the last N.
 const defaultGcKeep = 20;
 
-/// Righe dei profili mostrate prima di "altre N".
+/// Profile rows shown before "altre N".
 const _profilePreview = 6;
 
 class ServerAdminTab extends StatelessWidget {
@@ -66,7 +66,7 @@ Future<void> _patch(BuildContext context, String id, SpacePatch p, String done) 
   }
 }
 
-// ------------------------------------------------------------------ identità
+// ------------------------------------------------------------------ identity
 
 class _IdentityPanel extends StatefulWidget {
   const _IdentityPanel({super.key, required this.space});
@@ -145,7 +145,7 @@ class _IdentityPanelState extends State<_IdentityPanel> {
               ],
             ),
           ),
-          // identificativo e profilo: righe etichetta/valore come nell'app
+          // identifier and profile: label/value rows as in the app
           MsKeyList(
             children: [
               MsKeyRow(
@@ -178,9 +178,9 @@ class _IdentityPanelState extends State<_IdentityPanel> {
   }
 }
 
-// ------------------------------------------------------------------ sovrascritture
+// ------------------------------------------------------------------ overrides
 
-/// Un gruppo di campi che si eredita o si personalizza insieme.
+/// A group of fields that are inherited or customized together.
 enum _Group { autosave, autostop, crash, port, retention, protection }
 
 class _OverridesPanel extends StatefulWidget {
@@ -298,7 +298,7 @@ class _OverridesPanelState extends State<_OverridesPanel> {
         setState(() => _errors[field.split('.').last] = errorText(context.s, e));
       }
     } on Object {
-      // già notificato
+      // already notified
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -329,8 +329,8 @@ class _OverridesPanelState extends State<_OverridesPanel> {
     final a = context.s.server.admin;
     final on = _custom.contains(grp);
     final errs = [for (final k in _fields[grp]!.$2) ?_errors[k]];
-    // etichetta a sinistra centrata sul selettore (40), scelta e valori a
-    // destra
+    // label on the left centered on the selector (40), choice and values on the
+    // right
     return MsKeyRow(
       label: label,
       line: MsLine.toggle,
@@ -369,7 +369,7 @@ class _OverridesPanelState extends State<_OverridesPanel> {
     final i = inh;
     return MsPanel(
       title: a.overridesTitle,
-      // nota a sinistra, azione a destra
+      // note on the left, action on the right
       foot: [
         Row(
           children: [
@@ -461,7 +461,7 @@ class _OverridesPanelState extends State<_OverridesPanel> {
   }
 }
 
-// ------------------------------------------------------------------ esclusioni
+// ------------------------------------------------------------------ exclusions
 
 class _ExclusionsPanel extends StatefulWidget {
   const _ExclusionsPanel({required this.details});
@@ -590,7 +590,7 @@ class _ExclusionsPanelState extends State<_ExclusionsPanel> {
   }
 }
 
-// ------------------------------------------------------------------ disco
+// ------------------------------------------------------------------ disk
 
 class _DiskPanel extends StatefulWidget {
   const _DiskPanel({required this.space, required this.details});
@@ -764,7 +764,7 @@ class _DiskPanelState extends State<_DiskPanel> {
           FutureBuilder<GcPreview>(
             future: _preview,
             builder: (context, snap) {
-              // con un numero non valido il vecchio esito non vale più
+              // with an invalid number the old outcome no longer applies
               final row = _preview == null
                   ? null
                   : snap.data?.spaces.where((r) => r.id == widget.space.id).firstOrNull;
@@ -800,7 +800,7 @@ class _DiskPanelState extends State<_DiskPanel> {
   }
 }
 
-// ------------------------------------------------------------------ eliminazione
+// ------------------------------------------------------------------ deletion
 
 class _DangerPanel extends StatefulWidget {
   const _DangerPanel({required this.space, required this.details});

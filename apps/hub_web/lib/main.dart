@@ -1,6 +1,6 @@
-// Avvio della web UI dell'hub: URL senza `#`, trasporto e servizi del
-// browser, stato e app. Solo per il web (importa package:web): i test
-// montano HubWebApp con un HubApi finto.
+// Web UI startup for the hub: URLs without `#`, browser transport and services,
+// state and app. Web only (imports package:web): tests mount HubWebApp with a
+// fake HubApi.
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';

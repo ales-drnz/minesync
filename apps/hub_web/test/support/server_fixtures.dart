@@ -1,12 +1,12 @@
-// Dati di esempio della pagina Server: mondo, giocatori, mod, statistiche,
-// storia, differenze e dettaglio di Survival (in gioco), Creativo (libero) e
-// Avventura (stale). Solo nomi generici e indirizzi di documentazione.
+// Server page sample data: world, players, mods, statistics, history,
+// differences and detail of Survival (in play), Creativo (free) and Avventura
+// (stale). Only generic names and documentation addresses.
 import 'package:minesync_hub_web/src/state/hub_state.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 
 import 'harness.dart';
 
-/// Stato con i dati di esempio della pagina Server già nell'API finta.
+/// State with the Server page sample data already in the fake API.
 HubState serverState({Me me = alice, void Function(FakeHubApi api)? setup}) {
   final api = FakeHubApi(hub: sampleHub(me: me));
   api.spaceList = [
@@ -318,7 +318,7 @@ SpaceDetails sampleDetails(SpaceSummary sp, {Map<String, Object?> overrides = co
       ),
     );
 
-/// Mette i dati di esempio in [api] per tutti e tre i server.
+/// Puts the sample data into [api] for all three servers.
 void addServerFixtures(FakeHubApi api) {
   for (final sp in api.spaceList) {
     api.worlds[sp.id] = sp.id == 'survival'
@@ -410,7 +410,7 @@ void addServerFixtures(FakeHubApi api) {
   };
 }
 
-/// Ultima sessione di Creativo (per "Libero · ultima sessione").
+/// Last session of Creativo (for "Libero · ultima sessione").
 SpaceSummary withLastSession(SpaceSummary sp) => SpaceSummary(
   id: sp.id,
   name: sp.name,
@@ -429,11 +429,11 @@ SpaceSummary withLastSession(SpaceSummary sp) => SpaceSummary(
   ),
 );
 
-/// Il patch ricevuto dall'API finta per [id] (ultimo).
+/// The patch received by the fake API for [id] (last).
 String? lastPatch(FakeHubApi api, String id) =>
     api.calls.lastWhere((c) => c.startsWith('updateSpace $id '), orElse: () => '');
 
-/// Errore di "qualcuno gioca" come lo manda l'hub.
+/// "Someone is playing" error as the hub sends it.
 const lockedError = ApiError(
   ErrorCode.locked,
   'locked',
@@ -442,7 +442,7 @@ const lockedError = ApiError(
   },
 );
 
-/// [sp] con l'esito della prova della porta sul lock.
+/// [sp] with the outcome of the port test on the lock.
 SpaceSummary withPortCheck(SpaceSummary sp, PortState state) {
   final l = sp.lock!;
   return SpaceSummary(

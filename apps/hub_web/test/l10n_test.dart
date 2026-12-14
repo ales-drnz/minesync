@@ -1,6 +1,6 @@
-// Testi: completezza (le classi astratte lo garantiscono a compilazione;
-// qui si controlla che nessun testo sia vuoto o uguale al tipo grezzo),
-// eventi di ogni EventType, errori di ogni ErrorCode, formati.
+// Texts: completeness (the abstract classes guarantee it at compile time; here
+// we check that no text is empty or equal to the raw type), events of every
+// EventType, errors of every ErrorCode, formats.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minesync_hub_web/src/l10n/l10n.dart';
 import 'package:ms_protocol/ms_protocol.dart';
@@ -12,7 +12,7 @@ void main() {
     group(lang.name, () {
       final s = WebStrings(lang);
 
-      test('ogni tipo di evento ha badge, frase e riga', () {
+      test('every event type has badge, sentence and line', () {
         for (final type in EventType.all) {
           final e = HubEvent(
             seq: 1,
@@ -30,13 +30,13 @@ void main() {
           expect(text, isNot(contains('null')), reason: type);
           expect(s.events.meta(e, 'Survival'), isNotEmpty);
         }
-        // tipo sconosciuto: mostrato com'è, senza errori
+        // unknown type: shown as is, without errors
         const unknown = HubEvent(seq: 1, ts: 0, type: 'future.type');
         expect(s.events.badge('future.type'), 'future.type');
         expect(s.events.text(unknown, null, s.fmt).single.$1, 'future.type');
       });
 
-      test('pulizia: singolare e plurale', () {
+      test('cleanup: singular and plural', () {
         String text(int n) => s.events
             .text(
               HubEvent(seq: 1, ts: 0, type: EventType.gc, data: {'generations': n, 'bytes': 0}),
@@ -49,7 +49,7 @@ void main() {
         expect(text(3), contains(lang == Lang.it ? '3 versioni rimosse' : '3 versions removed'));
       });
 
-      test('lock preso a chi non rispondeva: chi lo teneva, non «true»', () {
+      test('lock taken from an unresponsive holder: who held it, not «true»', () {
         String text(Map<String, Object?> data) => s.events
             .text(
               HubEvent(seq: 1, ts: 0, type: EventType.lock, actor: 'alice', data: data),
@@ -68,7 +68,7 @@ void main() {
         expect(resumed, isNot(contains('carol')));
       });
 
-      test('ogni codice di errore ha un testo', () {
+      test('every error code has a text', () {
         final seen = <String>{};
         for (final c in ErrorCode.values) {
           final t = s.common.apiError(c, const {});
@@ -85,7 +85,7 @@ void main() {
         );
       });
 
-      test('le due lingue sono davvero diverse', () {
+      test('the two languages really differ', () {
         final other = WebStrings(lang == Lang.it ? Lang.en : Lang.it);
         expect(s.shell.offlineTitle, isNot(other.shell.offlineTitle));
         expect(s.overview.title, isNot(other.overview.title));
@@ -95,7 +95,7 @@ void main() {
     });
   }
 
-  test('formati: dimensioni, durate, date relative, nomi', () {
+  test('formats: sizes, durations, relative dates, names', () {
     final it = FormatStrings.of(Lang.it);
     final en = FormatStrings.of(Lang.en);
     expect(it.size(31 << 30), '31 GB');

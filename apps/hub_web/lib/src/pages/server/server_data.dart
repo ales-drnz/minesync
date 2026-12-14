@@ -1,8 +1,8 @@
-// Dati di un server condivisi tra le schede: dettaglio (impostazioni,
-// esclusioni, spazio), mondo della HEAD e statistiche delle sessioni.
-// Restano in memoria passando da una scheda all'altra e si rileggono da soli
-// quando dal vivo cambia la HEAD (nuovo salvataggio) o il lock (sessione
-// aperta o chiusa). Pezzi comuni alle schede: conteggi +~−, copia, numeri.
+// Server data shared between the tabs: detail (settings, exclusions, space),
+// HEAD world and session statistics. They stay in memory when moving between
+// tabs and reread themselves when the HEAD (new save) or the lock (session
+// opened or closed) changes live. Parts shared by the tabs: +~− counts, copy,
+// numbers.
 import 'package:flutter/widgets.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
@@ -12,7 +12,7 @@ import '../../l10n/l10n.dart';
 import '../../shell/feedback.dart';
 import '../../state/hub_state.dart';
 
-/// Stato di un caricamento: valore, errore o in corso.
+/// State of a load: value, error or in progress.
 final class Loaded<T> {
   const Loaded._(this.value, this.error);
   const Loaded.loading() : this._(null, null);
@@ -31,7 +31,8 @@ final class ServerData extends ChangeNotifier {
 
   static final _cache = Expando<Map<String, ServerData>>();
 
-  /// I dati di [id] per lo stato [app] (uno per server, finché vive lo stato).
+  /// The data of [id] for the [app] state (one per server, as long as the state
+  /// lives).
   static ServerData of(HubState app, String id) =>
       (_cache[app] ??= <String, ServerData>{})[id] ??= ServerData._(app.api, id);
 
@@ -43,8 +44,8 @@ final class ServerData extends ChangeNotifier {
   String? _head;
   String? _lock;
 
-  /// Allinea i dati al riassunto dal vivo [sp]: rilegge quello che è
-  /// cambiato. Si chiama a ogni build della pagina (costa un confronto).
+  /// Aligns the data with the live summary [sp]: rereads what changed. Called
+  /// on every page build (it costs a comparison).
   void sync(SpaceSummary? sp) {
     final head = sp?.headDigest;
     final l = sp?.lock;
@@ -68,17 +69,17 @@ final class ServerData extends ChangeNotifier {
     }
   }
 
-  /// Rilegge tutto.
+  /// Rereads everything.
   Future<void> reload() => Future.wait([
     _load(() => api.space(id), (v) => details = v),
     _load(() => api.world(id), (v) => world = v),
     _load(() => api.stats(id), (v) => stats = v),
   ]);
 
-  /// Rilegge solo il dettaglio (dopo una modifica dall'Amministrazione).
+  /// Rereads only the detail (after an edit from Administration).
   Future<void> reloadDetails() => _load(() => api.space(id), (v) => details = v);
 
-  /// Sostituisce il dettaglio con la risposta di un PATCH.
+  /// Replaces the detail with a PATCH response.
   void setDetails(SpaceDetails d) {
     details = Loaded._(d, null);
     notifyListeners();
@@ -95,7 +96,7 @@ final class ServerData extends ChangeNotifier {
   }
 }
 
-/// Fornisce i dati del server alle schede.
+/// Provides the server data to the tabs.
 class ServerDataScope extends InheritedNotifier<ServerData> {
   const ServerDataScope({super.key, required ServerData data, required super.child})
     : super(notifier: data);
@@ -104,13 +105,13 @@ class ServerDataScope extends InheritedNotifier<ServerData> {
       context.dependOnInheritedWidgetOfExactType<ServerDataScope>()!.notifier!;
 }
 
-/// Ore intere da millisecondi ("61 h"); sotto l'ora la durata breve.
+/// Whole hours from milliseconds ("61 h"); under an hour the short duration.
 String hoursOf(FormatStrings f, int ms) {
   final d = Duration(milliseconds: ms);
   return d.inHours < 1 ? f.duration(d) : '${d.inHours} h';
 }
 
-/// "+2 ~31 −0" colorati, con la frase per gli screen reader.
+/// Colored "+2 ~31 −0", with the sentence for screen readers.
 class ChangeCounts extends StatelessWidget {
   const ChangeCounts({super.key, required this.stats});
   final GenerationStats stats;
@@ -134,18 +135,18 @@ class ChangeCounts extends StatelessWidget {
   }
 }
 
-/// Un valore da copiare: testo mono e pulsante "Copia".
+/// A value to copy: mono text and "Copia" button.
 class CopyValue extends StatelessWidget {
   const CopyValue({super.key, required this.value, required this.copyLabel, this.strong = false});
 
   final String value;
 
-  /// Etichetta per gli screen reader ("Copia indirizzo fisso").
+  /// Label for screen readers ("Copia indirizzo fisso").
   final String copyLabel;
   final bool strong;
 
-  // come nell'app («Come entrare»): il valore nel suo riquadro scuro e
-  // «Copia» fuori, a destra, quadrato e alto uguale (44)
+  // as in the app («Come entrare»): the value in its dark box and «Copia»
+  // outside, on the right, square and equally tall (44)
   @override
   Widget build(BuildContext context) => MsRow(
     gap: 8,
@@ -166,7 +167,7 @@ class CopyValue extends StatelessWidget {
   );
 }
 
-/// Riquadro di caricamento o di errore con "Riprova".
+/// Loading or error box with "Riprova".
 class LoadState extends StatelessWidget {
   const LoadState({super.key, required this.error, required this.onRetry, this.title});
 
@@ -199,5 +200,5 @@ class LoadState extends StatelessWidget {
   }
 }
 
-/// Il lock è vivo (qualcuno ospita o salva adesso).
+/// The lock is live (someone is hosting or saving right now).
 bool liveLock(SpaceSummary? sp) => sp?.lock != null && !sp!.lock!.stale;

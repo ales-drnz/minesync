@@ -13,21 +13,23 @@ dependencies:
     sdk: flutter
   flutter_web_plugins:
     sdk: flutter
-  # Routing con URL veri e tasto indietro del browser (BSD-3).
+  # Routing with real URLs and the browser back button (BSD-3).
   go_router: ^18.1.4
   ms_l10n: ^0.1.0
   ms_protocol: ^0.1.0
   ms_ui: any
-  # fetch, EventSource, localStorage del browser (BSD-3); solo in main.dart
-  # e nei file browser_*.dart, mai nei test sulla VM.
+  # fetch, EventSource, localStorage of the browser (BSD-3); only in main.dart
+  # and in the browser_*.dart files, never in VM tests.
   web: ^1.1.2
 
 dev_dependencies:
-  # orologio finto per la riconnessione SSE (BSD-3, già nel lockfile via flutter_test)
+  # fake clock for the SSE reconnection (BSD-3, already in the lockfile via
+  # flutter_test)
   fake_async: ^1.3.0
   flutter_test:
     sdk: flutter
-  # solo per il test di contratto: un hub vero in-process sulla VM (BSD-3, del workspace)
+  # only for the contract test: a real in-process hub on the VM (BSD-3,
+  # workspace)
   minesync_hub: ^0.1.0
-  # SHA-256 dei blob nel test di contratto (BSD-3, già nel workspace)
+  # SHA-256 of the blobs in the contract test (BSD-3, already in the workspace)
   crypto: ^3.0.8

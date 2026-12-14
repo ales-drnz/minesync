@@ -1,10 +1,10 @@
-// Dialoghi di conferma dell'area Admin (ruoli, pulizia, token).
+// Confirmation dialogs of the Admin area (roles, cleanup, tokens).
 import 'package:flutter/widgets.dart';
 import 'package:ms_ui/ms_ui.dart';
 
 import '../../l10n/l10n.dart';
 
-/// Chiede conferma; true se confermato.
+/// Asks for confirmation; true if confirmed.
 Future<bool> confirmAction(
   BuildContext context, {
   required String title,

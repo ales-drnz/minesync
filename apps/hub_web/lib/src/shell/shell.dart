@@ -1,5 +1,5 @@
-// Cornice di ogni pagina: sfondo pieno come nell'app, header e contenuto. Se l'hub
-// risponde 401 al posto della pagina c'è "Non ti riconosco".
+// Frame of every page: solid background as in the app, header and content. If
+// the hub answers 401, "Non ti riconosco" takes the page's place.
 import 'package:flutter/widgets.dart';
 import 'package:ms_ui/ms_ui.dart';
 
@@ -10,7 +10,7 @@ import 'header.dart';
 class HubShell extends StatelessWidget {
   const HubShell({super.key, required this.location, required this.child});
 
-  /// Percorso corrente (per la scheda evidenziata).
+  /// Current path (for the highlighted tab).
   final String location;
   final Widget child;
 
@@ -18,7 +18,7 @@ class HubShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = HubStateScope.of(context);
     final c = MsTheme.colorsOf(context);
-    // stesso sfondo dell'app: il colore del tema, senza texture
+    // same background as the app: the theme color, without texture
     return ColoredBox(
       color: c.bg,
       child: Column(

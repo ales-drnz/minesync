@@ -1,10 +1,10 @@
-// Formati comuni alle pagine: dimensioni, velocità, durate, date relative.
-// Separati dai testi delle aree perché li usano tutte. Stesse regole
-// dell'app desktop (apps/desktop/lib/src/l10n/format_strings.dart), così
-// web e app mostrano gli stessi numeri.
+// Formats shared by the pages: sizes, speeds, durations, relative dates. Kept
+// apart from the area texts because all of them use these. Same rules as the
+// desktop app (apps/desktop/lib/src/l10n/format_strings.dart), so web and app
+// show the same numbers.
 import 'package:ms_l10n/ms_l10n.dart';
 
-/// Testo con parti in grassetto: (testo, grassetto).
+/// Text with bold parts: (text, bold).
 typedef Rich = List<(String, bool)>;
 
 abstract final class FormatStrings {
@@ -15,10 +15,10 @@ abstract final class FormatStrings {
     Lang.en => const _En(),
   };
 
-  /// Separatore decimale.
+  /// Decimal separator.
   String get _dec;
 
-  /// Dimensione leggibile: 4 KB, 38 MB, 3,4 GB.
+  /// Readable size: 4 KB, 38 MB, 3,4 GB.
   String size(int bytes) {
     const units = ['B', 'KB', 'MB', 'GB', 'TB'];
     var v = bytes.toDouble();
@@ -32,22 +32,22 @@ abstract final class FormatStrings {
     return '${t.replaceAll('.', _dec)} ${units[i]}';
   }
 
-  /// Velocità: 3,1 MB/s.
+  /// Speed: 3,1 MB/s.
   String speed(double bytesPerSecond) => '${size(bytesPerSecond.round())}/s';
 
-  /// Percentuale intera.
+  /// Integer percentage.
   String percent(double fraction) => '${(fraction * 100).floor()}%';
 
-  /// Percentuale intera con lo spazio, come nelle frasi: "91 %".
+  /// Integer percentage with a space, as in sentences: "91 %".
   String percentSpaced(double fraction) => '${(fraction * 100).floor()} %';
 
-  /// Numero di generazione: #41.
+  /// Generation number: #41.
   String gen(int n) => '#$n';
 
-  /// Elenco di nomi: "alice, bob e carol".
+  /// List of names: "alice, bob e carol".
   String names(List<String> n);
 
-  /// Durata breve: 40 s, 4 min, 1 h 12 min.
+  /// Short duration: 40 s, 4 min, 1 h 12 min.
   String duration(Duration d) {
     if (d.inSeconds < 60) return '${d.inSeconds.clamp(0, 59)} s';
     if (d.inMinutes < 60) return '${d.inMinutes} min';
@@ -55,37 +55,37 @@ abstract final class FormatStrings {
     return m == 0 ? '${d.inHours} h' : '${d.inHours} h ${m.toString().padLeft(2, '0')} min';
   }
 
-  /// Ora del giorno: 18:42.
+  /// Time of day: 18:42.
   String clock(DateTime t) =>
       '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
-  /// Ora del giorno con il giorno se non è oggi, da mettere dopo «alle» o
+  /// Time of day with the day if it is not today, to put after «alle» or
   /// «dalle»: "18:42", "18:42 di ieri", "18:42 di lunedì", "18:42 del 3 nov".
   String clockOn(DateTime t, DateTime now) {
     final d = _days(t, now);
     return d == 0 ? clock(t) : '${clock(t)} ${_onDay(t, d)}';
   }
 
-  /// Il giorno di [t] ([days] giorni fa, mai 0) in coda a un'ora.
+  /// The day of [t] ([days] days ago, never 0) at the end of a time.
   String _onDay(DateTime t, int days);
 
-  /// Quanto tempo fa, breve: "12 min fa", "ieri 21:40", "lun 22:15", "3 nov".
+  /// How long ago, short: "12 min fa", "ieri 21:40", "lun 22:15", "3 nov".
   String ago(DateTime t, DateTime now);
 
-  /// Quando, per le liste: "oggi 18:37", "ieri 23:10", "lun 22:15", "3 nov 18:02".
+  /// When, for lists: "oggi 18:37", "ieri 23:10", "lun 22:15", "3 nov 18:02".
   String when(DateTime t, DateTime now);
 
-  /// Quando, in una frase: "oggi alle 18:37", "ieri alle 23:10".
+  /// When, in a sentence: "oggi alle 18:37", "ieri alle 23:10".
   String whenLong(DateTime t, DateTime now);
 
-  /// Ora per il registro attività: l'ora se è di oggi, altrimenti il giorno.
+  /// Time for the activity log: the time if it is today, otherwise the day.
   String eventTime(DateTime t, DateTime now) {
     final days = _days(t, now);
     if (days == 0) return clock(t);
     return _day(t, now);
   }
 
-  /// Giorno breve: "ieri", "lun", "3 nov".
+  /// Short day: "ieri", "lun", "3 nov".
   String _day(DateTime t, DateTime now);
 
   static int _days(DateTime t, DateTime now) =>
@@ -122,7 +122,7 @@ final class _It extends FormatStrings {
   String _onDay(DateTime t, int days) {
     if (days == 1) return 'di ieri';
     if (days > 1 && days < 7) return 'di ${_wdLong[t.weekday - 1]}';
-    // dell'1, dell'8, dell'11
+    // of 1, of 8, of 11 (Italian elision: dell'1, dell'8, dell'11)
     final art = t.day == 1 || t.day == 8 || t.day == 11 ? "dell'" : 'del ';
     return '$art${t.day} ${_mo[t.month - 1]}';
   }

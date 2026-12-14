@@ -1,6 +1,6 @@
-// Feed Attività dal vivo: filtri (tutto, sessioni, salvataggi, admin),
-// righe con ora, badge per tipo, frase e server; "Mostra le precedenti"
-// mostra quelle già in memoria e poi chiede all'hub la pagina con `before`.
+// Live Activity feed: filters (all, sessions, saves, admin), rows with time,
+// badge per type, sentence and server; "Mostra le precedenti" shows those
+// already in memory and then asks the hub for the page with `before`.
 import 'package:flutter/widgets.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
@@ -9,10 +9,10 @@ import '../../l10n/l10n.dart';
 import '../../shell/feedback.dart';
 import '../../state/hub_state.dart';
 
-/// Filtri del feed.
+/// Feed filters.
 enum ActivityFilter { all, sessions, saves, admin }
 
-/// I tipi di evento di ogni filtro.
+/// The event types of each filter.
 bool matchesFilter(ActivityFilter f, String type) => switch (f) {
   ActivityFilter.all => true,
   ActivityFilter.sessions => const [
@@ -42,9 +42,9 @@ bool matchesFilter(ActivityFilter f, String type) => switch (f) {
   ].contains(type),
 };
 
-/// Colore del badge di un evento, come nell'app: neutro per la vita normale
-/// (salvataggi, partite), giallo da guardare, rosso quando qualcosa non va,
-/// accento per i ripristini. Così il colore si nota solo quando serve.
+/// Badge color of an event, as in the app: neutral for normal life (saves,
+/// games), yellow to look at, red when something is wrong, accent for restores.
+/// This way the color stands out only when needed.
 MsBadgeKind badgeKind(HubEvent e) => switch (e.type) {
   EventType.force when e.isResume => MsBadgeKind.neutral,
   EventType.force || EventType.gcError => MsBadgeKind.force,
@@ -56,7 +56,7 @@ MsBadgeKind badgeKind(HubEvent e) => switch (e.type) {
   _ => MsBadgeKind.neutral,
 };
 
-/// Righe mostrate all'inizio e a ogni "Mostra le precedenti".
+/// Rows shown at first and at each "Mostra le precedenti".
 const activityStep = 8;
 
 class ActivityPanel extends StatefulWidget {
@@ -92,13 +92,13 @@ class _ActivityPanelState extends State<ActivityPanel> {
     final now = app.now();
     final all = [
       for (final e in app.events)
-        // lo sblocco dopo un caricamento lo dice già la riga del salvataggio
+        // the unlock after an upload is already stated by the save row
         if (matchesFilter(_filter, e.type) && !(e.type == EventType.unlock && e.isUpload)) e,
     ];
     final shown = all.take(_shown).toList();
     final canMore = all.length > _shown || (app.eventsMore && app.events.isNotEmpty);
-    // corpo senza margini: le righe vanno da bordo a bordo e il loro testo
-    // parte a 16 come il titolo della testa; i filtri hanno i loro 16
+    // body without margins: rows run edge to edge and their text starts at 16
+    // like the head title; the filters have their own 16
     return MsPanel(
       title: o.activity,
       padding: MsPanelPadding.none,
@@ -117,7 +117,7 @@ class _ActivityPanelState extends State<ActivityPanel> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // su schermi stretti i filtri scorrono invece di uscire dal pannello
+          // on narrow screens the filters scroll instead of leaving the panel
           Padding(
             padding: EdgeInsets.fromLTRB(g.d(16), g.d(16), g.d(16), g.d(8)),
             child: Align(
@@ -173,8 +173,8 @@ class _ActivityPanelState extends State<ActivityPanel> {
               tone: MsTextTone.secondary,
             ),
           ),
-          // colonna di larghezza fissa, come nell'app: il testo parte sempre
-          // dallo stesso punto anche con «Non risponde»
+          // fixed-width column, as in the app: the text always starts at the
+          // same point even with «Non risponde»
           SizedBox(
             width: g.d(116),
             child: Align(
@@ -188,16 +188,16 @@ class _ActivityPanelState extends State<ActivityPanel> {
         ],
       ),
       title: [for (final p in s.events.text(e, name, s.fmt)) MsSpan(p.$1, strong: p.$2)],
-      // senza l'indirizzo DNS: nella colonna stretta del pannello verrebbe
-      // tagliato; per intero e da copiare sta nella pagina del server
+      // without the DNS address: in the panel's narrow column it would be cut;
+      // in full and copyable it is on the server page
       meta: s.events.meta(e, name),
     );
   }
 }
 
-/// Riga del feed: come una riga di lista (16 ai lati, 8 sopra e sotto, filo
-/// d'ombra in basso), ma ora e badge stanno sulla prima riga del testo
-/// anche quando la frase va a capo. Badge compatto (24), alto come una riga.
+/// Feed row: like a list row (16 at the sides, 8 above and below, shadow
+/// hairline at the bottom), but time and badge sit on the first line of the
+/// text even when the sentence wraps. Compact badge (24), as tall as a row.
 class _ActivityRow extends StatelessWidget {
   const _ActivityRow({required this.lead, required this.title, required this.meta});
 
@@ -211,8 +211,8 @@ class _ActivityRow extends StatelessWidget {
     return MergeSemantics(
       child: PixelFrame(
         minHeight: 48,
-        // il filo di 2 px sta dentro il margine inferiore (10): sopra e sotto
-        // si vedono 8 px
+        // the 2 px hairline sits inside the bottom margin (10): 8 px are
+        // visible above and below
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
         centerY: true,
         repaintKey: c,

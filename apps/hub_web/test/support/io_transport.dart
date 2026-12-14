@@ -1,7 +1,7 @@
-// HubTransport sopra dart:io, solo per il test di contratto: richieste HTTP
-// vere verso un hub in-process e un lettore SSE minimo (righe `id:` e
-// `data:`, eventi separati da una riga vuota). Ogni client si collega da un
-// indirizzo di loopback scelto, così l'hub lo riconosce come un membro.
+// HubTransport on top of dart:io, only for the contract test: real HTTP
+// requests to an in-process hub and a minimal SSE reader (`id:` and `data:`
+// lines, events separated by a blank line). Each client connects from a chosen
+// loopback address, so the hub recognizes it as a member.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -44,7 +44,7 @@ final class IoTransport implements HubTransport {
       await for (final c in res) {
         bytes.addAll(c);
       }
-      // lo ZIP non è testo: basta che non rompa la decodifica
+      // the ZIP is not text: it just must not break decoding
       final text = utf8.decode(bytes, allowMalformed: true);
       final h = <String, String>{};
       res.headers.forEach((k, v) => h[k.toLowerCase()] = v.join(','));
@@ -68,7 +68,7 @@ final class IoTransport implements HubTransport {
     return c;
   }
 
-  /// Chiude le connessioni SSE rimaste e il client.
+  /// Closes the remaining SSE connections and the client.
   Future<void> close() async {
     for (final c in _open.toList()) {
       c.close();

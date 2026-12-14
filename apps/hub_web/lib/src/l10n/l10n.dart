@@ -1,7 +1,7 @@
-// Testi della web UI in italiano e inglese, divisi per area come nell'app
-// desktop: ogni area è una classe astratta con le due implementazioni, così
-// una lingua a cui manca un testo non compila. Per un'area nuova: un file
-// <area>_strings.dart, un campo qui sotto, un export.
+// Web UI texts in Italian and English, split by area like the desktop app: each
+// area is an abstract class with the two implementations, so a language missing
+// a text does not compile. For a new area: a file <area>_strings.dart, a field
+// below, an export.
 import 'package:flutter/widgets.dart';
 import 'package:ms_l10n/ms_l10n.dart';
 
@@ -26,7 +26,7 @@ export 'pack_strings.dart';
 export 'server_strings.dart';
 export 'shell_strings.dart';
 
-/// Tutti i testi della web UI in una lingua.
+/// All the web UI texts in one language.
 final class WebStrings {
   WebStrings(this.lang)
     : sync = Strings.of(lang),
@@ -42,28 +42,28 @@ final class WebStrings {
 
   final Lang lang;
 
-  /// Testi condivisi con app e CLI (ms_l10n).
+  /// Texts shared with the app and CLI (ms_l10n).
   final Strings sync;
 
-  /// Errori dell'hub, azioni comuni.
+  /// Hub errors, common actions.
   final CommonStrings common;
 
-  /// Dimensioni, durate, date.
+  /// Sizes, durations, dates.
   final FormatStrings fmt;
   final ShellStrings shell;
 
-  /// Eventi dell'hub (Attività, Storia).
+  /// Hub events (Activity, History).
   final EventStrings events;
   final OverviewStrings overview;
   final DownloadStrings download;
   final ServerStrings server;
   final AdminStrings admin;
 
-  /// Pacchetto per i giocatori (scheda Mod).
+  /// Pack for players (Mods tab).
   final PackStrings pack;
 }
 
-/// Fornisce i testi ai widget.
+/// Provides the texts to the widgets.
 class WebStringsScope extends InheritedWidget {
   const WebStringsScope({super.key, required this.strings, required super.child});
 
@@ -77,6 +77,6 @@ class WebStringsScope extends InheritedWidget {
 }
 
 extension WebStringsContext on BuildContext {
-  /// I testi nella lingua corrente.
+  /// The texts in the current language.
   WebStrings get s => WebStringsScope.of(this);
 }

@@ -1,4 +1,4 @@
-// WebPlatform del browser (package:web). Solo per il web.
+// Browser WebPlatform (package:web). Web only.
 import 'dart:js_interop';
 
 import 'package:web/web.dart' as web;
@@ -11,7 +11,7 @@ final class BrowserPlatform extends WebPlatform {
     try {
       return web.window.localStorage.getItem(key);
     } on Object {
-      return null; // storage bloccato o assente
+      return null; // storage blocked or absent
     }
   }
 
@@ -24,7 +24,7 @@ final class BrowserPlatform extends WebPlatform {
         web.window.localStorage.setItem(key, value);
       }
     } on Object {
-      // quota piena o storage bloccato: la preferenza vale solo per questa visita
+      // quota full or storage blocked: the preference only holds for this visit
     }
   }
 

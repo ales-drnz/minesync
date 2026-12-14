@@ -1,5 +1,5 @@
-// WebPlatform finto: preferenze in memoria, lingue e user agent scelti dal
-// test, scaricamenti, link e copie registrati, nessuna immagine di rete.
+// Fake WebPlatform: in-memory preferences, languages and user agent chosen by
+// the test, downloads, links and copies recorded, no network image.
 import 'package:flutter/widgets.dart';
 import 'package:minesync_hub_web/src/platform/web_platform.dart';
 
@@ -15,8 +15,7 @@ final class FakePlatform extends WebPlatform {
 
   final Map<String, String> prefs;
 
-  /// Simula lo storage bloccato (navigazione privata): letture null,
-  /// scritture ignorate.
+  /// Simulates blocked storage (private browsing): reads null, writes ignored.
   final bool storageBroken;
 
   @override
