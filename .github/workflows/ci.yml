@@ -1,5 +1,5 @@
-# CI di MineSync: controlli su Linux, test su Windows, macOS e Linux arm64,
-# build dei tre sistemi e pacchetti. Gira su main e sulle pull request.
+# MineSync CI: checks on Linux, tests on Windows, macOS and Linux arm64,
+# builds for the three systems and packages. Runs on main and on pull requests.
 name: CI
 
 on:
@@ -30,9 +30,9 @@ jobs:
           cache: true
       - run: tools/check.sh
 
-  # I pacchetti con codice nativo (hash, disco, permessi, file system) vanno
-  # provati anche su Windows e macOS, non solo su Linux. apps/launcher ha gli
-  # scenari dell'aggiornamento (kill, crash, rollback) con processi veri.
+  # Packages with native code (hashing, disk, permissions, file system) must
+  # be tested on Windows and macOS too, not only on Linux. apps/launcher has
+  # the update scenarios (kill, crash, rollback) with real processes.
   test-os:
     strategy:
       fail-fast: false
@@ -50,14 +50,14 @@ jobs:
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
-      # flutter-action non ha l'SDK per Linux arm64: si prende dal tag git
+      # flutter-action has no SDK for Linux arm64: it is taken from the git tag
       - name: Flutter (Linux arm64)
         if: runner.arch == 'ARM64' && runner.os == 'Linux'
         run: |
           git clone --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$HOME/flutter"
           echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
       - run: flutter pub get --enforce-lockfile
-      - name: Test dei pacchetti Dart
+      - name: Dart package tests
         run: |
           for p in packages/ms_protocol packages/ms_core packages/ms_log packages/ms_l10n packages/ms_minecraft packages/ms_session packages/ms_modpack apps/guard apps/cli apps/launcher; do
             echo "== $p"
@@ -77,12 +77,12 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v5
-      - name: Librerie di sistema (Linux)
+      - name: System libraries (Linux)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          # libayatana-appindicator3: icona nella barra di sistema (tray_manager);
-          # libnotify: notifiche (local_notifier)
+          # libayatana-appindicator3: system tray icon (tray_manager);
+          # libnotify: notifications (local_notifier)
           sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev \
             libayatana-appindicator3-dev libnotify-dev
       - uses: subosito/flutter-action@v2
@@ -90,27 +90,27 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
       - run: flutter pub get --enforce-lockfile
-      - name: App desktop
+      - name: Desktop app
         working-directory: apps/desktop
-        # La chiave pubblica di firma degli aggiornamenti (non segreta) è una
-        # variabile del repository; senza, l'app non si aggiorna da sola.
+        # The public update-signing key (not secret) is a repository
+        # variable; without it the app does not update itself.
         env:
           MINESYNC_UPDATE_PUBKEY: ${{ vars.MINESYNC_UPDATE_PUBKEY }}
         run: >-
           flutter build ${{ runner.os == 'Linux' && 'linux' || runner.os == 'Windows' && 'windows' || 'macos' }}
           --release --dart-define=MINESYNC_UPDATE_PUBKEY="$MINESYNC_UPDATE_PUBKEY"
-      - name: Hub web (wasm con fallback JS)
+      - name: Hub web (wasm with JS fallback)
         if: runner.os == 'Linux'
         working-directory: apps/hub_web
         run: flutter build web --wasm
-      - name: CLI, guard e launcher
+      - name: CLI, guard and launcher
         run: |
           mkdir -p dist
           ext=""; [ "$RUNNER_OS" = Windows ] && ext=.exe
           dart compile exe apps/cli/bin/minesync_cli.dart -o dist/minesync$ext
           dart compile exe apps/guard/bin/minesync_guard.dart -o dist/minesync-guard$ext
-          # launcher: MineSync.exe (senza console) su Windows, MineSync dentro
-          # MineSync.app su macOS, minesync-launcher su Linux
+          # launcher: MineSync.exe (no console) on Windows, MineSync inside
+          # MineSync.app on macOS, minesync-launcher on Linux
           case "$RUNNER_OS" in
             Windows) launcher=dist/MineSync.exe ;;
             macOS) launcher=dist/MineSync ;;
@@ -121,17 +121,17 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then
             dart run apps/launcher/bin/minesync_release.dart gui-subsystem "$launcher"
           fi
-      - name: Hub (linux amd64 e arm64)
+      - name: Hub (linux amd64 and arm64)
         if: runner.os == 'Linux'
         run: |
           dart compile exe --target-os linux --target-arch x64 apps/hub/bin/hub.dart -o dist/minesync-hub-amd64
           dart compile exe --target-os linux --target-arch arm64 apps/hub/bin/hub.dart -o dist/minesync-hub-arm64
 
-  # Pacchetti desktop per gli utenti (tools/package/README.md): AppImage,
-  # installer Windows per utente, dmg. Solo su push e a mano, non sulle pull
-  # request. Firma con una chiave usa-e-getta generata qui (la vera serve solo
-  # al workflow del rilascio sul tag), poi controlli della struttura senza
-  # aprire finestre e artefatti a vita breve.
+  # Desktop packages for users (tools/package/README.md): AppImage,
+  # per-user Windows installer, dmg. Only on push and by hand, not on pull
+  # requests. Signed with a throwaway key generated here (the real one is
+  # only for the release workflow on the tag), then structure checks that
+  # open no windows, and short-lived artifacts.
   package:
     needs: check
     if: github.event_name != 'pull_request'
@@ -151,8 +151,9 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v5
-      # Flutter sull'host: compila Windows e macOS; su Linux serve solo ai
-      # controlli (la build Linux gira nel container Ubuntu 20.04).
+      # Flutter on the host: builds Windows and macOS; on Linux it is only
+      # needed for the checks (the Linux build runs in the Ubuntu 20.04
+      # container).
       - uses: subosito/flutter-action@v2
         if: runner.arch != 'ARM64' || runner.os != 'Linux'
         with:
@@ -163,17 +164,17 @@ jobs:
         run: |
           git clone --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$HOME/flutter"
           echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
-      - name: Pacchetto
+      - name: Package
         env:
           MINESYNC_UPDATE_PUBKEY: ${{ vars.MINESYNC_UPDATE_PUBKEY }}
-          # glibc 2.31: su Linux si compila dentro ubuntu:20.04
+          # glibc 2.31: on Linux the build runs inside ubuntu:20.04
           MINESYNC_PKG_CONTAINER: ${{ runner.os == 'Linux' && 'ubuntu:20.04' || '' }}
         run: tools/package/desktop.sh ${{ matrix.platform }} dist
-      - name: Firma con una chiave usa-e-getta
+      - name: Sign with a throwaway key
         run: |
           rel=build/package/${{ matrix.platform }}/bin/minesync_release
           [ "$RUNNER_OS" = Windows ] && rel=$rel.exe
-          # D:\a\_temp -> D:/a/_temp: va bene sia per bash sia per gli exe nativi
+          # D:\a\_temp -> D:/a/_temp: works for both bash and native executables
           tmp="${RUNNER_TEMP//\\//}/throwaway"
           pub=$("$rel" keygen --out "$tmp" | tr -d '\r')
           echo "::add-mask::$(cat "$tmp/signing.key")"
@@ -181,7 +182,7 @@ jobs:
           MINESYNC_RELEASE="$rel" MINESYNC_UPDATE_KEY="$(tr -d '\r' < "$tmp/signing.key")" \
             tools/package/sign.sh dist
           rm -rf "$tmp"
-      - name: Controlli del pacchetto
+      - name: Package checks
         run: tools/package/verify.sh ${{ matrix.platform }} dist
       - uses: actions/upload-artifact@v4
         with:

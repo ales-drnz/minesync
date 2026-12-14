@@ -1,12 +1,12 @@
-# Immagine Docker dell'hub (deploy/Dockerfile): build linux/amd64 + arm64
-# con buildx e prova di fumo dell'immagine amd64 (deploy/smoke-test.sh).
+# Docker image of the hub (deploy/Dockerfile): linux/amd64 + arm64 build
+# with buildx and a smoke test of the amd64 image (deploy/smoke-test.sh).
 #
-# - push su main, pull request, workflow_dispatch: solo build e
-#   prova, niente pubblicazione; /dl dell'immagine è vuota.
-# - workflow_call da release.yml: /dl dall'artefatto firmato della release e,
-#   solo se `push` è vero (tag v*), pubblicazione su ghcr.io. L'immagine si
-#   pubblica soltanto da qui, chiamata da release.yml: questo workflow non
-#   ha un trigger sui tag, quindi un tag non la pubblica due volte.
+# - push to main, pull request, workflow_dispatch: build and test only,
+#   nothing published; the image's /dl is empty.
+# - workflow_call from release.yml: /dl from the release's signed artifact
+#   and, only if `push` is true (v* tag), publication to ghcr.io. The image
+#   is published only from here, called by release.yml: this workflow has
+#   no tag trigger, so a tag does not publish it twice.
 name: Hub image
 
 on:
@@ -26,8 +26,8 @@ on:
         default: ''
 
 concurrency:
-  # In una chiamata github.event_name è quello del chiamante: la si riconosce
-  # da dl-artifact, che solo release.yml passa. Una release non si annulla.
+  # In a call github.event_name is the caller's: a call is recognised by
+  # dl-artifact, which only release.yml passes. A release is never cancelled.
   group: hub-image-${{ inputs.dl-artifact != '' && github.run_id || github.ref }}
   cancel-in-progress: ${{ inputs.dl-artifact == '' }}
 
@@ -44,26 +44,26 @@ jobs:
       version: ${{ steps.meta.outputs.version }}
     steps:
       - uses: actions/checkout@v5
-      - name: Versione
+      - name: Version
         id: meta
         run: |
           tools/check_version.sh
           echo "version=$(cat VERSION)" >> "$GITHUB_OUTPUT"
-      - name: Download firmati in deploy/dl
+      - name: Signed downloads into deploy/dl
         if: inputs.dl-artifact != ''
         uses: actions/download-artifact@v5
         with:
           name: ${{ inputs.dl-artifact }}
           path: deploy/dl
-      - name: Contenuto di /dl
+      - name: Contents of /dl
         run: |
-          # i binari dell'hub stanno nella release GitHub, non nei download
-          # che la web UI mostra agli amici
+          # the hub binaries live in the GitHub release, not among the
+          # downloads the web UI shows to friends
           rm -f deploy/dl/minesync-hub-*
           find deploy/dl -type f | sort
       - uses: docker/setup-buildx-action@v3
-      # gli stage di build girano su $BUILDPLATFORM e lo stage finale non ha
-      # RUN: per arm64 non serve qemu
+      # the build stages run on $BUILDPLATFORM and the final stage has no
+      # RUN: arm64 needs no qemu
       - name: Build linux/amd64 + linux/arm64
         uses: docker/build-push-action@v6
         with:
@@ -78,7 +78,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=hub-image
           provenance: false
           push: false
-      - name: Immagine amd64 locale per la prova
+      - name: Local amd64 image for the test
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -92,13 +92,13 @@ jobs:
           provenance: false
           load: true
           tags: minesync-hub:smoke
-      - name: Prova di fumo (amd64)
+      - name: Smoke test (amd64)
         run: deploy/smoke-test.sh minesync-hub:smoke ${{ inputs.dl-artifact != '' && '--expect-dl' || '' }}
-      - name: Dimensione
+      - name: Size
         run: docker image ls minesync-hub:smoke
 
-  # Solo da release.yml su un tag v*: stesso contesto e stessa cache, quindi
-  # la stessa immagine provata sopra.
+  # Only from release.yml on a v* tag: same context and same cache, hence
+  # the same image tested above.
   publish:
     needs: build
     if: inputs.push
@@ -109,21 +109,21 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v5
-      - name: Download firmati in deploy/dl
+      - name: Signed downloads into deploy/dl
         if: inputs.dl-artifact != ''
         uses: actions/download-artifact@v5
         with:
           name: ${{ inputs.dl-artifact }}
           path: deploy/dl
       - run: rm -f deploy/dl/minesync-hub-*
-      - name: Nome e tag
+      - name: Name and tags
         id: tags
         env:
           VERSION: ${{ needs.build.outputs.version }}
           OWNER: ${{ github.repository_owner }}
         run: |
           image="ghcr.io/${OWNER,,}/minesync-hub"
-          # X.Y.Z esatta, X.Y per restare su una minore, latest per l'ultima
+          # exact X.Y.Z, X.Y to stay on a minor, latest for the newest
           tags="$image:$VERSION,$image:${VERSION%.*},$image:latest"
           echo "tags=$tags" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@v3
@@ -132,7 +132,7 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Pubblicazione
+      - name: Publish
         uses: docker/build-push-action@v6
         with:
           context: .

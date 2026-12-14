@@ -1,29 +1,29 @@
 #!/usr/bin/env bash
-# Controlli del workspace: formato, analisi e test di ogni pacchetto.
-# Lo stesso script gira in locale e in CI.
+# Workspace checks: format, analysis and the tests of every package.
+# The same script runs locally and on CI.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# Fuso orario fisso: i golden mostrano orari locali e devono coincidere tra
-# questo PC e la CI.
+# Fixed time zone: the goldens show local times and must match between
+# this PC and CI.
 export TZ=UTC
 
 tools/check_version.sh
 
 flutter pub get --enforce-lockfile
 
-# Il Dockerfile dell'hub copia i pubspec uno per uno: ogni membro del
-# workspace deve esserci, o il pub get dell'immagine fallisce.
+# The hub Dockerfile copies the pubspecs one by one: every workspace member
+# must be there, or the image's pub get fails.
 for m in $(sed -n 's/^  - //p' pubspec.yaml); do
 	grep -q "^COPY $m/pubspec.yaml $m/$" deploy/Dockerfile || {
-		echo "deploy/Dockerfile: manca COPY $m/pubspec.yaml" >&2
+		echo "deploy/Dockerfile: missing COPY $m/pubspec.yaml" >&2
 		exit 1
 	}
 done
 dart format --output=none --set-exit-if-changed packages apps tools
 dart analyze --fatal-infos packages apps
 
-# I pacchetti Flutter si testano con flutter test, gli altri con dart test.
+# Flutter packages are tested with flutter test, the others with dart test.
 for pubspec in packages/*/pubspec.yaml apps/*/pubspec.yaml; do
 	dir=$(dirname "$pubspec")
 	[ -d "$dir/test" ] || continue
@@ -35,8 +35,8 @@ for pubspec in packages/*/pubspec.yaml apps/*/pubspec.yaml; do
 	fi
 done
 
-# Il web gira anche compilato in JavaScript, dove gli spostamenti di bit sono
-# a 32 bit e i prodotti oltre 2^53 perdono cifre: questi test si ripetono lì.
+# The web UI also runs compiled to JavaScript, where bit shifts are 32-bit
+# and products beyond 2^53 lose digits: these tests are repeated there.
 if command -v node >/dev/null; then
 	echo "== packages/ms_protocol (JavaScript)"
 	(cd packages/ms_protocol && dart test -p node test/web_arith_test.dart)

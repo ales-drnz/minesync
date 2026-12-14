@@ -1,14 +1,14 @@
-# Release di MineSync: pacchetti desktop per ogni sistema, firma degli
-# aggiornamenti, binari dell'hub, immagine Docker e release GitHub in bozza.
+# MineSync release: desktop packages for every OS, update signing, hub
+# binaries, Docker image and a draft GitHub release.
 #
-# - push di un tag v*: release vera. Il tag deve essere v$(cat VERSION); la
-#   firma usa il segreto MINESYNC_UPDATE_KEY e la chiave pubblica
-#   vars.MINESYNC_UPDATE_PUBKEY; l'immagine va su ghcr.io e la release
-#   GitHub nasce in bozza (la pubblica a mano chi ha fatto il tag).
-# - workflow_dispatch, o un push su main che tocca release, pacchetti o
-#   deploy: prova a secco. Stessi passi con una chiave usa e getta generata
-#   qui; niente immagine pubblicata, niente release: solo artefatti della CI.
-#   Solo un tag è una release vera (GITHUB_REF_TYPE = tag).
+# - push of a v* tag: real release. The tag must be v$(cat VERSION); signing
+#   uses the MINESYNC_UPDATE_KEY secret and the public key
+#   vars.MINESYNC_UPDATE_PUBKEY; the image goes to ghcr.io and the GitHub
+#   release starts as a draft (whoever pushed the tag publishes it by hand).
+# - workflow_dispatch, or a push to main touching release, packaging or
+#   deploy: dry run. Same steps with a throwaway key generated here; no
+#   image published, no release: CI artifacts only.
+#   Only a tag is a real release (GITHUB_REF_TYPE = tag).
 name: Release
 
 on:
@@ -42,7 +42,7 @@ jobs:
       pubkey: ${{ steps.key.outputs.pubkey }}
     steps:
       - uses: actions/checkout@v5
-      - name: Versione e tag
+      - name: Version and tag
         id: v
         run: |
           if [ "$GITHUB_REF_TYPE" = tag ]; then
@@ -58,7 +58,7 @@ jobs:
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
-      - name: Chiave di firma
+      - name: Signing key
         id: key
         env:
           RELEASE: ${{ steps.v.outputs.release }}
@@ -66,16 +66,16 @@ jobs:
           HAS_KEY: ${{ secrets.MINESYNC_UPDATE_KEY != '' }}
         run: |
           if [ "$RELEASE" = true ]; then
-            [ -n "$PUBKEY" ] || { echo "::error::manca vars.MINESYNC_UPDATE_PUBKEY"; exit 1; }
-            [ "$HAS_KEY" = true ] || { echo "::error::manca il segreto MINESYNC_UPDATE_KEY"; exit 1; }
+            [ -n "$PUBKEY" ] || { echo "::error::vars.MINESYNC_UPDATE_PUBKEY is missing"; exit 1; }
+            [ "$HAS_KEY" = true ] || { echo "::error::the MINESYNC_UPDATE_KEY secret is missing"; exit 1; }
             echo "pubkey=$PUBKEY" >> "$GITHUB_OUTPUT"
           else
-            # prova a secco: chiave usa e getta, la privata solo nell'artefatto
-            # (un giorno) che legge il job di firma
+            # dry run: throwaway key, the private half only in the (one-day)
+            # artifact the signing job reads
             flutter pub get --enforce-lockfile
             pub=$(dart run apps/launcher/bin/minesync_release.dart keygen --out "$RUNNER_TEMP/dryrun-key" | tail -1)
             echo "pubkey=$pub" >> "$GITHUB_OUTPUT"
-            echo "chiave pubblica usa e getta: $pub"
+            echo "throwaway public key: $pub"
           fi
       - uses: actions/upload-artifact@v4
         if: steps.v.outputs.release != 'true'
@@ -85,17 +85,17 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-  # Pacchetti desktop: tools/package/desktop.sh <piattaforma> <cartella>
-  # scrive il download per gli utenti e update/<piattaforma>/ (non firmato).
-  # Le chiavi di firma vere (segreto e variabile del repo) sono una coppia?
-  # Gira anche nella prova a secco, così un errore si vede prima del tag.
+  # Desktop packages: tools/package/desktop.sh <platform> <folder>
+  # writes the user download and update/<platform>/ (unsigned).
+  # Are the real signing keys (repo secret and variable) a pair?
+  # Also runs in the dry run, so a mistake shows up before the tag.
   keys:
     needs: version
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v5
-      - name: Coppia di chiavi
+      - name: Key pair
         env:
           RELEASE: ${{ needs.version.outputs.release }}
           KEY: ${{ secrets.MINESYNC_UPDATE_KEY }}
@@ -103,10 +103,10 @@ jobs:
         run: |
           if [ -z "$KEY" ] || [ -z "$PUB" ]; then
             if [ "$RELEASE" = true ]; then
-              echo "::error::MINESYNC_UPDATE_KEY o MINESYNC_UPDATE_PUBKEY non impostati"
+              echo "::error::MINESYNC_UPDATE_KEY or MINESYNC_UPDATE_PUBKEY not set"
               exit 1
             fi
-            echo "::warning::chiavi di firma non impostate: niente aggiornamenti automatici"
+            echo "::warning::signing keys not set: no automatic updates"
             exit 0
           fi
           tools/check_keys.sh
@@ -129,7 +129,7 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v5
-      - name: Librerie di sistema (Linux)
+      - name: System libraries (Linux)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
@@ -140,18 +140,18 @@ jobs:
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
-      # flutter-action non ha l'SDK per Linux arm64: si prende dal tag git
+      # flutter-action has no SDK for Linux arm64: it is taken from the git tag
       - name: Flutter (Linux arm64)
         if: runner.arch == 'ARM64' && runner.os == 'Linux'
         run: |
           git clone --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$HOME/flutter"
           echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
       - run: flutter pub get --enforce-lockfile
-      - name: Pacchetto ${{ matrix.platform }}
+      - name: Package ${{ matrix.platform }}
         env:
           MINESYNC_UPDATE_PUBKEY: ${{ needs.version.outputs.pubkey }}
         run: tools/package/desktop.sh "${{ matrix.platform }}" dist/
-      - name: Contenuto
+      - name: Contents
         run: find dist -type f | sort
       - uses: actions/upload-artifact@v4
         with:
@@ -159,7 +159,7 @@ jobs:
           path: dist/
           if-no-files-found: error
 
-  # Binari dell'hub per chi non usa Docker (cross-compilati da Linux x64)
+  # Hub binaries for those not using Docker (cross-compiled from Linux x64)
   hub-cli:
     needs: version
     runs-on: ubuntu-24.04
@@ -171,7 +171,7 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
       - run: flutter pub get --enforce-lockfile
-      - name: Hub linux x64 e arm64
+      - name: Hub linux x64 and arm64
         env:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
@@ -181,10 +181,10 @@ jobs:
               -o "dist/minesync-hub-$VERSION-linux-$a"
           done
           file dist/*
-          # il binario x64 parte: senza hub in ascolto healthcheck esce con 1
+          # the x64 binary starts: with no hub listening, healthcheck exits with 1
           rc=0; "dist/minesync-hub-$VERSION-linux-x64" healthcheck || rc=$?
-          [ "$rc" = 1 ] || { echo "::error::healthcheck: uscita $rc, attesa 1"; exit 1; }
-      - name: Web UI dell'hub (per chi non usa Docker, MINESYNC_WEB)
+          [ "$rc" = 1 ] || { echo "::error::healthcheck: exit $rc, expected 1"; exit 1; }
+      - name: Hub web UI (for those not using Docker, MINESYNC_WEB)
         env:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
@@ -198,7 +198,7 @@ jobs:
           path: dist/
           if-no-files-found: error
 
-  # Firma: manifest degli aggiornamenti e SHA256SUMS(.sig) su tutti i file
+  # Signing: update manifests and SHA256SUMS(.sig) over all the files
   sign:
     needs: [version, keys, desktop, hub-cli]
     runs-on: ubuntu-24.04
@@ -224,7 +224,7 @@ jobs:
         with:
           name: dryrun-signing-key
           path: ${{ runner.temp }}/dryrun-key
-      - name: Firma
+      - name: Sign
         env:
           RELEASE: ${{ needs.version.outputs.release }}
           MINESYNC_UPDATE_KEY: ${{ needs.version.outputs.release == 'true' && secrets.MINESYNC_UPDATE_KEY || '' }}
@@ -236,7 +236,7 @@ jobs:
           fi
           tools/package/sign.sh dist/
           rm -rf "$RUNNER_TEMP/dryrun-key"
-      - name: Verifica con la chiave pubblica
+      - name: Verify with the public key
         env:
           PUBKEY: ${{ needs.version.outputs.pubkey }}
           VERSION: ${{ needs.version.outputs.version }}
@@ -250,8 +250,8 @@ jobs:
             "MineSync-$VERSION-macos-x64.dmg" \
             "minesync-hub-$VERSION-linux-x64" \
             "minesync-hub-$VERSION-linux-arm64"; do
-            [ -f "dist/$f" ] || { echo "::error::manca $f"; exit 1; }
-            grep -q " \*\?$f\$" dist/SHA256SUMS || { echo "::error::$f non è in SHA256SUMS"; exit 1; }
+            [ -f "dist/$f" ] || { echo "::error::missing $f"; exit 1; }
+            grep -q " \*\?$f\$" dist/SHA256SUMS || { echo "::error::$f is not in SHA256SUMS"; exit 1; }
           done
           find dist -type f | sort
       - uses: actions/upload-artifact@v4
@@ -260,8 +260,8 @@ jobs:
           path: dist/
           if-no-files-found: error
 
-  # Immagine dell'hub con /dl = download firmati + update/; pubblicata su
-  # ghcr.io solo dal tag (il job publish di hub-image.yml)
+  # Hub image with /dl = signed downloads + update/; published to ghcr.io
+  # only from the tag (the publish job of hub-image.yml)
   image:
     needs: [version, sign]
     uses: ./.github/workflows/hub-image.yml
@@ -272,7 +272,7 @@ jobs:
       push: ${{ needs.version.outputs.release == 'true' }}
       dl-artifact: release
 
-  # Release GitHub in bozza, solo dal tag
+  # Draft GitHub release, only from the tag
   github-release:
     needs: [version, sign, image]
     if: needs.version.outputs.release == 'true'
@@ -285,7 +285,7 @@ jobs:
         with:
           name: release
           path: dist
-      - name: Bozza della release
+      - name: Draft release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ needs.version.outputs.version }}
@@ -293,7 +293,7 @@ jobs:
           REPO: ${{ github.repository }}
           OWNER: ${{ github.repository_owner }}
         run: |
-          # contenuto di /dl per un hub senza Docker (MINESYNC_DL)
+          # contents of /dl for a hub without Docker (MINESYNC_DL)
           tar -C dist --exclude 'minesync-hub-*' -czf "minesync-hub-$VERSION-dl.tar.gz" .
           pre=""
           case "$VERSION" in *-*) pre=--prerelease ;; esac
