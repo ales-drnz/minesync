@@ -1,5 +1,5 @@
-// Piano di installazione lato server: scaricare, spostare, cancellare solo
-// i file che il pack conosceva.
+// Server-side install plan: download, move, delete only the files the pack
+// knew.
 import 'package:ms_modpack/ms_modpack.dart';
 import 'package:test/test.dart';
 
@@ -13,7 +13,7 @@ void main() {
   final b = installed(v('bV1', 'bPr', '1.0'));
   final tweaks = manual('mods/tweaks.jar');
 
-  test('server nuovo: scarica tutto; i manuali senza URL non si possono', () {
+  test('new server: downloads everything; manual mods without a URL cannot be', () {
     final to = fabricPack([a1, b, tweaks]);
     final plan = planInstall(to: to, files: const []);
     expect([for (final d in plan.downloads) d.location], ['mods/aPr-1.0.jar', 'mods/bPr-1.0.jar']);
@@ -21,13 +21,13 @@ void main() {
     expect(plan.downloadBytes, a1.size + b.size);
   });
 
-  test('già a posto: niente da fare', () {
+  test('already in place: nothing to do', () {
     final p = fabricPack([a1, b]);
     final plan = planInstall(from: p, to: p, files: [at(a1.location, a1), at(b.location, b)]);
     expect(plan.isEmpty, isTrue);
   });
 
-  test('aggiornamento: scarica il nuovo, toglie il vecchio', () {
+  test('update: downloads the new one, removes the old one', () {
     final from = fabricPack([a1, b]);
     final to = fabricPack([a2, b]);
     final plan = planInstall(from: from, to: to, files: [at(a1.location, a1), at(b.location, b)]);
@@ -35,7 +35,7 @@ void main() {
     expect(plan.deletes, ['mods/aPr-1.0.jar']);
   });
 
-  test('spegnere, riaccendere, cambiare lato: si sposta, non si riscarica', () {
+  test('disable, re-enable, change side: it is moved, not downloaded again', () {
     final from = fabricPack([a1, b]);
     final off = fabricPack([a1.copyWith(disabled: true), b.copyWith(side: PackSide.client)]);
     final plan = planInstall(from: from, to: off, files: [at(a1.location, a1), at(b.location, b)]);
@@ -56,7 +56,7 @@ void main() {
     expect([for (final m in back.moves) m.to], ['mods/aPr-1.0.jar', 'mods/bPr-1.0.jar']);
   });
 
-  test('rimozione: solo se il file è ancora quello del pack', () {
+  test('removal: only if the file is still the pack\'s one', () {
     final from = fabricPack([a1, b]);
     final to = fabricPack([b]);
     final same = planInstall(from: from, to: to, files: [at(a1.location, a1), at(b.location, b)]);
@@ -72,7 +72,7 @@ void main() {
     expect(replaced.deletes, isEmpty);
   });
 
-  test('i jar sconosciuti non si toccano; un jar sconosciuto al posto giusto blocca', () {
+  test('unknown jars are not touched; an unknown jar in the right place blocks', () {
     final to = fabricPack([a1]);
     final plan = planInstall(
       to: to,
@@ -86,7 +86,7 @@ void main() {
     expect(plan.unavailable.single.projectId, 'aPr');
   });
 
-  test('un manuale messo dal lato sbagliato si sposta dove dice il pack', () {
+  test('a manual mod on the wrong side is moved where the pack says', () {
     final m = manual('mods/x.jar', side: PackSide.client);
     final plan = planInstall(to: fabricPack([m]), files: [at('mods/x.jar', m)]);
     expect(

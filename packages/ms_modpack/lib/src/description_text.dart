@@ -1,12 +1,12 @@
-// Descrizione lunga di un progetto Modrinth (Markdown con dentro, spesso,
-// HTML) ridotta a blocchi di testo semplice: titoli, paragrafi, punti
-// elenco. Niente HTML, niente immagini; i link restano solo se http/https e
-// si aprono nel browser del sistema (li mostra chi disegna). Puro Dart.
+// Long description of a Modrinth project (Markdown that often contains
+// HTML) reduced to plain text blocks: headings, paragraphs, bullet points.
+// No HTML, no images; links stay only if http/https and open in the system
+// browser (whoever draws the UI shows them). Pure Dart.
 
-/// Tipo di blocco.
+/// Block kind.
 enum MdBlockKind { heading, paragraph, bullet }
 
-/// Un link della descrizione (solo http/https).
+/// A link of the description (http/https only).
 final class MdLink {
   const MdLink(this.text, this.url);
   final String text;
@@ -22,27 +22,27 @@ final class MdLink {
   String toString() => '$text <$url>';
 }
 
-/// Un blocco di testo.
+/// A block of text.
 final class MdBlock {
   const MdBlock(this.kind, this.text, {this.links = const []});
   final MdBlockKind kind;
   final String text;
 
-  /// Link che compaiono nel blocco, nell'ordine.
+  /// Links that appear in the block, in order.
   final List<MdLink> links;
 
   @override
   String toString() => '${kind.name}: $text';
 }
 
-/// Il testo semplice di una descrizione.
+/// The plain text of a description.
 final class PlainText {
   const PlainText(this.blocks);
   final List<MdBlock> blocks;
 
   bool get isEmpty => blocks.isEmpty;
 
-  /// Tutti i link, senza doppioni (per URL).
+  /// All the links, without duplicates (by URL).
   List<MdLink> get links {
     final seen = <String>{};
     return [
@@ -78,8 +78,8 @@ final _em = RegExp(r'(?<![\w*])\*(?!\s)([^*\n]+?)\*(?![\w*])');
 final _code = RegExp(r'`([^`]*)`');
 final _spaces = RegExp(r'[ \t ]+');
 
-// entità HTML con nome più comuni nelle descrizioni (punteggiatura
-// tipografica, simboli, lettere speciali); le altre restano come sono
+// most common named HTML entities in descriptions (typographic
+// punctuation, symbols, special letters); the others stay as they are
 const _named = {
   'amp': '&',
   'lt': '<',
@@ -124,8 +124,8 @@ const _named = {
   'OElig': 'Œ',
 };
 
-// vocali con accento (&eacute; &Agrave; &ouml; …): lettere di base e
-// lettere accentate nello stesso ordine
+// accented vowels (&eacute; &Agrave; &ouml; …): base letters and accented
+// letters in the same order
 const _accents = {
   'acute': ('aeiouyAEIOUY', 'áéíóúýÁÉÍÓÚÝ'),
   'grave': ('aeiouAEIOU', 'àèìòùÀÈÌÒÙ'),
@@ -137,9 +137,9 @@ const _accents = {
 final _entity = RegExp(r'&(#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|[a-zA-Z][a-zA-Z0-9]{1,8});');
 final _accentName = RegExp(r'^([a-zA-Z])(acute|grave|circ|uml|tilde)$');
 
-/// Decodifica le entità HTML di [s]: con nome (`&eacute;`, `&amp;`,
-/// `&quot;` …) e numeriche (`&#233;`, `&#xE9;`). Una sola passata, così
-/// `&amp;lt;` diventa `&lt;` e non `<`; quelle sconosciute restano.
+/// Decodes the HTML entities of [s]: named (`&eacute;`, `&amp;`,
+/// `&quot;` …) and numeric (`&#233;`, `&#xE9;`). A single pass, so
+/// `&amp;lt;` becomes `&lt;` and not `<`; unknown ones stay.
 String decodeHtmlEntities(String s) {
   if (!s.contains('&')) return s;
   return s.replaceAllMapped(_entity, (m) {
@@ -167,11 +167,12 @@ bool _httpUrl(String u) {
   return p != null && (p.scheme == 'https' || p.scheme == 'http') && p.host.isNotEmpty;
 }
 
-/// Riduce [markdown] a blocchi di testo semplice. Al più [maxBlocks] blocchi
-/// e [maxChars] caratteri in tutto (il resto si taglia).
+/// Reduces [markdown] to plain text blocks. At most [maxBlocks] blocks and
+/// [maxChars] characters in total (the rest is cut).
 PlainText plainMarkdown(String markdown, {int maxBlocks = 80, int maxChars = 8000}) {
   var s = markdown.replaceAll('\r\n', '\n').replaceAll(_comment, '');
-  // HTML: i link diventano link Markdown, i blocchi a capo, il resto via
+  // HTML: links become Markdown links, blocks become line breaks, the rest
+  // is dropped
   s = s
       .replaceAllMapped(_autolink, (m) => '[${m[1]}](${m[1]})')
       .replaceAllMapped(_anchor, (m) => '[${m[2]}](${m[1]})');

@@ -1,5 +1,5 @@
-// Parte dart:io: download verificati, applicazione dei piani, file del pack,
-// cache su disco, installer dei server con trasporto e processi finti.
+// The dart:io part: verified downloads, applying plans, pack files, disk
+// cache, server installers with fake transport and processes.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -12,7 +12,7 @@ import 'package:test/test.dart';
 
 import 'support.dart';
 
-/// Trasporto finto per URL completi.
+/// Fake transport for full URLs.
 FakeTransport files(Map<String, List<int>> byUrl) => FakeTransport({
   for (final e in byUrl.entries)
     'GET ${Uri.parse(e.key).host}${Uri.parse(e.key).path}': (_) => HttpRes.bytes(200, e.value),
@@ -42,8 +42,8 @@ void main() {
   setUp(() async => tmp = await Directory.systemTemp.createTemp('ms_modpack_test'));
   tearDown(() async => tmp.delete(recursive: true));
 
-  group('download', () {
-    test('verificato per hash; hash sbagliato: il file non resta', () async {
+  group('downloads', () {
+    test('verified by hash; wrong hash: the file does not stay', () async {
       final body = utf8.encode('hello');
       final t = files({'https://cdn.example/a.jar': body, 'https://cdn.example/b.jar': body});
       final dl = Downloader(t, userAgent: 'minesync/test');
@@ -71,7 +71,7 @@ void main() {
       );
     });
 
-    test('il secondo URL se il primo non va; tutti falliti', () async {
+    test('the second URL if the first fails; all failed', () async {
       final body = utf8.encode('x');
       final t = files({'https://mirror.example/a.jar': body});
       final dl = Downloader(t, userAgent: 'minesync/test');
@@ -89,7 +89,7 @@ void main() {
     });
   });
 
-  group('download in un isolate', () {
+  group('downloads in an isolate', () {
     late HttpServer server;
     final body = Uint8List.fromList(List.generate(3 << 20, (i) => i * 7 & 0xff));
     setUp(() async {
@@ -106,7 +106,7 @@ void main() {
     });
     tearDown(() => server.close(force: true));
 
-    test('scarica, verifica e riporta l\'avanzamento; errori come senza isolate', () async {
+    test('downloads, verifies and reports progress; errors as without an isolate', () async {
       final dl = Downloader.isolated(userAgent: 'minesync/test');
       final base = 'http://127.0.0.1:${server.port}';
       final dest = p.join(tmp.path, 'a.jar');
@@ -121,7 +121,7 @@ void main() {
       expect(f.sha1, sha1Of(body));
       expect(f.size, body.length);
       expect(await File(dest).readAsBytes(), body);
-      // l'ultimo avanzamento è sempre il totale
+      // the last progress is always the total
       expect(seen.last, body.length);
       await expectLater(
         dl.download(['$base/a.jar'], p.join(tmp.path, 'b.jar'), sha1: 'f' * 40),
@@ -135,15 +135,15 @@ void main() {
     });
   });
 
-  group('cartella del server', () {
-    test('pack su disco, hash dei jar, applicazione del piano', () async {
+  group('server folder', () {
+    test('pack on disk, jar hashes, applying the plan', () async {
       final root = tmp.path;
       final aBytes = fakeJar('aPr-1.0.jar');
       final ver = v('aV1', 'aPr', '1.0');
       final a = modFromVersion(ver);
       final t = files({a.downloads.single: aBytes});
       final dl = Downloader(t, userAgent: 'minesync/test');
-      // un jar a mano che il pack non conosce resta dov'è
+      // a manual jar the pack does not know stays where it is
       await File(p.join(root, 'mods', 'other.jar')).create(recursive: true);
       await File(p.join(root, 'mods', 'other.jar')).writeAsString('other');
       final pack = fabricPack([a]);
@@ -164,7 +164,7 @@ void main() {
       expect(check.untracked.single.path, 'mods/other.jar');
       expect(manualEntry(check.untracked.single).sha512, isNotNull);
 
-      // spegnerla: un rename, niente rete
+      // disabling it: a rename, no network
       final off = fabricPack([a.copyWith(disabled: true)]);
       final plan2 = planInstall(from: pack, to: off, files: await scanModFiles(root));
       await applyInstallPlan(root, plan2, dl);
@@ -172,7 +172,7 @@ void main() {
       expect(t.requests.length, 1);
     });
 
-    test('un download sbagliato non tocca niente', () async {
+    test('a wrong download touches nothing', () async {
       final root = tmp.path;
       final a = modFromVersion(v('aV1', 'aPr', '1.0'));
       final b = modFromVersion(v('bV1', 'bPr', '1.0'));
@@ -190,7 +190,7 @@ void main() {
       expect(Directory(p.join(root, modpackTmpDir)).existsSync(), isFalse);
     });
 
-    test('una mod che chiede un loader più nuovo non tocca niente', () async {
+    test('a mod that asks for a newer loader touches nothing', () async {
       final root = tmp.path;
       Uint8List jar(Map<String, Object?> depends) {
         final a = Archive()
@@ -220,13 +220,13 @@ void main() {
       expect(e.mods.single.what, 'fabricloader');
       expect(e.mods.single.required, '>=0.20.1');
       expect(e.mods.single.present, '0.16.14');
-      // niente è cambiato: né mod nuove né pack
+      // nothing changed: neither new mods nor pack
       expect(File(p.join(root, 'mods', b.file)).existsSync(), isFalse);
       expect(File(p.join(root, packFileName)).existsSync(), isFalse);
       expect(Directory(p.join(root, modpackTmpDir)).existsSync(), isFalse);
-      // con un Minecraft diverso: anche quello si dice
-      // un solo zip: lo ZIP registra l'ora, due codifiche a cavallo di un
-      // secondo darebbero byte (e hash) diversi
+      // with a different Minecraft: that is reported too
+      // a single zip: the ZIP records the time, two encodings straddling a
+      // second would give different bytes (and hashes)
       final old = jar({'minecraft': '1.20.x'});
       final mc = withBytes(a, old);
       final t2 = files({mc.downloads.single: old});
@@ -240,13 +240,13 @@ void main() {
       );
     });
 
-    test('percorsi fuori dalla radice rifiutati', () {
+    test('paths outside the root rejected', () {
       expect(() => insideRoot(tmp.path, '../x'), throwsArgumentError);
       expect(() => insideRoot(tmp.path, '/etc/passwd'), throwsArgumentError);
       expect(insideRoot(tmp.path, 'mods/a.jar'), p.join(tmp.path, 'mods', 'a.jar'));
     });
 
-    test('import di un .mrpack su disco e export del pacchetto', () async {
+    test('import of a .mrpack from disk and export of the package', () async {
       final root = tmp.path;
       final a = modFromVersion(v('aV1', 'aPr', '1.0'));
       final plan0 = planClientPack(
@@ -287,7 +287,7 @@ void main() {
     });
   });
 
-  test('cache su disco: andata e ritorno, chiave diversa = mancato colpo', () async {
+  test('disk cache: round trip, different key = miss', () async {
     final c = FileResponseCache(p.join(tmp.path, 'cache'), maxEntries: 2);
     await c.put('GET a', CachedBody(Uint8List.fromList([1, 2]), 99));
     final hit = await c.get('GET a');
@@ -296,7 +296,7 @@ void main() {
     expect(await c.get('GET b'), isNull);
   });
 
-  group('installer dei server', () {
+  group('server installers', () {
     final serverJar = utf8.encode('vanilla server');
     Map<String, Handler> mojang() => {
       'GET piston-meta.mojang.com/mc/game/version_manifest_v2.json': (_) => json({
@@ -319,7 +319,7 @@ void main() {
       'GET piston-data.mojang.com/v1/objects/*': (_) => HttpRes.bytes(200, serverJar),
     };
 
-    test('vanilla: server.jar verificato, Java da Mojang, EULA solo con il clic', () async {
+    test('vanilla: verified server.jar, Java from Mojang, EULA only with the click', () async {
       final t = FakeTransport(mojang());
       final inst = ServerInstaller(Downloader(t, userAgent: 'x'), runner: FakeRunner());
       final dir = p.join(tmp.path, 'srv');
@@ -348,7 +348,7 @@ void main() {
       );
     });
 
-    test('vanilla: JSON della versione manomesso → errore di hash', () async {
+    test('vanilla: tampered version JSON → hash error', () async {
       final routes = mojang()
         ..['GET piston-meta.mojang.com/v1/packages/*'] = (_) =>
             HttpRes.bytes(200, utf8.encode('{"tampered":1}'));
@@ -361,7 +361,7 @@ void main() {
       );
     });
 
-    test('Fabric: launcher dalla meta API con l\'ultima stabile', () async {
+    test('Fabric: launcher from the meta API with the latest stable', () async {
       final t = FakeTransport({
         ...mojang(),
         'GET meta.fabricmc.net/v2/versions/loader/1.21.1': (_) => json([
@@ -387,7 +387,7 @@ void main() {
       expect(File(p.join(tmp.path, 'fabric-server-launch.jar')).existsSync(), isTrue);
     });
 
-    test('NeoForge: installer verificato con .sha1 e lanciato con il Java dato', () async {
+    test('NeoForge: installer verified with .sha1 and run with the given Java', () async {
       final jar = utf8.encode('neoforge installer');
       final t = FakeTransport({
         ...mojang(),
@@ -410,7 +410,7 @@ void main() {
       expect(call.$1, '/opt/java21/bin/java');
       expect(call.$2.sublist(2), ['--installServer', tmp.path]);
       expect(r.launchJar, Platform.isWindows ? 'run.bat' : 'run.sh');
-      // l'installer scaricato non resta nella cartella
+      // the downloaded installer does not stay in the folder
       expect(
         Directory(tmp.path).listSync().map((e) => p.basename(e.path)),
         isNot(contains(startsWith('.minesync'))),
@@ -433,7 +433,7 @@ void main() {
       );
     });
 
-    test('Forge e NeoForge: versioni per Minecraft', () async {
+    test('Forge and NeoForge: versions per Minecraft', () async {
       final t = FakeTransport({
         'GET files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json': (_) => json({
           'homepage': 'https://files.minecraftforge.net/',
@@ -455,7 +455,7 @@ void main() {
       ]);
     });
 
-    test('prefisso delle versioni NeoForge', () {
+    test('NeoForge version prefix', () {
       expect(neoforgePrefix('1.21.1'), '21.1.');
       expect(neoforgePrefix('1.21'), '21.0.');
       expect(neoforgePrefix('1.20.4'), '20.4.');
@@ -467,7 +467,7 @@ void main() {
   });
 }
 
-/// JSON di una versione di Mojang (forma del manifest v2, dati inventati).
+/// JSON of a Mojang version (manifest v2 shape, made-up data).
 List<int> _versionJson(List<int> serverJar) => utf8.encode(
   jsonEncode({
     'id': '1.21.1',

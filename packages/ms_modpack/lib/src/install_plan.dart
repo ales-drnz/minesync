@@ -1,22 +1,22 @@
-// Piano di installazione lato server: dal pack di prima e da quello nuovo,
-// guardando i file davvero presenti, cosa scaricare, spostare (accendere,
-// spegnere, cambiare lato) e cancellare. Si cancellano solo file che il pack
-// di prima conosceva con lo stesso hash: un jar sconosciuto o sostituito a
-// mano non si tocca mai.
+// Server-side install plan: from the previous pack and the new one, looking
+// at the files actually present, what to download, move (enable, disable,
+// change side) and delete. Only files that the previous pack knew with the
+// same hash are deleted: an unknown jar, or one replaced by hand, is never
+// touched.
 import 'package:ms_protocol/ms_protocol.dart' show caseFoldKey, comparePaths;
 
 import 'pack.dart';
 
-/// Un file da scaricare.
+/// A file to download.
 final class InstallDownload {
   const InstallDownload(this.mod, this.location);
   final PackMod mod;
 
-  /// Dove va nella cartella del server ([PackMod.diskLocation]).
+  /// Where it goes in the server folder ([PackMod.diskLocation]).
   final String location;
 }
 
-/// Uno spostamento (rinomina) dentro la cartella del server.
+/// A move (rename) inside the server folder.
 final class InstallMove {
   const InstallMove(this.from, this.to, this.mod);
   final String from;
@@ -24,7 +24,7 @@ final class InstallMove {
   final PackMod mod;
 }
 
-/// Il piano.
+/// The plan.
 final class InstallPlan {
   const InstallPlan({
     required this.pack,
@@ -34,27 +34,27 @@ final class InstallPlan {
     this.unavailable = const [],
   });
 
-  /// Il pack che si sta installando.
+  /// The pack being installed.
   final Pack pack;
   final List<InstallDownload> downloads;
   final List<InstallMove> moves;
 
-  /// File da togliere (percorsi della cartella del server).
+  /// Files to remove (paths in the server folder).
   final List<String> deletes;
 
-  /// Mod che mancano e non hanno un URL (manuali, CurseForge a mano), o il
-  /// cui posto è occupato da un jar sconosciuto: l'admin deve intervenire.
+  /// Mods that are missing and have no URL (manual, CurseForge by hand), or
+  /// whose place is taken by an unknown jar: the admin must step in.
   final List<PackMod> unavailable;
 
   bool get isEmpty => downloads.isEmpty && moves.isEmpty && deletes.isEmpty;
 
-  /// Byte da scaricare.
+  /// Bytes to download.
   int get downloadBytes => downloads.fold(0, (a, d) => a + d.mod.size);
 }
 
-/// Pianifica il passaggio da [from] (null: server nuovo o senza pack) a [to]
-/// con i file [files] presenti (servono almeno le posizioni delle mod, con
-/// SHA-1).
+/// Plans the move from [from] (null: new server or one without a pack) to
+/// [to] with the present files [files] (at least the mods' locations are
+/// needed, with SHA-1).
 InstallPlan planInstall({Pack? from, required Pack to, required Iterable<LocalFile> files}) {
   final local = <String, LocalFile>{for (final f in files) caseFoldKey(f.path): f};
   final bySha = <String, List<LocalFile>>{};
@@ -64,8 +64,8 @@ InstallPlan planInstall({Pack? from, required Pack to, required Iterable<LocalFi
   final downloads = <InstallDownload>[];
   final moves = <InstallMove>[];
   final unavailable = <PackMod>[];
-  final keep = <String>{}; // posizioni occupate dal pack nuovo
-  final consumed = <String>{}; // file spostati altrove
+  final keep = <String>{}; // locations taken by the new pack
+  final consumed = <String>{}; // files moved elsewhere
   for (final m in to.mods) {
     keep.add(caseFoldKey(m.diskLocation));
   }
@@ -73,12 +73,12 @@ InstallPlan planInstall({Pack? from, required Pack to, required Iterable<LocalFi
     final dest = m.diskLocation;
     final here = local[caseFoldKey(dest)];
     if (here != null && here.sha1 == m.sha1) continue;
-    // lo stesso file altrove, in una posizione del pack di prima che il
-    // nuovo non usa: si sposta invece di riscaricarlo
+    // the same file elsewhere, in a location of the previous pack that the
+    // new one does not use: move it instead of downloading it again
     final old = from?.byKey(m.key);
     final candidates = <String>[
       if (old != null) ...[old.diskLocation, old.location, '${old.location}$disabledSuffix'],
-      // anche dall'altro lato (un jar a mano messo nella cartella sbagliata)
+      // also from the other side (a manual jar put in the wrong folder)
       for (final l in [m.path, '$clientOverridesDir/${m.path}']) ...[l, '$l$disabledSuffix'],
     ];
     LocalFile? src;
@@ -103,7 +103,7 @@ InstallPlan planInstall({Pack? from, required Pack to, required Iterable<LocalFi
     }
     downloads.add(InstallDownload(m, dest));
   }
-  // file del pack di prima che il nuovo non vuole più
+  // files of the previous pack that the new one no longer wants
   final deletes = <String>{};
   if (from != null) {
     for (final m in from.mods) {
@@ -116,9 +116,9 @@ InstallPlan planInstall({Pack? from, required Pack to, required Iterable<LocalFi
       }
     }
   }
-  // un download sopra un file presente (con un altro hash) lo sostituisce:
-  // solo se quel file era del pack di prima, altrimenti è un jar a mano
-  // che si sposta da parte
+  // a download over a present file (with another hash) replaces it: only if
+  // that file was in the previous pack, otherwise it is a manual jar that
+  // is set aside
   for (final d in downloads.toList()) {
     final f = local[caseFoldKey(d.location)];
     if (f == null) continue;
@@ -130,7 +130,7 @@ InstallPlan planInstall({Pack? from, required Pack to, required Iterable<LocalFi
     if (wasOurs) {
       deletes.add(f.path);
     } else {
-      // conflitto con un jar sconosciuto: non lo si sovrascrive
+      // conflict with an unknown jar: it is not overwritten
       downloads.remove(d);
       unavailable.add(d.mod);
     }

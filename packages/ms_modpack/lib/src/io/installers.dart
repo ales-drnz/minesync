@@ -1,12 +1,12 @@
-// Installazione del server (vanilla, Fabric, Quilt, NeoForge, Forge) da
-// sorgenti ufficiali: manifest delle versioni di Mojang (piston-meta), meta
-// API di Fabric e Quilt, maven di NeoForge e Forge. I download si verificano
-// per hash dove la sorgente lo dà (Mojang: SHA-1 del JSON della versione e
-// del jar; maven: il file .sha1 accanto). Gli installer di Quilt, NeoForge e
-// Forge girano con il Java scelto da chi chiama (ms_minecraft: pickJava con
-// requiredJava). L'EULA si scrive solo se [ServerInstallRequest.acceptEula]
-// è vero, cioè dopo il clic esplicito dell'utente. Tutto parte da un'azione
-// dell'utente; nei test solo falsi.
+// Server installation (vanilla, Fabric, Quilt, NeoForge, Forge) from
+// official sources: Mojang version manifest (piston-meta), Fabric and Quilt
+// meta API, NeoForge and Forge maven. Downloads are verified by hash where
+// the source provides it (Mojang: SHA-1 of the version JSON and of the jar;
+// maven: the .sha1 file next to it). The Quilt, NeoForge and Forge
+// installers run with the Java chosen by the caller (ms_minecraft: pickJava
+// with requiredJava). The EULA is written only if
+// [ServerInstallRequest.acceptEula] is true, i.e. after the user's explicit
+// click. Everything starts from a user action; tests use fakes only.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -17,7 +17,7 @@ import 'package:path/path.dart' as p;
 
 import 'files.dart';
 
-/// Manifest delle versioni di Mojang.
+/// Mojang version manifest.
 const String mojangManifestUrl = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
 const String fabricMeta = 'https://meta.fabricmc.net/v2';
 const String quiltMeta = 'https://meta.quiltmc.org/v3';
@@ -25,10 +25,10 @@ const String quiltMaven = 'https://maven.quiltmc.org/repository/release';
 const String neoforgeMaven = 'https://maven.neoforged.net/releases';
 const String forgeMaven = 'https://maven.minecraftforge.net';
 
-/// Esecuzione di un processo (l'installer): iniettata, nei test un falso.
+/// Running a process (the installer): injected, a fake in tests.
 abstract interface class ProcessRunner {
-  /// Esegue e restituisce il codice d'uscita; [onLine] riceve stdout e stderr
-  /// riga per riga.
+  /// Runs and returns the exit code; [onLine] receives stdout and stderr
+  /// line by line.
   Future<int> run(
     String executable,
     List<String> args, {
@@ -37,7 +37,7 @@ abstract interface class ProcessRunner {
   });
 }
 
-/// [ProcessRunner] con dart:io.
+/// [ProcessRunner] with dart:io.
 final class IoProcessRunner implements ProcessRunner {
   const IoProcessRunner();
 
@@ -68,7 +68,7 @@ final class IoProcessRunner implements ProcessRunner {
   }
 }
 
-/// Una versione di Minecraft nel manifest di Mojang.
+/// A Minecraft version in the Mojang manifest.
 final class MojangVersion {
   const MojangVersion({
     required this.id,
@@ -87,7 +87,7 @@ final class MojangVersion {
   final int releaseTime;
 }
 
-/// L'installer non è andato.
+/// The installer failed.
 final class InstallFailed implements Exception {
   const InstallFailed(this.step, this.message);
 
@@ -98,7 +98,7 @@ final class InstallFailed implements Exception {
   String toString() => 'InstallFailed($step): $message';
 }
 
-/// Che cosa installare.
+/// What to install.
 final class ServerInstallRequest {
   const ServerInstallRequest({
     required this.dir,
@@ -109,24 +109,24 @@ final class ServerInstallRequest {
     this.acceptEula = false,
   });
 
-  /// Cartella del server (si crea se manca).
+  /// Server folder (created if missing).
   final String dir;
   final String mcVersion;
   final Loader loader;
 
-  /// Null: l'ultima stabile per [mcVersion].
+  /// Null: the latest stable for [mcVersion].
   final String? loaderVersion;
 
-  /// Java per gli installer (Quilt, NeoForge, Forge): quello scelto con
-  /// ms_minecraft. Se manca per questi loader → [InstallFailed] `java` (la UI
-  /// mostra il link a Temurin, mai un download automatico).
+  /// Java for the installers (Quilt, NeoForge, Forge): the one chosen with
+  /// ms_minecraft. If missing for these loaders → [InstallFailed] `java`
+  /// (the UI shows the Temurin link, never an automatic download).
   final String? javaPath;
 
-  /// L'utente ha premuto «Accetto l'EULA»: solo allora si scrive eula.txt.
+  /// The user pressed «Accetto l'EULA»: only then is eula.txt written.
   final bool acceptEula;
 }
 
-/// Esito.
+/// Outcome.
 final class ServerInstallResult {
   const ServerInstallResult({
     required this.loader,
@@ -141,29 +141,29 @@ final class ServerInstallResult {
   final String mcVersion;
   final String? loaderVersion;
 
-  /// File da lanciare relativo alla cartella (jar o, per NeoForge/Forge
-  /// recenti, lo script `run.sh`/`run.bat` creato dall'installer).
+  /// File to launch relative to the folder (jar or, for recent NeoForge/Forge,
+  /// the `run.sh`/`run.bat` script created by the installer).
   final String launchJar;
 
-  /// Java richiesto da Mojang per questa versione, se noto.
+  /// Java required by Mojang for this version, if known.
   final int? javaMajor;
   final bool eulaWritten;
 }
 
-/// Gli installer dei server.
+/// The server installers.
 final class ServerInstaller {
   ServerInstaller(this.dl, {ProcessRunner? runner}) : _run = runner ?? const IoProcessRunner();
 
   final Downloader dl;
   final ProcessRunner _run;
 
-  // ---------------------------------------------------------------- versioni
+  // ---------------------------------------------------------------- versions
 
-  /// Versioni del manifest di Mojang, dalla più recente.
+  /// Versions of the Mojang manifest, most recent first.
   Future<List<MojangVersion>> mojangVersions() async {
     final j = _o(await dl.fetchJson(mojangManifestUrl), 'manifest');
     final vs = j['versions'];
-    if (vs is! List<Object?>) throw const InstallFailed('version', 'manifest senza versions');
+    if (vs is! List<Object?>) throw const InstallFailed('version', 'manifest without versions');
     return [
       for (final v in vs)
         if (v is Map<String, Object?> && v['id'] is String && v['url'] is String)
@@ -178,16 +178,16 @@ final class ServerInstaller {
     ];
   }
 
-  /// Ultima release di Minecraft.
+  /// Latest Minecraft release.
   Future<String> latestRelease() async {
     final j = _o(await dl.fetchJson(mojangManifestUrl), 'manifest');
     final l = j['latest'];
     if (l is Map<String, Object?> && l['release'] is String) return l['release']! as String;
-    throw const InstallFailed('version', 'manifest senza latest.release');
+    throw const InstallFailed('version', 'manifest without latest.release');
   }
 
-  /// Versioni del loader per [mcVersion], dalla più recente; `stable` se la
-  /// sorgente lo dice.
+  /// Loader versions for [mcVersion], most recent first; `stable` if the
+  /// source says so.
   Future<List<(String, bool)>> loaderVersions(Loader loader, String mcVersion) async {
     switch (loader) {
       case Loader.fabric || Loader.quilt:
@@ -238,14 +238,14 @@ final class ServerInstaller {
 
   // ---------------------------------------------------------------- install
 
-  /// Installa il server richiesto. Il server vanilla (`server.jar`, verificato
-  /// con lo SHA-1 di Mojang) c'è sempre: Fabric lo usa accanto al suo
-  /// launcher, gli installer di Quilt/Forge/NeoForge lo trovano già lì.
+  /// Installs the requested server. The vanilla server (`server.jar`,
+  /// verified with Mojang's SHA-1) is always there: Fabric uses it next to
+  /// its launcher, the Quilt/Forge/NeoForge installers find it already there.
   Future<ServerInstallResult> install(
     ServerInstallRequest r, {
     void Function(String line)? onLine,
   }) async {
-    if (r.loader == Loader.paper) throw const InstallFailed('version', 'paper non supportato');
+    if (r.loader == Loader.paper) throw const InstallFailed('version', 'paper not supported');
     await Directory(r.dir).create(recursive: true);
     final javaMajor = await _vanilla(r.dir, r.mcVersion);
     String? lv = r.loaderVersion;
@@ -274,15 +274,15 @@ final class ServerInstaller {
     );
   }
 
-  /// `server.jar` di Mojang; restituisce il Java richiesto.
+  /// Mojang's `server.jar`; returns the required Java.
   Future<int?> _vanilla(String dir, String mc) async {
     final v = (await mojangVersions()).where((v) => v.id == mc).firstOrNull;
-    if (v == null) throw InstallFailed('version', 'Minecraft $mc non esiste');
+    if (v == null) throw InstallFailed('version', 'Minecraft $mc does not exist');
     final j = _o(await dl.fetchJson(v.url, sha1: v.sha1), 'version');
     final downloads = j['downloads'];
     final server = downloads is Map<String, Object?> ? downloads['server'] : null;
     if (server is! Map<String, Object?> || server['url'] is! String) {
-      throw InstallFailed('version', 'Minecraft $mc non ha un server');
+      throw InstallFailed('version', 'Minecraft $mc has no server');
     }
     await dl.download(
       [server['url']! as String],
@@ -296,9 +296,9 @@ final class ServerInstaller {
         : null;
   }
 
-  /// Launcher del server Fabric: `fabric-server-launch.jar` (il nome che
-  /// ms_minecraft riconosce). La meta API non dà hash: si registra quello
-  /// ottenuto.
+  /// Fabric server launcher: `fabric-server-launch.jar` (the name
+  /// ms_minecraft recognizes). The meta API gives no hash: the obtained one
+  /// is recorded.
   Future<String> _fabric(String dir, String mc, String loader) async {
     final inst = await dl.fetchJson('$fabricMeta/versions/installer');
     final installer = inst is List<Object?>
@@ -383,12 +383,12 @@ final class ServerInstaller {
 
   String _java(ServerInstallRequest r) {
     final j = r.javaPath;
-    if (j == null || j.isEmpty) throw const InstallFailed('java', 'serve Java per l\'installer');
+    if (j == null || j.isEmpty) throw const InstallFailed('java', 'Java required');
     return j;
   }
 
-  /// Scarica un installer dal maven, verificato con il `.sha1` accanto se il
-  /// maven lo pubblica.
+  /// Downloads an installer from the maven, verified with the `.sha1` next
+  /// to it if the maven publishes it.
   Future<String> _installerJar(String dir, String url, String name) async {
     String? sha1;
     try {
@@ -396,7 +396,7 @@ final class ServerInstaller {
       final s = utf8.decode(b, allowMalformed: true).trim().split(RegExp(r'\s+')).first;
       if (RegExp(r'^[0-9a-fA-F]{40}$').hasMatch(s)) sha1 = s.toLowerCase();
     } on DownloadFailed {
-      sha1 = null; // il maven non lo pubblica: si scarica senza verifica
+      sha1 = null; // not published by the maven: download unverified
     }
     final dest = p.join(dir, '$modpackTmpDir-$name');
     await dl.download([url], dest, sha1: sha1);
@@ -410,17 +410,17 @@ final class ServerInstaller {
     void Function(String)? onLine,
   ) async {
     final code = await _run.run(java, args, workingDirectory: dir, onLine: onLine);
-    if (code != 0) throw InstallFailed('installer', 'uscito con il codice $code');
+    if (code != 0) throw InstallFailed('installer', 'exited with code $code');
   }
 
   static Map<String, Object?> _o(Object? j, String what) =>
-      j is Map<String, Object?> ? j : throw InstallFailed('version', '$what: risposta non valida');
+      j is Map<String, Object?> ? j : throw InstallFailed('version', '$what: invalid response');
 }
 
-/// Prefisso delle versioni di NeoForge per una versione di Minecraft:
-/// `1.21.1` → `21.1.`, `1.20.4` → `20.4.`, `1.21` → `21.0.`; numerazione per
-/// anno `26.1` → `26.1.0.`, `26.1.2` → `26.1.2.`. Null se non riconoscibile
-/// (NeoForge esiste da 1.20.2).
+/// Prefix of NeoForge versions for a Minecraft version:
+/// `1.21.1` → `21.1.`, `1.20.4` → `20.4.`, `1.21` → `21.0.`; year-based
+/// numbering `26.1` → `26.1.0.`, `26.1.2` → `26.1.2.`. Null if not
+/// recognizable (NeoForge exists since 1.20.2).
 String? neoforgePrefix(String mc) {
   final f = mc.split('.');
   if (f.any((s) => int.tryParse(s) == null)) return null;

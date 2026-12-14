@@ -1,10 +1,10 @@
-// Il formato .mrpack di Modrinth (versione 1, https://support.modrinth.com/
-// en/articles/8802351-modrinth-modpack-format-mrpack): uno ZIP con
-// `modrinth.index.json`, `overrides/`, `client-overrides/` e
-// `server-overrides/`. Qui: il modello dell'indice, l'import verso un
-// [Pack] (con la validazione dei percorsi di ms_protocol) e l'export del
-// pacchetto per i giocatori come piano puro, scritto poi da chi ha i byte
-// (lib/io.dart, o l'hub in streaming dai blob).
+// Modrinth's .mrpack format (version 1, https://support.modrinth.com/
+// en/articles/8802351-modrinth-modpack-format-mrpack): a ZIP with
+// `modrinth.index.json`, `overrides/`, `client-overrides/` and
+// `server-overrides/`. Here: the index model, the import into a [Pack]
+// (with ms_protocol's path validation) and the export of the players'
+// package as a pure plan, written afterwards by whoever has the bytes
+// (lib/io.dart, or the hub streaming from the blobs).
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -15,11 +15,11 @@ import 'package:ms_protocol/ms_protocol.dart';
 import 'modrinth_models.dart';
 import 'pack.dart';
 
-/// Nome dell'indice dentro il `.mrpack`.
+/// Name of the index inside the `.mrpack`.
 const String mrpackIndexName = 'modrinth.index.json';
 
-/// Host da cui un `.mrpack` può far scaricare i file (regola del formato:
-/// i launcher rifiutano gli altri).
+/// Hosts from which a `.mrpack` may have files downloaded (format rule:
+/// launchers reject the others).
 const Set<String> mrpackAllowedHosts = {
   'cdn.modrinth.com',
   'github.com',
@@ -27,14 +27,14 @@ const Set<String> mrpackAllowedHosts = {
   'gitlab.com',
 };
 
-/// Tetto all'indice.
+/// Cap on the index.
 const int mrpackIndexMax = 16 << 20;
 
-/// Un problema di un `.mrpack`.
+/// A problem with a `.mrpack`.
 final class MrpackError implements Exception {
   const MrpackError(this.reason, {this.path});
 
-  /// Codice breve: `badZip`, `noIndex`, `badIndex`, `badPath`, `tooLarge`,
+  /// Short code: `badZip`, `noIndex`, `badIndex`, `badPath`, `tooLarge`,
   /// `unsupportedGame`, `unsupportedFormat`, `badLoader`.
   final String reason;
   final String? path;
@@ -43,14 +43,14 @@ final class MrpackError implements Exception {
   String toString() => 'MrpackError($reason${path == null ? '' : ': $path'})';
 }
 
-/// Ambiente di un file (`env`).
+/// Environment of a file (`env`).
 final class MrpackEnv {
   const MrpackEnv(this.client, this.server);
   final MrEnv client;
   final MrEnv server;
 }
 
-/// Una voce di `files`.
+/// An entry of `files`.
 final class MrpackFile {
   const MrpackFile({
     required this.path,
@@ -104,7 +104,7 @@ final class MrpackFile {
   };
 }
 
-/// Chiavi di `dependencies` per loader.
+/// Keys of `dependencies` per loader.
 const Map<Loader, String> mrpackLoaderKeys = {
   Loader.fabric: 'fabric-loader',
   Loader.quilt: 'quilt-loader',
@@ -151,8 +151,8 @@ final class MrpackIndex {
 
   String? get mcVersion => dependencies['minecraft'];
 
-  /// Il loader dichiarato (vanilla se nessuno). [MrpackError] se ce n'è più
-  /// di uno.
+  /// The declared loader (vanilla if none). [MrpackError] if there is more
+  /// than one.
   (Loader, String?) get loader {
     final found = [
       for (final e in mrpackLoaderKeys.entries)
@@ -172,17 +172,17 @@ final class MrpackIndex {
     'dependencies': dependencies,
   };
 
-  /// Byte dell'indice (JSON con rientro, ordine fisso).
+  /// Bytes of the index (indented JSON, fixed order).
   Uint8List encode() =>
       Uint8List.fromList(utf8.encode(const JsonEncoder.withIndent('  ').convert(toJson())));
 }
 
-// ---------------------------------------------------------------- sorgenti dagli URL
+// ------------------------------------------------------------ sources from URLs
 
 final _cdnRe = RegExp(r'^/data/([A-Za-z0-9]{1,64})/versions/([A-Za-z0-9]{1,64})/[^/]+$');
 
-/// Progetto e versione Modrinth da un URL del CDN
-/// (`https://cdn.modrinth.com/data/<progetto>/versions/<versione>/<file>`).
+/// Modrinth project and version from a CDN URL
+/// (`https://cdn.modrinth.com/data/<project>/versions/<version>/<file>`).
 (String, String)? modrinthIdsFromUrl(String url) {
   final u = Uri.tryParse(url);
   if (u == null || u.host != 'cdn.modrinth.com') return null;
@@ -195,29 +195,29 @@ bool _isCurseForgeCdn(String url) {
   return h == 'edge.forgecdn.net' || h == 'mediafilez.forgecdn.net';
 }
 
-/// Lato e facoltativa da `env` (senza `env`: tutti e due, obbligatoria).
+/// Side and optional from `env` (without `env`: both, required).
 (PackSide, bool) sideFromMrpackEnv(MrpackEnv? env) {
   if (env == null) return (PackSide.both, false);
   final c = env.client != MrEnv.unsupported, s = env.server != MrEnv.unsupported;
   if (c && s) return (PackSide.both, env.client == MrEnv.optional);
   if (c) return (PackSide.client, env.client == MrEnv.optional);
   if (s) return (PackSide.server, false);
-  // né client né server: non dovrebbe esistere; meglio sul server
+  // neither client nor server: should not exist; better on the server
   return (PackSide.server, false);
 }
 
 // ---------------------------------------------------------------- import
 
-/// Un file da scrivere nella cartella del server.
+/// A file to write into the server folder.
 final class PackFileOut {
   const PackFileOut(this.path, this.bytes);
 
-  /// Percorso relativo alla radice del server.
+  /// Path relative to the server root.
   final String path;
   final Uint8List bytes;
 }
 
-/// Il risultato dell'import di un `.mrpack`.
+/// The result of importing a `.mrpack`.
 final class MrpackImport {
   const MrpackImport({
     required this.index,
@@ -228,16 +228,17 @@ final class MrpackImport {
 
   final MrpackIndex index;
 
-  /// Il pack del nuovo server. Le mod da scaricare sono in [Pack.mods] con
-  /// i loro URL e hash; i jar dentro gli override diventano voci `manual`.
+  /// The new server's pack. The mods to download are in [Pack.mods] with
+  /// their URLs and hashes; the jars inside the overrides become `manual`
+  /// entries.
   final Pack pack;
 
-  /// File degli override, già al loro posto nella cartella del server:
-  /// `overrides/` e `server-overrides/` nella radice (i secondi vincono),
-  /// `client-overrides/` sotto [clientOverridesDir].
+  /// Override files, already in place in the server folder: `overrides/` and
+  /// `server-overrides/` at the root (the latter win), `client-overrides/`
+  /// under [clientOverridesDir].
   final List<PackFileOut> files;
 
-  /// Avvisi (in inglese, per i log): file ignorati.
+  /// Warnings (in English, for the logs): ignored files.
   final List<String> warnings;
 }
 
@@ -248,11 +249,11 @@ String _checkInPath(String p) {
   return p;
 }
 
-/// Legge un `.mrpack` ([bytes]) e lo trasforma in pack e file del server.
-/// Rifiuta ([MrpackError]) percorsi non validi (`..`, assoluti, riservati:
-/// le stesse regole dei manifest), un indice mancante o rotto, più di
-/// [maxBytes] decompressi. Gli hash dei file da scaricare si verificano al
-/// download.
+/// Reads a `.mrpack` ([bytes]) and turns it into a pack and server files.
+/// Rejects ([MrpackError]) invalid paths (`..`, absolute, reserved: the same
+/// rules as the manifests), a missing or broken index, more than [maxBytes]
+/// decompressed. The hashes of the files to download are verified at
+/// download time.
 MrpackImport readMrpack(Uint8List bytes, {int maxBytes = 1 << 30, String? name}) {
   final Archive zip;
   if (bytes.length < 4 || bytes[0] != 0x50 || bytes[1] != 0x4b) throw const MrpackError('badZip');
@@ -282,7 +283,7 @@ MrpackImport readMrpack(Uint8List bytes, {int maxBytes = 1 << 30, String? name})
   final (loader, loaderVersion) = index.loader;
 
   final warnings = <String>[];
-  // override: prima overrides/, poi server-overrides/ che li sostituisce
+  // overrides: first overrides/, then server-overrides/ which replaces them
   final out = <String, PackFileOut>{};
   final shared = <String>{};
   final jars = <String, (Uint8List, PackSide)>{};
@@ -336,7 +337,7 @@ MrpackImport readMrpack(Uint8List bytes, {int maxBytes = 1 << 30, String? name})
     if (https.isEmpty) throw MrpackError('badIndex', path: f.path);
     final (side, optional) = sideFromMrpackEnv(f.env);
     var ids = https.map(modrinthIdsFromUrl).nonNulls.firstOrNull;
-    // due file dello stesso progetto: il secondo resta un file con URL
+    // two files of the same project: the second stays a file with a URL
     if (ids != null && !projects.add(ids.$1)) {
       warnings.add('second file of project ${ids.$1}: kept as a plain download');
       ids = null;
@@ -356,12 +357,12 @@ MrpackImport readMrpack(Uint8List bytes, {int maxBytes = 1 << 30, String? name})
         projectId: ids?.$1,
         versionId: ids?.$2,
         downloads: https,
-        // un URL diretto del CDN di CurseForge vuol dire distribuzione permessa
+        // a direct CurseForge CDN URL means distribution is allowed
         curseforge: cf && ids == null ? const CurseForgeRef(allowDistribution: true) : null,
       ),
     );
   }
-  // jar negli override: voci manuali con gli hash calcolati qui
+  // jars in the overrides: manual entries with the hashes computed here
   for (final e in jars.entries) {
     final (data, side) = e.value;
     final target = out[e.key]!.path;
@@ -383,7 +384,7 @@ MrpackImport readMrpack(Uint8List bytes, {int maxBytes = 1 << 30, String? name})
       ),
     );
   }
-  // le mod solo client si scaricano al loro posto (client-overrides/mods/)
+  // client-only mods are downloaded to their place (client-overrides/mods/)
   final Pack pack;
   try {
     pack = Pack(
@@ -403,8 +404,8 @@ MrpackImport readMrpack(Uint8List bytes, {int maxBytes = 1 << 30, String? name})
 
 // ---------------------------------------------------------------- export
 
-/// Una voce di override del pacchetto: il file [serverPath] della cartella
-/// del server va in [zipPath].
+/// An override entry of the package: the file [serverPath] of the server
+/// folder goes to [zipPath].
 final class PackZipEntry {
   const PackZipEntry(this.zipPath, this.serverPath);
   final String zipPath;
@@ -414,7 +415,7 @@ final class PackZipEntry {
   String toString() => '$serverPath → $zipPath';
 }
 
-/// Il piano del pacchetto per i giocatori.
+/// The players' package plan.
 final class ClientPackPlan {
   const ClientPackPlan({
     required this.pack,
@@ -427,17 +428,18 @@ final class ClientPackPlan {
   final Pack pack;
   final MrpackIndex index;
 
-  /// File da copiare dalla cartella del server dentro il `.mrpack`.
+  /// Files to copy from the server folder into the `.mrpack`.
   final List<PackZipEntry> overrides;
 
-  /// Mod per i giocatori che il pacchetto non può contenere.
+  /// Mods for the players that the package cannot contain.
   final List<PackMissingMod> missing;
 
-  /// Le voci dello ZIP «solo le mod» (`mods/x.jar` ← posizione nel server).
+  /// The entries of the «mods only» ZIP (`mods/x.jar` ← location in the
+  /// server).
   final List<PackZipEntry> modsZip;
 
-  /// Il riassunto per l'API dell'hub (senza le dimensioni dei file, che
-  /// conosce chi li scrive).
+  /// The summary for the hub API (without the file sizes, which whoever
+  /// writes them knows).
   ClientPack summary({
     required int n,
     String? fileName,
@@ -468,25 +470,25 @@ final class ClientPackPlan {
   }
 }
 
-/// Le dipendenze dell'indice per il pack.
+/// The index dependencies for the pack.
 Map<String, String> mrpackDependencies(Pack p) => {
   'minecraft': p.mcVersion,
-  // la versione del loader c'è sempre tranne che per vanilla (senza chiave)
+  // the loader version is always there except for vanilla (without a key)
   ?mrpackLoaderKeys[p.loader]: p.loaderVersion ?? '',
 };
 
-/// Pianifica il pacchetto per i giocatori di [pack] dai file [serverFiles]
-/// (percorsi della cartella del server, cioè della generazione):
-/// - mod attive lato client: per URL se ne hanno uno su un host ammesso,
-///   altrimenti il jar dal server come override (`overrides/` se serve a
-///   tutti e due, `client-overrides/` se solo client); una mod CurseForge
-///   con la distribuzione vietata, o un jar che manca, va in `missing`;
-/// - file che combaciano con [Pack.shared] → `overrides/`;
-/// - file sotto `client-overrides/` (che non siano mod del pack) →
+/// Plans the players' package of [pack] from the files [serverFiles]
+/// (paths in the server folder, i.e. of the generation):
+/// - active client-side mods: by URL if they have one on an allowed host,
+///   otherwise the jar from the server as an override (`overrides/` if it is
+///   needed by both, `client-overrides/` if client only); a CurseForge mod
+///   with distribution forbidden, or a missing jar, goes in `missing`;
+/// - files that match [Pack.shared] → `overrides/`;
+/// - files under `client-overrides/` (that are not pack mods) →
 ///   `client-overrides/`.
-/// [chosenOptional] (chiavi [PackMod.key]): sul PC di un giocatore, le
-/// facoltative scelte (diventano obbligatorie) e le altre fuori; null (hub)
-/// le tiene tutte come facoltative.
+/// [chosenOptional] (keys [PackMod.key]): on a player's PC, the chosen
+/// optional ones (they become required) and the others out; null (hub)
+/// keeps them all as optional.
 ClientPackPlan planClientPack(
   Pack pack,
   Iterable<String> serverFiles, {
@@ -555,7 +557,8 @@ ClientPackPlan planClientPack(
     final k = caseFoldKey(f);
     if (k == packFileName || modLocations.contains(k)) continue;
     if (k.startsWith('$clientOverridesDir/')) {
-      // le mod spente o non del pack in client-overrides/mods/ restano fuori
+      // disabled mods or ones not in the pack in client-overrides/mods/
+      // stay out
       if (isModLocation(f)) continue;
       overrides.add(
         PackZipEntry('client-overrides/${f.substring(clientOverridesDir.length + 1)}', f),
@@ -586,13 +589,13 @@ ClientPackPlan planClientPack(
   );
 }
 
-/// Scrive il `.mrpack` del piano in memoria; [read] dà i byte di un file del
-/// server (null se manca: [StateError]).
+/// Writes the plan's `.mrpack` in memory; [read] gives the bytes of a
+/// server file (null if missing: [StateError]).
 Uint8List writeMrpack(ClientPackPlan plan, Uint8List? Function(String serverPath) read) {
   final a = Archive()..add(ArchiveFile.bytes(mrpackIndexName, plan.index.encode()));
   for (final e in plan.overrides) {
     final b = read(e.serverPath);
-    if (b == null) throw StateError('file mancante: ${e.serverPath}');
+    if (b == null) throw StateError('missing file: ${e.serverPath}');
     a.add(ArchiveFile.bytes(e.zipPath, b));
   }
   return ZipEncoder().encodeBytes(a);

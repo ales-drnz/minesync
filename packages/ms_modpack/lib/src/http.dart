@@ -1,10 +1,10 @@
-// Trasporto HTTP astratto: i modelli e il client Modrinth restano puro Dart
-// (anche web); lib/io.dart dà l'implementazione con dart:io, i test un
-// falso. Mai rete vera nei test.
+// Abstract HTTP transport: the models and the Modrinth client stay pure Dart
+// (web too); lib/io.dart provides the dart:io implementation, tests a fake.
+// Never real network in tests.
 import 'dart:async';
 import 'dart:typed_data';
 
-/// Una richiesta.
+/// A request.
 final class HttpReq {
   const HttpReq(this.method, this.url, {this.headers = const {}, this.body});
 
@@ -17,27 +17,27 @@ final class HttpReq {
   String toString() => '$method $url';
 }
 
-/// Una risposta con il corpo in streaming.
+/// A response with the body streamed.
 final class HttpRes {
   HttpRes(this.status, Map<String, String> headers, this.body, {this.contentLength})
     : headers = {for (final e in headers.entries) e.key.toLowerCase(): e.value};
 
-  /// Risposta con il corpo già in memoria (per i falsi dei test).
+  /// Response with the body already in memory (for test fakes).
   factory HttpRes.bytes(int status, List<int> body, {Map<String, String> headers = const {}}) =>
       HttpRes(status, headers, Stream.value(body), contentLength: body.length);
 
   final int status;
 
-  /// Intestazioni con il nome in minuscolo.
+  /// Headers with lowercase names.
   final Map<String, String> headers;
   final Stream<List<int>> body;
 
-  /// Lunghezza dichiarata, se nota.
+  /// Declared length, if known.
   final int? contentLength;
 
   bool get ok => status >= 200 && status < 300;
 
-  /// Tutto il corpo, al più [max] byte ([HttpBodyTooLarge] oltre).
+  /// The whole body, at most [max] bytes ([HttpBodyTooLarge] beyond).
   Future<Uint8List> readAll({int max = 64 << 20}) async {
     final b = BytesBuilder(copy: false);
     await for (final c in body) {
@@ -47,11 +47,11 @@ final class HttpRes {
     return b.takeBytes();
   }
 
-  /// Scarta il corpo.
+  /// Discards the body.
   Future<void> drain() => body.drain<void>().catchError((Object _) {});
 }
 
-/// Corpo più grande del tetto.
+/// Body larger than the cap.
 final class HttpBodyTooLarge implements Exception {
   const HttpBodyTooLarge(this.max);
   final int max;
@@ -59,8 +59,8 @@ final class HttpBodyTooLarge implements Exception {
   String toString() => 'HttpBodyTooLarge($max)';
 }
 
-/// Errore di rete (connessione rifiutata, DNS, timeout): il servizio non
-/// risponde.
+/// Network error (connection refused, DNS, timeout): the service does not
+/// respond.
 final class HttpUnavailable implements Exception {
   const HttpUnavailable(this.url, this.cause);
   final Uri url;
@@ -69,7 +69,7 @@ final class HttpUnavailable implements Exception {
   String toString() => 'HttpUnavailable($url): $cause';
 }
 
-/// Il trasporto. Lancia [HttpUnavailable] se non c'è risposta.
+/// The transport. Throws [HttpUnavailable] if there is no response.
 abstract interface class HttpTransport {
   Future<HttpRes> send(HttpReq req);
 }

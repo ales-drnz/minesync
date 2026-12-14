@@ -1,10 +1,10 @@
-// Modelli delle risposte dell'API v2 di Modrinth (https://docs.modrinth.com):
-// solo i campi che servono a MineSync. Decodifica tollerante sui campi
-// descrittivi (un valore nuovo di un enum diventa `unknown`), stretta su
-// quelli che servono a scaricare e verificare (id, URL, hash, dimensione).
+// Models of the Modrinth API v2 responses (https://docs.modrinth.com): only
+// the fields MineSync needs. Tolerant decoding of the descriptive fields (a
+// new enum value becomes `unknown`), strict on those needed to download and
+// verify (id, URL, hash, size).
 import 'pack.dart';
 
-/// `client_side` / `server_side` di un progetto.
+/// `client_side` / `server_side` of a project.
 enum MrEnv {
   required,
   optional,
@@ -16,12 +16,12 @@ enum MrEnv {
   bool get supported => this == required || this == optional;
 }
 
-/// Lato e «facoltativa per i giocatori» dai due campi di Modrinth:
-/// - solo client → client (facoltativa se `client_side` è optional);
-/// - solo server → server;
-/// - tutti e due → both (facoltativa per i giocatori se `client_side` è
-///   optional: il server la carica comunque);
-/// - nessuna informazione → both (l'admin può cambiarlo).
+/// Side and «optional for players» from the two Modrinth fields:
+/// - client only → client (optional if `client_side` is optional);
+/// - server only → server;
+/// - both → both (optional for players if `client_side` is optional: the
+///   server loads it anyway);
+/// - no information → both (the admin can change it).
 (PackSide, bool) sideFromEnv(MrEnv client, MrEnv server) {
   final c = client.supported, s = server.supported;
   if (c && !s && server == MrEnv.unsupported) return (PackSide.client, client == MrEnv.optional);
@@ -32,7 +32,7 @@ enum MrEnv {
   return (PackSide.both, false);
 }
 
-/// Tipo di una versione.
+/// Version type.
 enum MrVersionType {
   release,
   beta,
@@ -42,7 +42,7 @@ enum MrVersionType {
       values.firstWhere((e) => e.name == v, orElse: () => alpha);
 }
 
-/// Tipo di una dipendenza.
+/// Dependency type.
 enum MrDependencyType {
   required,
   optional,
@@ -53,7 +53,7 @@ enum MrDependencyType {
       values.firstWhere((e) => e.name == v, orElse: () => optional);
 }
 
-/// Un progetto (`GET /project/{id}`).
+/// A project (`GET /project/{id}`).
 final class MrProject {
   const MrProject({
     required this.id,
@@ -116,27 +116,27 @@ final class MrProject {
   final int downloads;
   final String? iconUrl;
 
-  /// Id SPDX della licenza.
+  /// SPDX id of the license.
   final String? license;
   final String? sourceUrl;
 
-  /// Descrizione lunga in Markdown (può contenere HTML: chi la mostra la
-  /// tratta come testo, vedi [plainMarkdown]).
+  /// Long description in Markdown (may contain HTML: whoever shows it
+  /// treats it as text, see [plainMarkdown]).
   final String body;
   final String? issuesUrl;
   final String? wikiUrl;
   final String? discordUrl;
 
-  /// Ultimo aggiornamento (ms dall'epoca, 0 se non noto).
+  /// Last update (ms since the epoch, 0 if unknown).
   final int updated;
 
-  /// Pagina del progetto su Modrinth.
+  /// Project page on Modrinth.
   String get pageUrl => 'https://modrinth.com/$projectType/$slug';
 
   (PackSide, bool) get side => sideFromEnv(clientSide, serverSide);
 }
 
-/// Un risultato della ricerca (`GET /search`).
+/// A search result (`GET /search`).
 final class MrSearchHit {
   const MrSearchHit({
     required this.projectId,
@@ -184,7 +184,7 @@ final class MrSearchHit {
   final String author;
   final String projectType;
 
-  /// Categorie, compresi i loader (`fabric`, `neoforge`…).
+  /// Categories, including loaders (`fabric`, `neoforge`…).
   final List<String> categories;
   final List<String> gameVersions;
   final int downloads;
@@ -194,7 +194,7 @@ final class MrSearchHit {
   final String? latestVersion;
   final String? license;
 
-  /// Ultima modifica (ms dall'epoca, 0 se non nota).
+  /// Last modification (ms since the epoch, 0 if unknown).
   final int dateModified;
 
   String get pageUrl => 'https://modrinth.com/$projectType/$slug';
@@ -202,14 +202,14 @@ final class MrSearchHit {
   (PackSide, bool) get side => sideFromEnv(clientSide, serverSide);
 }
 
-/// Una pagina di risultati.
+/// A page of results.
 final class MrSearchResult {
   const MrSearchResult({required this.hits, this.offset = 0, this.limit = 0, this.total = 0});
 
   factory MrSearchResult.fromJson(Object? j) {
     final m = _obj(j, 'search');
     final hits = m['hits'];
-    if (hits is! List<Object?>) throw const FormatException('hits: attesa una lista');
+    if (hits is! List<Object?>) throw const FormatException('hits: expected a list');
     return MrSearchResult(
       hits: [for (final h in hits) MrSearchHit.fromJson(h)],
       offset: _optInt(m, 'offset') ?? 0,
@@ -224,7 +224,7 @@ final class MrSearchResult {
   final int total;
 }
 
-/// Un file di una versione.
+/// A file of a version.
 final class MrFile {
   const MrFile({
     required this.url,
@@ -239,12 +239,12 @@ final class MrFile {
     final m = _obj(j, 'file');
     final h = _obj(m['hashes'], 'hashes');
     final url = _str(m, 'url');
-    if (!isHttpsUrl(url)) throw FormatException('url non valido: $url');
+    if (!isHttpsUrl(url)) throw FormatException('invalid url: $url');
     final sha1 = _str(h, 'sha1').toLowerCase(), sha512 = _str(h, 'sha512').toLowerCase();
-    if (!isSha1(sha1) || !isSha512(sha512)) throw const FormatException('hash non validi');
+    if (!isSha1(sha1) || !isSha512(sha512)) throw const FormatException('invalid hashes');
     final name = _str(m, 'filename');
     if (name.isEmpty || name.contains('/') || name.contains(r'\')) {
-      throw FormatException('nome del file non valido: $name');
+      throw FormatException('invalid file name: $name');
     }
     return MrFile(
       url: url,
@@ -264,7 +264,7 @@ final class MrFile {
   final bool primary;
 }
 
-/// Una dipendenza di una versione.
+/// A dependency of a version.
 final class MrDependency {
   const MrDependency({required this.type, this.projectId, this.versionId, this.fileName});
 
@@ -281,12 +281,12 @@ final class MrDependency {
   final MrDependencyType type;
   final String? projectId;
 
-  /// Versione precisa richiesta, se l'autore l'ha indicata.
+  /// Exact version required, if the author specified it.
   final String? versionId;
   final String? fileName;
 }
 
-/// Una versione di un progetto.
+/// A version of a project.
 final class MrVersion {
   const MrVersion({
     required this.id,
@@ -306,7 +306,7 @@ final class MrVersion {
   factory MrVersion.fromJson(Object? j) {
     final m = _obj(j, 'version');
     final files = m['files'];
-    if (files is! List<Object?>) throw const FormatException('files: attesa una lista');
+    if (files is! List<Object?>) throw const FormatException('files: expected a list');
     final deps = m['dependencies'];
     final date = _optStr(m, 'date_published');
     return MrVersion(
@@ -321,7 +321,7 @@ final class MrVersion {
       datePublished: date == null
           ? 0
           : (DateTime.tryParse(date)?.millisecondsSinceEpoch ??
-                (throw FormatException('date_published non valida: $date'))),
+                (throw FormatException('invalid date_published: $date'))),
       files: [for (final f in files) MrFile.fromJson(f)],
       dependencies: deps is List<Object?> ? [for (final d in deps) MrDependency.fromJson(d)] : [],
       changelog: _optStr(m, 'changelog'),
@@ -337,19 +337,19 @@ final class MrVersion {
   final List<String> loaders;
   final bool featured;
 
-  /// ms dall'epoca.
+  /// ms since the epoch.
   final int datePublished;
   final List<MrFile> files;
   final List<MrDependency> dependencies;
   final String? changelog;
 
-  /// Il file principale (quello `primary`, altrimenti il primo).
+  /// The main file (the `primary` one, otherwise the first).
   MrFile? get primaryFile => files.where((f) => f.primary).firstOrNull ?? files.firstOrNull;
 
   Iterable<MrDependency> ofType(MrDependencyType t) => dependencies.where((d) => d.type == t);
 }
 
-/// Una versione del gioco (`GET /tag/game_version`).
+/// A version of the game (`GET /tag/game_version`).
 final class MrGameVersion {
   const MrGameVersion({
     required this.version,
@@ -371,7 +371,7 @@ final class MrGameVersion {
 
   final String version;
 
-  /// `release`, `snapshot`, `alpha` o `beta`.
+  /// `release`, `snapshot`, `alpha` or `beta`.
   final String versionType;
   final int date;
   final bool major;
@@ -382,16 +382,16 @@ final class MrGameVersion {
 final _idRe = RegExp(r'^[A-Za-z0-9_-]{1,64}$');
 
 Map<String, Object?> _obj(Object? v, String what) =>
-    v is Map<String, Object?> ? v : throw FormatException('$what: atteso un oggetto');
+    v is Map<String, Object?> ? v : throw FormatException('$what: expected an object');
 
 String _str(Map<String, Object?> m, String k) {
   final v = m[k];
-  return v is String ? v : throw FormatException('$k: attesa una stringa');
+  return v is String ? v : throw FormatException('$k: expected a string');
 }
 
 String _id(Map<String, Object?> m, String k) {
   final v = _str(m, k);
-  return _idRe.hasMatch(v) ? v : throw FormatException('$k: id non valido');
+  return _idRe.hasMatch(v) ? v : throw FormatException('$k: invalid id');
 }
 
 String? _optStr(Map<String, Object?> m, String k) {

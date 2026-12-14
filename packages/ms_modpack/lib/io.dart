@@ -1,6 +1,6 @@
-/// Parte di ms_modpack con dart:io: trasporto HTTP vero, cache su disco,
-/// hash dei jar, download verificati, applicazione dei piani, import/export
-/// dei `.mrpack` su disco e installer dei server. Non per il web.
+/// Part of ms_modpack that uses dart:io: real HTTP transport, disk cache,
+/// jar hashing, verified downloads, applying plans, import/export of
+/// `.mrpack` files on disk and server installers. Not for the web.
 library;
 
 export 'src/io/files.dart';

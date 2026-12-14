@@ -10,7 +10,7 @@ void main() {
         expect(s.autoMessage(m), isNotNull, reason: '$l $m');
         expect(s.autoMessage(m), isNot(contains('@')));
       }
-      // un messaggio scritto da una persona resta com'è
+      // a message written by a person stays as it is
       expect(s.autoMessage('primo caricamento'), isNull);
     }
   });

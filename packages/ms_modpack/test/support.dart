@@ -1,6 +1,6 @@
-// Supporto dei test: un trasporto HTTP finto e risposte nella forma dell'API
-// v2 di Modrinth, scritte a mano dalla documentazione pubblica (dati
-// inventati, nessun payload copiato).
+// Test support: a fake HTTP transport and responses in the shape of the
+// Modrinth API v2, written by hand from the public documentation (made-up
+// data, no payload copied).
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -11,13 +11,13 @@ String sha1Of(List<int> b) => crypto.sha1.convert(b).toString();
 String sha512Of(List<int> b) => crypto.sha512.convert(b).toString();
 String sha256Of(List<int> b) => crypto.sha256.convert(b).toString();
 
-/// Byte finti e riconoscibili per un file.
+/// Fake, recognizable bytes for a file.
 Uint8List fakeJar(String name) => Uint8List.fromList(utf8.encode('jar:$name'));
 
 typedef Handler = HttpRes Function(HttpReq req);
 
-/// Trasporto finto: risponde con il primo gestore il cui prefisso combacia
-/// con `METODO percorso`; registra le richieste.
+/// Fake transport: answers with the first handler whose prefix matches
+/// `METHOD path`; records the requests.
 final class FakeTransport implements HttpTransport {
   FakeTransport([Map<String, Handler>? routes]) : routes = {...?routes};
 
@@ -41,10 +41,10 @@ final class FakeTransport implements HttpTransport {
 HttpRes json(Object? body, {int status = 200, Map<String, String> headers = const {}}) =>
     HttpRes.bytes(status, utf8.encode(jsonEncode(body)), headers: headers);
 
-/// Un id Modrinth finto di 8 caratteri.
+/// A fake 8-character Modrinth id.
 String mrId(String s) => '${s.replaceAll(RegExp('[^A-Za-z0-9]'), '')}xxxxxxxx'.substring(0, 8);
 
-/// Un file di versione nella forma di Modrinth.
+/// A version file in the Modrinth shape.
 Map<String, Object?> fileJson(String project, String version, String filename) {
   final b = fakeJar(filename);
   return {
@@ -57,7 +57,7 @@ Map<String, Object?> fileJson(String project, String version, String filename) {
   };
 }
 
-/// Una versione nella forma di Modrinth.
+/// A version in the Modrinth shape.
 Map<String, Object?> versionJson({
   required String id,
   required String project,
@@ -93,7 +93,7 @@ Map<String, Object?> dep(String? project, {String? version, String type = 'requi
   'dependency_type': type,
 };
 
-/// Un progetto nella forma di Modrinth.
+/// A project in the Modrinth shape.
 Map<String, Object?> projectJson(
   String id, {
   String? title,
@@ -144,7 +144,7 @@ MrVersion v(
 MrProject proj(String id, {String client = 'required', String server = 'required'}) =>
     MrProject.fromJson(projectJson(id, client: client, server: server));
 
-/// Pack Fabric 1.21.1 con le mod date.
+/// Fabric 1.21.1 pack with the given mods.
 Pack fabricPack(Iterable<PackMod> mods) => Pack(
   name: 'Survival',
   mcVersion: '1.21.1',
@@ -153,11 +153,11 @@ Pack fabricPack(Iterable<PackMod> mods) => Pack(
   mods: mods,
 );
 
-/// La voce del pack per la versione [ver] (come se fosse installata).
+/// The pack entry for version [ver] (as if it were installed).
 PackMod installed(MrVersion ver, {MrProject? project, bool pinned = false, bool auto = false}) =>
     modFromVersion(ver, project: project, auto: auto).copyWith(pinned: pinned);
 
-/// Una voce manuale con byte finti.
+/// A manual entry with fake bytes.
 PackMod manual(String path, {PackSide side = PackSide.server}) {
   final b = fakeJar(path);
   return PackMod(path: path, sha1: sha1Of(b), sha512: sha512Of(b), size: b.length, side: side);

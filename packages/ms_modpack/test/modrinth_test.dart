@@ -1,5 +1,5 @@
-// Client Modrinth con un trasporto finto: richieste, decodifica, limiti di
-// frequenza, ritentativi e cache. Nessuna rete vera.
+// Modrinth client with a fake transport: requests, decoding, rate limits,
+// retries and cache. No real network.
 import 'dart:convert';
 
 import 'package:ms_modpack/ms_modpack.dart';
@@ -31,12 +31,12 @@ void main() {
     now = 1000000;
   });
 
-  test('User-Agent descrittivo', () {
+  test('descriptive User-Agent', () {
     expect(modrinthUserAgent('0.1.0'), startsWith('minesync/0.1.0 (+https://github.com/'));
     expect(() => ModrinthClient(transport: t, userAgent: ' '), throwsArgumentError);
   });
 
-  test('ricerca: facet per tipo, versione, loader (Quilt anche Fabric) e lato', () async {
+  test('search: facets by type, version, loader (Quilt also Fabric) and side', () async {
     t.routes['GET api.modrinth.com/v2/search'] = (_) => json({
       'hits': [
         {
@@ -84,7 +84,7 @@ void main() {
     expect(() => client().search(limit: 0), throwsArgumentError);
   });
 
-  test('ricerca dei modpack: pagine con offset e limit, ordinamento, loader esatto', () async {
+  test('modpack search: pages with offset and limit, ordering, exact loader', () async {
     Map<String, Object?> hit(int i) => {
       'project_id': 'pack${i.toString().padLeft(4, '0')}',
       'project_type': 'modpack',
@@ -128,7 +128,7 @@ void main() {
     expect(q1.containsKey('query'), isFalse);
     expect((q1['index'], q1['offset'], q1['limit']), ('updated', '0', '20'));
     expect((q3['index'], q3['offset']), ('relevance', '40'));
-    // un modpack Quilt è solo Quilt (non anche Fabric come per le mod)
+    // a Quilt modpack is Quilt only (not also Fabric as for mods)
     expect(jsonDecode(q1['facets']!), [
       ['project_type:modpack'],
       ['versions:1.21.1'],
@@ -136,7 +136,7 @@ void main() {
     ]);
   });
 
-  test('progetto con descrizione lunga e link', () async {
+  test('project with long description and links', () async {
     t.routes['GET api.modrinth.com/v2/project/cobblePk'] = (_) => json({
       ...projectJson('cobblePk', title: 'Cobble Pack', server: 'unsupported', type: 'modpack'),
       'body': '# Hello\nA **pack**',
@@ -152,7 +152,7 @@ void main() {
     expect(p.pageUrl, 'https://modrinth.com/modpack/cobblepk');
   });
 
-  test('progetto, versioni filtrate, versioni per id', () async {
+  test('project, filtered versions, versions by id', () async {
     t.routes['GET api.modrinth.com/v2/project/sodiumPr'] = (_) =>
         json(projectJson('sodiumPr', title: 'Sodium', server: 'unsupported'));
     t.routes['GET api.modrinth.com/v2/project/sodiumPr/version'] = (_) =>
@@ -176,7 +176,7 @@ void main() {
     expect(await c.versionsByIds(const []), isEmpty);
   });
 
-  test('riconoscimento per hash e aggiornamenti (POST)', () async {
+  test('recognition by hash and updates (POST)', () async {
     final ver = versionJson(id: 'jadeV2', project: 'jadePr', number: '15.10.2');
     final h = ((ver['files']! as List).single as Map)['hashes'] as Map;
     t.routes['POST api.modrinth.com/v2/version_files'] = (_) => json({h['sha1']: ver});
@@ -198,7 +198,7 @@ void main() {
     expect(await c.versionFiles(const []), isEmpty);
   });
 
-  test('429: aspetta Retry-After e riprova', () async {
+  test('429: waits for Retry-After and retries', () async {
     var n = 0;
     t.routes['GET api.modrinth.com/v2/project/a'] = (_) => ++n == 1
         ? json({'error': 'ratelimited'}, status: 429, headers: {'Retry-After': '7'})
@@ -208,7 +208,7 @@ void main() {
     expect(n, 2);
   });
 
-  test('limite esaurito: la richiesta dopo aspetta l\'azzeramento', () async {
+  test('limit exhausted: the next request waits for the reset', () async {
     t.routes['GET api.modrinth.com/v2/project/*'] = (_) => json(
       projectJson('a'),
       headers: {
@@ -225,7 +225,7 @@ void main() {
     expect(slept, [const Duration(seconds: 12)]);
   });
 
-  test('5xx ripetuti e rete assente: Modrinth non risponde', () async {
+  test('repeated 5xx and no network: Modrinth does not respond', () async {
     t.routes['GET api.modrinth.com/v2/project/a'] = (_) => json({}, status: 503);
     await expectLater(client().project('a'), throwsA(isA<ModrinthUnavailable>()));
     expect(slept.length, 3);
@@ -233,7 +233,7 @@ void main() {
     await expectLater(down.project('a'), throwsA(isA<ModrinthUnavailable>()));
   });
 
-  test('404 e corpo non valido sono ModrinthException', () async {
+  test('404 and invalid body are ModrinthException', () async {
     await expectLater(
       client().project('missing'),
       throwsA(isA<ModrinthException>().having((e) => e.notFound, 'notFound', isTrue)),
@@ -242,7 +242,7 @@ void main() {
         HttpRes.bytes(200, utf8.encode('<html>'));
     await expectLater(client().project('bad'), throwsA(isA<ModrinthException>()));
     t.routes['GET api.modrinth.com/v2/project/shape'] = (_) => json({'id': 'shape', 'slug': 's'});
-    // un progetto senza titolo si decodifica (campi descrittivi tolleranti)
+    // a project without a title decodes (tolerant descriptive fields)
     expect((await client().project('shape')).title, '');
     t.routes['GET api.modrinth.com/v2/version/x'] = (_) => json({
       'id': 'x',
@@ -258,7 +258,7 @@ void main() {
     await expectLater(client().version('x'), throwsA(isA<ModrinthException>()));
   });
 
-  test('cache: la seconda richiesta uguale non va in rete finché è valida', () async {
+  test('cache: the second identical request does not hit the network while valid', () async {
     t.routes['GET api.modrinth.com/v2/project/a'] = (_) => json(projectJson('a'));
     final cache = MemoryCache();
     final c = client(cache: cache);
@@ -270,7 +270,7 @@ void main() {
     expect(t.requests.length, 2);
   });
 
-  test('lati da client_side/server_side', () {
+  test('sides from client_side/server_side', () {
     expect(sideFromEnv(MrEnv.required, MrEnv.unsupported), (PackSide.client, false));
     expect(sideFromEnv(MrEnv.optional, MrEnv.unsupported), (PackSide.client, true));
     expect(sideFromEnv(MrEnv.unsupported, MrEnv.required), (PackSide.server, false));

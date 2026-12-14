@@ -1,10 +1,10 @@
-// Descrizione Markdown/HTML dei progetti ridotta a testo semplice: niente
-// HTML né immagini, link solo http/https.
+// Markdown/HTML project description reduced to plain text: no HTML or
+// images, links only http/https.
 import 'package:ms_modpack/ms_modpack.dart';
 import 'package:test/test.dart';
 
 void main() {
-  test('titoli, paragrafi, elenchi, enfasi e codice', () {
+  test('headings, paragraphs, lists, emphasis and code', () {
     final t = plainMarkdown('''
 # Benvenuti
 Un **modpack** con *tante*   mod
@@ -27,7 +27,7 @@ su due righe.
     ]);
   });
 
-  test('HTML tolto, immagini tolte, link http/https tenuti, javascript: no', () {
+  test('HTML removed, images removed, http/https links kept, javascript: not', () {
     final t = plainMarkdown('''
 <center><img src="https://cdn.example/banner.png"></center>
 <p>Unisciti al <a href="https://discord.example/x">Discord</a> &amp; divertiti<br>oggi</p>
@@ -48,14 +48,14 @@ Anche <https://example.com/auto>.
     ]);
   });
 
-  test('entità HTML con nome e numeriche decodificate', () {
+  test('named and numeric HTML entities decoded', () {
     expect(decodeHtmlEntities('Pok&eacute;mon &amp; amici'), 'Pokémon & amici');
     expect(
       decodeHtmlEntities('&quot;Ciao&quot; &#39;x&#39; &#233;&#xE9;&#XC8;'),
       '"Ciao" \'x\' ééÈ',
     );
     expect(decodeHtmlEntities('&Agrave; &ouml; &ntilde; &hellip; &rsquo;'), 'À ö ñ … ’');
-    // una passata sola; sconosciute e numeri non validi restano
+    // a single pass; unknown ones and invalid numbers stay
     expect(
       decodeHtmlEntities('&amp;lt; &boh; &#0; &#xD800; & solo'),
       '&lt; &boh; &#0; &#xD800; & solo',
@@ -66,7 +66,7 @@ Anche <https://example.com/auto>.
     expect(t.blocks.map((b) => b.text), ['Pokémon', 'Avventura – con 😀 e «amici»']);
   });
 
-  test('tabelle, citazioni, blocchi di codice e tetti', () {
+  test('tables, quotes, code blocks and caps', () {
     final t = plainMarkdown('''
 | Mod | Versione |
 |-----|:--------:|

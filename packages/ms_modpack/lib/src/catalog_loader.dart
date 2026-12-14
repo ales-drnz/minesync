@@ -1,13 +1,13 @@
-// Riempie un [MemoryCatalog] da Modrinth con quello che serve a
-// un'operazione del risolutore: progetti, versioni per il target, versioni
-// precise delle dipendenze, ricorsivamente. Asincrono (rete); il risolutore
-// poi lavora sul catalogo senza rete.
+// Fills a [MemoryCatalog] from Modrinth with what a resolver operation
+// needs: projects, versions for the target, exact versions of the
+// dependencies, recursively. Asynchronous (network); the resolver then works
+// on the catalog without network.
 import 'modrinth.dart';
 import 'modrinth_models.dart';
 import 'pack.dart';
 import 'resolver.dart';
 
-/// Caricatore del catalogo.
+/// Catalog loader.
 final class CatalogLoader {
   CatalogLoader(this.client, {MemoryCatalog? catalog, this.maxRounds = 8})
     : catalog = catalog ?? MemoryCatalog();
@@ -15,10 +15,10 @@ final class CatalogLoader {
   final ModrinthClient client;
   final MemoryCatalog catalog;
 
-  /// Livelli massimi di dipendenze seguiti.
+  /// Maximum dependency levels followed.
   final int maxRounds;
 
-  /// Per aggiungere [projectId] a [pack].
+  /// To add [projectId] to [pack].
   Future<MemoryCatalog> forAdd(Pack pack, String projectId, {String? versionId}) async {
     final target = PackTarget.of(pack);
     await _installed(pack);
@@ -28,7 +28,7 @@ final class CatalogLoader {
     return catalog;
   }
 
-  /// Per controllare gli aggiornamenti di tutte le mod Modrinth di [pack].
+  /// To check for updates of all the Modrinth mods of [pack].
   Future<MemoryCatalog> forUpdates(Pack pack) async {
     final target = PackTarget.of(pack);
     await _installed(pack);
@@ -38,7 +38,7 @@ final class CatalogLoader {
     return catalog;
   }
 
-  /// Per portare [pack] su [target].
+  /// To move [pack] to [target].
   Future<MemoryCatalog> forRetarget(Pack pack, PackTarget target) async {
     await _installed(pack);
     final ids = _modrinthIds(pack);
@@ -52,8 +52,8 @@ final class CatalogLoader {
       if (m.source == PackSource.modrinth && m.projectId != null) m.projectId!,
   ];
 
-  /// Le versioni installate (servono per i conflitti e per il tipo di
-  /// versione attuale) e i progetti del pack.
+  /// The installed versions (needed for conflicts and for the current
+  /// version type) and the pack's projects.
   Future<void> _installed(Pack pack) async {
     final vids = [
       for (final m in pack.mods)
@@ -106,8 +106,8 @@ final class CatalogLoader {
     }
   }
 
-  /// Segue le dipendenze obbligatorie delle versioni migliori, livello per
-  /// livello.
+  /// Follows the required dependencies of the best versions, level by
+  /// level.
   Future<void> _follow(PackTarget target, Iterable<String> start) async {
     var frontier = start.toSet();
     final seen = <String>{...frontier};

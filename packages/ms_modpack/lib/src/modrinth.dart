@@ -1,9 +1,8 @@
-// Client dell'API v2 di Modrinth (https://docs.modrinth.com/api/): ricerca,
-// progetti, versioni filtrate per versione del gioco e loader, riconoscimento
-// dei jar per hash e aggiornamenti. User-Agent descrittivo come chiede
-// Modrinth, limiti di frequenza rispettati (X-Ratelimit-*, 429 con attesa),
-// cache piccola delle risposte. Il trasporto è iniettato: nei test un falso,
-// mai la rete vera.
+// Client of the Modrinth API v2 (https://docs.modrinth.com/api/): search,
+// projects, versions filtered by game version and loader, jar recognition
+// by hash and updates. Descriptive User-Agent as Modrinth asks, rate limits
+// respected (X-Ratelimit-*, 429 with wait), small response cache. The
+// transport is injected: a fake in tests, never the real network.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -14,32 +13,32 @@ import 'http.dart';
 import 'modrinth_models.dart';
 import 'pack.dart';
 
-/// Indirizzo dell'API di produzione.
+/// Address of the production API.
 final Uri modrinthApi = Uri.parse('https://api.modrinth.com/v2/');
 
-/// Pagina del progetto MineSync, per lo User-Agent (Modrinth chiede un
-/// contatto per le app).
+/// Page of the MineSync project, for the User-Agent (Modrinth asks for a
+/// contact for apps).
 const String minesyncHomepage = 'https://github.com/ales-drnz/minesync';
 
-/// `minesync/<versione> (+<homepage>)`.
+/// `minesync/<version> (+<homepage>)`.
 String modrinthUserAgent(String version, {String homepage = minesyncHomepage}) =>
     'minesync/$version (+$homepage)';
 
-/// Ordinamento della ricerca.
+/// Search ordering.
 enum MrSearchIndex { relevance, downloads, follows, newest, updated }
 
-/// Algoritmo degli hash per il riconoscimento dei file.
+/// Hash algorithm for file recognition.
 enum MrHash { sha1, sha512 }
 
-/// Errore di Modrinth: risposta non 2xx o corpo non valido.
+/// Modrinth error: non-2xx response or invalid body.
 final class ModrinthException implements Exception {
   const ModrinthException(this.status, this.message, {this.error});
 
-  /// Stato HTTP (0 se la risposta non si poteva leggere).
+  /// HTTP status (0 if the response could not be read).
   final int status;
   final String message;
 
-  /// Campo `error` della risposta di Modrinth, se c'è.
+  /// `error` field of the Modrinth response, if present.
   final String? error;
 
   bool get notFound => status == 404;
@@ -48,8 +47,8 @@ final class ModrinthException implements Exception {
   String toString() => 'ModrinthException($status${error == null ? '' : ' $error'}): $message';
 }
 
-/// Modrinth non risponde (rete, DNS, timeout, 5xx ripetuti): la UI mostra
-/// «Modrinth non risponde» e riprova più tardi.
+/// Modrinth does not respond (network, DNS, timeout, repeated 5xx): the UI
+/// shows «Modrinth non risponde» and retries later.
 final class ModrinthUnavailable implements Exception {
   const ModrinthUnavailable(this.cause);
   final Object cause;
@@ -57,31 +56,31 @@ final class ModrinthUnavailable implements Exception {
   String toString() => 'ModrinthUnavailable: $cause';
 }
 
-/// Stato dei limiti di frequenza letto dall'ultima risposta.
+/// Rate limit state read from the last response.
 final class RateLimit {
   const RateLimit({required this.limit, required this.remaining, required this.resetMs});
 
   final int limit;
   final int remaining;
 
-  /// Quando si azzera (ms dall'epoca, orologio del client).
+  /// When it resets (ms since the epoch, client clock).
   final int resetMs;
 }
 
-/// Una risposta in cache.
+/// A cached response.
 final class CachedBody {
   const CachedBody(this.body, this.expiresAtMs);
   final Uint8List body;
   final int expiresAtMs;
 }
 
-/// Cache delle risposte, per chiave (metodo, URL, corpo).
+/// Response cache, by key (method, URL, body).
 abstract interface class ResponseCache {
   Future<CachedBody?> get(String key);
   Future<void> put(String key, CachedBody value);
 }
 
-/// Cache in memoria, LRU con al più [maxEntries] voci.
+/// In-memory cache, LRU with at most [maxEntries] entries.
 final class MemoryCache implements ResponseCache {
   MemoryCache({this.maxEntries = 256});
 
@@ -105,7 +104,7 @@ final class MemoryCache implements ResponseCache {
   }
 }
 
-/// I nomi dei loader come li usa Modrinth.
+/// Loader names as Modrinth uses them.
 String mrLoader(Loader l) => switch (l) {
   Loader.neoforge => 'neoforge',
   Loader.forge => 'forge',
@@ -115,14 +114,14 @@ String mrLoader(Loader l) => switch (l) {
   Loader.vanilla => 'minecraft',
 };
 
-/// Loader di Modrinth che una mod può avere per girare su [l]: Quilt carica
-/// anche le mod Fabric.
+/// Modrinth loaders that a mod can have to run on [l]: Quilt also loads
+/// Fabric mods.
 List<String> compatibleLoaders(Loader l) => switch (l) {
   Loader.quilt => const ['quilt', 'fabric'],
   _ => [mrLoader(l)],
 };
 
-/// Il client.
+/// The client.
 final class ModrinthClient {
   ModrinthClient({
     required HttpTransport transport,
@@ -140,7 +139,7 @@ final class ModrinthClient {
        _cache = cache ?? MemoryCache(),
        _sleep = sleep ?? ((d) => Future<void>.delayed(d)),
        _now = nowMs ?? (() => DateTime.now().millisecondsSinceEpoch) {
-    if (userAgent.trim().isEmpty) throw ArgumentError('userAgent vuoto');
+    if (userAgent.trim().isEmpty) throw ArgumentError('empty userAgent');
   }
 
   final HttpTransport _t;
@@ -148,29 +147,29 @@ final class ModrinthClient {
   final Uri base;
   final ResponseCache _cache;
 
-  /// Validità in cache di ricerche, progetti e versioni.
+  /// Cache validity of searches, projects and versions.
   final Duration cacheTtl;
 
-  /// Validità in cache del riconoscimento per hash (un hash non cambia
-  /// versione).
+  /// Cache validity of hash recognition (a hash does not change
+  /// version).
   final Duration hashCacheTtl;
   final int maxRetries;
 
-  /// Attesa massima dopo un 429 o un limite esaurito.
+  /// Maximum wait after a 429 or an exhausted limit.
   final Duration maxWait;
   final Future<void> Function(Duration) _sleep;
   final int Function() _now;
 
   RateLimit? _rate;
 
-  /// I limiti dall'ultima risposta, se Modrinth li ha mandati.
+  /// The limits from the last response, if Modrinth sent them.
   RateLimit? get rateLimit => _rate;
 
   // ---------------------------------------------------------------- API
 
-  /// Cerca progetti. [loader] filtra per categoria (Quilt include Fabric),
-  /// [side] per dove devono funzionare (`client`: client_side required o
-  /// optional; `server`: server_side; `both`: tutti e due).
+  /// Searches projects. [loader] filters by category (Quilt includes Fabric),
+  /// [side] by where they must work (`client`: client_side required or
+  /// optional; `server`: server_side; `both`: both).
   Future<MrSearchResult> search({
     String query = '',
     String projectType = 'mod',
@@ -200,13 +199,13 @@ final class ModrinthClient {
     return _decode(() => MrSearchResult.fromJson(j));
   }
 
-  /// Un progetto per id o slug.
+  /// A project by id or slug.
   Future<MrProject> project(String idOrSlug) async {
     final j = await _get('project/${Uri.encodeComponent(idOrSlug)}');
     return _decode(() => MrProject.fromJson(j));
   }
 
-  /// Più progetti in una richiesta (quelli che non esistono mancano).
+  /// Several projects in one request (those that do not exist are missing).
   Future<List<MrProject>> projects(Iterable<String> ids) async {
     final l = ids.toSet().toList()..sort();
     if (l.isEmpty) return const [];
@@ -214,8 +213,8 @@ final class ModrinthClient {
     return _decode(() => [for (final p in _list(j)) MrProject.fromJson(p)]);
   }
 
-  /// Le versioni di un progetto, filtrate da Modrinth per versioni del gioco
-  /// e loader (nomi di Modrinth: vedi [compatibleLoaders]).
+  /// The versions of a project, filtered by Modrinth by game versions and
+  /// loader (Modrinth names: see [compatibleLoaders]).
   Future<List<MrVersion>> versions(
     String project, {
     Iterable<String>? gameVersions,
@@ -230,13 +229,13 @@ final class ModrinthClient {
     return _decode(() => [for (final v in _list(j)) MrVersion.fromJson(v)]);
   }
 
-  /// Una versione per id.
+  /// A version by id.
   Future<MrVersion> version(String id) async {
     final j = await _get('version/${Uri.encodeComponent(id)}');
     return _decode(() => MrVersion.fromJson(j));
   }
 
-  /// Più versioni per id.
+  /// Several versions by id.
   Future<List<MrVersion>> versionsByIds(Iterable<String> ids) async {
     final l = ids.toSet().toList()..sort();
     if (l.isEmpty) return const [];
@@ -244,8 +243,8 @@ final class ModrinthClient {
     return _decode(() => [for (final v in _list(j)) MrVersion.fromJson(v)]);
   }
 
-  /// Riconosce i file dai loro hash: hash → versione (quelli sconosciuti
-  /// mancano dalla mappa).
+  /// Recognizes files from their hashes: hash → version (unknown ones are
+  /// missing from the map).
   Future<Map<String, MrVersion>> versionFiles(
     Iterable<String> hashes, {
     MrHash algorithm = MrHash.sha1,
@@ -259,8 +258,8 @@ final class ModrinthClient {
     return _decode(() => _versionMap(j));
   }
 
-  /// Ultima versione compatibile per ogni file: hash → versione (anche la
-  /// stessa, se è già l'ultima).
+  /// Latest compatible version for each file: hash → version (the same one
+  /// too, if it is already the latest).
   Future<Map<String, MrVersion>> updates(
     Iterable<String> hashes, {
     MrHash algorithm = MrHash.sha1,
@@ -278,13 +277,13 @@ final class ModrinthClient {
     return _decode(() => _versionMap(j));
   }
 
-  /// Versioni del gioco conosciute da Modrinth.
+  /// Game versions known to Modrinth.
   Future<List<MrGameVersion>> gameVersions() async {
     final j = await _get('tag/game_version', const {}, const Duration(hours: 6));
     return _decode(() => [for (final v in _list(j)) MrGameVersion.fromJson(v)]);
   }
 
-  // ---------------------------------------------------------------- trasporto
+  // ---------------------------------------------------------------- transport
 
   Future<Object?> _get(String path, [Map<String, String> q = const {}, Duration? ttl]) =>
       _call('GET', base.resolve(path).replace(queryParameters: q.isEmpty ? null : q), null, ttl);
@@ -354,7 +353,7 @@ final class ModrinthClient {
     return Duration(milliseconds: ms.clamp(0, maxWait.inMilliseconds));
   }
 
-  /// `Retry-After` (secondi) o `X-Ratelimit-Reset` (secondi all'azzeramento).
+  /// `Retry-After` (seconds) or `X-Ratelimit-Reset` (seconds to the reset).
   Duration? _retryAfter(Map<String, String> h) {
     final s = int.tryParse(h['retry-after'] ?? '') ?? int.tryParse(h['x-ratelimit-reset'] ?? '');
     if (s == null || s < 0) return null;
@@ -370,7 +369,7 @@ final class ModrinthClient {
     _rate = RateLimit(limit: limit, remaining: rem, resetMs: _now() + reset * 1000);
   }
 
-  /// Con il limite esaurito aspetta l'azzeramento (al più [maxWait]).
+  /// With the limit exhausted it waits for the reset (at most [maxWait]).
   Future<void> _waitForLimit() async {
     final r = _rate;
     if (r == null || r.remaining > 0) return;
@@ -398,10 +397,10 @@ final class ModrinthClient {
   }
 
   static List<Object?> _list(Object? j) =>
-      j is List<Object?> ? j : throw const FormatException('attesa una lista');
+      j is List<Object?> ? j : throw const FormatException('expected a list');
 
   static Map<String, MrVersion> _versionMap(Object? j) {
-    if (j is! Map<String, Object?>) throw const FormatException('atteso un oggetto');
+    if (j is! Map<String, Object?>) throw const FormatException('expected an object');
     return {for (final e in j.entries) e.key.toLowerCase(): MrVersion.fromJson(e.value)};
   }
 
@@ -412,7 +411,7 @@ final class ModrinthClient {
         return j['description']! as String;
       }
     } on FormatException {
-      // corpo non JSON
+      // body is not JSON
     }
     return 'HTTP error';
   }
@@ -422,15 +421,15 @@ final class ModrinthClient {
       final j = jsonDecode(utf8.decode(b));
       if (j is Map<String, Object?> && j['error'] is String) return j['error']! as String;
     } on FormatException {
-      // corpo non JSON
+      // body is not JSON
     }
     return null;
   }
 }
 
-/// Facet della ricerca: liste in AND di liste in OR, come vuole Modrinth.
-/// Per i modpack il loader è quello esatto (un modpack Fabric non è un
-/// modpack Quilt); per le mod Quilt include Fabric.
+/// Search facets: AND lists of OR lists, as Modrinth wants. For modpacks the
+/// loader is the exact one (a Fabric modpack is not a Quilt modpack); for
+/// mods Quilt includes Fabric.
 List<List<String>> searchFacets({
   String projectType = 'mod',
   String? gameVersion,

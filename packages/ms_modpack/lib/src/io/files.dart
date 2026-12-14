@@ -1,7 +1,7 @@
-// File della cartella del server: hash dei jar, lettura e scrittura di
-// minesync-pack.json, download verificati per hash e applicazione di un
-// piano di installazione (prima si scarica e si verifica tutto in una
-// cartella temporanea esclusa dalla sincronizzazione, poi si sposta).
+// Files of the server folder: jar hashes, reading and writing of
+// minesync-pack.json, hash-verified downloads and applying an install plan
+// (first everything is downloaded and verified in a temporary folder
+// excluded from sync, then moved).
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -21,25 +21,25 @@ import '../mrpack.dart';
 import '../pack.dart';
 import 'transport.dart';
 
-/// Cartella temporanea dei download dentro la radice del server: inizia con
-/// `.minesync`, quindi le esclusioni di sistema non la sincronizzano mai.
+/// Temporary download folder inside the server root: it starts with
+/// `.minesync`, so the system exclusions never sync it.
 const String modpackTmpDir = '.minesync-modpack.tmp';
 
-/// Percorso assoluto del file relativo [rel] (con "/") dentro [root];
-/// [ArgumentError] se [rel] non è un percorso valido per ms_protocol.
+/// Absolute path of the relative file [rel] (with "/") inside [root];
+/// [ArgumentError] if [rel] is not a valid path for ms_protocol.
 String insideRoot(String root, String rel) {
   final bad = checkPath(rel);
   if (bad != null && !(bad.name == 'reservedPrefix' && rel.startsWith('$modpackTmpDir/'))) {
-    throw ArgumentError.value(rel, 'rel', 'percorso non valido (${bad.name})');
+    throw ArgumentError.value(rel, 'rel', 'invalid path (${bad.name})');
   }
   final out = p.normalize(p.join(root, p.joinAll(rel.split('/'))));
   if (!p.isWithin(p.normalize(root), out)) {
-    throw ArgumentError.value(rel, 'rel', 'fuori dalla radice');
+    throw ArgumentError.value(rel, 'rel', 'outside the root');
   }
   return out;
 }
 
-/// SHA-1, SHA-512 e dimensione di un file, in streaming.
+/// SHA-1, SHA-512 and size of a file, streamed.
 Future<LocalFile> hashFile(String path, {required String relPath}) async {
   final s1 = _Sink(), s512 = _Sink();
   final c1 = crypto.sha1.startChunkedConversion(s1);
@@ -63,8 +63,8 @@ final class _Sink implements Sink<crypto.Digest> {
   void close() {}
 }
 
-/// I jar che il pack dovrebbe conoscere ([isModLocation]): `mods/*.jar` e
-/// `client-overrides/mods/*.jar`, anche spenti, con i loro hash.
+/// The jars the pack should know ([isModLocation]): `mods/*.jar` and
+/// `client-overrides/mods/*.jar`, even disabled, with their hashes.
 Future<List<LocalFile>> scanModFiles(String root) async {
   final out = <LocalFile>[];
   for (final dir in const ['mods', '$clientOverridesDir/mods']) {
@@ -81,13 +81,13 @@ Future<List<LocalFile>> scanModFiles(String root) async {
   return out;
 }
 
-/// [scanModFiles] in un isolate a parte: centinaia di MB di jar da leggere e
-/// hashare non contendono il thread della UI.
+/// [scanModFiles] in a separate isolate: hundreds of MB of jars to read and
+/// hash do not contend for the UI thread.
 Future<List<LocalFile>> scanModFilesIsolated(String root) =>
     Isolate.run(() => scanModFiles(root), debugName: 'scan mods');
 
-/// Il pack della cartella [root]; null se non c'è il file.
-/// [FormatException] se c'è ma non è valido.
+/// The pack of folder [root]; null if there is no file.
+/// [FormatException] if it exists but is invalid.
 Future<Pack?> readPackFile(String root) async {
   final f = File(p.join(root, packFileName));
   try {
@@ -97,11 +97,11 @@ Future<Pack?> readPackFile(String root) async {
   }
 }
 
-/// Scrive [pack] in [root] in modo atomico (file temporaneo e rinomina).
+/// Writes [pack] in [root] atomically (temporary file and rename).
 Future<void> writePackFile(String root, Pack pack) =>
     writeFileAtomic(p.join(root, packFileName), pack.encodeBytes());
 
-/// Scrittura atomica di un file.
+/// Atomic write of a file.
 Future<void> writeFileAtomic(String path, List<int> bytes) async {
   await Directory(p.dirname(path)).create(recursive: true);
   final tmp = File('$path.minesyncpart');
@@ -109,17 +109,17 @@ Future<void> writeFileAtomic(String path, List<int> bytes) async {
   await renameRetrying(tmp, path);
 }
 
-/// I byte scaricati non sono quelli attesi.
+/// The downloaded bytes are not the expected ones.
 final class HashMismatch implements Exception {
   const HashMismatch(this.url, this.expected, this.actual);
   final String url;
   final String expected;
   final String actual;
   @override
-  String toString() => 'HashMismatch($url: atteso $expected, ricevuto $actual)';
+  String toString() => 'HashMismatch($url: expected $expected, received $actual)';
 }
 
-/// Download fallito (HTTP non 2xx o rete), con l'ultimo errore.
+/// Download failed (HTTP non-2xx or network), with the last error.
 final class DownloadFailed implements Exception {
   const DownloadFailed(this.urls, this.cause);
   final List<String> urls;
@@ -128,9 +128,9 @@ final class DownloadFailed implements Exception {
   String toString() => 'DownloadFailed(${urls.join(', ')}): $cause';
 }
 
-/// Ingresso dell'isolate di [Downloader.isolated]: scarica con un trasporto
-/// proprio e risponde con avanzamento `(ricevuti, totale)`, `('ok', file)`
-/// o `('err', errore, stack)`.
+/// Entry point of the [Downloader.isolated] isolate: downloads with its own
+/// transport and answers with progress `(received, total)`, `('ok', file)`
+/// or `('err', error, stack)`.
 Future<void> _isolateDownload(
   (SendPort, List<String>, String, String?, String?, String?, int?, String, int) a,
 ) async {
@@ -150,20 +150,20 @@ Future<void> _isolateDownload(
   } on HashMismatch catch (e, st) {
     send.send(('err', e, '$st'));
   } on Object catch (e, st) {
-    // la causa può non essere inviabile fra isolate: passa come testo
+    // the cause may not be sendable between isolates: pass it as text
     final cause = e is DownloadFailed ? e.cause : e;
     send.send(('err', DownloadFailed(urls, '$cause'), '$st'));
   }
 }
 
-/// Scarica file verificandoli: gli hash dati devono combaciare, altrimenti il
-/// file non resta.
+/// Downloads files verifying them: the given hashes must match, otherwise
+/// the file does not stay.
 final class Downloader {
   Downloader(this.transport, {required this.userAgent, this.maxBytes = 2 << 30}) : isolated = false;
 
-  /// Ogni download gira in un isolate a parte con un [IoHttpTransport]
-  /// proprio: rete, hash e disco non contendono il thread della UI (che con
-  /// animazioni e ricostruzioni lascerebbe al download pochi KB per frame).
+  /// Each download runs in a separate isolate with its own [IoHttpTransport]:
+  /// network, hash and disk do not contend for the UI thread (which with
+  /// animations and rebuilds would leave the download few KB per frame).
   Downloader.isolated({required this.userAgent, this.maxBytes = 2 << 30})
     : transport = IoHttpTransport(),
       isolated = true;
@@ -171,16 +171,16 @@ final class Downloader {
   final HttpTransport transport;
   final String userAgent;
 
-  /// Vero se i download girano in un isolate a parte.
+  /// True if downloads run in a separate isolate.
   final bool isolated;
 
-  /// Tetto a un singolo file.
+  /// Cap on a single file.
   final int maxBytes;
 
-  /// Scarica da [urls] (in ordine, il primo che riesce) in [dest].
-  /// Verifica [size], [sha1], [sha512] e [sha256] quando dati.
-  /// Restituisce gli hash calcolati. Lancia [HashMismatch] (il file
-  /// sbagliato viene tolto) o [DownloadFailed].
+  /// Downloads from [urls] (in order, the first that succeeds) into [dest].
+  /// Verifies [size], [sha1], [sha512] and [sha256] when given.
+  /// Returns the computed hashes. Throws [HashMismatch] (the wrong file is
+  /// removed) or [DownloadFailed].
   Future<LocalFile> download(
     List<String> urls,
     String dest, {
@@ -224,10 +224,10 @@ final class Downloader {
         case ('err', final Object e, final String st):
           if (!out.isCompleted) out.completeError(e, StackTrace.fromString(st));
         case [final Object? e, final Object? st]:
-          // errore non gestito dell'isolate (onError)
+          // unhandled isolate error (onError)
           if (!out.isCompleted) out.completeError(DownloadFailed(urls, '$e\n$st'));
         case null:
-          // l'isolate è uscito (onExit) senza rispondere
+          // the isolate exited (onExit) without answering
           if (!out.isCompleted) out.completeError(DownloadFailed(urls, 'isolate exited'));
       }
     });
@@ -268,8 +268,8 @@ final class Downloader {
     final c256 = crypto.sha256.startChunkedConversion(s256);
     var n = 0;
     final total = size ?? res.contentLength;
-    // avanzamento al più ogni 100 ms: i pezzi sono di pochi KB e un
-    // aggiornamento della UI per ciascuno rallenta il download di 100 volte
+    // progress at most every 100 ms: chunks are a few KB and a UI update
+    // for each one slows the download down 100 times
     final tick = Stopwatch()..start();
     try {
       await for (final chunk in res.body) {
@@ -311,8 +311,8 @@ final class Downloader {
     return LocalFile(path: dest, size: n, sha1: got1, sha512: got512);
   }
 
-  /// Corpo di [url] in memoria (metadati piccoli: manifest di Mojang,
-  /// elenchi dei loader). [sha1] se la sorgente lo dà.
+  /// Body of [url] in memory (small metadata: Mojang manifest, loader
+  /// lists). [sha1] if the source provides it.
   Future<Uint8List> fetch(String url, {String? sha1, int max = 16 << 20}) async {
     final u = Uri.parse(url);
     final HttpRes res;
@@ -333,7 +333,7 @@ final class Downloader {
     return b;
   }
 
-  /// JSON di [url].
+  /// JSON of [url].
   Future<Object?> fetchJson(String url, {String? sha1}) async {
     final b = await fetch(url, sha1: sha1);
     try {
@@ -344,9 +344,9 @@ final class Downloader {
   }
 }
 
-/// Una mod scaricata che il server non può caricare: chiede una versione di
-/// [what] (`fabricloader`, `quilt_loader` o `minecraft`) [required] e il
-/// pack ha [present].
+/// A downloaded mod that the server cannot load: it asks for a version of
+/// [what] (`fabricloader`, `quilt_loader` or `minecraft`) [required] and the
+/// pack has [present].
 final class ModIncompat {
   const ModIncompat(this.mod, this.what, this.required, this.present);
   final PackMod mod;
@@ -355,8 +355,8 @@ final class ModIncompat {
   final String present;
 }
 
-/// Mod scaricate incompatibili con il server: niente è cambiato nella
-/// cartella.
+/// Downloaded mods incompatible with the server: nothing changed in the
+/// folder.
 final class ModsIncompatible implements Exception {
   const ModsIncompatible(this.mods);
   final List<ModIncompat> mods;
@@ -366,9 +366,9 @@ final class ModsIncompatible implements Exception {
       'ModsIncompatible(${[for (final m in mods) '${m.mod.file}: ${m.what} ${m.required} (${m.present})'].join(', ')})';
 }
 
-/// Controlla il jar scaricato [jar] di [mod] contro loader e Minecraft di
-/// [pack] (solo Fabric e Quilt: le loro dipendenze dicono le versioni). null
-/// se va bene o se non si capisce.
+/// Checks the downloaded jar [jar] of [mod] against the loader and Minecraft
+/// of [pack] (Fabric and Quilt only: their dependencies state the versions).
+/// null if fine or if it cannot be told.
 Future<ModIncompat?> checkJarCompat(Pack pack, PackMod mod, File jar) async {
   if (pack.loader != Loader.fabric && pack.loader != Loader.quilt) return null;
   final ZipArchive? zip;
@@ -396,7 +396,7 @@ Future<ModIncompat?> checkJarCompat(Pack pack, PackMod mod, File jar) async {
   return null;
 }
 
-/// Esito dell'applicazione di un piano.
+/// Result of applying a plan.
 final class ApplyResult {
   const ApplyResult({
     required this.downloaded,
@@ -410,12 +410,13 @@ final class ApplyResult {
   final int bytes;
 }
 
-/// Applica [plan] nella cartella [root]: scarica e verifica tutto in
-/// [modpackTmpDir]; se un download fallisce, o una mod scaricata chiede un
-/// loader o un Minecraft diverso da quello del server ([ModsIncompatible]),
-/// non tocca niente della cartella (lancia l'errore). Poi cancella, sposta, mette i file nuovi e scrive
-/// minesync-pack.json ([writePack]). Le mod in [InstallPlan.unavailable] non
-/// si possono installare: chi chiama le mostra prima.
+/// Applies [plan] in folder [root]: downloads and verifies everything in
+/// [modpackTmpDir]; if a download fails, or a downloaded mod asks for a
+/// loader or a Minecraft different from the server's ([ModsIncompatible]),
+/// it touches nothing in the folder (throws the error). Then it deletes,
+/// moves, puts the new files and writes minesync-pack.json ([writePack]).
+/// The mods in [InstallPlan.unavailable] cannot be installed: the caller
+/// shows them first.
 Future<ApplyResult> applyInstallPlan(
   String root,
   InstallPlan plan,
@@ -473,23 +474,23 @@ Future<ApplyResult> applyInstallPlan(
   );
 }
 
-/// Scrive gli override di un `.mrpack` importato in [root] (percorsi già
-/// validati dall'import; si ricontrollano qui).
+/// Writes the overrides of an imported `.mrpack` into [root] (paths already
+/// validated by the import; rechecked here).
 Future<void> writeImportFiles(String root, MrpackImport imp) async {
   for (final f in imp.files) {
     await writeFileAtomic(insideRoot(root, f.path), f.bytes);
   }
 }
 
-/// Legge un `.mrpack` da disco (vedi [readMrpack]).
+/// Reads a `.mrpack` from disk (see [readMrpack]).
 Future<MrpackImport> readMrpackFile(String path, {int maxBytes = 1 << 30, String? name}) async {
   final f = File(path);
   if (await f.length() > maxBytes) throw const MrpackError('tooLarge');
   return readMrpack(await f.readAsBytes(), maxBytes: maxBytes, name: name);
 }
 
-/// Tutti i file di [root] (percorsi relativi con "/"), saltando le cartelle
-/// di stato di MineSync: servono a [planClientPack].
+/// All the files of [root] (relative paths with "/"), skipping MineSync's
+/// state folders: they are needed by [planClientPack].
 Future<List<String>> listServerFiles(String root) async {
   final out = <String>[];
   final base = p.normalize(root);
@@ -503,8 +504,8 @@ Future<List<String>> listServerFiles(String root) async {
   return out;
 }
 
-/// Esporta il pacchetto per i giocatori di [root] in [outPath] (`.mrpack`).
-/// [chosenOptional]: le facoltative scelte su questo PC (vedi
+/// Exports the players' package of [root] to [outPath] (`.mrpack`).
+/// [chosenOptional]: the optional ones chosen on this PC (see
 /// [planClientPack]).
 Future<ClientPackPlan> exportClientMrpack(
   String root,

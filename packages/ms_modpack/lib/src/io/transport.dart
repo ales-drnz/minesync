@@ -1,4 +1,4 @@
-// Trasporto HTTP con dart:io e cache su disco delle risposte di Modrinth.
+// HTTP transport with dart:io and on-disk cache of Modrinth responses.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -9,8 +9,8 @@ import 'package:crypto/crypto.dart' as crypto;
 import '../http.dart';
 import '../modrinth.dart';
 
-/// [HttpTransport] su [HttpClient]. Errori di rete e timeout diventano
-/// [HttpUnavailable]; i redirect si seguono (i CDN li usano).
+/// [HttpTransport] over [HttpClient]. Network errors and timeouts become
+/// [HttpUnavailable]; redirects are followed (CDNs use them).
 final class IoHttpTransport implements HttpTransport {
   IoHttpTransport({
     HttpClient? client,
@@ -23,7 +23,7 @@ final class IoHttpTransport implements HttpTransport {
   final HttpClient _c;
   final Duration connectTimeout;
 
-  /// Attesa massima tra due pezzi della risposta.
+  /// Maximum wait between two chunks of the response.
   final Duration idleTimeout;
 
   @override
@@ -66,9 +66,9 @@ final class IoHttpTransport implements HttpTransport {
   void close() => _c.close(force: true);
 }
 
-/// Cache delle risposte su disco: un file per chiave (SHA-256 della chiave),
-/// al più [maxEntries] file (si tolgono i più vecchi). Un file illeggibile è
-/// un mancato colpo.
+/// On-disk response cache: one file per key (SHA-256 of the key), at most
+/// [maxEntries] files (the oldest are removed). An unreadable file is a
+/// miss.
 final class FileResponseCache implements ResponseCache {
   FileResponseCache(this.dir, {this.maxEntries = 512});
 
@@ -107,7 +107,7 @@ final class FileResponseCache implements ResponseCache {
       await tmp.rename(f.path);
       if (++_puts % 32 == 0) await _prune();
     } on FileSystemException {
-      // cache: un errore non è un problema
+      // cache: an error is not a problem
     }
   }
 

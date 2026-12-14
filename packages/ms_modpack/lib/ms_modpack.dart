@@ -1,7 +1,7 @@
-/// Modpack di MineSync: il file `minesync-pack.json`, il client dell'API v2
-/// di Modrinth (con trasporto iniettato), il formato `.mrpack`, il
-/// risolutore e i piani di installazione. Puro Dart, usabile anche sul web;
-/// file, HTTP vero e installer dei server stanno in `io.dart`.
+/// MineSync modpack: the `minesync-pack.json` file, the Modrinth API v2
+/// client (with injected transport), the `.mrpack` format, the resolver and
+/// the install plans. Pure Dart, usable on the web too; files, real HTTP and
+/// server installers live in `io.dart`.
 library;
 
 export 'package:ms_protocol/ms_protocol.dart' show ClientPack, Loader, PackMissingMod;

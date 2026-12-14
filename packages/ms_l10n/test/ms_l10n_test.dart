@@ -23,8 +23,8 @@ void main() {
   });
 
   test('ogni avviso e allarme della sessione ha un testo, mai il codice', () {
-    // i codici si leggono dal sorgente della sessione: uno nuovo senza testo
-    // fa fallire il test
+    // the codes are read from the session source: a new one without a text
+    // makes the test fail
     final src = File('../ms_session/lib/src/session.dart').readAsStringSync();
     final warnings = {for (final m in RegExp(r"SessionWarning\('(\w+)'").allMatches(src)) m[1]!};
     final alerts = {for (final m in RegExp(r"SessionAlert\('(\w+)'").allMatches(src)) m[1]!};

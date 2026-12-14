@@ -1,15 +1,15 @@
-// Risolutore del modpack: aggiungere una mod con le dipendenze obbligatorie,
-// aggiornare (una o tutte) con il motivo quando non si può, togliere con chi
-// ne dipende, cambiare versione di Minecraft o loader con un rapporto mod per
-// mod. Puro e deterministico: lavora su un [ModCatalog] già caricato (lo
-// riempie [CatalogLoader] con il client Modrinth), mai sulla rete.
+// Modpack resolver: add a mod with its required dependencies, update (one
+// or all) with the reason when it cannot be done, remove with who depends
+// on it, change Minecraft version or loader with a mod-by-mod report. Pure
+// and deterministic: it works on an already loaded [ModCatalog] (filled by
+// [CatalogLoader] with the Modrinth client), never on the network.
 import 'package:ms_protocol/ms_protocol.dart' show Loader;
 
 import 'modrinth.dart';
 import 'modrinth_models.dart';
 import 'pack.dart';
 
-/// Dove deve funzionare una mod: versione di Minecraft e loader.
+/// Where a mod must work: Minecraft version and loader.
 final class PackTarget {
   const PackTarget(this.mcVersion, this.loader);
 
@@ -18,9 +18,9 @@ final class PackTarget {
   final String mcVersion;
   final Loader loader;
 
-  /// La versione [v] gira qui: elenca [mcVersion] e un loader compatibile
-  /// (Quilt accetta anche Fabric; vanilla solo `minecraft`, cioè resource
-  /// pack e datapack).
+  /// Version [v] runs here: it lists [mcVersion] and a compatible loader
+  /// (Quilt also accepts Fabric; vanilla only `minecraft`, i.e. resource
+  /// packs and datapacks).
   bool fits(MrVersion v) =>
       v.gameVersions.contains(mcVersion) && v.loaders.any(compatibleLoaders(loader).contains);
 
@@ -35,16 +35,16 @@ final class PackTarget {
   String toString() => '${loader.name} $mcVersion';
 }
 
-/// Dati di Modrinth già caricati.
+/// Modrinth data already loaded.
 abstract interface class ModCatalog {
   MrProject? project(String id);
 
-  /// Versioni note di un progetto (anche già filtrate); null se non caricate.
+  /// Known versions of a project (even already filtered); null if not loaded.
   List<MrVersion>? versionsOf(String projectId);
   MrVersion? version(String versionId);
 }
 
-/// Catalogo in memoria.
+/// In-memory catalog.
 final class MemoryCatalog implements ModCatalog {
   MemoryCatalog({
     Iterable<MrProject> projects = const [],
@@ -62,14 +62,14 @@ final class MemoryCatalog implements ModCatalog {
 
   void addProject(MrProject p) => _projects[p.id] = p;
 
-  /// Aggiunge una versione; con [listed] (default) conta tra le versioni del
-  /// progetto, altrimenti è nota solo per id (una dipendenza precisa).
+  /// Adds a version; with [listed] (default) it counts among the project's
+  /// versions, otherwise it is known only by id (an exact dependency).
   void addVersion(MrVersion v, {bool listed = true}) {
     _versions[v.id] = v;
     if (listed) (_byProject[v.projectId] ??= {})[v.id] = v;
   }
 
-  /// Segna le versioni di [projectId] come caricate (anche se nessuna).
+  /// Marks the versions of [projectId] as loaded (even if none).
   void markLoaded(String projectId) => _byProject[projectId] ??= {};
 
   bool hasVersionsOf(String projectId) => _byProject.containsKey(projectId);
@@ -84,8 +84,8 @@ final class MemoryCatalog implements ModCatalog {
   MrVersion? version(String versionId) => _versions[versionId];
 }
 
-/// Ordine delle versioni: più recente prima (data di pubblicazione), poi
-/// `featured`, poi id (per essere deterministici).
+/// Version ordering: most recent first (publication date), then
+/// `featured`, then id (to be deterministic).
 int newestFirst(MrVersion a, MrVersion b) {
   final d = b.datePublished.compareTo(a.datePublished);
   if (d != 0) return d;
@@ -93,9 +93,9 @@ int newestFirst(MrVersion a, MrVersion b) {
   return a.id.compareTo(b.id);
 }
 
-/// La versione migliore per [target]: la release più recente; se non ce ne
-/// sono e [maxType] lo permette, la beta più recente, poi l'alpha. Null se
-/// nessuna va bene.
+/// The best version for [target]: the most recent release; if there are none
+/// and [maxType] allows it, the most recent beta, then alpha. Null if none
+/// fits.
 MrVersion? bestVersion(
   Iterable<MrVersion> versions,
   PackTarget target, {
@@ -110,35 +110,35 @@ MrVersion? bestVersion(
   return null;
 }
 
-/// Perché un'operazione non si può fare.
+/// Why an operation cannot be done.
 enum BlockReason {
-  /// Il progetto non ha versioni per la versione di Minecraft e il loader.
+  /// The project has no versions for the Minecraft version and the loader.
   noCompatibleVersion,
 
-  /// Ci sono solo beta o alpha (MineSync non le sceglie da solo).
+  /// There are only betas or alphas (MineSync does not pick them on its own).
   onlyPrerelease,
 
-  /// Una dipendenza obbligatoria non esiste per la versione e il loader.
+  /// A required dependency does not exist for the version and the loader.
   dependencyUnavailable,
 
-  /// La dipendenza chiede una versione precisa che non gira qui
-  /// ([Blocker.gameVersions] dice dove gira).
+  /// The dependency asks for an exact version that does not run here
+  /// ([Blocker.gameVersions] says where it runs).
   dependencyIncompatible,
 
-  /// Una dipendenza obbligatoria resta bloccata.
+  /// A required dependency stays blocked.
   dependencyBlocked,
 
-  /// Incompatibile con una mod installata (o viceversa).
+  /// Incompatible with an installed mod (or vice versa).
   conflict,
 
-  /// Già nel pack.
+  /// Already in the pack.
   alreadyInstalled,
 
-  /// I dati di Modrinth non sono stati caricati (rete): riprovare.
+  /// The Modrinth data was not loaded (network): retry.
   notLoaded,
 }
 
-/// Un impedimento, con i dati per spiegarlo.
+/// An impediment, with the data to explain it.
 final class Blocker {
   const Blocker(
     this.reason, {
@@ -151,17 +151,17 @@ final class Blocker {
 
   final BlockReason reason;
 
-  /// Il progetto che non si può installare o aggiornare.
+  /// The project that cannot be installed or updated.
   final String projectId;
 
-  /// La dipendenza o la mod in conflitto, se c'entra.
+  /// The dependency or the mod in conflict, if relevant.
   final String? otherProjectId;
 
-  /// La versione richiesta (dipendenza precisa) o scelta.
+  /// The requested (exact dependency) or chosen version.
   final String? versionId;
   final String? versionNumber;
 
-  /// Dove gira la versione richiesta ([BlockReason.dependencyIncompatible]).
+  /// Where the requested version runs ([BlockReason.dependencyIncompatible]).
   final List<String> gameVersions;
 
   @override
@@ -169,15 +169,15 @@ final class Blocker {
       'Blocker(${reason.name}, $projectId${otherProjectId == null ? '' : ' ← $otherProjectId'})';
 }
 
-/// Cartella dell'istanza per un tipo di progetto Modrinth.
+/// Instance folder for a Modrinth project type.
 String folderFor(String projectType) => switch (projectType) {
   'resourcepack' => 'resourcepacks',
   'shader' => 'shaderpacks',
   _ => 'mods',
 };
 
-/// La voce del pack per la versione [v] del progetto [p] (lato da
-/// `client_side`/`server_side`, se il progetto è noto).
+/// The pack entry for version [v] of project [p] (side from
+/// `client_side`/`server_side`, if the project is known).
 PackMod modFromVersion(
   MrVersion v, {
   MrProject? project,
@@ -186,7 +186,7 @@ PackMod modFromVersion(
   PackMod? previous,
 }) {
   final f = v.primaryFile;
-  if (f == null) throw FormatException('versione ${v.id} senza file');
+  if (f == null) throw FormatException('version ${v.id} has no file');
   final (side, optional) = project?.side ?? (PackSide.both, false);
   return PackMod(
     path: '${folderFor(project?.projectType ?? 'mod')}/${f.filename}',
@@ -194,7 +194,7 @@ PackMod modFromVersion(
     sha1: f.sha1,
     sha512: f.sha512,
     size: f.size,
-    // un lato scelto dall'admin resta
+    // a side chosen by the admin stays
     side: previous?.side ?? side,
     optional: previous?.optional ?? optional,
     source: PackSource.modrinth,
@@ -209,8 +209,8 @@ PackMod modFromVersion(
   );
 }
 
-/// Progetti richiesti da [v] (le dipendenze per sola versione si risolvono
-/// con il catalogo).
+/// Projects required by [v] (dependencies by version only are resolved
+/// with the catalog).
 List<String> requiredProjects(MrVersion v, ModCatalog? catalog) => {
   for (final d in v.ofType(MrDependencyType.required))
     if (d.projectId ?? catalog?.version(d.versionId ?? '')?.projectId case final p?)
@@ -220,9 +220,9 @@ List<String> requiredProjects(MrVersion v, ModCatalog? catalog) => {
 String? _depProject(MrDependency d, ModCatalog cat) =>
     d.projectId ?? (d.versionId == null ? null : cat.version(d.versionId!)?.projectId);
 
-// ---------------------------------------------------------------- aggiungere
+// ---------------------------------------------------------------- add
 
-/// Piano per aggiungere una mod.
+/// Plan to add a mod.
 final class AddPlan {
   const AddPlan({
     required this.projectId,
@@ -235,33 +235,34 @@ final class AddPlan {
 
   final String projectId;
 
-  /// La mod scelta (null se non c'è una versione adatta).
+  /// The chosen mod (null if there is no suitable version).
   final PackMod? mod;
 
-  /// Dipendenze obbligatorie da aggiungere insieme (`auto`).
+  /// Required dependencies to add together (`auto`).
   final List<PackMod> dependencies;
 
-  /// Dipendenze obbligatorie già nel pack.
+  /// Required dependencies already in the pack.
   final List<PackMod> satisfied;
   final List<Blocker> blockers;
 
-  /// Dipendenze facoltative non installate (id dei progetti).
+  /// Optional dependencies not installed (project ids).
   final List<String> suggested;
 
   bool get ok => mod != null && blockers.isEmpty;
 
-  /// Il pack con la mod e le dipendenze. [StateError] se il piano è bloccato.
+  /// The pack with the mod and the dependencies. [StateError] if the plan is
+  /// blocked.
   Pack apply(Pack p) {
-    if (!ok) throw StateError('piano bloccato: $blockers');
+    if (!ok) throw StateError('blocked plan: $blockers');
     return p.withMods([mod!, ...dependencies]);
   }
 }
 
-/// Aggiunge [projectId] (alla versione [versionId], o alla migliore per il
-/// pack) con le dipendenze obbligatorie, ricorsivamente. Una dipendenza già
-/// nel pack va bene anche se la versione precisa richiesta è un'altra: è la
-/// regola dei launcher (le versioni precise di Modrinth sono spesso troppo
-/// strette); il resto deve girare sulla versione e il loader del pack.
+/// Adds [projectId] (at version [versionId], or the best one for the pack)
+/// with the required dependencies, recursively. A dependency already in the
+/// pack is fine even if the exact version requested is another one: it is
+/// the launchers' rule (Modrinth's exact versions are often too strict); the
+/// rest must run on the pack's version and loader.
 AddPlan planAdd(
   Pack pack,
   ModCatalog cat,
@@ -339,7 +340,7 @@ AddPlan planAdd(
             Blocker(BlockReason.notLoaded, projectId: v.projectId, versionId: d.versionId),
           );
         }
-        continue; // dipendenza esterna senza progetto: non risolvibile
+        continue; // external dependency without a project: not resolvable
       }
       if (dp == v.projectId || chosen.containsKey(dp)) continue;
       final installed = pack.byProject(dp);
@@ -377,8 +378,8 @@ AddPlan planAdd(
   );
 }
 
-/// La versione di una dipendenza: quella precisa se indicata (e deve girare
-/// qui), altrimenti la migliore per il target.
+/// The version of a dependency: the exact one if given (and it must run
+/// here), otherwise the best for the target.
 (MrVersion?, Blocker?) _pickDependency(
   MrDependency d,
   String depProject,
@@ -428,8 +429,9 @@ AddPlan planAdd(
   );
 }
 
-/// Conflitti tra le versioni [incoming] e le mod del pack, nei due sensi
-/// (le versioni installate si guardano solo se sono nel catalogo).
+/// Conflicts between the [incoming] versions and the pack's mods, in both
+/// directions (installed versions are looked at only if they are in the
+/// catalog).
 List<Blocker> _conflicts(Pack pack, ModCatalog cat, Iterable<MrVersion> incoming) {
   final inc = {for (final v in incoming) v.projectId: v};
   final present = {
@@ -458,25 +460,25 @@ List<Blocker> _conflicts(Pack pack, ModCatalog cat, Iterable<MrVersion> incoming
   return out;
 }
 
-// ---------------------------------------------------------------- aggiornare
+// ---------------------------------------------------------------- update
 
-/// Stato dell'aggiornamento di una mod.
+/// Update state of a mod.
 enum UpdateStatus {
   upToDate,
   available,
   blocked,
 
-  /// Bloccata dall'admin: c'è una versione nuova ma «aggiorna tutte» la salta.
+  /// Locked by the admin: there is a new version but «update all» skips it.
   pinned,
 
-  /// Non è una mod Modrinth (manuale o CurseForge): MineSync non la aggiorna.
+  /// Not a Modrinth mod (manual or CurseForge): MineSync does not update it.
   notTracked,
 
-  /// Versioni non caricate (rete).
+  /// Versions not loaded (network).
   unknown,
 }
 
-/// Il controllo di una mod.
+/// The check of a mod.
 final class UpdateCheck {
   const UpdateCheck({
     required this.mod,
@@ -491,24 +493,24 @@ final class UpdateCheck {
   final PackMod mod;
   final UpdateStatus status;
 
-  /// La versione proposta (anche per [UpdateStatus.blocked] e
+  /// The proposed version (also for [UpdateStatus.blocked] and
   /// [UpdateStatus.pinned]).
   final MrVersion? latest;
 
-  /// La voce nuova (con lato, facoltativa e stato della vecchia).
+  /// The new entry (with side, optional and state of the old one).
   final PackMod? updated;
 
-  /// Dipendenze nuove da aggiungere.
+  /// New dependencies to add.
   final List<PackMod> alsoAdd;
 
-  /// Dipendenze installate da portare alla versione richiesta.
+  /// Installed dependencies to bring to the requested version.
   final List<PackMod> alsoUpdate;
   final List<Blocker> blockers;
 }
 
-/// Controlla l'aggiornamento di [mod]. Se la versione attuale è una release
-/// si propongono solo release; se è una beta, anche beta (mai alpha da una
-/// beta, a meno che l'attuale sia alpha).
+/// Checks the update of [mod]. If the current version is a release only
+/// releases are proposed; if it is a beta, betas too (never alpha from a
+/// beta, unless the current one is alpha).
 UpdateCheck checkUpdate(Pack pack, ModCatalog cat, PackMod mod) {
   final pid = mod.projectId;
   if (mod.source != PackSource.modrinth || pid == null) {
@@ -539,8 +541,8 @@ UpdateCheck checkUpdate(Pack pack, ModCatalog cat, PackMod mod) {
       if (dp == null || dp == v.projectId || chosen.containsKey(dp)) continue;
       final installed = pack.byProject(dp);
       if (installed != null) {
-        // versione precisa diversa da quella installata: si porta lì se
-        // gira qui, altrimenti l'aggiornamento è bloccato
+        // exact version different from the installed one: move there if
+        // it runs here, otherwise the update is blocked
         if (d.versionId != null && d.versionId != installed.versionId) {
           final exact = cat.version(d.versionId!);
           if (exact == null) {
@@ -565,8 +567,8 @@ UpdateCheck checkUpdate(Pack pack, ModCatalog cat, PackMod mod) {
             );
           } else {
             final inst = installed.versionId == null ? null : cat.version(installed.versionId!);
-            // solo in avanti: una dipendenza più vecchia di quella installata
-            // si accetta così com'è
+            // forward only: a dependency older than the installed one
+            // is accepted as it is
             if (inst == null || newestFirst(exact, inst) < 0) {
               chosen[dp] = exact;
               upd[dp] = modFromVersion(
@@ -591,7 +593,7 @@ UpdateCheck checkUpdate(Pack pack, ModCatalog cat, PackMod mod) {
       queue.add(r.$1!);
     }
   }
-  // la mod stessa non è in conflitto con la sua versione vecchia
+  // the mod itself does not conflict with its old version
   blockers.addAll(_conflicts(pack.withoutKeys([mod.key]), cat, chosen.values));
   final status = blockers.isNotEmpty
       ? UpdateStatus.blocked
@@ -607,14 +609,14 @@ UpdateCheck checkUpdate(Pack pack, ModCatalog cat, PackMod mod) {
   );
 }
 
-/// Controlla tutte le mod del pack, in ordine di percorso.
+/// Checks all the pack's mods, in path order.
 List<UpdateCheck> checkUpdates(Pack pack, ModCatalog cat) => [
   for (final m in pack.mods) checkUpdate(pack, cat, m),
 ];
 
-/// Applica i controlli [checks] con stato [UpdateStatus.available] (e
-/// [UpdateStatus.pinned] solo con [includePinned]: l'admin ha chiesto
-/// quella mod esplicitamente).
+/// Applies the [checks] with state [UpdateStatus.available] (and
+/// [UpdateStatus.pinned] only with [includePinned]: the admin asked for
+/// that mod explicitly).
 Pack applyUpdates(Pack pack, Iterable<UpdateCheck> checks, {bool includePinned = false}) {
   final put = <PackMod>[];
   final drop = <String>[];
@@ -628,28 +630,28 @@ Pack applyUpdates(Pack pack, Iterable<UpdateCheck> checks, {bool includePinned =
       ..addAll(c.alsoAdd)
       ..addAll(c.alsoUpdate);
   }
-  // un'altra mod nel frattempo può aver già messo la stessa dipendenza
+  // another mod may meanwhile have already added the same dependency
   return pack.withoutKeys(drop).withMods(put);
 }
 
-// ---------------------------------------------------------------- togliere
+// ---------------------------------------------------------------- remove
 
-/// Piano per togliere una mod.
+/// Plan to remove a mod.
 final class RemovePlan {
   const RemovePlan({required this.target, this.dependents = const [], this.orphans = const []});
 
   final PackMod target;
 
-  /// Mod che la richiedono (anche indirettamente): vanno tolte con lei.
+  /// Mods that require it (even indirectly): they must be removed with it.
   final List<PackMod> dependents;
 
-  /// Dipendenze aggiunte da MineSync (`auto`) che nessuno chiede più.
+  /// Dependencies added by MineSync (`auto`) that nobody asks for anymore.
   final List<PackMod> orphans;
 
   List<PackMod> get all => [target, ...dependents, ...orphans];
 
-  /// Il pack senza la mod e chi ne dipende; [withOrphans] toglie anche le
-  /// dipendenze rimaste orfane.
+  /// The pack without the mod and who depends on it; [withOrphans] also
+  /// removes the dependencies left orphaned.
   Pack apply(Pack p, {bool withOrphans = true}) => p.withoutKeys([
     target.key,
     ...dependents.map((m) => m.key),
@@ -657,10 +659,10 @@ final class RemovePlan {
   ]);
 }
 
-/// Toglie la mod con chiave [key] ([PackMod.key]). [ArgumentError] se non c'è.
+/// Removes the mod with key [key] ([PackMod.key]). [ArgumentError] if absent.
 RemovePlan planRemove(Pack pack, String key) {
   final target = pack.byKey(key);
-  if (target == null) throw ArgumentError.value(key, 'key', 'mod non nel pack');
+  if (target == null) throw ArgumentError.value(key, 'key', 'mod not in the pack');
   final gone = <String>{target.key};
   final goneProjects = <String>{?target.projectId};
   var changed = true;
@@ -679,7 +681,7 @@ RemovePlan planRemove(Pack pack, String key) {
     for (final m in pack.mods)
       if (gone.contains(m.key) && m.key != target.key) m,
   ];
-  // orfane: auto e nessuna mod rimasta le chiede
+  // orphans: auto and no remaining mod asks for them
   final orphans = <PackMod>[];
   changed = true;
   final removed = {...gone};
@@ -702,36 +704,37 @@ RemovePlan planRemove(Pack pack, String key) {
   return RemovePlan(target: target, dependents: dependents, orphans: orphans);
 }
 
-// ---------------------------------------------------------------- cambiare versione
+// ------------------------------------------------------------ change version
 
-/// Stato di una mod nel cambio di versione o loader.
+/// State of a mod in a version or loader change.
 enum CompatStatus {
-  /// C'è una versione per il nuovo target ([ModCompat.next]).
+  /// There is a version for the new target ([ModCompat.next]).
   ready,
 
-  /// Non c'è: va tolta (o si rinuncia al cambio).
+  /// There is none: it must be removed (or the change given up).
   blocked,
 
-  /// Aggiunta a mano o da CurseForge: MineSync non sa se va, la si tiene.
+  /// Added by hand or from CurseForge: MineSync does not know if it works,
+  /// so it keeps it.
   manual,
 }
 
-/// Il rapporto di una mod.
+/// The report of a mod.
 final class ModCompat {
   const ModCompat({required this.mod, required this.status, this.next, this.blockers = const []});
 
   final PackMod mod;
   final CompatStatus status;
 
-  /// La voce per il nuovo target (anche uguale alla vecchia).
+  /// The entry for the new target (even if equal to the old one).
   final PackMod? next;
   final List<Blocker> blockers;
 
-  /// Resta alla stessa versione (gira già sul nuovo target).
+  /// Stays at the same version (it already runs on the new target).
   bool get unchanged => next != null && next!.versionId == mod.versionId;
 }
 
-/// Il rapporto completo prima di cambiare versione di Minecraft o loader.
+/// The full report before changing Minecraft version or loader.
 final class CompatReport {
   const CompatReport({
     required this.from,
@@ -745,19 +748,19 @@ final class CompatReport {
   final PackTarget target;
   final String? loaderVersion;
 
-  /// Una voce per mod del pack, in ordine di percorso.
+  /// One entry per pack mod, in path order.
   final List<ModCompat> entries;
 
-  /// Dipendenze nuove che le versioni scelte chiedono.
+  /// New dependencies that the chosen versions ask for.
   final List<PackMod> alsoAdd;
 
   Iterable<ModCompat> get ready => entries.where((e) => e.status == CompatStatus.ready);
   Iterable<ModCompat> get blocked => entries.where((e) => e.status == CompatStatus.blocked);
   Iterable<ModCompat> get manual => entries.where((e) => e.status == CompatStatus.manual);
 
-  /// Il pack sul nuovo target: le pronte alla versione nuova più le
-  /// dipendenze nuove; le bloccate tolte; le manuali tenute (con
-  /// [keepManual]) o tolte.
+  /// The pack on the new target: those ready for the new version plus the
+  /// new dependencies; the blocked ones removed; the manual ones kept (with
+  /// [keepManual]) or removed.
   Pack apply({bool keepManual = true}) => Pack(
     name: from.name,
     mcVersion: target.mcVersion,
@@ -776,10 +779,10 @@ final class CompatReport {
   );
 }
 
-/// Controlla ogni mod di [pack] per [mcVersion] e [loader] prima di
-/// cambiarli. Solo release, a meno che la versione attuale sia già una
-/// beta/alpha ([BlockReason.onlyPrerelease] altrimenti). Se una mod pronta
-/// chiede una dipendenza che resta bloccata, si blocca anche lei.
+/// Checks each mod of [pack] for [mcVersion] and [loader] before changing
+/// them. Releases only, unless the current version is already a beta/alpha
+/// ([BlockReason.onlyPrerelease] otherwise). If a ready mod asks for a
+/// dependency that stays blocked, it is blocked too.
 CompatReport planRetarget(
   Pack pack,
   ModCatalog cat, {
@@ -800,7 +803,7 @@ CompatReport planRetarget(
     }
     final current = cat.version(m.versionId!);
     final maxType = current?.versionType ?? MrVersionType.release;
-    // la versione attuale va ancora bene: si tiene
+    // the current version is still fine: keep it
     final keep = current != null && target.fits(current) ? current : null;
     final best = keep ?? bestVersion(all, target, maxType: maxType);
     if (best == null) {
@@ -817,7 +820,7 @@ CompatReport planRetarget(
     }
     chosen[pid] = best;
   }
-  // dipendenze: nel pack (seguono il loro destino) o nuove
+  // dependencies: in the pack (they follow their fate) or new
   final add = <String, PackMod>{};
   var changed = true;
   while (changed) {
@@ -853,7 +856,7 @@ CompatReport planRetarget(
       }
     }
   }
-  // dipendenze nuove di chi poi è stato bloccato: si tolgono
+  // new dependencies of those later blocked: removed
   final stillNeeded = {for (final v in chosen.values) ...requiredProjects(v, cat)};
   add.removeWhere((k, _) => !stillNeeded.contains(k));
   final entries = <ModCompat>[

@@ -1,14 +1,14 @@
-/// Testi in italiano e inglese condivisi da app, hub web e CLI. Ogni testo è
-/// un metodo: una lingua a cui manca un testo non compila.
+/// Italian and English texts shared by the app, the web hub and the CLI. Each
+/// text is a method: a language missing a text does not compile.
 library;
 
-/// Lingue supportate.
+/// Supported languages.
 enum Lang { it, en }
 
-/// Riconosce una lingua da una stringa di locale (`it`, `it_IT.UTF-8`,
-/// `it-IT`, `IT`, `it_CH@euro`, `en_US`...) o da un elenco separato da
-/// virgole o due punti (vince la prima supportata). `C`, `POSIX` e lingue non
-/// supportate danno null.
+/// Recognizes a language from a locale string (`it`, `it_IT.UTF-8`, `it-IT`,
+/// `IT`, `it_CH@euro`, `en_US`...) or from a list separated by commas or
+/// colons (the first supported one wins). `C`, `POSIX` and unsupported
+/// languages give null.
 Lang? parseLang(String? s) {
   if (s == null) return null;
   for (final raw in s.split(RegExp('[,:]'))) {
@@ -22,8 +22,8 @@ Lang? parseLang(String? s) {
   return null;
 }
 
-/// Lingua dalle variabili d'ambiente di sistema (LC_ALL, LC_MESSAGES,
-/// LANGUAGE, LANG), con [fallback] se nessuna è riconosciuta.
+/// Language from the system environment variables (LC_ALL, LC_MESSAGES,
+/// LANGUAGE, LANG), with [fallback] if none is recognized.
 Lang langFromEnv(Map<String, String> env, {Lang fallback = Lang.en}) {
   for (final k in ['MINESYNC_LANG', 'LC_ALL', 'LC_MESSAGES', 'LANGUAGE', 'LANG']) {
     final l = parseLang(env[k]);
@@ -32,7 +32,7 @@ Lang langFromEnv(Map<String, String> env, {Lang fallback = Lang.en}) {
   return fallback;
 }
 
-/// Testi per lingua.
+/// Texts per language.
 abstract final class Strings {
   static Strings of(Lang l) => switch (l) {
     Lang.it => const _It(),
@@ -41,17 +41,16 @@ abstract final class Strings {
 
   Lang get lang;
 
-  /// Testo di un messaggio riservato dei caricamenti automatici
-  /// (`AutoMessage` di ms_protocol), o null se [message] è un messaggio
-  /// scritto da una persona.
+  /// Text of a reserved message of the automatic uploads (`AutoMessage` in
+  /// ms_protocol), or null if [message] is a message written by a person.
   String? autoMessage(String message);
 
-  // --- generali ---
+  // --- general ---
   String get yes;
   String get no;
   String sizeBytes(int bytes);
 
-  // --- CLI: uso ---
+  // --- CLI: usage ---
   String get cliUsage;
   String cliUnknownCommand(String c);
   String get cliNoHub;
@@ -87,7 +86,7 @@ abstract final class Strings {
   String playCrashed(int? code, bool restarting);
   String get playGuardMissing;
 
-  // --- errori del sync ---
+  // --- sync errors ---
   String errDirtyLocal({required bool diverged, required int changed, required int removed});
   String get errStaleBase;
   String errMassDelete(int removed);

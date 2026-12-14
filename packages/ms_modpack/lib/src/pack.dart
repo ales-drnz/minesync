@@ -1,78 +1,78 @@
-// Il file del modpack di un server: minesync-pack.json nella radice della
-// cartella del server, sincronizzato dall'hub come ogni altro file (quindi
-// con la storia delle generazioni). Descrive versione di Minecraft, loader e
-// ogni mod con hash, lato e sorgente. Formato in docs/design/modpack.md.
+// A server's modpack file: minesync-pack.json at the root of the server
+// folder, synced by the hub like any other file (so with the generation
+// history). It describes the Minecraft version, the loader and each mod with
+// hash, side and source. Format in docs/design/modpack.md.
 //
-// Codifica canonica: chiavi in ordine fisso, mod in ordine di percorso,
-// rientro di due spazi e "\n" finale. Lo stesso pack dà sempre gli stessi
-// byte, quindi il file cambia (e crea una generazione) solo se cambia
-// davvero qualcosa.
+// Canonical encoding: keys in fixed order, mods in path order, two-space
+// indent and a final "\n". The same pack always gives the same bytes, so
+// the file changes (and creates a generation) only if something really
+// changes.
 import 'dart:collection';
 import 'dart:convert';
 
 import 'package:ms_protocol/ms_protocol.dart';
 
-/// Nome del file del pack nella radice del server.
+/// Name of the pack file at the server root.
 const String packFileName = 'minesync-pack.json';
 
-/// Cartella (nella radice del server) dei file solo per i giocatori: le mod
-/// solo client e le `client-overrides/` di un `.mrpack`. Il server la ignora.
+/// Folder (at the server root) of the files only for the players: client-only
+/// mods and the `client-overrides/` of a `.mrpack`. The server ignores it.
 const String clientOverridesDir = 'client-overrides';
 
-/// Suffisso di una mod spenta: il file resta ma il loader non lo carica.
+/// Suffix of a disabled mod: the file stays but the loader does not load it.
 const String disabledSuffix = '.disabled';
 
-/// Versione del formato del file.
+/// Version of the file format.
 const int packFormat = 1;
 
 final _sha1Re = RegExp(r'^[0-9a-f]{40}$');
 final _sha512Re = RegExp(r'^[0-9a-f]{128}$');
 final _idRe = RegExp(r'^[A-Za-z0-9_-]{1,64}$');
 
-/// Vero se [h] è uno SHA-1 esadecimale minuscolo.
+/// True if [h] is a lowercase hexadecimal SHA-1.
 bool isSha1(String h) => _sha1Re.hasMatch(h);
 
-/// Vero se [h] è uno SHA-512 esadecimale minuscolo.
+/// True if [h] is a lowercase hexadecimal SHA-512.
 bool isSha512(String h) => _sha512Re.hasMatch(h);
 
-/// Dove serve una mod.
+/// Where a mod is needed.
 enum PackSide {
   client,
   server,
   both;
 
-  /// Va installata sul server.
+  /// Must be installed on the server.
   bool get onServer => this != client;
 
-  /// Va nel pacchetto per i giocatori.
+  /// Goes in the players' package.
   bool get onClient => this != server;
 
   static PackSide parse(Object? v) => values.firstWhere(
     (e) => e.name == v,
-    orElse: () => throw FormatException('lato sconosciuto: $v'),
+    orElse: () => throw FormatException('unknown side: $v'),
   );
 }
 
-/// Da dove viene una mod.
+/// Where a mod comes from.
 enum PackSource {
-  /// Progetto Modrinth: si aggiorna e si riconosce per hash.
+  /// Modrinth project: it is updated and recognized by hash.
   modrinth,
 
-  /// File di CurseForge: solo riferimento (pagina, id), mai aggiornato da
+  /// CurseForge file: reference only (page, id), never updated by
   /// MineSync.
   curseforge,
 
-  /// Jar non riconosciuto o preso da un URL qualsiasi: resta com'è, mai
-  /// aggiornato.
+  /// Unrecognized jar or taken from any URL: it stays as it is, never
+  /// updated.
   manual;
 
   static PackSource parse(Object? v) => values.firstWhere(
     (e) => e.name == v,
-    orElse: () => throw FormatException('sorgente sconosciuta: $v'),
+    orElse: () => throw FormatException('unknown source: $v'),
   );
 }
 
-/// Riferimento a un file di CurseForge.
+/// Reference to a CurseForge file.
 final class CurseForgeRef {
   const CurseForgeRef({this.projectId, this.fileId, this.pageUrl, this.allowDistribution = false});
 
@@ -80,7 +80,7 @@ final class CurseForgeRef {
     final m = _obj(j, 'curseforge');
     final page = _optStr(m, 'pageUrl');
     if (page != null && !isHttpsUrl(page, allowHttp: true)) {
-      throw FormatException('curseforge.pageUrl non valido: $page');
+      throw FormatException('invalid curseforge.pageUrl: $page');
     }
     return CurseForgeRef(
       projectId: _optInt(m, 'projectId'),
@@ -93,12 +93,12 @@ final class CurseForgeRef {
   final int? projectId;
   final int? fileId;
 
-  /// Pagina del file o del progetto, per lo scaricamento a mano.
+  /// Page of the file or project, for manual download.
   final String? pageUrl;
 
-  /// L'autore permette ad altre app di scaricarla e ridistribuirla. Se
-  /// falso il jar non va mai nel pacchetto per i giocatori: ognuno lo
-  /// scarica dalla pagina.
+  /// The author allows other apps to download and redistribute it. If
+  /// false the jar never goes in the players' package: everyone
+  /// downloads it from the page.
   final bool allowDistribution;
 
   Map<String, Object?> toJson() => {
@@ -120,7 +120,7 @@ final class CurseForgeRef {
   int get hashCode => Object.hash(projectId, fileId, pageUrl, allowDistribution);
 }
 
-/// Vero se [s] è un URL assoluto https (o http con [allowHttp]) con host.
+/// True if [s] is an absolute https URL (or http with [allowHttp]) with host.
 bool isHttpsUrl(String s, {bool allowHttp = false}) {
   final u = Uri.tryParse(s);
   if (u == null || !u.hasAuthority || u.host.isEmpty) return false;
@@ -128,9 +128,9 @@ bool isHttpsUrl(String s, {bool allowHttp = false}) {
   return u.scheme == 'https' || (allowHttp && u.scheme == 'http');
 }
 
-/// Controlla il percorso di una mod nell'istanza (`mods/x.jar`): valido per
-/// ms_protocol, non dentro le cartelle speciali del pack, senza il suffisso
-/// delle mod spente. Null se va bene, altrimenti il motivo.
+/// Checks the path of a mod in the instance (`mods/x.jar`): valid for
+/// ms_protocol, not inside the pack's special folders, without the
+/// disabled-mod suffix. Null if fine, otherwise the reason.
 String? checkModPath(String path) {
   final p = checkPath(path);
   if (p != null) return p.name;
@@ -145,7 +145,7 @@ String? checkModPath(String path) {
   return null;
 }
 
-/// Una mod (o un altro file scaricabile: resource pack, shader) del pack.
+/// A mod (or another downloadable file: resource pack, shader) of the pack.
 final class PackMod {
   PackMod({
     required this.path,
@@ -168,18 +168,18 @@ final class PackMod {
   }) : downloads = List.unmodifiable(downloads),
        requires = List.unmodifiable({...requires}.toList()..sort()) {
     final bad = checkModPath(path);
-    if (bad != null) throw FormatException('percorso della mod non valido ($bad): $path');
-    if (!isSha1(sha1)) throw FormatException('$path: sha1 non valido');
-    if (!isSha512(sha512)) throw FormatException('$path: sha512 non valido');
-    if (size < 0) throw FormatException('$path: dimensione negativa');
+    if (bad != null) throw FormatException('invalid mod path ($bad): $path');
+    if (!isSha1(sha1)) throw FormatException('$path: invalid sha1');
+    if (!isSha512(sha512)) throw FormatException('$path: invalid sha512');
+    if (size < 0) throw FormatException('$path: negative size');
     for (final d in this.downloads) {
-      if (!isHttpsUrl(d)) throw FormatException('$path: URL di download non valido: $d');
+      if (!isHttpsUrl(d)) throw FormatException('$path: invalid download URL: $d');
     }
     for (final id in [?projectId, ?versionId, ...this.requires]) {
-      if (!_idRe.hasMatch(id)) throw FormatException('$path: id non valido: $id');
+      if (!_idRe.hasMatch(id)) throw FormatException('$path: invalid id: $id');
     }
     if (source == PackSource.modrinth && (projectId == null || versionId == null)) {
-      throw FormatException('$path: una mod Modrinth vuole projectId e versionId');
+      throw FormatException('$path: a Modrinth mod needs projectId and versionId');
     }
   }
 
@@ -207,58 +207,58 @@ final class PackMod {
     );
   }
 
-  /// Percorso nell'istanza del gioco, come `files[].path` di un `.mrpack`
+  /// Path in the game instance, like `files[].path` of a `.mrpack`
   /// (`mods/x.jar`, `resourcepacks/y.zip`).
   final String path;
 
-  /// Nome da mostrare (titolo del progetto), se noto.
+  /// Name to show (project title), if known.
   final String? name;
   final String sha1;
   final String sha512;
   final int size;
   final PackSide side;
 
-  /// Facoltativa per i giocatori (ognuno sceglie sul suo PC). Sul server una
-  /// mod `both` o `server` si installa sempre.
+  /// Optional for the players (each one chooses on their PC). On the server a
+  /// `both` or `server` mod is always installed.
   final bool optional;
   final PackSource source;
 
-  /// Bloccata alla versione attuale: «aggiorna tutte» la salta.
+  /// Locked to the current version: «update all» skips it.
   final bool pinned;
 
-  /// Spenta: il file resta (con [disabledSuffix]) ma non si carica, e non va
-  /// nel pacchetto per i giocatori.
+  /// Disabled: the file stays (with [disabledSuffix]) but is not loaded, and
+  /// does not go in the players' package.
   final bool disabled;
 
-  /// Aggiunta da MineSync come dipendenza obbligatoria di un'altra.
+  /// Added by MineSync as a required dependency of another one.
   final bool auto;
 
-  /// URL https da cui scaricare il file (Modrinth: il CDN).
+  /// https URL to download the file from (Modrinth: the CDN).
   final List<String> downloads;
   final String? projectId;
   final String? versionId;
 
-  /// Numero di versione leggibile (`6.0.8`).
+  /// Readable version number (`6.0.8`).
   final String? versionNumber;
 
-  /// Progetti (id Modrinth) richiesti da questa versione: servono per sapere
-  /// chi dipende da chi anche senza rete.
+  /// Projects (Modrinth ids) required by this version: needed to know who
+  /// depends on whom even without network.
   final List<String> requires;
   final CurseForgeRef? curseforge;
 
-  /// Nome del file.
+  /// File name.
   String get file => path.substring(path.lastIndexOf('/') + 1);
 
-  /// Dove sta il file nella cartella del server, se accesa: le mod solo
-  /// client stanno sotto [clientOverridesDir] perché il server non le
-  /// carichi.
+  /// Where the file is in the server folder, if enabled: client-only mods
+  /// are under [clientOverridesDir] so that the server does not load
+  /// them.
   String get location => side == PackSide.client ? '$clientOverridesDir/$path' : path;
 
-  /// Dove sta il file adesso, tenendo conto di [disabled].
+  /// Where the file is now, taking [disabled] into account.
   String get diskLocation => disabled ? '$location$disabledSuffix' : location;
 
-  /// Chiave di identità nel pack: il progetto Modrinth se c'è, altrimenti il
-  /// percorso (senza maiuscole).
+  /// Identity key in the pack: the Modrinth project if there is one,
+  /// otherwise the path (lowercase).
   String get key => projectId != null ? 'mr:$projectId' : 'path:${path.toLowerCase()}';
 
   PackMod copyWith({
@@ -299,7 +299,7 @@ final class PackMod {
     curseforge: curseforge ?? this.curseforge,
   );
 
-  /// Codifica canonica: chiavi in ordine fisso, campi di default omessi.
+  /// Canonical encoding: keys in fixed order, default fields omitted.
   Map<String, Object?> toJson() => {
     'path': path,
     'name': ?name,
@@ -331,7 +331,7 @@ final class PackMod {
   String toString() => 'PackMod($path, ${source.name}, ${side.name})';
 }
 
-/// Il pack di un server, immutabile.
+/// A server's pack, immutable.
 final class Pack {
   Pack._(
     this.name,
@@ -343,9 +343,9 @@ final class Pack {
     this.updatedAt,
   );
 
-  /// Costruisce e valida: loader non `paper`, versione del loader se non
-  /// vanilla, percorsi e posizioni delle mod univoci (senza maiuscole),
-  /// pattern di [shared] non vuoti.
+  /// Builds and validates: loader not `paper`, loader version unless
+  /// vanilla, unique mod paths and locations (case-insensitive),
+  /// non-empty [shared] patterns.
   factory Pack({
     String? name,
     required String mcVersion,
@@ -356,30 +356,30 @@ final class Pack {
     int? updatedAt,
   }) {
     if (mcVersion.trim().isEmpty || mcVersion.trim() != mcVersion) {
-      throw FormatException('versione di Minecraft non valida: "$mcVersion"');
+      throw FormatException('invalid Minecraft version: "$mcVersion"');
     }
-    if (loader == Loader.paper) throw const FormatException('paper non è un loader di mod');
+    if (loader == Loader.paper) throw const FormatException('paper is not a mod loader');
     if (loader == Loader.vanilla && loaderVersion != null) {
-      throw const FormatException('vanilla non ha una versione del loader');
+      throw const FormatException('vanilla has no loader version');
     }
     if (loader != Loader.vanilla && (loaderVersion == null || loaderVersion.trim().isEmpty)) {
-      throw FormatException('${loader.name}: manca la versione del loader');
+      throw FormatException('${loader.name}: missing loader version');
     }
     final byPath = SplayTreeMap<String, PackMod>(comparePaths);
     final locations = <String>{};
     final keys = <String>{};
     for (final m in mods) {
       if (byPath.containsKey(m.path) || !locations.add(caseFoldKey(m.location))) {
-        throw FormatException('mod ripetuta: ${m.path}');
+        throw FormatException('duplicate mod: ${m.path}');
       }
-      if (!keys.add(m.key)) throw FormatException('progetto ripetuto: ${m.projectId}');
+      if (!keys.add(m.key)) throw FormatException('duplicate project: ${m.projectId}');
       byPath[m.path] = m;
     }
     final paths = caseCollisions(byPath.keys);
-    if (paths.isNotEmpty) throw FormatException('mod ripetuta: ${paths.first.$2}');
+    if (paths.isNotEmpty) throw FormatException('duplicate mod: ${paths.first.$2}');
     final sh = [
       for (final s in shared)
-        if (s.trim().isEmpty) throw const FormatException('pattern vuoto in shared') else s.trim(),
+        if (s.trim().isEmpty) throw const FormatException('empty pattern in shared') else s.trim(),
     ];
     return Pack._(
       name,
@@ -395,10 +395,10 @@ final class Pack {
   factory Pack.fromJson(Object? j) {
     final m = _obj(j, 'pack');
     final f = m['format'];
-    if (f != packFormat) throw FormatException('formato del pack non supportato: $f');
+    if (f != packFormat) throw FormatException('unsupported pack format: $f');
     final mods = m['mods'];
     if (mods != null && mods is! List<Object?>) {
-      throw const FormatException('mods: attesa una lista');
+      throw const FormatException('mods: expected a list');
     }
     return Pack(
       name: _optStr(m, 'name'),
@@ -411,36 +411,35 @@ final class Pack {
     );
   }
 
-  /// Legge il testo di `minesync-pack.json`. [FormatException] se non valido.
+  /// Reads the text of `minesync-pack.json`. [FormatException] if invalid.
   factory Pack.decode(String text) {
     final Object? j;
     try {
       j = jsonDecode(text);
     } on FormatException catch (e) {
-      throw FormatException('minesync-pack.json non è JSON: ${e.message}');
+      throw FormatException('minesync-pack.json is not JSON: ${e.message}');
     }
     return Pack.fromJson(j);
   }
 
-  /// Nome del pack (di solito quello del server), facoltativo.
+  /// Name of the pack (usually the server's), optional.
   final String? name;
   final String mcVersion;
   final Loader loader;
 
-  /// Null solo per vanilla.
+  /// Null only for vanilla.
   final String? loaderVersion;
   final List<PackMod> _mods;
 
-  /// Pattern (sintassi delle esclusioni di ms_protocol) dei file del server
-  /// che vanno anche ai giocatori, come `overrides/` del `.mrpack`
-  /// (es. `config/**`).
+  /// Patterns (ms_protocol exclusion syntax) of the server files that also
+  /// go to the players, like the `.mrpack` `overrides/` (e.g. `config/**`).
   final List<String> shared;
 
-  /// Ultima modifica (ms), se chi scrive la registra. Fa parte dei byte: chi
-  /// non vuole generazioni nuove per niente la lascia invariata.
+  /// Last modification (ms), if the writer records it. It is part of the
+  /// bytes: whoever does not want new generations for nothing leaves it as is.
   final int? updatedAt;
 
-  /// Mod in ordine di percorso.
+  /// Mods in path order.
   List<PackMod> get mods => _mods;
 
   PackMod? byPath(String path) {
@@ -452,7 +451,7 @@ final class Pack {
 
   PackMod? byKey(String key) => _mods.where((m) => m.key == key).firstOrNull;
 
-  /// La mod che sta in [location] della cartella del server (anche spenta).
+  /// The mod at [location] of the server folder (even if disabled).
   PackMod? byLocation(String location) {
     final k = caseFoldKey(location);
     return _mods
@@ -460,7 +459,7 @@ final class Pack {
         .firstOrNull;
   }
 
-  /// Le mod attive per un lato.
+  /// The active mods for a side.
   Iterable<PackMod> active(PackSide side) => _mods.where(
     (m) =>
         !m.disabled &&
@@ -490,7 +489,7 @@ final class Pack {
     updatedAt: updatedAt ?? this.updatedAt,
   );
 
-  /// Sostituisce (per [PackMod.key]) o aggiunge le mod date.
+  /// Replaces (by [PackMod.key]) or adds the given mods.
   Pack withMods(Iterable<PackMod> put) {
     final out = {for (final m in _mods) m.key: m};
     for (final m in put) {
@@ -499,7 +498,7 @@ final class Pack {
     return copyWith(mods: out.values);
   }
 
-  /// Toglie le mod con le chiavi date.
+  /// Removes the mods with the given keys.
   Pack withoutKeys(Iterable<String> keys) {
     final k = keys.toSet();
     return copyWith(mods: _mods.where((m) => !k.contains(m.key)));
@@ -516,10 +515,10 @@ final class Pack {
     'mods': [for (final m in _mods) m.toJson()],
   };
 
-  /// Testo canonico del file (UTF-8, "\n" finale).
+  /// Canonical text of the file (UTF-8, final "\n").
   String encode() => '${const JsonEncoder.withIndent('  ').convert(toJson())}\n';
 
-  /// Byte canonici del file.
+  /// Canonical bytes of the file.
   List<int> encodeBytes() => utf8.encode(encode());
 
   @override
@@ -529,9 +528,8 @@ final class Pack {
   int get hashCode => encode().hashCode;
 }
 
-/// Che cosa è cambiato tra due pack, per la barra «modifiche da applicare»
-/// e per il riepilogo prima di caricare. Le mod si confrontano per
-/// [PackMod.key].
+/// What changed between two packs, for the «changes to apply» bar and for
+/// the summary before uploading. Mods are compared by [PackMod.key].
 final class PackDiff {
   factory PackDiff(Pack from, Pack to) {
     final a = {for (final m in from.mods) m.key: m};
@@ -579,21 +577,21 @@ final class PackDiff {
     required this.sharedChanged,
   });
 
-  /// (prima, dopo) se la versione di Minecraft cambia.
+  /// (before, after) if the Minecraft version changes.
   final (String, String)? mcVersion;
 
-  /// ((loader, versione) prima, dopo) se cambia il loader o la sua versione.
+  /// ((loader, version) before, after) if the loader or its version changes.
   final ((Loader, String?), (Loader, String?))? loader;
   final List<PackMod> added;
   final List<PackMod> removed;
 
-  /// (prima, dopo): file diverso (versione o hash).
+  /// (before, after): different file (version or hash).
   final List<(PackMod, PackMod)> updated;
 
-  /// (prima, dopo): solo accesa o spenta.
+  /// (before, after): only enabled or disabled.
   final List<(PackMod, PackMod)> toggled;
 
-  /// (prima, dopo): altri campi (lato, facoltativa, bloccata, nome, URL).
+  /// (before, after): other fields (side, optional, locked, name, URL).
   final List<(PackMod, PackMod)> changed;
   final bool sharedChanged;
 
@@ -607,7 +605,7 @@ final class PackDiff {
       changed.isEmpty &&
       !sharedChanged;
 
-  /// Modifiche che toccano i file (scaricare, togliere, rinominare, spostare).
+  /// Changes that touch files (download, remove, rename, move).
   bool get touchesFiles =>
       added.isNotEmpty ||
       removed.isNotEmpty ||
@@ -616,36 +614,36 @@ final class PackDiff {
       changed.any((c) => c.$1.location != c.$2.location);
 }
 
-/// Un file trovato nella cartella del server (lo calcola lib/io.dart).
+/// A file found in the server folder (computed by lib/io.dart).
 final class LocalFile {
   const LocalFile({required this.path, required this.size, required this.sha1, this.sha512});
 
-  /// Percorso relativo alla radice del server, con "/".
+  /// Path relative to the server root, with "/".
   final String path;
   final int size;
   final String sha1;
   final String? sha512;
 }
 
-/// Confronto tra il pack e i jar davvero presenti.
+/// Comparison between the pack and the jars actually present.
 final class PackCheck {
   const PackCheck({required this.missing, required this.mismatched, required this.untracked});
 
-  /// Mod del pack il cui file non c'è (in [PackMod.diskLocation]).
+  /// Pack mods whose file is missing (in [PackMod.diskLocation]).
   final List<PackMod> missing;
 
-  /// Mod del pack il cui file c'è ma con un altro SHA-1 (sostituito a mano).
+  /// Pack mods whose file is there but with another SHA-1 (replaced by hand).
   final List<(PackMod, LocalFile)> mismatched;
 
-  /// Jar presenti che il pack non conosce.
+  /// Present jars that the pack does not know.
   final List<LocalFile> untracked;
 
   bool get isClean => missing.isEmpty && mismatched.isEmpty && untracked.isEmpty;
 }
 
-/// Vero se [path] (relativo alla radice del server) è un file che il pack
-/// dovrebbe conoscere: un jar in `mods/` o `client-overrides/mods/` (anche
-/// spento), al primo livello.
+/// True if [path] (relative to the server root) is a file the pack should
+/// know: a jar in `mods/` or `client-overrides/mods/` (even disabled), at
+/// the first level.
 bool isModLocation(String path) {
   final l = path.toLowerCase();
   final file = l.endsWith(disabledSuffix) ? l.substring(0, l.length - disabledSuffix.length) : l;
@@ -655,8 +653,8 @@ bool isModLocation(String path) {
       (parts.length == 3 && parts[0] == clientOverridesDir && parts[1] == 'mods');
 }
 
-/// Confronta [pack] con i file [files] della cartella del server (servono
-/// almeno quelli per cui [isModLocation] è vero).
+/// Compares [pack] with the files [files] of the server folder (at least
+/// those for which [isModLocation] is true are needed).
 PackCheck checkPack(Pack pack, Iterable<LocalFile> files) {
   final byLoc = <String, LocalFile>{for (final f in files) caseFoldKey(f.path): f};
   final missing = <PackMod>[];
@@ -679,11 +677,11 @@ PackCheck checkPack(Pack pack, Iterable<LocalFile> files) {
   return PackCheck(missing: missing, mismatched: mismatched, untracked: untracked);
 }
 
-/// [p] con sul server anche le mod richieste (pure indirettamente) da una
-/// mod che sta sul server: passano da «solo giocatori» a entrambi i lati.
-/// Su Modrinth alcune librerie risultano solo client (es. athena-ctm,
-/// fusion) ma le mod del server non partono senza: toglierle dal server lo
-/// romperebbe.
+/// [p] with also the mods required (even indirectly) by a mod that is on the
+/// server: they go from «players only» to both sides. On Modrinth some
+/// libraries appear as client only (e.g. athena-ctm, fusion) but the
+/// server's mods do not start without them: removing them from the server
+/// would break it.
 Pack withServerDependencies(Pack p) {
   final byProject = {
     for (final m in p.mods)
@@ -707,13 +705,13 @@ Pack withServerDependencies(Pack p) {
   return fix.isEmpty ? p : p.withMods(fix);
 }
 
-/// Una voce `manual` per un jar non riconosciuto: hash dal file, lato scelto
-/// dall'admin (di default solo server, il caso più sicuro: un jar sul
-/// server non rompe i PC dei giocatori). Il file in `client-overrides/mods/`
-/// diventa solo client. Serve lo SHA-512.
+/// A `manual` entry for an unrecognized jar: hash from the file, side chosen
+/// by the admin (by default server only, the safest case: a jar on the
+/// server does not break the players' PCs). The file in
+/// `client-overrides/mods/` becomes client only. The SHA-512 is required.
 PackMod manualEntry(LocalFile f, {PackSide? side, String? name}) {
   final sha512 = f.sha512;
-  if (sha512 == null) throw ArgumentError('${f.path}: serve lo SHA-512');
+  if (sha512 == null) throw ArgumentError('${f.path}: SHA-512 required');
   var loc = f.path;
   final disabled = loc.toLowerCase().endsWith(disabledSuffix);
   if (disabled) loc = loc.substring(0, loc.length - disabledSuffix.length);
@@ -732,36 +730,36 @@ PackMod manualEntry(LocalFile f, {PackSide? side, String? name}) {
   );
 }
 
-// ---------------------------------------------------------------- helper JSON
+// ---------------------------------------------------------------- JSON helper
 
 Map<String, Object?> _obj(Object? v, String what) =>
-    v is Map<String, Object?> ? v : throw FormatException('$what: atteso un oggetto');
+    v is Map<String, Object?> ? v : throw FormatException('$what: expected an object');
 
 String _str(Map<String, Object?> m, String k) {
   final v = m[k];
-  return v is String ? v : throw FormatException('$k: attesa una stringa');
+  return v is String ? v : throw FormatException('$k: expected a string');
 }
 
 String? _optStr(Map<String, Object?> m, String k) {
   final v = m[k];
   if (v == null || v is String) return v as String?;
-  throw FormatException('$k: attesa una stringa');
+  throw FormatException('$k: expected a string');
 }
 
 int _int(Map<String, Object?> m, String k) {
   final v = m[k];
-  return v is int ? v : throw FormatException('$k: atteso un intero');
+  return v is int ? v : throw FormatException('$k: expected an integer');
 }
 
 int? _optInt(Map<String, Object?> m, String k) {
   final v = m[k];
   if (v == null || v is int) return v as int?;
-  throw FormatException('$k: atteso un intero');
+  throw FormatException('$k: expected an integer');
 }
 
 List<String> _strings(Map<String, Object?> m, String k) {
   final v = m[k];
   if (v == null) return const [];
-  if (v is! List<Object?>) throw FormatException('$k: attesa una lista');
-  return [for (final s in v) s is String ? s : throw FormatException('$k: attese stringhe')];
+  if (v is! List<Object?>) throw FormatException('$k: expected a list');
+  return [for (final s in v) s is String ? s : throw FormatException('$k: expected strings')];
 }

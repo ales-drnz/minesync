@@ -1,5 +1,5 @@
-// Formato .mrpack: import con validazione dei percorsi, export del
-// pacchetto per i giocatori e andata e ritorno.
+// .mrpack format: import with path validation, export of the players'
+// package and round trip.
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -53,7 +53,7 @@ Map<String, Object?> index({
 
 void main() {
   group('import', () {
-    test('mod, lati, facoltative, sorgenti, override e jar negli override', () {
+    test('mods, sides, optional, sources, overrides and jars in the overrides', () {
       final tweaks = utf8.encode('tweaks');
       final imp = readMrpack(
         mrpack(
@@ -108,14 +108,14 @@ void main() {
       expect((tw.source, tw.side, tw.sha1), (PackSource.manual, PackSide.both, sha1Of(tweaks)));
       expect(p.shared, ['config/**', 'options.txt']);
       final files = {for (final f in imp.files) f.path: utf8.decode(f.bytes)};
-      expect(files['config/create.toml'], 'a=2'); // server-overrides vince
+      expect(files['config/create.toml'], 'a=2'); // server-overrides wins
       expect(files['server.properties'], 'motd=hi');
       expect(files['client-overrides/config/iris.properties'], 'shaders=on');
       expect(files['mods/tweaks.jar'], 'tweaks');
       expect(imp.warnings, ['ignored: stray.txt']);
     });
 
-    test('percorsi pericolosi rifiutati (indice e override)', () {
+    test('dangerous paths rejected (index and overrides)', () {
       for (final bad in [
         '../evil.jar',
         '/etc/x.jar',
@@ -149,7 +149,7 @@ void main() {
       }
     });
 
-    test('indice mancante o rotto, gioco o formato diversi, due loader, ZIP rotto', () {
+    test('missing or broken index, different game or format, two loaders, broken ZIP', () {
       Matcher reason(String r) => throwsA(isA<MrpackError>().having((e) => e.reason, 'reason', r));
       final noIdx = ZipEncoder().encodeBytes(Archive()..add(ArchiveFile.bytes('overrides/a', [1])));
       expect(() => readMrpack(noIdx), reason('noIndex'));
@@ -197,7 +197,7 @@ void main() {
       expect((neo.loader, neo.loaderVersion), (Loader.neoforge, '21.1.77'));
     });
 
-    test('id Modrinth dagli URL del CDN', () {
+    test('Modrinth ids from CDN URLs', () {
       expect(
         modrinthIdsFromUrl('https://cdn.modrinth.com/data/AANobbMI/versions/u6dRKJwZ/sodium.jar'),
         ('AANobbMI', 'u6dRKJwZ'),
@@ -207,7 +207,7 @@ void main() {
     });
   });
 
-  group('export del pacchetto per i giocatori', () {
+  group('export of the players\' package', () {
     PackMod mr(
       String path, {
       PackSide side = PackSide.both,
@@ -264,7 +264,7 @@ void main() {
       ];
     });
 
-    test('per URL, override, mancanti; facoltative tenute tutte (hub)', () {
+    test('by URL, override, missing; all optional ones kept (hub)', () {
       final plan = planClientPack(pack, serverFiles, versionId: '129', name: 'Survival');
       final idx = {for (final f in plan.index.files) f.path: f};
       expect(idx.keys, unorderedEquals(['mods/create.jar', 'mods/sodium.jar', 'mods/iris.jar']));
@@ -300,7 +300,7 @@ void main() {
       expect(ClientPack.fromJson(jsonDecode(jsonEncode(s.toJson()))).toJson(), s.toJson());
     });
 
-    test('sul PC: solo le facoltative scelte, come obbligatorie', () {
+    test('on the PC: only the chosen optional ones, as required', () {
       final none = planClientPack(pack, serverFiles, versionId: '1', chosenOptional: {});
       expect(none.index.files.map((f) => f.path), isNot(contains('mods/iris.jar')));
       final iris = pack.byPath('mods/iris.jar')!.key;
@@ -311,7 +311,7 @@ void main() {
       );
     });
 
-    test('andata e ritorno: export e poi import', () {
+    test('round trip: export and then import', () {
       final bytes = <String, Uint8List>{
         for (final f in serverFiles)
           f: Uint8List.fromList(
@@ -339,7 +339,7 @@ void main() {
       expect(() => writeMrpack(plan, (_) => null), throwsStateError);
     });
 
-    test('host non ammessi: il jar va negli override se c\'è', () {
+    test('disallowed hosts: the jar goes in the overrides if present', () {
       final gh = manual(
         'mods/x.jar',
         side: PackSide.both,

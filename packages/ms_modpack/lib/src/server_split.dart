@@ -1,12 +1,13 @@
-// Server da un modpack pubblicato solo per i giocatori (es. un pack che su
-// Modrinth ha `server_side: unsupported` e nessun server pack): dal
-// `.mrpack` si tengono sul server le mod che ci girano e si lasciano ai
-// giocatori quelle solo client. Le mod solo client restano nel pack con lato
-// `client` (vanno in `client-overrides/mods/`, il server non le carica, il
-// pacchetto per i giocatori le contiene). Ordine delle prove per ogni voce:
-// `env` dell'indice, lato del progetto su Modrinth, `environment` del
-// `fabric.mod.json`/`quilt.mod.json` per i jar negli override; quel che
-// resta senza informazioni lo decide l'admin (di base resta sul server).
+// Server from a modpack published only for players (e.g. a pack that on
+// Modrinth has `server_side: unsupported` and no server pack): from the
+// `.mrpack` the mods that run on the server are kept and the client-only
+// ones are left to the players. Client-only mods stay in the pack with side
+// `client` (they go in `client-overrides/mods/`, the server does not load
+// them, the players' package contains them). Order of the checks for each
+// entry: `env` of the index, side of the project on Modrinth, `environment`
+// of `fabric.mod.json`/`quilt.mod.json` for the jars in the overrides;
+// whatever is left without information is decided by the admin (by default
+// it stays on the server).
 import 'dart:convert';
 
 import 'package:archive/archive.dart';
@@ -17,37 +18,37 @@ import 'modrinth_models.dart';
 import 'mrpack.dart';
 import 'pack.dart';
 
-/// Dove finisce una voce.
+/// Where an entry ends up.
 enum SplitFate {
-  /// Installata sul server (e, se `both`, anche dai giocatori).
+  /// Installed on the server (and, if `both`, by the players too).
   server,
 
-  /// Solo per i giocatori: esclusa dal server.
+  /// Players only: excluded from the server.
   clientOnly,
 
-  /// Non si sa: decide l'admin (di base sul server).
+  /// Unknown: the admin decides (by default on the server).
   unknown,
 }
 
-/// Da dove viene la decisione.
+/// Where the decision comes from.
 enum SplitReason {
-  /// `env` di `modrinth.index.json`, o la cartella dell'override.
+  /// `env` of `modrinth.index.json`, or the override folder.
   packIndex,
 
-  /// `client_side`/`server_side` del progetto su Modrinth.
+  /// `client_side`/`server_side` of the project on Modrinth.
   modrinth,
 
-  /// `environment` nel `fabric.mod.json` o `quilt.mod.json` del jar.
+  /// `environment` in the jar's `fabric.mod.json` or `quilt.mod.json`.
   jar,
 
-  /// Resource pack o shader: contenuto solo per il client.
+  /// Resource pack or shader: client-only content.
   clientContent,
 
-  /// Nessuna informazione.
+  /// No information.
   none,
 }
 
-/// Una voce del pack con il suo destino.
+/// A pack entry with its fate.
 final class SplitEntry {
   const SplitEntry(this.mod, this.fate, this.reason);
   final PackMod mod;
@@ -61,7 +62,7 @@ final class SplitEntry {
   String toString() => '${mod.path}: ${fate.name} (${reason.name})';
 }
 
-/// La divisione di un import fra server e giocatori.
+/// The split of an import between server and players.
 final class ServerSplit {
   ServerSplit(this.source, List<SplitEntry> entries)
     : entries = List.unmodifiable(
@@ -80,18 +81,18 @@ final class ServerSplit {
   List<SplitEntry> get clientOnly => _of(SplitFate.clientOnly);
   List<SplitEntry> get unknown => _of(SplitFate.unknown);
 
-  /// Quante voci vanno sul server tenendo fuori le sconosciute [excluded].
+  /// How many entries go on the server leaving out the unknown [excluded].
   int serverCount(Set<String> excluded) =>
       onServer.length + unknown.where((e) => !excluded.contains(e.key)).length;
 
-  /// Quante restano solo ai giocatori con le sconosciute [excluded] fuori.
+  /// How many stay for the players only with the unknown [excluded] out.
   int clientCount(Set<String> excluded) =>
       clientOnly.length + unknown.where((e) => excluded.contains(e.key)).length;
 
-  /// L'import per il server: le voci solo client (e le sconosciute in
-  /// [excluded], chiavi [PackMod.key]) diventano lato `client`; i loro jar
-  /// negli override passano sotto `client-overrides/`. I nomi trovati su
-  /// Modrinth restano nel pack.
+  /// The import for the server: client-only entries (and the unknown ones in
+  /// [excluded], keys [PackMod.key]) become side `client`; their jars in the
+  /// overrides move under `client-overrides/`. Names found on Modrinth stay
+  /// in the pack.
   MrpackImport apply({Set<String> excluded = const {}}) {
     final moved = <String>{};
     final mods = <PackMod>[];
@@ -121,8 +122,8 @@ final class ServerSplit {
   }
 }
 
-/// `environment` di un jar Fabric/Quilt: `client`, `server`, `*` o null se
-/// il jar non lo dice (o non si legge).
+/// `environment` of a Fabric/Quilt jar: `client`, `server`, `*` or null if
+/// the jar does not say (or cannot be read).
 String? jarEnvironment(List<int> jar) {
   try {
     final zip = ZipDecoder().decodeBytes(jar);
@@ -148,7 +149,7 @@ String? jarEnvironment(List<int> jar) {
       }
     }
   } on Object {
-    // non è un jar leggibile
+    // not a readable jar
   }
   return null;
 }
@@ -158,9 +159,9 @@ bool _clientContent(String path) {
   return l.startsWith('resourcepacks/') || l.startsWith('shaderpacks/');
 }
 
-/// Divide [imp] fra server e giocatori senza rete. [projects]: progetti
-/// Modrinth per id; [projectBySha1]: id del progetto per lo SHA-1 dei file
-/// che non hanno un URL di Modrinth (riconosciuti per hash).
+/// Splits [imp] between server and players without network. [projects]:
+/// Modrinth projects by id; [projectBySha1]: project id by the SHA-1 of the
+/// files that have no Modrinth URL (recognized by hash).
 ServerSplit splitForServer(
   MrpackImport imp, {
   Map<String, MrProject> projects = const {},
@@ -218,9 +219,9 @@ ServerSplit splitForServer(
   return ServerSplit(imp, out);
 }
 
-/// Come [splitForServer], chiedendo a Modrinth i progetti delle voci (per id
-/// dagli URL del CDN, gli altri file per SHA-1). Se Modrinth non risponde la
-/// divisione si fa con quel che dice il `.mrpack`.
+/// Like [splitForServer], asking Modrinth for the entries' projects (by id
+/// from the CDN URLs, the other files by SHA-1). If Modrinth does not
+/// respond the split is made with what the `.mrpack` says.
 Future<ServerSplit> resolveServerSplit(MrpackImport imp, ModrinthClient modrinth) async {
   final ids = <String>{for (final m in imp.pack.mods) ?m.projectId};
   final bySha = <String, String>{};
@@ -245,9 +246,9 @@ Future<ServerSplit> resolveServerSplit(MrpackImport imp, ModrinthClient modrinth
       }
     }
   } on ModrinthUnavailable {
-    // senza Modrinth: si va con l'indice e i jar
+    // without Modrinth: go with the index and the jars
   } on ModrinthException {
-    // risposta strana: idem
+    // odd response: same
   }
   return splitForServer(imp, projects: projects, projectBySha1: bySha);
 }

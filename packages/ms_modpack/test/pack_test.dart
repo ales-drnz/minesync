@@ -1,5 +1,5 @@
-// Il file minesync-pack.json: codifica canonica, validazione, differenze e
-// confronto con i jar presenti.
+// The minesync-pack.json file: canonical encoding, validation, differences
+// and comparison with the present jars.
 import 'package:ms_modpack/ms_modpack.dart';
 import 'package:ms_protocol/ms_protocol.dart' show Exclusions, minecraftExclusions;
 import 'package:test/test.dart';
@@ -10,8 +10,8 @@ void main() {
   final create = v('createV1', 'createPr', '6.0.6');
   final sodium = v('sodiumV1', 'sodiumPr', '0.6.13');
 
-  group('codifica', () {
-    test('andata e ritorno identici, byte canonici e ordinati', () {
+  group('encoding', () {
+    test('identical round trip, canonical and sorted bytes', () {
       final p = fabricPack([
         installed(sodium, project: proj('sodiumPr', server: 'unsupported')),
         installed(create),
@@ -22,7 +22,7 @@ void main() {
       final back = Pack.decode(text);
       expect(back.encode(), text);
       expect(back, p);
-      // ordine per percorso, a prescindere dall'ordine di costruzione
+      // ordered by path, regardless of construction order
       expect(
         [for (final m in back.mods) m.path],
         ['mods/createPr-6.0.6.jar', 'mods/sodiumPr-0.6.13.jar', 'mods/survival-tweaks.jar'],
@@ -31,7 +31,7 @@ void main() {
       expect(again.encode(), text);
     });
 
-    test('campi di default omessi; formato sconosciuto rifiutato', () {
+    test('default fields omitted; unknown format rejected', () {
       final j = fabricPack([manual('mods/a.jar')]).toJson();
       final mod = (j['mods']! as List<Object?>).first! as Map<String, Object?>;
       expect(mod.containsKey('pinned'), isFalse);
@@ -40,7 +40,7 @@ void main() {
       expect(() => Pack.decode('{nope'), throwsFormatException);
     });
 
-    test('il lato client vive sotto client-overrides/, spenta con .disabled', () {
+    test('the client side lives under client-overrides/, disabled with .disabled', () {
       final m = manual('mods/minimap.jar', side: PackSide.client);
       expect(m.location, 'client-overrides/mods/minimap.jar');
       expect(m.copyWith(disabled: true).diskLocation, 'client-overrides/mods/minimap.jar.disabled');
@@ -48,8 +48,8 @@ void main() {
     });
   });
 
-  group('validazione', () {
-    test('percorsi: .., assoluti, cartelle speciali, suffisso .disabled', () {
+  group('validation', () {
+    test('paths: .., absolute, special folders, .disabled suffix', () {
       for (final bad in [
         '../escape.jar',
         '/abs.jar',
@@ -66,7 +66,7 @@ void main() {
       }
     });
 
-    test('hash, URL, id e regole del pack', () {
+    test('hashes, URLs, ids and pack rules', () {
       final ok = manual('mods/a.jar');
       expect(() => ok.copyWith(sha1: 'abc'), throwsFormatException);
       expect(() => ok.copyWith(sha512: 'abc'), throwsFormatException);
@@ -91,21 +91,21 @@ void main() {
     });
   });
 
-  group('esclusioni', () {
-    test('il file del pack e client-overrides/ si sincronizzano', () {
+  group('exclusions', () {
+    test('the pack file and client-overrides/ are synced', () {
       final ex = Exclusions(minecraftExclusions);
       expect(ex.excludes(packFileName), isFalse);
       expect(ex.excludes('client-overrides/mods/minimap.jar'), isFalse);
       expect(ex.excludes('client-overrides/config/x.json'), isFalse);
       expect(ex.excludes('mods/x.jar.disabled'), isFalse);
-      // la cartella temporanea dei download invece no
+      // the temporary download folder is not
       expect(ex.excludes('.minesync-modpack.tmp/0-x.jar'), isTrue);
       expect(ex.excludes('mods/x.jar.minesyncpart'), isTrue);
     });
   });
 
-  group('differenze', () {
-    test('aggiunte, tolte, aggiornate, spente, altri campi, versione', () {
+  group('differences', () {
+    test('added, removed, updated, disabled, other fields, version', () {
       final a = fabricPack([installed(create), installed(sodium), manual('mods/m.jar')]);
       final b = fabricPack([
         installed(v('createV2', 'createPr', '6.0.8')),
@@ -127,8 +127,8 @@ void main() {
     });
   });
 
-  group('confronto con i file', () {
-    test('mancanti, sostituiti a mano, sconosciuti', () {
+  group('comparison with the files', () {
+    test('missing, replaced by hand, unknown', () {
       final c = installed(create);
       final s = installed(sodium);
       final pack = fabricPack([c, s]);
@@ -150,7 +150,7 @@ void main() {
       expect(checkPack(pack, const []).missing.length, 2);
     });
 
-    test('un jar sconosciuto diventa manuale, di default solo server', () {
+    test('an unknown jar becomes manual, by default server only', () {
       final b = fakeJar('x');
       final f = LocalFile(path: 'mods/x.jar', size: b.length, sha1: sha1Of(b), sha512: sha512Of(b));
       final m = manualEntry(f);
@@ -175,7 +175,7 @@ void main() {
       );
     });
 
-    test('CurseForge a mano: pagina, niente URL, distribuzione vietata', () {
+    test('CurseForge by hand: page, no URL, distribution forbidden', () {
       final b = fakeJar('towers');
       final m = curseForgeEntry(
         LocalFile(path: 'mods/towers.jar', size: b.length, sha1: sha1Of(b), sha512: sha512Of(b)),
@@ -189,24 +189,24 @@ void main() {
     });
   });
 
-  test('link a Temurin', () {
+  test('Temurin link', () {
     expect(temurinUrl(21), 'https://adoptium.net/temurin/releases/?version=21');
     expect(temurinUrl(0), 'https://adoptium.net/');
   });
 
-  test('le librerie richieste da una mod del server restano sul server', () {
+  test('the libraries required by a server mod stay on the server', () {
     PackMod lib(String id, PackSide side, {List<String> requires = const []}) =>
         manual('mods/$id.jar', side: side).copyWith(projectId: id, requires: requires);
     final p = withServerDependencies(
       fabricPack([
-        // mod del server che richiede una libreria data «solo client» da Modrinth
+        // server mod that requires a library marked «client only» by Modrinth
         lib('cobblefurnies', PackSide.server, requires: ['athena']),
         lib('athena', PackSide.client, requires: ['fusion']),
-        // richiesta solo indirettamente
+        // required only indirectly
         lib('fusion', PackSide.client),
-        // solo client davvero: nessuna mod del server la chiede
+        // really client only: no server mod requires it
         lib('sodium', PackSide.client),
-        // richiesta solo da una mod spenta: resta com'è
+        // required only by a disabled mod: stays as it is
         lib('off', PackSide.server, requires: ['zoom']).copyWith(disabled: true),
         lib('zoom', PackSide.client),
       ]),

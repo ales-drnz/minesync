@@ -1,13 +1,13 @@
-// Risolutore: aggiungere con dipendenze, aggiornare con i motivi dei
-// blocchi, togliere con le dipendenti, cambiare versione o loader. Dati
-// inventati nella forma dell'API v2 di Modrinth.
+// Resolver: add with dependencies, update with the reasons for blocks,
+// remove with the dependents, change version or loader. Made-up data in the
+// shape of the Modrinth API v2.
 import 'package:ms_modpack/ms_modpack.dart';
 import 'package:test/test.dart';
 
 import 'support.dart';
 
 void main() {
-  // Fabric API c'è già; Waystones chiede Balm (da aggiungere) e Fabric API
+  // Fabric API is already there; Waystones asks for Balm (to add) and Fabric API
   final fapi = v('fapiV1', 'fabricApi', '0.116.6', day: 1);
   final fapi2 = v('fapiV2', 'fabricApi', '0.116.9', day: 9);
   final balm = v('balmV1', 'balmPr', '21.0.46', day: 5, deps: [dep('fabricApi')]);
@@ -23,7 +23,7 @@ void main() {
       dep('jeiPr', type: 'optional'),
     ],
   );
-  // Iris 1.9.0 chiede una Sodium precisa che esiste solo per 1.21.4
+  // Iris 1.9.0 asks for an exact Sodium that exists only for 1.21.4
   final sodium = v('sodiumV1', 'sodiumPr', '0.6.13');
   final sodium7 = v('sodiumV7', 'sodiumPr', '0.7.0', game: ['1.21.4'], day: 15);
   final iris = v('irisV1', 'irisPr', '1.8.8', deps: [dep('sodiumPr')]);
@@ -81,8 +81,8 @@ void main() {
     installed(lith),
   ]);
 
-  group('aggiungere', () {
-    test('con la dipendenza obbligatoria mancante; quella presente basta', () {
+  group('add', () {
+    test('with the missing required dependency; the present one is enough', () {
       final plan = planAdd(base(), catalog(), 'waystone');
       expect(plan.ok, isTrue);
       expect(plan.mod!.versionNumber, '21.1.25');
@@ -99,7 +99,7 @@ void main() {
       expect(p.mods.length, 6);
     });
 
-    test('deterministico: catalogo in ordine diverso, stesso piano', () {
+    test('deterministic: catalog in a different order, same plan', () {
       final c2 = MemoryCatalog(
         projects: [proj('waystone'), proj('balmPr'), proj('fabricApi')],
         versions: [balmBeta, way, balmOld, fapi2, balm, fapi],
@@ -109,10 +109,10 @@ void main() {
       expect(b, a);
     });
 
-    test('la release più recente, non la beta; solo beta → bloccata salvo permesso', () {
+    test('the most recent release, not the beta; only beta → blocked unless allowed', () {
       final p = fabricPack([installed(fapi)]);
       expect(planAdd(p, catalog(), 'balmPr').mod!.versionNumber, '21.0.46');
-      // anche con le beta permesse si preferisce la release
+      // even with betas allowed the release is preferred
       expect(
         planAdd(p, catalog(), 'balmPr', maxType: MrVersionType.beta).mod!.versionNumber,
         '21.0.46',
@@ -127,7 +127,7 @@ void main() {
       expect(b.blockers.single.versionNumber, '1.0-beta');
     });
 
-    test('già installata, nessuna versione, dati non caricati, versione scelta', () {
+    test('already installed, no version, data not loaded, chosen version', () {
       expect(
         planAdd(base(), catalog(), 'lithiumPr').blockers.single.reason,
         BlockReason.alreadyInstalled,
@@ -153,7 +153,7 @@ void main() {
       );
     });
 
-    test('dipendenza precisa che non gira qui: bloccata con le versioni', () {
+    test('exact dependency that does not run here: blocked with the versions', () {
       final p = fabricPack([installed(fapi)]);
       final plan = planAdd(p, catalog(), 'irisPr', versionId: 'irisV9');
       expect(plan.ok, isFalse);
@@ -163,28 +163,28 @@ void main() {
       expect(b.gameVersions, ['1.21.4']);
     });
 
-    test('dipendenza che non esiste per il loader', () {
+    test('dependency that does not exist for the loader', () {
       final c = catalog()..addVersion(v('needV1', 'needPr', '1', deps: [dep('ghostPr')]));
       c.markLoaded('ghostPr');
       final plan = planAdd(fabricPack(const []), c, 'needPr');
       expect(plan.blockers.single.reason, BlockReason.dependencyUnavailable);
     });
 
-    test('incompatibile con una mod installata', () {
+    test('incompatible with an installed mod', () {
       final plan = planAdd(base(), catalog(), 'evilPr');
       expect(plan.blockers.single.reason, BlockReason.conflict);
       expect(plan.blockers.single.otherProjectId, 'lithiumPr');
       expect(() => plan.apply(base()), throwsStateError);
     });
 
-    test('Quilt accetta le mod Fabric', () {
+    test('Quilt accepts Fabric mods', () {
       final q = Pack(mcVersion: '1.21.1', loader: Loader.quilt, loaderVersion: '0.29.0');
       expect(planAdd(q, catalog(), 'fabricApi').ok, isTrue);
     });
   });
 
-  group('aggiornare', () {
-    test('disponibile, aggiornata, bloccata con il motivo, non tracciata', () {
+  group('update', () {
+    test('available, updated, blocked with the reason, untracked', () {
       final p = base().withMods([manual('mods/tweaks.jar')]);
       final checks = {for (final c in checkUpdates(p, catalog())) c.mod.projectId ?? c.mod.path: c};
       expect(checks['fabricApi']!.status, UpdateStatus.available);
@@ -199,7 +199,7 @@ void main() {
       expect(checks['mods/tweaks.jar']!.status, UpdateStatus.notTracked);
     });
 
-    test('il lato e la facoltativa scelti restano; la bloccata dall\'admin no in «tutte»', () {
+    test('the chosen side and optional flag stay; the admin-locked one not in «all»', () {
       final p = fabricPack([
         installed(fapi).copyWith(side: PackSide.server, optional: false),
         installed(lith, pinned: true),
@@ -215,7 +215,7 @@ void main() {
       expect(forced.byProject('lithiumPr')!.pinned, isTrue);
     });
 
-    test('la dipendenza precisa più nuova si porta avanti; una nuova si aggiunge', () {
+    test('the newer exact dependency is moved forward; a new one is added', () {
       final fapi3 = v('fapiV3', 'fabricApi', '0.117.0', day: 12);
       final pl1 = v('plV1', 'plPr', '1.0', deps: [dep('fabricApi')]);
       final pl2 = v(
@@ -243,18 +243,18 @@ void main() {
       expect(out.byProject('balmPr')!.auto, isTrue);
     });
 
-    test('versioni non caricate: stato sconosciuto', () {
+    test('versions not loaded: unknown state', () {
       final p = fabricPack([installed(v('zzV1', 'zzPr', '1'))]);
       expect(checkUpdates(p, MemoryCatalog()).single.status, UpdateStatus.unknown);
     });
   });
 
-  group('togliere', () {
-    test('con le dipendenti, a catena, e le dipendenze orfane', () {
+  group('remove', () {
+    test('with the dependents, chained, and the orphan dependencies', () {
       final p = planAdd(base(), catalog(), 'waystone').apply(base());
       final rm = planRemove(p, p.byProject('balmPr')!.key);
       expect([for (final m in rm.dependents) m.projectId], ['waystone']);
-      expect(rm.orphans, isEmpty); // fabricApi non è auto
+      expect(rm.orphans, isEmpty); // fabricApi is not auto
       final out = rm.apply(p);
       expect(out.byProject('balmPr'), isNull);
       expect(out.byProject('waystone'), isNull);
@@ -266,15 +266,15 @@ void main() {
       expect(() => planRemove(p, 'mr:nothing'), throwsArgumentError);
     });
 
-    test('a mano: nessuna dipendente', () {
+    test('by hand: no dependents', () {
       final p = base().withMods([manual('mods/tweaks.jar')]);
       final rm = planRemove(p, p.byPath('mods/tweaks.jar')!.key);
       expect(rm.all.single.path, 'mods/tweaks.jar');
     });
   });
 
-  group('cambiare versione o loader', () {
-    test('rapporto per mod: pronte, bloccate, a mano; dipendenza bloccata blocca', () {
+  group('change version or loader', () {
+    test('per-mod report: ready, blocked, manual; a blocked dependency blocks', () {
       final c = catalog()
         ..addVersion(v('fapi4', 'fabricApi', '0.120.0', game: ['1.21.4'], day: 20))
         ..addVersion(v('lith4', 'lithiumPr', '0.16.0', game: ['1.21.4'], day: 20))
@@ -303,7 +303,7 @@ void main() {
       expect(out.byPath('mods/tweaks.jar'), isNotNull);
       expect(r.apply(keepManual: false).byPath('mods/tweaks.jar'), isNull);
 
-      // senza Sodium per 1.21.4 Iris resta bloccata anche lei
+      // without Sodium for 1.21.4 Iris stays blocked too
       final c2 = catalog(without: {'sodiumV7'})
         ..addVersion(
           v('iris4', 'irisPr', '1.9.0', game: ['1.21.4'], day: 20, deps: [dep('sodiumPr')]),
@@ -324,7 +324,7 @@ void main() {
       expect(r2.apply().mods.map((m) => m.path), ['mods/tweaks.jar']);
     });
 
-    test('la versione attuale che gira già sul nuovo target resta', () {
+    test('the current version that already runs on the new target stays', () {
       final wide = v('wideV1', 'widePr', '1.0', game: ['1.21.1', '1.21.4']);
       final c = MemoryCatalog(
         versions: [
@@ -343,7 +343,7 @@ void main() {
       expect(r.entries.single.unchanged, isTrue);
     });
 
-    test('nuove dipendenze richieste dalle versioni scelte', () {
+    test('new dependencies required by the chosen versions', () {
       final a1 = v('a1', 'aPr', '1');
       final c = MemoryCatalog(
         versions: [
@@ -365,7 +365,7 @@ void main() {
     });
   });
 
-  test('CatalogLoader: carica progetti, versioni per il target e dipendenze', () async {
+  test('CatalogLoader: loads projects, versions for the target and dependencies', () async {
     final t = FakeTransport({
       'GET api.modrinth.com/v2/projects': (req) =>
           req.url.queryParameters['ids']!.contains('waystone')

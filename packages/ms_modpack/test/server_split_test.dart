@@ -1,7 +1,7 @@
-// Server da un modpack solo per i giocatori: divisione delle voci fra server
-// e giocatori (env dell'indice, lato su Modrinth, environment del jar,
-// resource pack), sconosciute decise dall'admin, jar degli override spostati
-// sotto client-overrides/, risoluzione con Modrinth finto o assente.
+// Server from a players-only modpack: split of the entries between server
+// and players (index env, side on Modrinth, jar environment, resource
+// packs), unknown ones decided by the admin, override jars moved under
+// client-overrides/, resolution with a fake or absent Modrinth.
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -12,7 +12,7 @@ import 'package:test/test.dart';
 import 'mrpack_test.dart' show fileEntry, index, mrpack;
 import 'support.dart';
 
-/// Un jar con un fabric.mod.json che dichiara [env].
+/// A jar with a fabric.mod.json that declares [env].
 Uint8List fabricJar(String id, String env) {
   final a = Archive()
     ..add(
@@ -27,28 +27,29 @@ Uint8List fabricJar(String id, String env) {
 String cdn(String project, String file) =>
     'https://cdn.modrinth.com/data/$project/versions/vers0001/$file';
 
-/// Un pack «solo client»: env dove c'è, mod senza env, jar negli override.
+/// A «client only» pack: env where present, mods without env, jars in the
+/// overrides.
 MrpackImport clientPack() => readMrpack(
   mrpack(
     index(
       files: [
-        // env dell'indice
+        // index env
         fileEntry('mods/sodium.jar', client: 'required', server: 'unsupported'),
         fileEntry('mods/chunky.jar', client: 'unsupported', server: 'required'),
         fileEntry('mods/cobble.jar', client: 'required', server: 'required'),
-        // senza env: decide Modrinth
+        // without env: Modrinth decides
         fileEntry('mods/iris.jar', url: cdn('irisPrjx', 'iris.jar')),
         fileEntry('mods/lithium.jar', url: cdn('lithiumx', 'lithium.jar')),
-        // senza env e sconosciuto a Modrinth
+        // without env and unknown to Modrinth
         fileEntry('mods/mystery.jar', url: cdn('mysteryx', 'mystery.jar')),
-        // env dice server ma Modrinth dice che sul server non va
+        // env says server but Modrinth says it does not work on the server
         fileEntry(
           'mods/menu.jar',
           url: cdn('menuPrjx', 'menu.jar'),
           client: 'required',
           server: 'required',
         ),
-        // resource pack senza env
+        // resource pack without env
         fileEntry('resourcepacks/faithful.zip', url: cdn('faithful', 'faithful.zip')),
       ],
     ),
@@ -73,7 +74,7 @@ Map<String, MrProject> projects() => {
 };
 
 void main() {
-  test('jarEnvironment: fabric.mod.json, quilt.mod.json, jar illeggibile', () {
+  test('jarEnvironment: fabric.mod.json, quilt.mod.json, unreadable jar', () {
     expect(jarEnvironment(fabricJar('a', 'client')), 'client');
     expect(jarEnvironment(fabricJar('a', '*')), '*');
     final q = Archive()
@@ -93,7 +94,7 @@ void main() {
     expect(jarEnvironment(ZipEncoder().encodeBytes(Archive())), isNull);
   });
 
-  test('divisione: indice, Modrinth, jar, resource pack, sconosciute', () {
+  test('split: index, Modrinth, jar, resource pack, unknown', () {
     final sp = splitForServer(clientPack(), projects: projects());
     String fate(String path) {
       final e = sp.entries.singleWhere((e) => e.mod.path == path);
@@ -115,17 +116,17 @@ void main() {
     expect(sp.onServer.length, 5);
     expect(sp.clientOnly.length, 5);
     expect(sp.unknown.map((e) => e.mod.file), ['mystery.jar', 'plain.jar']);
-    // i nomi dei progetti trovati restano
+    // the names of the found projects stay
     expect(sp.entries.singleWhere((e) => e.mod.path == 'mods/iris.jar').name, 'irisPrjx');
   });
 
-  test('applicata: lato client, jar degli override sotto client-overrides/, sconosciute', () {
+  test('applied: client side, override jars under client-overrides/, unknown', () {
     final sp = splitForServer(clientPack(), projects: projects());
     final mystery = sp.unknown.singleWhere((e) => e.mod.file == 'mystery.jar');
     expect(sp.serverCount(const {}), 7);
     expect(sp.clientCount({mystery.key}), 6);
 
-    // di base le sconosciute restano sul server
+    // by default the unknown ones stay on the server
     final keep = sp.apply();
     expect(keep.pack.byPath('mods/mystery.jar')!.side, PackSide.both);
     expect(keep.pack.byPath('mods/plain.jar')!.side, PackSide.both);
@@ -139,24 +140,24 @@ void main() {
     expect(paths, containsAll(['mods/tweaks.jar', 'mods/plain.jar', 'mods/backup.jar']));
     expect(paths, contains('config/cobble.json'));
 
-    // l'admin toglie dal server quella sconosciuta
+    // the admin removes that unknown one from the server
     final out = sp.apply(excluded: {mystery.key});
     expect(out.pack.byPath('mods/mystery.jar')!.side, PackSide.client);
-    // sul server installa solo quel che resta
+    // on the server only what remains is installed
     final plan = planInstall(to: out.pack, files: const []);
     final locations = plan.downloads.map((d) => d.location).toList();
     expect(locations, isNot(contains('mods/iris.jar')));
     expect(locations, isNot(contains('mods/mystery.jar')));
     expect(locations, contains('mods/lithium.jar'));
     expect(locations, contains('client-overrides/mods/sodium.jar'));
-    // il pacchetto per i giocatori ha ancora le mod solo client
+    // the players' package still has the client-only mods
     final cp = planClientPack(out.pack, [for (final f in out.files) f.path], versionId: '1');
     expect(cp.index.files.map((f) => f.path), containsAll(['mods/sodium.jar', 'mods/iris.jar']));
     expect(cp.overrides.map((o) => o.zipPath), contains('client-overrides/mods/zoom.jar'));
   });
 
-  group('con Modrinth', () {
-    test('progetti per id, file sconosciuti per hash', () async {
+  group('with Modrinth', () {
+    test('projects by id, unknown files by hash', () async {
       final t = FakeTransport();
       final plain = utf8.encode('not a zip');
       t.routes['POST api.modrinth.com/v2/version_files'] = (r) {
@@ -192,7 +193,7 @@ void main() {
       );
     });
 
-    test('Modrinth non risponde: si divide con l\'indice e i jar', () async {
+    test('Modrinth does not respond: split with the index and the jars', () async {
       final t = FakeTransport();
       t.routes['POST api.modrinth.com/v2/version_files'] = (r) => throw HttpUnavailable(r.url, 'x');
       t.routes['GET api.modrinth.com/v2/projects'] = (r) => throw HttpUnavailable(r.url, 'x');
@@ -206,7 +207,7 @@ void main() {
         'mystery.jar',
         'plain.jar',
       ]);
-      // menu.jar ha env nell'indice: senza Modrinth resta sul server
+      // menu.jar has env in the index: without Modrinth it stays on the server
       expect(sp.onServer.map((e) => e.mod.file), contains('menu.jar'));
       expect(sp.clientOnly.map((e) => e.mod.file), containsAll(['sodium.jar', 'zoom.jar']));
     });
