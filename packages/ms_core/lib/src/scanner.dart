@@ -1,6 +1,6 @@
-// Scansione di una cartella locale: produce il manifest di quello che c'è su
-// disco, riusando gli hash già calcolati quando dimensione e data di modifica
-// dimostrano che il file non è cambiato.
+// Scan of a local folder: produces the manifest of what is on disk, reusing
+// hashes already computed when size and modification time prove the file
+// has not changed.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -12,18 +12,18 @@ import 'package:unorm_dart/unorm_dart.dart' as unorm;
 import 'atomic.dart';
 import 'hasher.dart';
 
-/// Un file modificato da meno di così può cambiare ancora nello stesso tick
-/// di mtime: la sua voce di cache non viene riusata alla scansione dopo.
+/// A file modified less than this ago can still change within the same mtime
+/// tick: its cache entry is not reused at the next scan.
 const Duration racyWindow = Duration(seconds: 2);
 
-/// Un temporaneo di scrittura più vecchio di così è un resto da cancellare
-/// (uno più recente può appartenere a una scrittura ancora in corso).
+/// A write temporary older than this is a leftover to delete (a more recent
+/// one may belong to a write still in progress).
 const Duration orphanPartAge = Duration(minutes: 1);
 
-/// Letture di un file che cambia mentre lo si legge, prima di lasciarlo fuori.
+/// Reads of a file that changes while being read, before leaving it out.
 const int stableTries = 4;
 
-/// Voce della cache degli hash.
+/// Hash cache entry.
 final class CacheEntry {
   const CacheEntry({
     required this.size,
@@ -53,17 +53,17 @@ final class CacheEntry {
 
   final int size;
 
-  /// Data di modifica in microsecondi dall'epoch.
+  /// Modification time in microseconds since the epoch.
   final int mtime;
   final String h;
   final List<Chunk>? chunks;
   final bool x;
 
-  /// Modificato a ridosso della scansione: da ricontrollare la prossima volta.
+  /// Modified right around the scan: to be rechecked next time.
   final bool racy;
 
-  /// Region file con data inaffidabile: hash dell'intestazione (posizioni e
-  /// timestamp dei chunk, 8 KiB) e secondo in cui è stata letta.
+  /// Region file with an unreliable date: hash of the header (chunk
+  /// positions and timestamps, 8 KiB) and the second at which it was read.
   final String? hdr;
   final int? hdrAt;
 
@@ -80,12 +80,12 @@ final class CacheEntry {
   ];
 }
 
-/// Cache degli hash di una cartella, per percorso relativo.
+/// Hash cache of a folder, by relative path.
 final class HashCache {
   HashCache([Map<String, CacheEntry>? entries]) : entries = entries ?? {};
 
-  /// Legge la cache; un file assente o illeggibile dà una cache vuota (costa
-  /// solo un nuovo hash di tutto, mai un dato sbagliato).
+  /// Reads the cache; a missing or unreadable file gives an empty cache (it
+  /// only costs rehashing everything, never wrong data).
   static HashCache load(String path) {
     try {
       final j = jsonDecode(File(path).readAsStringSync());
@@ -109,12 +109,12 @@ final class HashCache {
   );
 }
 
-/// La scansione non può proseguire (non un problema di un singolo file).
+/// The scan cannot continue (not a problem with a single file).
 final class ScanException implements Exception {
   const ScanException(this.kind, this.path);
 
-  /// `dirSymlink`: una cartella è un collegamento simbolico; il suo contenuto
-  /// sparirebbe dal manifest e il push lo cancellerebbe per tutti.
+  /// `dirSymlink`: a folder is a symbolic link; its content would vanish
+  /// from the manifest and the push would delete it for everyone.
   final String kind;
   final String path;
 
@@ -122,7 +122,7 @@ final class ScanException implements Exception {
   String toString() => 'ScanException($kind): $path';
 }
 
-/// Risultato di una scansione.
+/// Result of a scan.
 final class ScanResult {
   ScanResult(
     this.manifest,
@@ -136,44 +136,44 @@ final class ScanResult {
   final Manifest manifest;
   final HashCache cache;
 
-  /// File (o cartelle, con "/" finale) che non si sono potuti leggere:
-  /// bloccati, senza permessi, o che hanno continuato a cambiare.
+  /// Files (or folders, with a trailing "/") that could not be read:
+  /// locked, without permissions, or that kept changing.
   final List<String> unreadable;
 
-  /// Nomi non portabili (validi su questo sistema ma non su tutti): saltati.
+  /// Non-portable names (valid on this system but not on all): skipped.
   final List<String> badNames;
 
-  /// Percorsi tolti perché uguali a un altro a meno di maiuscole.
+  /// Paths removed because they equal another one except for case.
   final List<String> caseDups;
 
-  /// Temporanei di scrittura (`*.minesyncpart`) trovati nella cartella, più
-  /// vecchi di [orphanPartAge]: resti di un pull o di una scrittura interrotti
-  /// da un kill o da uno spegnimento. Percorsi del sistema operativo.
+  /// Write temporaries (`*.minesyncpart`) found in the folder, older than
+  /// [orphanPartAge]: leftovers of a pull or a write interrupted by a kill
+  /// or a power off. Operating system paths.
   final List<String> parts;
 
-  /// Percorsi saltati per qualunque motivo: chi fa il push deve tenerne la
-  /// versione dell'hub invece di cancellarli.
+  /// Paths skipped for any reason: whoever pushes must keep their hub
+  /// version instead of deleting them.
   Iterable<String> get skipped => [...unreadable, ...badNames, ...caseDups];
 }
 
-/// Vero se il file è un region file di Minecraft.
+/// True if the file is a Minecraft region file.
 bool isRegionFile(String rel) {
   final l = rel.toLowerCase();
   return l.endsWith('.mca') || l.endsWith('.mcr');
 }
 
-/// Vero se dimensione e data non bastano a dire che il file è invariato.
-/// Su Windows è così per i region file: finché il server li tiene aperti la
-/// data di modifica non si aggiorna, e un confronto per data salterebbe in
-/// silenzio proprio le region appena salvate.
+/// True if size and date are not enough to say the file is unchanged.
+/// On Windows this holds for region files: while the server keeps them open
+/// the modification time does not update, and a comparison by date would
+/// silently skip the very regions just saved.
 bool mtimeUnreliable(String rel) => Platform.isWindows && isRegionFile(rel);
 
-/// Byte dell'intestazione di un region file: 4 KiB di posizioni dei chunk e
-/// 4 KiB di timestamp (secondi) dell'ultima scrittura di ognuno.
+/// Bytes of a region file header: 4 KiB of chunk positions and 4 KiB of
+/// timestamps (seconds) of the last write of each.
 const int regionHeaderBytes = 8192;
 
-/// Hash dell'intestazione del region file [osPath] e il timestamp più recente
-/// dei suoi chunk; null se il file è più corto o illeggibile.
+/// Hash of the header of the region file [osPath] and the most recent
+/// timestamp of its chunks; null if the file is shorter or unreadable.
 Future<(String, int)?> readRegionHeader(String osPath) async {
   RandomAccessFile? f;
   try {
@@ -193,8 +193,8 @@ Future<(String, int)?> readRegionHeader(String osPath) async {
   }
 }
 
-/// Scansiona [root] escludendo [exclusions]. [prior] è la cache della
-/// scansione precedente. [onFile] è chiamato per ogni file incluso.
+/// Scans [root] excluding [exclusions]. [prior] is the cache of the previous
+/// scan. [onFile] is called for every included file.
 Future<ScanResult> scanTree(
   String root,
   Exclusions exclusions, {
@@ -218,8 +218,8 @@ Future<ScanResult> scanTree(
 
   Future<void> hashOne(String rel, String osPath, int size0, DateTime modified0) async {
     var size = size0, modified = modified0;
-    // intestazione letta prima del contenuto: una scrittura durante l'hash
-    // ha un timestamp non più vecchio di clockSec e la rende non riusabile
+    // header read before the content: a write during the hash has a
+    // timestamp no older than clockSec and makes it non-reusable
     final hdr = unreliable(rel) ? await readRegionHeader(osPath) : null;
     for (var attempt = 0; attempt < stableTries; attempt++) {
       if (attempt > 0) {
@@ -233,8 +233,8 @@ Future<ScanResult> scanTree(
       try {
         r = await hp.file(osPath);
       } on FileSystemException {
-        if (!await File(osPath).exists()) return; // cancellato durante la lettura
-        // bloccato da un altro processo, antivirus, permessi: si salta
+        if (!await File(osPath).exists()) return; // deleted while reading
+        // locked by another process, antivirus, permissions: skipped
         unreadable.add(rel);
         return;
       }
@@ -261,9 +261,9 @@ Future<ScanResult> scanTree(
     unreadable.add(rel);
   }
 
-  // la visita (elenco, tipo e data di ogni file) gira in un altro isolate con
-  // chiamate sincrone: sull'isolate dell'interfaccia ogni await aspetterebbe
-  // il ciclo degli eventi, e su migliaia di file la scansione durava minuti
+  // the walk (listing, type and date of every file) runs in another isolate
+  // with synchronous calls: on the UI isolate every await would wait for
+  // the event loop, and on thousands of files the scan took minutes
   final walked = await _walkInIsolate(root, exclusions);
   unreadable.addAll(walked.unreadable);
   badNames.addAll(walked.badNames);
@@ -290,10 +290,10 @@ Future<ScanResult> scanTree(
         ce.size == f.size &&
         (f.size < chunkThreshold || ce.chunks != null) &&
         unreliable(f.rel)) {
-      // istantanea durante il gioco con la data inaffidabile (Windows): il
-      // region file è invariato se lo è l'intestazione, che Minecraft
-      // riscrive a ogni chunk salvato, e nessun chunk è più recente della
-      // lettura di allora. La scansione a server spento rihasha comunque.
+      // snapshot during the game with an unreliable date (Windows): the
+      // region file is unchanged if its header is, which Minecraft rewrites
+      // at every saved chunk, and no chunk is newer than the read of that
+      // time. A scan with the server off rehashes anyway.
       pending.add(() async {
         final now = await readRegionHeader(f.os);
         if (now != null && now.$1 == ce.hdr && now.$2 < ce.hdrAt!) {
@@ -319,8 +319,8 @@ Future<ScanResult> scanTree(
   }
   await Future.wait(pending);
 
-  // collisioni di maiuscole (anche tra cartelle, o tra un file e una
-  // cartella): si tiene il primo in ordine
+  // case collisions (also between folders, or between a file and a
+  // folder): the first in order is kept
   final ordered = files.keys.toList()..sort(comparePaths);
   final caseDups = [for (final (_, rel) in caseCollisions(ordered)) rel];
   for (final rel in caseDups) {
@@ -352,10 +352,10 @@ String _baseName(String p) {
   return s.substring(s.lastIndexOf(sep) + 1);
 }
 
-/// Bit di esecuzione: su Linux e macOS dal file system; su Windows (NTFS non
-/// lo ha) si conserva quello noto se il file non è cambiato, altrimenti lo
-/// si deduce dagli script .sh.
-/// Come [_execBit], dai valori della visita.
+/// Execute bit: on Linux and macOS from the file system; on Windows (NTFS
+/// does not have it) the known one is kept if the file has not changed,
+/// otherwise it is deduced from .sh scripts.
+/// Like [_execBit], from the walk's values.
 bool _execBitMode(String rel, int mode, int size, int mtime, CacheEntry? prior) {
   if (!Platform.isWindows) return mode & 0x49 != 0; // 0o111
   if (prior != null && prior.size == size && prior.mtime == mtime) return prior.x;
@@ -370,16 +370,16 @@ bool _execBit(String rel, FileStat st, CacheEntry? prior) {
   return rel.toLowerCase().endsWith('.sh');
 }
 
-/// [_walkSync] in un isolate. Funzione a sé: la closure cattura solo i due
-/// argomenti (dentro [scanTree] si porterebbe dietro anche il pool, che non
-/// si può inviare).
+/// [_walkSync] in an isolate. A function of its own: the closure captures
+/// only the two arguments (inside [scanTree] it would also drag along the
+/// pool, which cannot be sent).
 Future<_Walked> _walkInIsolate(String root, Exclusions exclusions) =>
     Isolate.run(() => _walkSync(root, exclusions));
 
-/// Un file trovato dalla visita.
+/// A file found by the walk.
 typedef _Found = ({String rel, String os, int size, int mtime, int mode});
 
-/// Esito della visita sincrona.
+/// Outcome of the synchronous walk.
 typedef _Walked = ({
   List<_Found> files,
   List<String> unreadable,
@@ -387,9 +387,9 @@ typedef _Walked = ({
   List<({String os, int mtime})> parts,
 });
 
-/// Visita [root] con chiamate sincrone (gira in un isolate a parte): i file
-/// inclusi con dimensione, data e permessi, le cartelle illeggibili e i nomi
-/// non portabili. [ScanException] per una cartella che è un collegamento.
+/// Walks [root] with synchronous calls (runs in a separate isolate): the
+/// included files with size, date and permissions, the unreadable folders
+/// and the non-portable names. [ScanException] for a folder that is a link.
 _Walked _walkSync(String root, Exclusions exclusions) {
   final files = <_Found>[];
   final unreadable = <String>[];
@@ -416,7 +416,7 @@ _Walked _walkSync(String root, Exclusions exclusions) {
           if (exclusions.excludesDir(rel)) continue;
           throw ScanException('dirSymlink', rel);
         }
-        if (target != FileSystemEntityType.file) continue; // link rotto
+        if (target != FileSystemEntityType.file) continue; // broken link
         type = FileSystemEntityType.file;
       }
       if (type == FileSystemEntityType.directory) {
@@ -437,7 +437,7 @@ _Walked _walkSync(String root, Exclusions exclusions) {
         badNames.add(rel);
         continue;
       }
-      final st = FileStat.statSync(e.path); // segue i link a file
+      final st = FileStat.statSync(e.path); // follows links to files
       if (st.type == FileSystemEntityType.notFound) continue;
       files.add((
         rel: rel,

@@ -1,10 +1,10 @@
-// Collegamento al riconoscimento della console di ms_minecraft.
+// Link to the console recognition of ms_minecraft.
 import 'package:ms_minecraft/ms_minecraft.dart';
 
 import 'server_process.dart';
 
-/// Parser della sessione basato sul riconoscimento vero della console
-/// (resistente a chat, /say e /me).
+/// Session parser based on real console recognition (robust against chat,
+/// /say and /me).
 ServerFact? minecraftParse(String line) => switch (parseConsoleLine(line)) {
   ServerStarted() => const FactStarted(),
   PlayerJoined(:final name) => FactJoined(name),

@@ -19,18 +19,18 @@ void main() {
   setUp(() => tmp = Directory.systemTemp.createTempSync('ms_core_hash'));
   tearDown(() => tmp.deleteSync(recursive: true));
 
-  test('backend nativo disponibile su questa piattaforma', () {
+  test('native backend available on this platform', () {
     expect(backend.isNative, isTrue, reason: backend.detail);
   });
 
-  test('sha256Hex uguale a package:crypto', () {
+  test('sha256Hex equal to package:crypto', () {
     for (final n in [0, 1, 63, 64, 65, 1 << 20, (1 << 20) + 7]) {
       final d = randomBytes(n, n);
       expect(sha256Hex(d), ref(d), reason: 'n=$n');
     }
   });
 
-  test('file piccolo: hash unico, niente chunk', () {
+  test('small file: single hash, no chunks', () {
     final d = randomBytes(300000, 1);
     final f = File('${tmp.path}/a')..writeAsBytesSync(d);
     final r = hashFileSync(f.path);
@@ -39,7 +39,7 @@ void main() {
     expect(r.chunks, isNull);
   });
 
-  test('file grande: chunk coerenti con il chunker e con i byte', () {
+  test('large file: chunks consistent with the chunker and the bytes', () {
     final d = randomBytes(9 * 1024 * 1024 + 123, 2);
     final f = File('${tmp.path}/r.mca')..writeAsBytesSync(d);
     final r = hashFileSync(f.path);
@@ -55,11 +55,11 @@ void main() {
       if (i < cuts.length - 1) expect(c.size, greaterThanOrEqualTo(chunkMin));
       start = cuts[i];
     }
-    // la voce del manifest accetta il risultato così com'è
+    // the manifest entry accepts the result as it is
     FileEntry(size: r.size, h: r.h, chunks: r.chunks);
   });
 
-  test('una modifica locale cambia solo i chunk vicini', () {
+  test('a local change alters only the nearby chunks', () {
     final d = randomBytes(16 * 1024 * 1024, 3);
     final a = File('${tmp.path}/a')..writeAsBytesSync(d);
     final e = Uint8List.fromList(d);
@@ -73,7 +73,7 @@ void main() {
     expect(changed, lessThanOrEqualTo(2), reason: '${cb.length} chunk');
   });
 
-  test('un inserimento all\'inizio non sposta tutti i confini', () {
+  test('an insertion at the start does not shift all the boundaries', () {
     final d = randomBytes(12 * 1024 * 1024, 4);
     final e = Uint8List.fromList([...randomBytes(1000, 5), ...d]);
     final a = chunkBoundaries(d).toSet();
@@ -81,16 +81,16 @@ void main() {
     expect(a.intersection(shifted).length, greaterThan(a.length - 3));
   });
 
-  test('gear table: valori fissi del protocollo', () {
+  test('gear table: fixed protocol values', () {
     expect(gearTable.length, 256);
     expect(gearTable.toSet().length, 256);
-    // fissati: se cambiano, la deduplica tra versioni si rompe
+    // fixed: if they change, deduplication between versions breaks
     expect(gearTable[0].toUnsigned(64).toRadixString(16), '739761c54234a879');
     expect(gearTable[255].toUnsigned(64).toRadixString(16), '5fe50310ded59fb8');
     expect(chunkBoundaries(randomBytes(4 << 20, 42)), _golden42);
   });
 
-  test('pool: stessi risultati, in parallelo, errori riportati', () async {
+  test('pool: same results, in parallel, errors reported', () async {
     final pool = HashPool.spawn(3);
     addTearDown(pool.close);
     final files = <File, Uint8List>{};
@@ -108,6 +108,6 @@ void main() {
   });
 }
 
-// Confini del chunker su 4 MiB di dati Random(42): fissati alla prima
-// esecuzione, proteggono i parametri del protocollo.
+// Chunker boundaries on 4 MiB of Random(42) data: fixed at the first
+// run, they protect the protocol parameters.
 const _golden42 = <int>[531085, 1067092, 1660539, 2236283, 2789551, 3337394, 4194304];

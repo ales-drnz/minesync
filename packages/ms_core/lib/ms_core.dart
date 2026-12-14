@@ -1,5 +1,5 @@
-/// Motore di sincronizzazione di MineSync: scansione, hash nativo, chunk,
-/// manifest, pull e push verso l'hub. Solo piattaforme native (non web).
+/// MineSync sync engine: scanning, native hashing, chunks, manifest, pull
+/// and push to the hub. Native platforms only (not web).
 library;
 
 export 'src/chunker.dart';

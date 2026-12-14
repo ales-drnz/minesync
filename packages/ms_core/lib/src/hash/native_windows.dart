@@ -1,6 +1,6 @@
-// Windows: CNG (bcrypt.dll, sempre presente da Vista; flag REUSABLE da 8).
+// Windows: CNG (bcrypt.dll, always present since Vista; REUSABLE flag since 8).
 //
-// Verificato dalla CI su windows-latest.
+// Verified by CI on windows-latest.
 import 'dart:ffi';
 import 'dart:typed_data';
 
@@ -52,7 +52,7 @@ class CngBackend implements Sha256Backend {
     try {
       final st = open(ph, id, nullptr, 0);
       if (st != 0) throw StateError('BCryptOpenAlgorithmProvider: ${_st(st)}');
-      // Il provider resta aperto per tutta la vita dell'isolate.
+      // The provider stays open for the whole life of the isolate.
       _alg = ph.value;
     } finally {
       calloc.free(ph);
@@ -108,7 +108,7 @@ class _CngCtx extends NativeCtx {
 
   @override
   Uint8List finish() {
-    // Con REUSABLE il contesto riparte da zero dopo FinishHash.
+    // With REUSABLE the context restarts from zero after FinishHash.
     final st = _b._finish(_h, scratch, 32, 0);
     if (st != 0) throw StateError('BCryptFinishHash: ${_st(st)}');
     return takeDigest();

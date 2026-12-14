@@ -1,18 +1,18 @@
-// Collegamento al guard: il server Minecraft gira sotto il processo guard,
-// che lo ferma in modo pulito anche se l'app muore.
+// Link to the guard: the Minecraft server runs under the guard process,
+// which stops it cleanly even if the app dies.
 import 'package:minesync_guard/minesync_guard.dart';
 import 'package:ms_minecraft/ms_minecraft.dart';
 
 import 'server_process.dart';
 
-/// Processo del server avviato tramite il guard.
+/// Server process started through the guard.
 final class GuardServerProcess implements ServerProcess {
   GuardServerProcess._(this._g);
 
-  /// Avvia [launch] sotto il guard. [guard] è il comando del guard (il binario
-  /// compilato, o `dart run .../minesync_guard.dart` in sviluppo). Dopo
-  /// lo stop il server viene ucciso solo dopo [grace] di silenzio della
-  /// console, o dopo [graceMax] anche se scrive ancora.
+  /// Starts [launch] under the guard. [guard] is the guard command (the
+  /// compiled binary, or `dart run .../minesync_guard.dart` in development).
+  /// After a stop the server is killed only after [grace] of console
+  /// silence, or after [graceMax] even if it is still writing.
   static Future<GuardServerProcess> start(
     List<String> guard,
     LaunchCommand launch, {
@@ -57,7 +57,7 @@ final class GuardServerProcess implements ServerProcess {
   @override
   bool get running => _g.running;
 
-  /// Uscita "pulita" chiesta da noi o dal server stesso (non un crash).
+  /// "Clean" exit requested by us or by the server itself (not a crash).
   static bool isClean(ServerEnd e) =>
       e.reason == GuardExit.stopped || (e.reason == GuardExit.exited && e.exitCode == 0);
 }

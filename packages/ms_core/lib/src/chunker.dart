@@ -1,34 +1,34 @@
-// Chunking definito dal contenuto (FastCDC con "normalized chunking") per i
-// file grandi, soprattutto i region file di Minecraft: un salvataggio cambia
-// pochi kB di un file da decine di MB, e con confini decisi dal contenuto
-// solo i chunk toccati cambiano hash.
+// Content-defined chunking (FastCDC with "normalized chunking") for large
+// files, above all Minecraft region files: a save changes a few kB of a
+// file of tens of MB, and with content-decided boundaries only the touched
+// chunks change hash.
 //
-// I parametri e la gear table fanno parte del protocollo: cambiarli fa
-// produrre chunk diversi a file uguali e annulla la deduplica.
+// The parameters and the gear table are part of the protocol: changing them
+// makes equal files produce different chunks and defeats deduplication.
 import 'dart:typed_data';
 
-/// Mai tagliare prima di 256 KiB.
+/// Never cut before 256 KiB.
 const int chunkMin = 256 << 10;
 
-/// Taglio medio atteso: 512 KiB (2^19).
+/// Expected average cut: 512 KiB (2^19).
 const int chunkAvg = 512 << 10;
 
-/// Taglio forzato a 2 MiB.
+/// Forced cut at 2 MiB.
 const int chunkMax = 2 << 20;
 
 const int _avgBits = 19;
 
-// Maschere con i bit in cima alla parola: il gear hash scorre a sinistra,
-// quindi solo i bit alti dipendono da tutta la finestra (~64 byte). Prima
-// della media si usa la maschera più esigente (bits+2), dopo la più
-// permissiva (bits-2): le taglie si stringono attorno alla media.
+// Masks with the bits at the top of the word: the gear hash shifts left,
+// so only the high bits depend on the whole window (~64 bytes). Before the
+// average the stricter mask is used (bits+2), after it the more permissive
+// one (bits-2): sizes tighten around the average.
 const int _maskS = ((1 << (_avgBits + 2)) - 1) << (64 - (_avgBits + 2));
 const int _maskL = ((1 << (_avgBits - 2)) - 1) << (64 - (_avgBits - 2));
 
-/// 256 valori pseudo-casuali deterministici (splitmix64, seed fisso).
+/// 256 deterministic pseudo-random values (splitmix64, fixed seed).
 final Int64List gearTable = () {
   final t = Int64List(256);
-  var x = 0x6d696e6573796e63; // "minesync" in ASCII: seed del protocollo 0.1
+  var x = 0x6d696e6573796e63; // "minesync" in ASCII: protocol 0.1 seed
   for (var i = 0; i < 256; i++) {
     x += 0x9e3779b97f4a7c15;
     var z = x;
@@ -39,26 +39,25 @@ final Int64List gearTable = () {
   return t;
 }();
 
-/// Stato del chunker su uno stream. Si alimenta a blocchi con [scan].
+/// State of the chunker on a stream. It is fed in blocks with [scan].
 final class FastCdc {
   int _n = 0;
   int _gear = 0;
 
-  /// Byte nel chunk corrente.
+  /// Bytes in the current chunk.
   int get pending => _n;
 
-  /// Scorre [data] da [start] a [end] e restituisce l'indice (esclusivo)
-  /// del primo taglio, o -1 se il chunk corrente non si chiude in questo
-  /// intervallo. Dopo un taglio lo stato riparte da zero: si richiama da
-  /// quell'indice.
+  /// Scans [data] from [start] to [end] and returns the (exclusive) index of
+  /// the first cut, or -1 if the current chunk does not close in this range.
+  /// After a cut the state restarts from zero: call again from that index.
   int scan(Uint8List data, int start, int end) {
     final g = gearTable;
     var n = _n;
     var gear = _gear;
     var i = start;
-    // Il gear scorre a sinistra di un bit per byte: dopo 64 byte un byte non
-    // conta più. Prima di chunkMin non si taglia, quindi si saltano i byte
-    // fino a 64 prima di chunkMin senza cambiare il risultato.
+    // The gear shifts left by one bit per byte: after 64 bytes a byte no
+    // longer counts. Nothing is cut before chunkMin, so bytes are skipped up
+    // to 64 before chunkMin without changing the result.
     const warm = chunkMin - 64;
     if (n < warm) {
       final skip = warm - n < end - i ? warm - n : end - i;
@@ -87,8 +86,8 @@ final class FastCdc {
   }
 }
 
-/// Confini dei chunk di [data] (indici di fine, esclusivi); comodo per i test
-/// e per i dati in memoria.
+/// Chunk boundaries of [data] (exclusive end indices); handy for tests and
+/// for in-memory data.
 List<int> chunkBoundaries(Uint8List data) {
   final c = FastCdc();
   final out = <int>[];

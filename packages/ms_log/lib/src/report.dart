@@ -1,5 +1,5 @@
-// Ciò che esce dal PC: «Copia dettagli» (testo da incollare in chat) e il
-// pacchetto .zip di diagnostica. Tutto passa di nuovo dalla redazione.
+// What leaves the PC: "Copia dettagli" (text to paste in a chat) and the
+// diagnostics .zip bundle. Everything goes through redaction again.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -10,18 +10,18 @@ import 'paths.dart';
 import 'record.dart';
 import 'redact.dart';
 
-/// Id breve di un errore mostrato all'utente (8 cifre esadecimali): lo
-/// stesso finisce nel log, così dal messaggio incollato si ritrova la riga.
+/// Short id of an error shown to the user (8 hex digits): the same one goes
+/// into the log, so the line can be found from the pasted message.
 String newErrorId() {
   final r = Random.secure();
   return List.generate(4, (_) => r.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
 }
 
-/// Processi i cui log finiscono in «Copia» e nel pacchetto.
+/// Processes whose logs end up in "Copia" and in the bundle.
 const logProcesses = ['app', 'launcher', 'guard'];
 
-/// Le ultime [max] righe dei log di [processes] in [dir], in ordine di tempo
-/// (la coda del file corrente e del primo ruotato di ciascuno).
+/// The last [max] lines of the logs of [processes] in [dir], in time order
+/// (the tail of the current file and of the first rotated one of each).
 List<LogLine> readRecent(String dir, {List<String> processes = logProcesses, int max = 200}) {
   final out = <LogLine>[];
   for (final p in processes) {
@@ -36,7 +36,7 @@ List<LogLine> readRecent(String dir, {List<String> processes = logProcesses, int
   return out.length > max ? out.sublist(out.length - max) : out;
 }
 
-/// Le righe degli ultimi [bytes] di [f]; un file in uso o assente non ne ha.
+/// The lines in the last [bytes] of [f]; a file in use or missing has none.
 List<String> _tailLines(File f, int bytes) {
   try {
     if (!f.existsSync()) return const [];
@@ -46,7 +46,7 @@ List<String> _tailLines(File f, int bytes) {
       final from = len > bytes ? len - bytes : 0;
       raf.setPositionSync(from);
       final data = raf.readSync(len - from);
-      // ogni riga si decodifica da sola: un byte rovinato non toglie le altre
+      // each line is decoded on its own: a damaged byte does not drop the rest
       final lines = <String>[];
       var start = 0;
       for (var i = 0; i <= data.length; i++) {
@@ -54,7 +54,7 @@ List<String> _tailLines(File f, int bytes) {
         if (i > start) lines.add(utf8.decode(data.sublist(start, i), allowMalformed: true));
         start = i + 1;
       }
-      // la prima riga della coda è probabilmente tagliata a metà
+      // the first line of the tail is probably cut in half
       if (from > 0 && lines.isNotEmpty) lines.removeAt(0);
       return lines;
     } finally {
@@ -65,13 +65,13 @@ List<String> _tailLines(File f, int bytes) {
   }
 }
 
-/// Intestazione di diagnostica: righe «chiave: valore».
+/// Diagnostics header: "key: value" lines.
 String headerText(Map<String, String> header) =>
     [for (final MapEntry(:key, :value) in header.entries) '$key: $value'].join('\n');
 
-/// Testo per «Copia dettagli» di un errore (o della diagnostica, senza
-/// [error]): intestazione, errore con lo stack, ultime righe del log, in un
-/// blocco ``` che si incolla bene su Telegram e Discord.
+/// Text for "Copia dettagli" of an error (or of the diagnostics, without
+/// [error]): header, error with its stack, last log lines, in a ```
+/// block that pastes well into Telegram and Discord.
 String detailsText({
   required Map<String, String> header,
   String? title,
@@ -109,9 +109,9 @@ String detailsText({
   return red(b.toString());
 }
 
-/// Scrive in [out] il pacchetto di diagnostica: `diagnostica.txt`
-/// (intestazione e ultime 500 righe leggibili), i log JSON di [dir] e i
-/// file [extra] (es. `launcher.log` dell'installazione), tutti redatti.
+/// Writes the diagnostics bundle to [out]: `diagnostica.txt` (header and
+/// last 500 readable lines), the JSON logs in [dir] and the [extra] files
+/// (e.g. the installation's `launcher.log`), all redacted.
 Future<File> exportBundle({
   required String dir,
   required Map<String, String> header,
@@ -140,7 +140,7 @@ Future<File> exportBundle({
       try {
         addText('log/$name', e.readAsStringSync(encoding: const Utf8Codec(allowMalformed: true)));
       } on FileSystemException {
-        // in uso: si salta
+        // in use: skipped
       }
     }
   }
@@ -151,7 +151,7 @@ Future<File> exportBundle({
         addText(name, f.readAsStringSync(encoding: const Utf8Codec(allowMalformed: true)));
       }
     } on FileSystemException {
-      // si salta
+      // skipped
     }
   }
   final bytes = ZipEncoder().encode(zip);

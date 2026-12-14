@@ -1,12 +1,12 @@
-// Configurazione dell'app su questo PC: hub, server collegati a cartelle e
-// preferenze locali. Un file JSON nella cartella di configurazione del
-// sistema operativo, scritto in modo atomico.
+// App configuration on this PC: hub, servers linked to folders and local
+// preferences. A JSON file in the operating system's configuration folder,
+// written atomically.
 import 'dart:convert';
 import 'dart:io';
 
 import 'atomic.dart';
 
-/// Cartella di configurazione di MineSync per questo utente.
+/// MineSync configuration folder for this user.
 String configDir(Map<String, String> env) {
   final override = env['MINESYNC_CONFIG_DIR'];
   if (override != null && override.isNotEmpty) return override;
@@ -24,8 +24,8 @@ final class AppConfig {
     : links = links ?? <String, String>{},
       prefs = prefs ?? <String, Object?>{};
 
-  /// Legge la configurazione; un file assente dà una configurazione vuota,
-  /// uno illeggibile è un errore (meglio fermarsi che dimenticare i link).
+  /// Reads the configuration; a missing file gives an empty configuration,
+  /// an unreadable one is an error (better to stop than to forget the links).
   static AppConfig load(String dir) {
     final f = File('$dir${Platform.pathSeparator}config.json');
     if (!f.existsSync()) return AppConfig();
@@ -41,11 +41,11 @@ final class AppConfig {
 
   String? hub;
 
-  /// Server (id dello spazio) → cartella locale assoluta.
+  /// Server (space id) → absolute local folder.
   final Map<String, String> links;
   String? lang;
 
-  /// Preferenze locali dell'app (tema, banda, per server…): valori JSON.
+  /// Local app preferences (theme, bandwidth, per server…): JSON values.
   final Map<String, Object?> prefs;
 
   Future<void> save(String dir) async {

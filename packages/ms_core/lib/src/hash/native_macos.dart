@@ -1,6 +1,6 @@
-// macOS: CommonCrypto in libSystem (sempre presente, nessuna dipendenza).
+// macOS: CommonCrypto in libSystem (always present, no dependency).
 //
-// Verificato dalla CI su macos-latest.
+// Verified by CI on macos-latest.
 import 'dart:ffi';
 import 'dart:typed_data';
 
@@ -15,10 +15,10 @@ typedef _UpdD = int Function(Pointer<Uint8>, Pointer<Uint8>, int);
 typedef _FinN = Int32 Function(Pointer<Uint8>, Pointer<Uint8>);
 typedef _FinD = int Function(Pointer<Uint8>, Pointer<Uint8>);
 
-/// sizeof(CC_SHA256_CTX) = 104 byte; teniamo margine.
+/// sizeof(CC_SHA256_CTX) = 104 bytes; we keep a margin.
 const _ctxSize = 128;
 
-/// CC_LONG è uint32: gli update più grandi vanno spezzati.
+/// CC_LONG is uint32: larger updates must be split.
 const _maxUpdate = 1 << 30;
 
 final _finalizer = NativeFinalizer(malloc.nativeFree);

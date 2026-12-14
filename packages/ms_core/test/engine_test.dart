@@ -1,5 +1,5 @@
-// Test del motore contro l'hub finto. I nomi citano le regole di
-// docs/spec/behaviour.md che verificano.
+// Engine tests against the fake hub. The names cite the rules of
+// docs/spec/behaviour.md that they verify.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -62,7 +62,7 @@ void main() {
   TypeMatcher<SyncException> kind(SyncErrorKind k) =>
       isA<SyncException>().having((e) => e.kind, 'kind', k);
 
-  test('B-PUSH-01 B-PUSH-16 push e pull tra due cartelle', () async {
+  test('B-PUSH-01 B-PUSH-16 push and pull between two folders', () async {
     put('a', 'server.properties', 'motd=1');
     put('a', 'world/level.dat', 'L1');
     put('a', 'logs/latest.log', 'escluso');
@@ -75,37 +75,34 @@ void main() {
     expect(read('b', 'world/level.dat'), 'L1');
     expect(exists('b', 'logs/latest.log'), isFalse);
 
-    // la base locale è la generazione appena caricata: il push dopo è vuoto
+    // the local base is the generation just uploaded: the next push is empty
     expect((await push('a')).generation, isNull);
     expect(LocalState('${tmp.path}/a').loadBase(space)!.digest, hub.head(space)!.digest);
   });
 
-  test('B-PUSH-20 ogni richiesta porta X-MineSync', () async {
+  test('B-PUSH-20 every request carries X-MineSync', () async {
     put('a', 'x', '1');
     await push('a');
     await engine('b').pull();
     expect(hub.missingHeader, isEmpty);
   });
 
-  test(
-    'B-PULL-01 B-PULL-02 modifiche locali non caricate bloccano il pull (non divergente)',
-    () async {
-      put('a', 'x', '1');
-      await push('a');
-      put('a', 'x', 'locale');
-      await expectLater(
-        engine('a').pull(),
-        throwsA(kind(SyncErrorKind.dirtyLocal).having((e) => e.diverged, 'diverged', isFalse)),
-      );
-      expect(read('a', 'x'), 'locale');
-      // fast-forward: push, poi il pull va
-      expect((await push('a')).generation!.n, 2);
-      await engine('a').pull();
-      expect(read('a', 'x'), 'locale');
-    },
-  );
+  test('B-PULL-01 B-PULL-02 local changes not uploaded block the pull (non-diverging)', () async {
+    put('a', 'x', '1');
+    await push('a');
+    put('a', 'x', 'locale');
+    await expectLater(
+      engine('a').pull(),
+      throwsA(kind(SyncErrorKind.dirtyLocal).having((e) => e.diverged, 'diverged', isFalse)),
+    );
+    expect(read('a', 'x'), 'locale');
+    // fast-forward: push, then the pull goes through
+    expect((await push('a')).generation!.n, 2);
+    await engine('a').pull();
+    expect(read('a', 'x'), 'locale');
+  });
 
-  test('B-PULL-03 divergente se qualcun altro ha caricato dopo la base', () async {
+  test('B-PULL-03 diverging if someone else uploaded after the base', () async {
     put('a', 'x', '1');
     await push('a');
     hub.commitDirect(space, {'x': utf8.encode('di bob')});
@@ -116,7 +113,7 @@ void main() {
     );
   });
 
-  test('B-PULL-04 scartare le modifiche locali le copia prima in backup', () async {
+  test('B-PULL-04 discarding local changes copies them to backup first', () async {
     put('a', 'x', '1');
     await push('a');
     hub.commitDirect(space, {'x': utf8.encode('di bob')});
@@ -131,7 +128,7 @@ void main() {
     );
   });
 
-  test('B-PULL-05 file solo mancanti in locale si riscaricano', () async {
+  test('B-PULL-05 files only missing locally are downloaded again', () async {
     put('a', 'x', '1');
     put('a', 'y', '2');
     await push('a');
@@ -140,13 +137,13 @@ void main() {
     expect(read('a', 'x'), '1');
   });
 
-  test('B-PULL-06 B-PULL-07 pull interrotto: si ripete e salva le modifiche', () async {
+  test('B-PULL-06 B-PULL-07 interrupted pull: it repeats and saves the changes', () async {
     put('a', 'x', '1');
     put('a', 'big', 'B' * 1000);
     await push('a');
     final hb = hub.commitDirect(space, {'x': utf8.encode('2'), 'big': utf8.encode('C' * 1000)});
     await engine('b').pull().catchError((Object _) => throw StateError('primo pull'));
-    // b ha la gen 2; ora a è alla 1. Simula un pull di a interrotto a metà
+    // b has gen 2; now a is at 1. Simulates a pull of a interrupted halfway
     hub.stall.add(hb.manifest['big']!.h);
     await expectLater(engine('a').pull(), throwsA(isA<TransferStalled>()));
     expect(LocalState('${tmp.path}/a').loadPullTarget(), isNotNull);
@@ -160,7 +157,7 @@ void main() {
     expect((await push('a')).generation, isNull);
   });
 
-  test('S1 pull.json rimasto dopo un pull finito: non blocca i salvataggi', () async {
+  test('S1 pull.json left after a finished pull: it does not block saves', () async {
     put('a', 'x', '1');
     await push('a');
     hub.commitDirect(space, {'x': utf8.encode('2')});
@@ -168,14 +165,14 @@ void main() {
     final st = LocalState('${tmp.path}/a');
     final base = st.loadBase(space)!;
     expect(base.pull, isNotNull);
-    // la cancellazione di pull.json non è riuscita (Defender, crash)
+    // the deletion of pull.json failed (Defender, crash)
     await st.savePullTarget(PullTarget(base.n, base.digest, id: base.pull));
     put('a', 'x', '3');
     expect((await push('a')).generation, isNotNull);
     expect(st.loadPullTarget(), isNull);
   });
 
-  test('S1 pull.json di un altro pull: resta interrotto', () async {
+  test('S1 pull.json of another pull: it stays interrupted', () async {
     put('a', 'x', '1');
     await push('a');
     final st = LocalState('${tmp.path}/a');
@@ -185,7 +182,7 @@ void main() {
     await expectLater(push('a'), throwsA(kind(SyncErrorKind.staleBase)));
   });
 
-  test('B-PULL-08 generazione riscritta con lo stesso numero: base sconosciuta', () async {
+  test('B-PULL-08 generation rewritten with the same number: unknown base', () async {
     put('a', 'x', '1');
     await push('a');
     hub.rewriteHead(space, {'x': utf8.encode('backup vecchio')});
@@ -194,8 +191,8 @@ void main() {
     await expectLater(push('a'), throwsA(kind(SyncErrorKind.staleBase)));
   });
 
-  test('B-PULL-09 manifest con percorsi pericolosi rifiutato, niente scritto', () async {
-    // l'hub finto accetta solo manifest validi: si simula alterando la risposta
+  test('B-PULL-09 manifest with dangerous paths rejected, nothing written', () async {
+    // the fake hub accepts only valid manifests: simulated by altering the response
     final evil = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => evil.close(force: true));
     evil.listen((req) async {
@@ -223,16 +220,19 @@ void main() {
     expect(File('${tmp.path}/evil').existsSync(), isFalse);
   });
 
-  test('B-GUARD-04 push da cartella vuota contro hub pieno: rifiutato senza richieste', () async {
-    put('a', 'x', '1');
-    await push('a');
-    File('${tmp.path}/a/x').deleteSync();
-    hub.calls.clear();
-    await expectLater(push('a'), throwsA(kind(SyncErrorKind.massDelete)));
-    expect(hub.calls.keys.where((k) => k.contains('pushes')), isEmpty);
-  });
+  test(
+    'B-GUARD-04 push from an empty folder against a full hub: rejected without requests',
+    () async {
+      put('a', 'x', '1');
+      await push('a');
+      File('${tmp.path}/a/x').deleteSync();
+      hub.calls.clear();
+      await expectLater(push('a'), throwsA(kind(SyncErrorKind.massDelete)));
+      expect(hub.calls.keys.where((k) => k.contains('pushes')), isEmpty);
+    },
+  );
 
-  test('B-GUARD-01 guardia dell\'hub: più della metà dei file', () async {
+  test('B-GUARD-01 hub guard: more than half of the files', () async {
     for (var i = 0; i < 30; i++) {
       put('a', 'f$i', '$i');
     }
@@ -243,7 +243,7 @@ void main() {
     await expectLater(push('a'), throwsA(kind(SyncErrorKind.massDelete)));
   });
 
-  test('B-GUARD-01 soglia dello spazio dall\'hub: il client si ferma prima di caricare', () async {
+  test('B-GUARD-01 space threshold from the hub: the client stops before uploading', () async {
     for (var i = 0; i < 10; i++) {
       put('a', 'f$i', '$i');
     }
@@ -267,31 +267,28 @@ void main() {
       ),
     );
     expect(hub.calls.keys.where((k) => k.contains('pushes')), isEmpty);
-    // con la conferma (admin) passa
+    // with the confirmation (admin) it goes through
     hub.admin = true;
     expect((await push('a', confirm: true)).generation!.n, 2);
-    // soglia di fabbrica (0.5, 20 file): 3 su 7 non la toccano
+    // factory threshold (0.5, 20 files): 3 out of 7 do not reach it
     hub.setSettings(space, null);
     File('${tmp.path}/a/f3').deleteSync();
     expect((await push('a')).generation!.n, 3);
   });
 
-  test(
-    'B-GUARD-05 B-GUARD-06 hub vuoto: rifiuta su cartella piena, va su cartella vuota',
-    () async {
-      put('a', 'x', '1');
-      await expectLater(engine('a').pull(), throwsA(kind(SyncErrorKind.dirtyLocal)));
-      await expectLater(
-        engine('a').pull(discardLocal: true),
-        throwsA(kind(SyncErrorKind.emptyRemote)),
-      );
-      expect(read('a', 'x'), '1');
-      final r = await engine('vuota').pull();
-      expect(r.n, 0);
-    },
-  );
+  test('B-GUARD-05 B-GUARD-06 empty hub: rejects a full folder, accepts an empty one', () async {
+    put('a', 'x', '1');
+    await expectLater(engine('a').pull(), throwsA(kind(SyncErrorKind.dirtyLocal)));
+    await expectLater(
+      engine('a').pull(discardLocal: true),
+      throwsA(kind(SyncErrorKind.emptyRemote)),
+    );
+    expect(read('a', 'x'), '1');
+    final r = await engine('vuota').pull();
+    expect(r.n, 0);
+  });
 
-  test('B-GUARD-07 base vecchia: push rifiutato senza richieste', () async {
+  test('B-GUARD-07 old base: push rejected without requests', () async {
     put('a', 'x', '1');
     await push('a');
     hub.commitDirect(space, {'x': utf8.encode('2')});
@@ -301,16 +298,16 @@ void main() {
     expect(hub.calls.keys.where((k) => k.contains('pushes')), isEmpty);
   });
 
-  test('B-GUARD-08 cache locale persa con hub non vuoto: push rifiutato', () async {
+  test('B-GUARD-08 local cache lost with a non-empty hub: push rejected', () async {
     put('a', 'x', '1');
     await push('a');
     Directory('${tmp.path}/a/.minesync').deleteSync(recursive: true);
     await expectLater(push('a'), throwsA(kind(SyncErrorKind.staleBase)));
   });
 
-  test('B-STORE-15 i blob che si comprimono viaggiano in gzip, quelli già compressi no', () async {
+  test('B-STORE-15 blobs that compress travel gzipped, already compressed ones do not', () async {
     put('a', 'world/data/testo.dat', 'blocchi e punteggi ' * 5000);
-    // l'inizio di uno zip (jar): non si prova nemmeno
+    // the start of a zip (jar): not even tried
     File('${tmp.path}/a/mods/x.jar')
       ..createSync(recursive: true)
       ..writeAsBytesSync([0x50, 0x4b, 0x03, 0x04, ...List.filled(5000, 1)]);
@@ -323,19 +320,19 @@ void main() {
   });
 
   group('B-STORE-15 gzipIfWorth', () {
-    test('testo ripetuto: compresso e decomprimibile', () async {
+    test('repeated text: compressed and decompressible', () async {
       final raw = Uint8List.fromList(utf8.encode('abc' * 10000));
       final z = (await gzipIfWorth(raw))!;
       expect(z.length, lessThan(raw.length ~/ 10));
       expect(gzip.decode(z), raw);
     });
 
-    test('blob grande: compresso in un altro isolate', () async {
+    test('large blob: compressed in another isolate', () async {
       final raw = Uint8List.fromList(List.generate(1 << 20, (i) => i % 7));
       expect(gzip.decode((await gzipIfWorth(raw))!), raw);
     });
 
-    test('dati casuali, troppo piccoli o già compressi: null', () async {
+    test('random data, too small or already compressed: null', () async {
       final rng = Random(7);
       final noise = Uint8List.fromList(List.generate(200000, (_) => rng.nextInt(256)));
       expect(await gzipIfWorth(noise), isNull);
@@ -344,7 +341,7 @@ void main() {
     });
   });
 
-  test('B-PUSH-13 risposta del commit persa: si riprova lo stesso push', () async {
+  test('B-PUSH-13 commit response lost: the same push is retried', () async {
     put('a', 'x', '1');
     hub.dropNextCommitResponse = true;
     final r = await push('a');
@@ -354,14 +351,14 @@ void main() {
   });
 
   test(
-    'B-PUSH-13 risposta del commit persa oltre i tentativi: al giro dopo la generazione è riconosciuta come propria',
+    'B-PUSH-13 commit response lost beyond the retries: next round the generation is recognised as its own',
     () async {
       put('a', 'x', '1');
       hub.dropCommitResponses = 100;
       await expectLater(push('a'), throwsA(isA<HubUnreachable>()));
       expect(hub.head(space)!.n, 1);
       hub.dropCommitResponses = 0;
-      // niente staleBase e niente da caricare: la testa è il proprio push
+      // no staleBase and nothing to upload: the head is one's own push
       expect((await push('a')).generation, isNull);
       put('a', 'x', '2');
       expect((await push('a')).generation!.n, 2);
@@ -369,15 +366,18 @@ void main() {
     },
   );
 
-  test('B-PUSH-13 commit mai arrivato all\'hub: il record si scarta e il push riparte', () async {
-    put('a', 'x', '1');
-    hub.down = true;
-    await expectLater(push('a'), throwsA(anything));
-    hub.down = false;
-    expect((await push('a')).generation!.n, 1);
-  });
+  test(
+    'B-PUSH-13 commit never reached the hub: the record is discarded and the push restarts',
+    () async {
+      put('a', 'x', '1');
+      hub.down = true;
+      await expectLater(push('a'), throwsA(anything));
+      hub.down = false;
+      expect((await push('a')).generation!.n, 1);
+    },
+  );
 
-  test('B-PUSH-15 B-PUSH-04 lock rubato durante il push: niente commit', () async {
+  test('B-PUSH-15 B-PUSH-04 lock stolen during the push: no commit', () async {
     put('a', 'x', '1');
     final lock = await client.acquireLock(space, const LockInfo());
     hub.stealLock(space, 'bob');
@@ -385,7 +385,7 @@ void main() {
     expect(hub.head(space), isNull);
   });
 
-  test('B-LOCK-12 B-LOCK-16 il keeper tiene vivo il lock e si accorge della perdita', () async {
+  test('B-LOCK-12 B-LOCK-16 the keeper keeps the lock alive and notices its loss', () async {
     hub.heartbeatMs = 50;
     final lock = await client.acquireLock(space, const LockInfo());
     final ct = CancelToken();
@@ -401,7 +401,7 @@ void main() {
       ..stop();
   });
 
-  test('B-PUSH-18 solo il bit di esecuzione: push e pull come chmod', () async {
+  test('B-PUSH-18 only the execute bit: push and pull like chmod', () async {
     put('a', 'run.sh', '#!/bin/sh');
     await push('a');
     await engine('b').pull();
@@ -413,7 +413,7 @@ void main() {
     expect(FileStat.statSync('${tmp.path}/b/run.sh').mode & 0x40, isNonZero);
   }, testOn: '!windows');
 
-  test('B-PUSH-19 file illeggibile: il push tiene la versione dell\'hub', () async {
+  test('B-PUSH-19 unreadable file: the push keeps the hub version', () async {
     put('a', 'x', '1');
     put('a', 'locked.dat', 'segreto');
     await push('a');
@@ -425,7 +425,7 @@ void main() {
     expect(hub.head(space)!.manifest.files.keys, containsAll(['x', 'locked.dat']));
   }, testOn: '!windows');
 
-  test('download corrotto: riprova e poi errore, niente file scritto', () async {
+  test('corrupted download: retry and then error, no file written', () async {
     put('a', 'x', 'contenuto');
     await push('a');
     hub.corrupt.add(hub.head(space)!.manifest['x']!.h);
@@ -439,7 +439,7 @@ void main() {
     );
   });
 
-  test('B-PUSH-26 download fermo: il watchdog lo interrompe', () async {
+  test('B-PUSH-26 stalled download: the watchdog interrupts it', () async {
     put('a', 'x', 'contenuto');
     await push('a');
     hub.stall.add(hub.head(space)!.manifest['x']!.h);
@@ -448,14 +448,14 @@ void main() {
     expect(sw.elapsed, lessThan(const Duration(seconds: 30)));
   });
 
-  test('file grande: pull riusa i chunk locali invariati', () async {
+  test('large file: the pull reuses the unchanged local chunks', () async {
     final data = List.generate(6 << 20, (i) => (i * 7 + (i >> 11)) & 0xff);
     File('${tmp.path}/a/world/region/r.0.0.mca')
       ..createSync(recursive: true)
       ..writeAsBytesSync(data);
     await push('a');
     await engine('b').pull();
-    // cambia pochi byte nel mezzo e carica
+    // changes a few bytes in the middle and uploads
     data[3 << 20] ^= 0xff;
     File('${tmp.path}/a/world/region/r.0.0.mca').writeAsBytesSync(data);
     final r = await push('a');
@@ -466,7 +466,7 @@ void main() {
     expect(File('${tmp.path}/b/world/region/r.0.0.mca').readAsBytesSync(), data);
   });
 
-  test('B-PULL-12 cartelle vuote potate, quelle escluse no', () async {
+  test('B-PULL-12 empty folders pruned, excluded ones not', () async {
     put('a', 'world/dim/x', '1');
     put('a', 'keep', '1');
     await push('a');
@@ -480,7 +480,7 @@ void main() {
   });
 
   test(
-    'B-PULL-14 file illeggibile in locale e cambiato sull\'hub: il pull si ferma, scartando non lo sovrascrive',
+    'B-PULL-14 file unreadable locally and changed on the hub: the pull stops, discarding does not overwrite it',
     () async {
       put('a', 'x', '1');
       put('a', 'y', '1');
@@ -493,18 +493,18 @@ void main() {
         engine('a').pull(),
         throwsA(kind(SyncErrorKind.dirtyLocal).having((e) => e.changed, 'changed', ['x'])),
       );
-      // scartare: senza una copia non si sovrascrive
+      // discard: without a copy nothing is overwritten
       final r = await engine('a').pull(discardLocal: true);
       expect(r.warnings, contains('unreadable kept: x'));
       await Process.run('chmod', ['644', '${tmp.path}/a/x']);
       expect(read('a', 'x'), 'mio, mai caricato');
-      // ora che si legge, è una modifica locale come le altre
+      // now that it can be read, it is a local change like the others
       await expectLater(engine('a').pull(), throwsA(kind(SyncErrorKind.dirtyLocal)));
     },
     testOn: '!windows',
   );
 
-  test('B-PULL-14 file illeggibile non cambiato sull\'hub: il pull lo lascia com\'è', () async {
+  test('B-PULL-14 unreadable file unchanged on the hub: the pull leaves it as it is', () async {
     put('a', 'x', '1');
     put('a', 'y', '1');
     await push('a');
@@ -519,7 +519,7 @@ void main() {
     expect(read('a', 'x'), 'mio');
   }, testOn: '!windows');
 
-  test('B-PULL-14 duplicato di maiuscole scartato: finisce nel backup', () async {
+  test('B-PULL-14 case duplicate discarded: it ends up in the backup', () async {
     put('a', 'foo.json', '1');
     await push('a');
     put('a', 'foo.json', 'modificato');
@@ -531,7 +531,7 @@ void main() {
     expect(exists('a', 'Foo.json'), isFalse);
   }, testOn: 'linux');
 
-  test('B-PULL-15 cartella rinominata sull\'hub: i pezzi si riusano dal disco', () async {
+  test('B-PULL-15 folder renamed on the hub: the pieces are reused from disk', () async {
     final data = List.generate(6 << 20, (i) => (i * 7 + (i >> 11)) & 0xff);
     File('${tmp.path}/a/world/region/r.0.0.mca')
       ..createSync(recursive: true)
@@ -549,7 +549,7 @@ void main() {
     expect(Directory('${tmp.path}/b/world').existsSync(), isFalse);
   });
 
-  test('B-PULL-16 temporanei di scritture interrotte cancellati dal pull', () async {
+  test('B-PULL-16 temporaries of interrupted writes deleted by the pull', () async {
     put('a', 'world/r.mca', 'r');
     await push('a');
     final old = DateTime.now().subtract(const Duration(minutes: 5));
@@ -563,12 +563,12 @@ void main() {
     expect(read('b', 'world/r.mca'), 'r');
   });
 
-  test('B-PULL-17 dopo un pull la cache tiene gli hash della scansione', () async {
+  test('B-PULL-17 after a pull the cache keeps the scan hashes', () async {
     for (var i = 0; i < 5; i++) {
       put('a', 'f$i', '$i');
     }
     await push('a');
-    // stessa cartella senza .minesync, con un file in meno
+    // same folder without .minesync, with one file fewer
     for (var i = 1; i < 5; i++) {
       put('b', 'f$i', '$i');
     }
@@ -577,7 +577,7 @@ void main() {
     expect(cache.entries.keys.toSet(), {'f0', 'f1', 'f2', 'f3', 'f4'});
   });
 
-  test('B-PUSH-21 istantanea senza rete: le esclusioni note bastano', () async {
+  test('B-PUSH-21 snapshot without network: the known exclusions are enough', () async {
     put('a', 'x', '1');
     final e = engine('a');
     final lock = await client.acquireLock(space, const LockInfo());
@@ -595,7 +595,7 @@ void main() {
   });
 
   test(
-    'B-SESSION-31 beatNow con un battito in volo: ne parte un altro con le informazioni nuove',
+    'B-SESSION-31 beatNow with a beat in flight: another starts with the new information',
     () async {
       hub.heartbeatMs = 60000;
       final lock = await client.acquireLock(space, const LockInfo());

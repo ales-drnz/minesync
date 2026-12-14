@@ -21,7 +21,7 @@ void main() {
     ..createSync(recursive: true)
     ..writeAsStringSync(content);
 
-  // data nel passato: fuori dalla finestra "racy"
+  // date in the past: outside the "racy" window
   final past = DateTime.now().subtract(const Duration(minutes: 5));
   final later = past.add(const Duration(minutes: 1));
 
@@ -35,14 +35,14 @@ void main() {
     },
   );
 
-  test('B-SCAN-09 la visita non dipende dal ciclo di eventi occupato (interfaccia)', () async {
+  test('B-SCAN-09 the walk does not depend on the busy event loop (interface)', () async {
     for (var i = 0; i < 3000; i++) {
       put('world/data/f$i.dat', 'x$i').setLastModifiedSync(past);
     }
     final first = await scan();
     expect(first.manifest.length, 3000);
-    // come l'isolate dell'interfaccia sotto carico: ogni giro del ciclo di
-    // eventi costa qualche millisecondo
+    // like the UI isolate under load: every turn of the event loop
+    // costs a few milliseconds
     final busy = Timer.periodic(Duration.zero, (_) {
       final sw = Stopwatch()..start();
       while (sw.elapsedMicroseconds < 3000) {}
@@ -55,7 +55,7 @@ void main() {
     expect(sw.elapsed, lessThan(const Duration(seconds: 6)), reason: '${sw.elapsed}');
   });
 
-  test('manifest con esclusioni e hash corretti', () async {
+  test('manifest with exclusions and correct hashes', () async {
     put('server.properties', 'motd=ciao');
     put('world/level.dat', 'L');
     put('logs/latest.log', 'rumore');
@@ -67,7 +67,7 @@ void main() {
     expect(r.unreadable, isEmpty);
   });
 
-  test('la cache evita di ri-leggere i file invariati', () async {
+  test('the cache avoids re-reading unchanged files', () async {
     put('a.txt', 'uno').setLastModifiedSync(past);
     put('b.txt', 'due').setLastModifiedSync(past);
     final first = await scan();
@@ -78,8 +78,8 @@ void main() {
     expect(second.manifest['b.txt']!.h, crypto.sha256.convert(utf8.encode('DUE')).toString());
   });
 
-  test('un file appena modificato non si fida della cache al giro dopo', () async {
-    put('a.txt', 'uno'); // mtime = adesso: racy
+  test('a just-modified file does not trust the cache the next round', () async {
+    put('a.txt', 'uno'); // mtime = now: racy
     final first = await scan();
     expect(first.cache.entries['a.txt']!.racy, isTrue);
     final hashed = <String>[];
@@ -87,7 +87,7 @@ void main() {
     expect(hashed, ['a.txt']);
   });
 
-  test('la cache sopravvive a salvataggio e lettura', () async {
+  test('the cache survives saving and reading', () async {
     put('a.txt', 'uno').setLastModifiedSync(past);
     final first = await scan();
     final path = '${root.path}/.minesync/cache.json';
@@ -99,13 +99,13 @@ void main() {
     expect(HashCache.load('${root.path}/manca.json').entries, isEmpty);
   });
 
-  test('cartella .minesync mai scansionata', () async {
+  test('.minesync folder never scanned', () async {
     put('.minesync/base.json', '{}');
     put('a', 'x');
     expect((await scan()).manifest.files.keys, ['a']);
   });
 
-  test('nomi non portabili saltati e segnalati', () async {
+  test('non-portable names skipped and reported', () async {
     put('ok.txt', '1');
     put('what?.txt', '2');
     put('CON.txt', '3');
@@ -114,7 +114,7 @@ void main() {
     expect(r.badNames, ['CON.txt', 'what?.txt']);
   }, testOn: '!windows');
 
-  test('maiuscole diverse: si tiene il primo', () async {
+  test('different capitalisation: the first is kept', () async {
     put('Mods/a.jar', '1');
     put('mods/a.jar', '2');
     final r = await scan();
@@ -122,7 +122,7 @@ void main() {
     expect(r.caseDups, ['mods/a.jar']);
   }, testOn: 'linux');
 
-  test('B-SCAN-07 cartelle che differiscono per maiuscole: si tiene la prima', () async {
+  test('B-SCAN-07 folders that differ by case: the first is kept', () async {
     put('World/region/r.0.0.mca', '1');
     put('world/level.dat', '2');
     put('Plugins', 'file');
@@ -132,21 +132,21 @@ void main() {
     expect(r.caseDups, ['plugins/x.jar', 'world/level.dat']);
   }, testOn: 'linux');
 
-  test('link a file seguito, link a cartella è un errore', () async {
+  test('link to a file followed, link to a folder is an error', () async {
     put('real/target.txt', 'dentro');
     Link('${root.path}/alias.txt').createSync('${root.path}/real/target.txt');
     var r = await scan();
     expect(r.manifest['alias.txt']!.h, r.manifest['real/target.txt']!.h);
     Link('${root.path}/worldlink').createSync('${root.path}/real');
     await expectLater(scan(), throwsA(isA<ScanException>()));
-    // ma se la cartella collegata è esclusa, nessun problema
+    // but if the linked folder is excluded, no problem
     Link('${root.path}/worldlink').deleteSync();
     Link('${root.path}/logs').createSync('${root.path}/real');
     r = await scan();
     expect(r.manifest.files.keys, contains('real/target.txt'));
   }, testOn: '!windows');
 
-  test('bit di esecuzione', () async {
+  test('execute bit', () async {
     put('run.sh', '#!/bin/sh');
     put('a.txt', 'x');
     await Process.run('chmod', ['+x', '${root.path}/run.sh']);
@@ -155,7 +155,7 @@ void main() {
     expect(r.manifest['a.txt']!.x, isFalse);
   }, testOn: '!windows');
 
-  test('file illeggibile saltato e segnalato', () async {
+  test('unreadable file skipped and reported', () async {
     put('ok.txt', '1');
     final f = put('secret.dat', '2');
     await Process.run('chmod', ['000', f.path]);
@@ -166,13 +166,13 @@ void main() {
     expect(r.skipped, contains('secret.dat'));
   }, testOn: '!windows');
 
-  group('B-SCAN-10 region file con data inaffidabile (Windows)', () {
+  group('B-SCAN-10 region file with unreliable date (Windows)', () {
     const rel = 'world/region/r.0.0.mca';
-    // all'ora del test, non del caricamento del file (su un runner lento
-    // tra i due passano secondi)
+    // at the time of the test, not of the file load (on a slow runner
+    // seconds pass between the two)
     int nowSec() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
-    // intestazione con un chunk salvato al secondo [ts], poi i dati
+    // header with a chunk saved at second [ts], then the data
     void region(int ts, int fill) {
       final b = List<int>.filled(regionHeaderBytes + 4096, fill);
       for (var i = 0; i < 4096; i++) {
@@ -208,14 +208,14 @@ void main() {
           },
         );
 
-    test('istantanea: intestazione uguale, niente nuovo hash', () async {
+    test('snapshot: same header, no new hash', () async {
       region(nowSec() - 600, 7);
       final first = await scanR();
       final hashed = <String>[];
       final again = await scanR(prior: first.cache, hashed: hashed, snapshot: true);
       expect(hashed, isEmpty);
       expect(again.manifest[rel]!.h, first.manifest[rel]!.h);
-      // anche la cache salvata e riletta tiene l'intestazione
+      // the saved and re-read cache also keeps the header
       final dir = Directory.systemTemp.createTempSync('ms_cache');
       addTearDown(() => dir.deleteSync(recursive: true));
       final f = '${dir.path}/cache.json';
@@ -226,7 +226,7 @@ void main() {
       expect(third.manifest[rel]!.h, first.manifest[rel]!.h);
     });
 
-    test('istantanea: un chunk salvato cambia l\'intestazione e si rihasha', () async {
+    test('snapshot: a saved chunk changes the header and is rehashed', () async {
       region(nowSec() - 600, 7);
       final first = await scanR();
       region(nowSec() - 300, 8);
@@ -236,8 +236,8 @@ void main() {
       expect(again.manifest[rel]!.h, isNot(first.manifest[rel]!.h));
     });
 
-    test('istantanea: un chunk dello stesso secondo della lettura si rihasha', () async {
-      // un chunk scritto «adesso» o dopo: mai più vecchio della lettura
+    test('snapshot: a chunk from the same second as the read is rehashed', () async {
+      // a chunk written "now" or later: never older than the read
       region(nowSec() + 3600, 7);
       final first = await scanR();
       final hashed = <String>[];
@@ -245,7 +245,7 @@ void main() {
       expect(hashed, [rel]);
     });
 
-    test('fuori dalle istantanee (server spento) si rihasha sempre', () async {
+    test('outside snapshots (server off) it is always rehashed', () async {
       region(nowSec() - 600, 7);
       final first = await scanR();
       final hashed = <String>[];
@@ -254,7 +254,7 @@ void main() {
     });
   });
 
-  test('file grande: chunk nel manifest', () async {
+  test('large file: chunks in the manifest', () async {
     final f = File('${root.path}/world/region/r.0.0.mca')..createSync(recursive: true);
     f.writeAsBytesSync(List.generate(5 << 20, (i) => (i * 31 + (i >> 9)) & 0xff));
     final r = await scan();
@@ -263,8 +263,8 @@ void main() {
     expect(e.size, 5 << 20);
   });
 
-  group('scritture atomiche', () {
-    test('scrive, sostituisce e non lascia temporanei', () async {
+  group('atomic writes', () {
+    test('writes, replaces and leaves no temporaries', () async {
       final p = '${root.path}/state.json';
       await writeAtomic(p, utf8.encode('uno'));
       await writeAtomic(p, utf8.encode('due'));
@@ -273,7 +273,7 @@ void main() {
       expect(root.listSync().map((e) => e.path).where((p) => p.endsWith(partSuffix)), isEmpty);
     });
 
-    test('cartella inesistente: errore e niente file a metà', () async {
+    test('nonexistent folder: error and no half file', () async {
       await expectLater(writeAtomic('${root.path}/no/x', [1]), throwsA(isA<FileSystemException>()));
     });
   });

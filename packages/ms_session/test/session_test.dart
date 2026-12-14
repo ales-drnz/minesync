@@ -1,4 +1,4 @@
-// Test della sessione con hub e server finti. I nomi citano le regole di
+// Session tests with a fake hub and server. The names cite the rules in
 // docs/spec/behaviour.md.
 import 'dart:async';
 import 'dart:convert';
@@ -79,7 +79,7 @@ void main() {
 
   String hubFile(String rel) => utf8.decode(hub.blobs[hub.head(space)!.manifest[rel]!.h]!);
 
-  /// [size] byte casuali in [rel]: non si comprimono in transito.
+  /// [size] random bytes in [rel]: they do not compress in transit.
   void noise(String rel, int size) {
     final rng = Random(size);
     File('${root()}/$rel')
@@ -91,7 +91,7 @@ void main() {
     ..createSync(recursive: true)
     ..writeAsStringSync(content);
 
-  test('sessione completa: avvio, salvataggio automatico, stop e caricamento finale', () async {
+  test('full session: start, automatic save, stop and final upload', () async {
     final s = session();
     final events = <SessionEvent>[];
     s.events.listen(events.add);
@@ -108,61 +108,58 @@ void main() {
     await run;
     expect(s.state, SessionState.ended);
     expect(hubFile('world/level.dat'), 'world 1 saved at stop');
-    // B-SESSION-04: ogni save-off ha il suo save-on
+    // B-SESSION-04: every save-off has its save-on
     final c = servers.single.commands;
     expect(c.where((x) => x == 'save-off').length, c.where((x) => x == 'save-on').length);
     expect(hub.head(space)!.summary.kind, GenerationKind.push);
     expect(events.whereType<SessionWarning>(), isEmpty);
   });
 
-  test(
-    'B-SESSION-30 hub irraggiungibile durante un salvataggio: si riprova appena torna',
-    () async {
-      final s = session(
-        config: const SessionConfig(
-          autosaveEvery: Duration(hours: 1),
-          emptyStopAfter: null,
-          maxRestarts: 0,
-          flushWait: Duration(milliseconds: 500),
-          quietStable: Duration(milliseconds: 100),
-          quietCap: Duration(seconds: 2),
-          uploadRetry: Duration(milliseconds: 200),
-        ),
-      );
-      final events = <SessionEvent>[];
-      s.events.listen(events.add);
-      final run = s.run();
-      await until<StateChanged>(
-        s.events,
-        (e) => e is StateChanged && e.state == SessionState.running,
-      );
-      final before = hub.head(space)?.n ?? 0;
-      servers.single.play();
-      hub.down = true;
-      expect(s.saveNow(), SaveRequest.started);
-      // l'hub si prova prima di toccare il server: fallisce già il salvataggio
-      final failed = await until<SessionWarning>(
-        s.events,
-        (e) => e is SessionWarning && (e.code == 'saveFailed' || e.code == 'uploadFailed'),
-      );
-      expect(failed.cause, anyOf(isA<HubUnreachable>(), isA<TransferStalled>()));
-      // finché l'hub è giù si sonda solo l'hub: il server non va in save-off
-      await Future<void>.delayed(const Duration(milliseconds: 700));
-      expect(servers.single.commands, isNot(contains('save-off')));
-      expect(servers.single.commands, isNot(contains('save-all flush')));
-      expect(hub.head(space)?.n ?? 0, before);
-      // l'hub torna: il salvataggio arriva senza aspettare quello automatico
-      hub.down = false;
-      final saved = await until<SavedToHub>(s.events, (e) => e is SavedToHub);
-      expect(saved.generation, before + 1);
-      expect(hubFile('world/level.dat'), 'world 1');
-      await s.stop();
-      await run;
-    },
-  );
+  test('B-SESSION-30 hub unreachable during a save: retry as soon as it is back', () async {
+    final s = session(
+      config: const SessionConfig(
+        autosaveEvery: Duration(hours: 1),
+        emptyStopAfter: null,
+        maxRestarts: 0,
+        flushWait: Duration(milliseconds: 500),
+        quietStable: Duration(milliseconds: 100),
+        quietCap: Duration(seconds: 2),
+        uploadRetry: Duration(milliseconds: 200),
+      ),
+    );
+    final events = <SessionEvent>[];
+    s.events.listen(events.add);
+    final run = s.run();
+    await until<StateChanged>(
+      s.events,
+      (e) => e is StateChanged && e.state == SessionState.running,
+    );
+    final before = hub.head(space)?.n ?? 0;
+    servers.single.play();
+    hub.down = true;
+    expect(s.saveNow(), SaveRequest.started);
+    // the hub is tried before touching the server: the save already fails
+    final failed = await until<SessionWarning>(
+      s.events,
+      (e) => e is SessionWarning && (e.code == 'saveFailed' || e.code == 'uploadFailed'),
+    );
+    expect(failed.cause, anyOf(isA<HubUnreachable>(), isA<TransferStalled>()));
+    // while the hub is down only it is probed: no save-off on the server
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+    expect(servers.single.commands, isNot(contains('save-off')));
+    expect(servers.single.commands, isNot(contains('save-all flush')));
+    expect(hub.head(space)?.n ?? 0, before);
+    // the hub is back: the save arrives without waiting for the automatic one
+    hub.down = false;
+    final saved = await until<SavedToHub>(s.events, (e) => e is SavedToHub);
+    expect(saved.generation, before + 1);
+    expect(hubFile('world/level.dat'), 'world 1');
+    await s.stop();
+    await run;
+  });
 
   test(
-    'B-SESSION-04 hub irraggiungibile: il server non resta in save-off per i tentativi',
+    'B-SESSION-04 hub unreachable: the server does not stay in save-off during the retries',
     () async {
       final s = session(
         config: const SessionConfig(
@@ -183,7 +180,7 @@ void main() {
       expect(s.saveNow(), SaveRequest.started);
       final w = await until<SessionWarning>(s.events, (e) => e is SessionWarning);
       expect(w.code, 'saveFailed');
-      // né save-off né flush: il mondo continua a salvarsi da solo
+      // neither save-off nor flush: the world keeps saving on its own
       expect(servers.single.commands, isEmpty);
       expect(servers.single.saveOn, isTrue);
       hub.down = false;
@@ -192,13 +189,13 @@ void main() {
     },
   );
 
-  test('S2 stop durante un salvataggio: un solo caricamento, quello finale', () async {
+  test('S2 stop during a save: a single upload, the final one', () async {
     final s = session(
       config: const SessionConfig(
         autosaveEvery: Duration(hours: 1),
         emptyStopAfter: null,
         maxRestarts: 0,
-        // l'attesa dei file fermi tiene il ciclo aperto mentre arriva lo stop
+        // the wait for still files keeps the cycle open while the stop arrives
         quietStable: Duration(milliseconds: 400),
         uploadRetry: Duration(hours: 1),
       ),
@@ -216,7 +213,7 @@ void main() {
     final before = hub.head(space)?.n ?? 0;
     putLocal('giocato.txt', '1');
     expect(s.saveNow(), SaveRequest.started);
-    // dentro l'attesa dei file fermi (400 ms): l'istantanea non è ancora fatta
+    // inside the wait for still files (400 ms): the snapshot is not made yet
     await Future<void>.delayed(const Duration(milliseconds: 150));
     expect(s.state, SessionState.saving);
     await s.stop();
@@ -229,7 +226,7 @@ void main() {
   });
 
   test(
-    'S4 hub irraggiungibile alla chiusura: il mondo si carica appena torna, poi il lock',
+    'S4 hub unreachable at close: the world uploads as soon as it is back, then the lock',
     () async {
       final s = session(
         config: const SessionConfig(
@@ -249,7 +246,7 @@ void main() {
       hub.down = true;
       final before = hub.head(space)?.n ?? 0;
       await s.stop();
-      // il caricamento finale aspetta l'hub tenendo il lock
+      // the final upload waits for the hub while holding the lock
       await Future<void>.delayed(const Duration(milliseconds: 500));
       expect(hub.lockOwnerOf(space), isNotNull);
       hub.down = false;
@@ -260,7 +257,7 @@ void main() {
     },
   );
 
-  test('S4 caricamento finale fallito: il lock non si rilascia', () async {
+  test('S4 final upload failed: the lock is not released', () async {
     final s = session(
       config: const SessionConfig(
         autosaveEvery: Duration(hours: 1),
@@ -287,7 +284,7 @@ void main() {
     expect(hub.lockOwnerOf(space), isNotNull);
   });
 
-  test('B-SESSION-10 il lock dice "play", con porta e giocatori', () async {
+  test('B-SESSION-10 the lock says "play", with port and players', () async {
     final s = session();
     final run = s.run();
     await until<StateChanged>(
@@ -301,80 +298,74 @@ void main() {
     expect(info['action'], 'play');
     expect(info['port'], 25565);
     expect(info['players'], ['alice']);
-    // in ascolto: l'hub può provare la porta (prima, mentre partiva, no)
+    // listening: the hub can probe the port (while starting it could not)
     expect(info['ready'], true);
     await s.stop();
     await run;
   });
 
-  test(
-    'B-SESSION-04 uplink lento: save-on subito, niente nuovo save-off durante l\'upload',
-    () async {
-      final s = session(uploadLimit: 100 * 1024); // 100 KiB/s
-      final run = s.run();
-      await until<StateChanged>(
-        s.events,
-        (e) => e is StateChanged && e.state == SessionState.running,
-      );
-      // dati casuali: compressi non diventerebbero un upload lento
-      final srv = servers.single;
-      noise('world/big.dat', 300 * 1024);
-      final sw = Stopwatch()..start();
-      // il save-on arriva prima che l'upload (~3 s) sia finito
-      while (!srv.commands.contains('save-on')) {
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-      }
-      expect(sw.elapsed, lessThan(const Duration(seconds: 2)));
-      await until<SavedToHub>(s.events, (e) => e is SavedToHub);
-      // durante l'upload i tick sono stati saltati: un solo save-off fin qui
-      expect(srv.commands.where((c) => c == 'save-off').length, 1);
-      await s.stop();
-      await run;
-    },
-  );
+  test('B-SESSION-04 slow uplink: save-on right away, no new save-off during the upload', () async {
+    final s = session(uploadLimit: 100 * 1024); // 100 KiB/s
+    final run = s.run();
+    await until<StateChanged>(
+      s.events,
+      (e) => e is StateChanged && e.state == SessionState.running,
+    );
+    // random data: compressed it would not become a slow upload
+    final srv = servers.single;
+    noise('world/big.dat', 300 * 1024);
+    final sw = Stopwatch()..start();
+    // the save-on arrives before the upload (~3 s) has finished
+    while (!srv.commands.contains('save-on')) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    expect(sw.elapsed, lessThan(const Duration(seconds: 2)));
+    await until<SavedToHub>(s.events, (e) => e is SavedToHub);
+    // during the upload the ticks were skipped: a single save-off so far
+    expect(srv.commands.where((c) => c == 'save-off').length, 1);
+    await s.stop();
+    await run;
+  });
 
-  test(
-    'B-SESSION-05 salvataggio manuale durante l\'upload: in coda; stop annulla l\'upload',
-    () async {
-      final s = session(
-        uploadLimit: 50 * 1024,
-        config: const SessionConfig(
-          autosaveEvery: Duration(hours: 1),
-          emptyStopAfter: null,
-          maxRestarts: 0,
-          quietStable: Duration(milliseconds: 100),
-        ),
-      );
-      final saved = <SavedToHub>[];
-      s.events.listen((e) {
-        if (e is SavedToHub) saved.add(e);
-      });
-      final run = s.run();
-      await until<StateChanged>(
-        s.events,
-        (e) => e is StateChanged && e.state == SessionState.running,
-      );
-      // poco meno di 2 MiB (un blob solo) a 50 KiB/s: ~40 s
-      noise('world/big.dat', (2 << 20) - 1);
-      expect(s.saveNow(), SaveRequest.started);
-      while (servers.single.commands.where((c) => c == 'save-on').isEmpty) {
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-      }
-      expect(s.saveNow(), SaveRequest.queued);
-      final sw = Stopwatch()..start();
-      await s.stop();
-      await run;
-      expect(sw.elapsed, lessThan(const Duration(seconds: 15)));
-      // l'autosave annullato non è segnalato; il caricamento finale sì
-      expect(saved, hasLength(1));
-      expect(
-        hub.blobs[hub.head(space)!.manifest['world/big.dat']!.h],
-        File('${root()}/world/big.dat').readAsBytesSync(),
-      );
-    },
-  );
+  test('B-SESSION-05 manual save during the upload: queued; stop cancels the upload', () async {
+    final s = session(
+      uploadLimit: 50 * 1024,
+      config: const SessionConfig(
+        autosaveEvery: Duration(hours: 1),
+        emptyStopAfter: null,
+        maxRestarts: 0,
+        quietStable: Duration(milliseconds: 100),
+      ),
+    );
+    final saved = <SavedToHub>[];
+    s.events.listen((e) {
+      if (e is SavedToHub) saved.add(e);
+    });
+    final run = s.run();
+    await until<StateChanged>(
+      s.events,
+      (e) => e is StateChanged && e.state == SessionState.running,
+    );
+    // just under 2 MiB (a single blob) at 50 KiB/s: ~40 s
+    noise('world/big.dat', (2 << 20) - 1);
+    expect(s.saveNow(), SaveRequest.started);
+    while (servers.single.commands.where((c) => c == 'save-on').isEmpty) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    expect(s.saveNow(), SaveRequest.queued);
+    final sw = Stopwatch()..start();
+    await s.stop();
+    await run;
+    expect(sw.elapsed, lessThan(const Duration(seconds: 15)));
+    // the cancelled autosave is not reported; the final upload is
+    expect(saved, hasLength(1));
+    expect(
+      hub.blobs[hub.head(space)!.manifest['world/big.dat']!.h],
+      File('${root()}/world/big.dat').readAsBytesSync(),
+    );
+  });
 
-  test('B-SESSION-06 crash durante il gioco: stato caricato, sessione in errore', () async {
+  test('B-SESSION-06 crash during the game: state uploaded, session in error', () async {
     final s = session();
     final crashes = <ServerCrashed>[];
     s.events.listen((e) {
@@ -394,7 +385,7 @@ void main() {
     expect(hubFile('world/level.dat'), 'world 1');
   });
 
-  test('G-16 dopo un crash il server riparte (al massimo N volte)', () async {
+  test('G-16 after a crash the server restarts (at most N times)', () async {
     final s = session(
       config: const SessionConfig(
         autosaveEvery: Duration(hours: 1),
@@ -416,7 +407,7 @@ void main() {
     expect(s.state, SessionState.failed);
   });
 
-  test('stop chiesto dopo un crash, prima del riavvio: il server non riparte', () async {
+  test('stop requested after a crash, before the restart: the server does not restart', () async {
     final s = session(
       config: const SessionConfig(
         autosaveEvery: Duration(hours: 1),
@@ -425,7 +416,7 @@ void main() {
         quietStable: Duration(milliseconds: 100),
       ),
     );
-    // «Non riavviare» nel dialogo di crash: il server è già morto
+    // "Non riavviare" in the crash dialog: the server is already dead
     s.events.listen((e) {
       if (e is ServerCrashed) unawaited(s.stop());
     });
@@ -442,7 +433,7 @@ void main() {
     expect(s.state, SessionState.ended);
   });
 
-  test('stop chiesto mentre il server parte: arriva al server appena avviato', () async {
+  test('stop requested while the server starts: it reaches the freshly started server', () async {
     late Session s;
     s = Session(
       engine: engine(),
@@ -463,7 +454,7 @@ void main() {
     expect(s.state, SessionState.ended);
   });
 
-  test('B-SESSION-07 una scrittura 400 ms dopo la conferma entra nell\'istantanea', () async {
+  test('B-SESSION-07 a write 400 ms after the confirmation enters the snapshot', () async {
     final s = session(
       config: const SessionConfig(
         autosaveEvery: Duration(hours: 1),
@@ -489,7 +480,7 @@ void main() {
     await run;
   });
 
-  test('G-18 salvataggio non confermato: niente istantanea, save-on comunque', () async {
+  test('G-18 unconfirmed save: no snapshot, save-on anyway', () async {
     final s = session(setup: (srv) => srv.confirmSaves = false);
     final run = s.run();
     await until<StateChanged>(
@@ -506,7 +497,7 @@ void main() {
     expect(hubFile('world/level.dat'), 'world 1 saved at stop');
   });
 
-  test('B-SESSION-08 spazio cancellato: stop pulito una volta sola', () async {
+  test('B-SESSION-08 space deleted: clean stop, only once', () async {
     final s = session();
     final alerts = <SessionAlert>[];
     s.events.listen((e) {
@@ -523,7 +514,7 @@ void main() {
     expect(servers.single.stops, 1);
   });
 
-  test('B-SESSION-03 lock rubato: allarme e stop, nessun caricamento finale', () async {
+  test('B-SESSION-03 lock stolen: alarm and stop, no final upload', () async {
     final s = session(
       config: const SessionConfig(autosaveEvery: Duration(hours: 1), emptyStopAfter: null),
     );
@@ -537,11 +528,11 @@ void main() {
     await run;
     expect(s.state, SessionState.ended);
     expect(hub.head(space), isNull);
-    // il mondo resta qui, intatto
+    // the world stays here, intact
     expect(File('${root()}/world/level.dat').readAsStringSync(), 'world 1 saved at stop');
   });
 
-  test('G-17 server vuoto: spegnimento automatico e caricamento', () async {
+  test('G-17 empty server: automatic shutdown and upload', () async {
     final s = session(
       config: const SessionConfig(
         autosaveEvery: Duration(hours: 1),
@@ -555,13 +546,13 @@ void main() {
     );
     servers.single.join('alice');
     await Future<void>.delayed(const Duration(milliseconds: 600));
-    expect(s.state, SessionState.running); // c'è qualcuno
+    expect(s.state, SessionState.running); // someone is there
     servers.single.leave('alice');
     await run.timeout(const Duration(seconds: 5));
     expect(hub.head(space)!.n, 1);
   });
 
-  test('G-17 tempo scaduto durante un salvataggio: spegnimento appena finisce', () async {
+  test('G-17 time ran out during a save: shutdown as soon as it ends', () async {
     final s = session(
       config: const SessionConfig(
         autosaveEvery: Duration(hours: 1),
@@ -581,42 +572,45 @@ void main() {
       s.events,
       (e) => e is StateChanged && e.state == SessionState.running,
     );
-    // il salvataggio dura più del tempo rimasto: lo scatto cade in saving
+    // the save lasts longer than the time left: the tick falls in saving
     expect(s.saveNow(), SaveRequest.started);
     await run.timeout(const Duration(seconds: 5));
     expect(warnings, contains('autostop'));
     expect(s.state, SessionState.ended);
   });
 
-  test('G-17 spegnimento riacceso dopo la scadenza: conta da allora e ferma il server', () async {
-    final s = session(
-      config: const SessionConfig(
-        autosaveEvery: Duration(hours: 1),
-        emptyStopAfter: Duration(milliseconds: 300),
-        maxRestarts: 0,
-        quietStable: Duration(milliseconds: 100),
-      ),
-    );
-    final run = s.run();
-    await until<StateChanged>(
-      s.events,
-      (e) => e is StateChanged && e.state == SessionState.running,
-    );
-    s.autostop = false;
-    servers.single
-      ..join('alice')
-      ..leave('alice');
-    await Future<void>.delayed(const Duration(milliseconds: 600));
-    expect(s.state, SessionState.running);
-    final sw = Stopwatch()..start();
-    s.autostop = true;
-    await run.timeout(const Duration(seconds: 5));
-    // non di colpo: il conto riparte quando lo si riaccende
-    expect(sw.elapsed, greaterThanOrEqualTo(const Duration(milliseconds: 250)));
-    expect(s.state, SessionState.ended);
-  });
+  test(
+    'G-17 shutdown re-enabled after the deadline: counts from then and stops the server',
+    () async {
+      final s = session(
+        config: const SessionConfig(
+          autosaveEvery: Duration(hours: 1),
+          emptyStopAfter: Duration(milliseconds: 300),
+          maxRestarts: 0,
+          quietStable: Duration(milliseconds: 100),
+        ),
+      );
+      final run = s.run();
+      await until<StateChanged>(
+        s.events,
+        (e) => e is StateChanged && e.state == SessionState.running,
+      );
+      s.autostop = false;
+      servers.single
+        ..join('alice')
+        ..leave('alice');
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+      expect(s.state, SessionState.running);
+      final sw = Stopwatch()..start();
+      s.autostop = true;
+      await run.timeout(const Duration(seconds: 5));
+      // not abruptly: the count restarts when it is switched back on
+      expect(sw.elapsed, greaterThanOrEqualTo(const Duration(milliseconds: 250)));
+      expect(s.state, SessionState.ended);
+    },
+  );
 
-  test('B-SESSION-20 "stop" dalla console = arresto pulito della sessione', () async {
+  test('B-SESSION-20 "stop" from the console = clean shutdown of the session', () async {
     final s = session();
     final run = s.run();
     await until<StateChanged>(
@@ -629,7 +623,7 @@ void main() {
     expect(s.state, SessionState.ended);
   });
 
-  test('/stop dato in gioco: arresto voluto, caricamento finale, niente crash', () async {
+  test('/stop given in game: intended shutdown, final upload, no crash', () async {
     final s = session();
     final crashes = <ServerCrashed>[];
     s.events.listen((e) {
@@ -641,16 +635,16 @@ void main() {
       (e) => e is StateChanged && e.state == SessionState.running,
     );
     servers.single.play();
-    await servers.single.stop(); // come se l'avesse chiesto il server stesso
+    await servers.single.stop(); // as if the server itself had asked for it
     await run;
     expect(crashes, isEmpty);
     expect(s.state, SessionState.ended);
     expect(hubFile('world/level.dat'), 'world 1 saved at stop');
   });
 
-  test('/stop in gioco con il processo che non esce da solo: la sessione lo ferma', () async {
-    // come cmd.exe fermo sul pause di run.bat: il server dice che si ferma,
-    // ma il processo resta vivo finché la console non si chiude
+  test('/stop in game with a process that does not exit by itself: the session stops it', () async {
+    // like cmd.exe stuck on the pause of run.bat: the server says it is
+    // stopping, but the process stays alive until the console is closed
     final s = session();
     final run = s.run();
     await until<StateChanged>(
@@ -663,7 +657,7 @@ void main() {
     expect(s.state, SessionState.ended);
   });
 
-  test('conferma del flush dopo un invio fallito: lo stop funziona ancora', () async {
+  test('flush confirmation after a failed send: stop still works', () async {
     final s = session(
       config: const SessionConfig(
         autosaveEvery: Duration(hours: 1),
@@ -681,7 +675,7 @@ void main() {
     expect(s.saveNow(), SaveRequest.started);
     final w = await until<SessionWarning>(s.events, (e) => e is SessionWarning);
     expect(w.code, 'saveFailed');
-    // il comando era arrivato lo stesso: la conferma arriva in ritardo
+    // the command had arrived anyway: the confirmation comes late
     servers.single.say('[Server thread/INFO]: Saved the game');
     await Future<void>.delayed(const Duration(milliseconds: 50));
     await s.stop();
@@ -690,7 +684,7 @@ void main() {
     expect(s.state, SessionState.ended);
   });
 
-  test('B-SESSION-01 modifiche locali non divergenti caricate prima del pull', () async {
+  test('B-SESSION-01 non-diverging local changes uploaded before the pull', () async {
     putLocal('a.txt', '1');
     final lock = await client.acquireLock(space, const LockInfo());
     await engine().push(lock: lock);
@@ -708,39 +702,42 @@ void main() {
     await run;
   });
 
-  test('B-SESSION-02 modifiche divergenti: la sessione non parte; con discard sì', () async {
-    putLocal('a.txt', '1');
-    final lock = await client.acquireLock(space, const LockInfo());
-    await engine().push(lock: lock);
-    await client.releaseLock(space, lock.token);
-    hub.commitDirect(space, {'a.txt': utf8.encode('di bob')});
-    putLocal('a.txt', 'mio');
-    final locksBefore = hub.calls['POST spaces/lock'] ?? 0;
-    await expectLater(
-      session().run(),
-      throwsA(isA<SyncException>().having((e) => e.kind, 'kind', SyncErrorKind.dirtyLocal)),
-    );
-    expect(hub.head(space)!.n, 2);
-    // scoperto prima di prendere il lock: per l'hub nessuna partita
-    expect(hub.calls['POST spaces/lock'] ?? 0, locksBefore);
-    expect(File('${root()}/a.txt').readAsStringSync(), 'mio');
-    final s = session();
-    final run = s.run(discardLocal: true);
-    await until<StateChanged>(
-      s.events,
-      (e) => e is StateChanged && e.state == SessionState.running,
-    );
-    expect(File('${root()}/a.txt').readAsStringSync(), 'di bob');
-    await s.stop();
-    await run;
-  });
+  test(
+    'B-SESSION-02 diverging changes: the session does not start; with discard it does',
+    () async {
+      putLocal('a.txt', '1');
+      final lock = await client.acquireLock(space, const LockInfo());
+      await engine().push(lock: lock);
+      await client.releaseLock(space, lock.token);
+      hub.commitDirect(space, {'a.txt': utf8.encode('di bob')});
+      putLocal('a.txt', 'mio');
+      final locksBefore = hub.calls['POST spaces/lock'] ?? 0;
+      await expectLater(
+        session().run(),
+        throwsA(isA<SyncException>().having((e) => e.kind, 'kind', SyncErrorKind.dirtyLocal)),
+      );
+      expect(hub.head(space)!.n, 2);
+      // discovered before taking the lock: no game for the hub
+      expect(hub.calls['POST spaces/lock'] ?? 0, locksBefore);
+      expect(File('${root()}/a.txt').readAsStringSync(), 'mio');
+      final s = session();
+      final run = s.run(discardLocal: true);
+      await until<StateChanged>(
+        s.events,
+        (e) => e is StateChanged && e.state == SessionState.running,
+      );
+      expect(File('${root()}/a.txt').readAsStringSync(), 'di bob');
+      await s.stop();
+      await run;
+    },
+  );
 
-  test('B-SESSION-02 istantanea in attesa e hub andato avanti: niente lock', () async {
+  test('B-SESSION-02 pending snapshot and hub moved on: no lock', () async {
     putLocal('a.txt', '1');
     final lock = await client.acquireLock(space, const LockInfo());
     await engine().push(lock: lock);
     await client.releaseLock(space, lock.token);
-    // autosave rimasto nell'outbox (app uccisa prima del caricamento)
+    // autosave left in the outbox (app killed before the upload)
     putLocal('a.txt', 'mio');
     expect(await engine().snapshot(), isNotNull);
     hub.commitDirect(space, {'a.txt': utf8.encode('di bob')});
@@ -758,7 +755,7 @@ void main() {
     expect(File('${root()}/a.txt').readAsStringSync(), 'mio');
   });
 
-  test('il parser vero riconosce le righe del server finto e ignora la chat', () {
+  test('the real parser recognises the fake server lines and ignores chat', () {
     expect(minecraftParse('[12:00:00] [Server thread/INFO]: Saved the game'), isA<FactSaved>());
     expect(minecraftParse('[12:00:00] [Server thread/INFO]: <bob> Saved the game'), isNull);
     expect(
@@ -773,12 +770,12 @@ void main() {
     }
   });
 
-  test('lock di un altro: la sessione non parte', () async {
+  test('someone else\'s lock: the session does not start', () async {
     hub.stealLock(space, 'bob');
     await expectLater(session().run(), throwsA(isA<ApiError>()));
   });
 
-  group('impostazioni delle sessioni dall\'hub', () {
+  group('session settings from the hub', () {
     const hubSessions = SessionSettings(
       autosaveMinutes: 7,
       autostop: false,
@@ -793,7 +790,7 @@ void main() {
       );
     }
 
-    test('con followHub valgono quelle effettive dello spazio', () async {
+    test('with followHub the space\'s effective ones apply', () async {
       hub.setSettings(space, const SpaceSettings(sessions: hubSessions));
       final s = session(followHub: true);
       final applied = s.events.firstWhere((e) => e is SettingsApplied);
@@ -803,11 +800,11 @@ void main() {
       expect(s.config.autosaveEvery, const Duration(minutes: 7));
       expect(s.config.emptyStopAfter, const Duration(minutes: 3));
       expect(s.config.maxRestarts, 4);
-      // i tempi interni restano quelli della sessione
+      // the internal timings stay those of the session
       expect(s.config.flushWait, const Duration(milliseconds: 500));
       expect(s.autostop, isFalse);
       expect(s.nextAutosave!.difference(DateTime.now()).inMinutes, greaterThanOrEqualTo(6));
-      // la scelta locale vince sull'hub per questa sessione
+      // the local choice wins over the hub for this session
       s.autostop = true;
       expect(s.autostop, isTrue);
       await s.stop();
@@ -815,7 +812,7 @@ void main() {
       expect(s.nextAutosave, isNull);
     });
 
-    test('senza followHub (o con un hub che non le manda) restano quelle date', () async {
+    test('without followHub (or with a hub that does not send them) the given ones stay', () async {
       hub.setSettings(space, const SpaceSettings(sessions: hubSessions));
       final s = session();
       final run = s.run();
@@ -834,8 +831,8 @@ void main() {
       await run2;
     });
 
-    test('riletti dopo ogni salvataggio automatico', () async {
-      // periodo breve all'inizio, poi l'admin cambia lo spegnimento
+    test('re-read after every automatic save', () async {
+      // short period at first, then the admin changes the shutdown
       final s = session(followHub: true);
       final run = s.run();
       await runUntilPlaying(s);

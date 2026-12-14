@@ -1,6 +1,6 @@
-// Solo per i test: un server Minecraft in memoria, comandato dal test, che
-// risponde ai comandi della sessione come il server vanilla e scrive i file
-// del mondo nella cartella indicata.
+// For tests only: an in-memory Minecraft server, driven by the test, that
+// answers the session's commands like the vanilla server and writes the
+// world files into the given folder.
 import 'dart:async';
 import 'dart:io';
 
@@ -11,15 +11,15 @@ final class FakeServer implements ServerProcess {
 
   final String root;
 
-  /// Ritardo tra `save-all flush` e "Saved the game".
+  /// Delay between `save-all flush` and "Saved the game".
   Duration saveDelay;
 
-  /// Scrittura dopo la conferma (un mod che scrive in ritardo).
+  /// Write after the confirmation (a mod that writes late).
   (Duration, String, String)? lateWrite;
   bool ignoreStop;
   bool confirmSaves = true;
 
-  /// Comandi il cui invio fallisce (console bloccata) con il server vivo.
+  /// Commands whose send fails (blocked console) while the server is alive.
   final failSends = <String>{};
 
   final _lines = StreamController<ServerLine>();
@@ -37,7 +37,7 @@ final class FakeServer implements ServerProcess {
   @override
   bool get running => !_exit.isCompleted;
 
-  /// Scrive una riga con il prefisso del log vanilla (`[hh:mm:ss] `).
+  /// Writes a line with the vanilla log prefix (`[hh:mm:ss] `).
   void say(String s) {
     final t = DateTime.now();
     String two(int v) => v.toString().padLeft(2, '0');
@@ -49,15 +49,15 @@ final class FakeServer implements ServerProcess {
     ..createSync(recursive: true)
     ..writeAsStringSync(content);
 
-  /// Avvio: "Done" dopo un attimo.
+  /// Start: "Done" after a moment.
   void boot() =>
       Timer(const Duration(milliseconds: 20), () => say('[Server thread/INFO]: Done (1.0s)!'));
 
   void join(String name) => say('[Server thread/INFO]: $name joined the game');
   void leave(String name) => say('[Server thread/INFO]: $name left the game');
 
-  /// Il gioco cambia il mondo (lo fa sempre, anche in save-off: qui no, per
-  /// rendere i test deterministici).
+  /// The game changes the world (it always does, even in save-off: not here,
+  /// to make the tests deterministic).
   void play() => write('world/level.dat', 'world ${++world}');
 
   void crash([int code = 1]) {
@@ -74,7 +74,7 @@ final class FakeServer implements ServerProcess {
   @override
   Future<void> send(String command) async {
     if (!running) throw StateError('not running');
-    if (failSends.contains(command)) throw TimeoutException('console bloccata: $command');
+    if (failSends.contains(command)) throw TimeoutException('blocked console: $command');
     commands.add(command);
     switch (command) {
       case 'save-off':
@@ -108,7 +108,7 @@ final class FakeServer implements ServerProcess {
   Future<void> kill() async => _end(null, 'killed');
 }
 
-/// Parser minimo per il server finto (quello vero è in ms_minecraft).
+/// Minimal parser for the fake server (the real one is in ms_minecraft).
 ServerFact? fakeParse(String line) {
   final m = RegExp(r'\[Server thread/INFO\]: (.*)$').firstMatch(line);
   if (m == null) return null;

@@ -9,7 +9,7 @@ FileSystemException _err(int code) =>
 void main() {
   const fast = [Duration.zero, Duration.zero, Duration.zero];
 
-  test('Windows: accesso negato o file in uso si riprova finché va', () async {
+  test('Windows: access denied or file in use is retried until it works', () async {
     for (final code in [5, 32, 33]) {
       var calls = 0;
       final r = await retryOnWindowsLock(
@@ -24,7 +24,7 @@ void main() {
     }
   });
 
-  test('Windows: dopo l\'ultima attesa l\'errore arriva a chi chiama', () async {
+  test('Windows: after the last wait the error reaches the caller', () async {
     var calls = 0;
     await expectLater(
       retryOnWindowsLock<void>(
@@ -40,13 +40,13 @@ void main() {
     expect(calls, fast.length + 1);
   });
 
-  test('altri errori e altri sistemi: nessun nuovo tentativo', () async {
+  test('other errors and other systems: no new attempt', () async {
     var calls = 0;
     await expectLater(
       retryOnWindowsLock<void>(
         () async {
           calls++;
-          throw _err(2); // file non trovato
+          throw _err(2); // file not found
         },
         windows: true,
         delays: fast,
@@ -67,7 +67,7 @@ void main() {
     expect(calls, 2);
   });
 
-  test('versione sincrona: stesso comportamento', () {
+  test('synchronous version: same behaviour', () {
     var calls = 0;
     final r = retryOnWindowsLockSync(
       () {
@@ -80,7 +80,7 @@ void main() {
     expect((r, calls), (1, 2));
   });
 
-  test('rinomina vera: il file arriva al nome finale', () async {
+  test('real rename: the file arrives at the final name', () async {
     final d = Directory.systemTemp.createTempSync('ms-rename');
     addTearDown(() => d.deleteSync(recursive: true));
     final f = File('${d.path}/a.part')..writeAsStringSync('x');

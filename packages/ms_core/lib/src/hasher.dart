@@ -1,6 +1,6 @@
-// Hash dei file per il manifest: SHA-256 dell'intero file e, oltre la
-// soglia, dei suoi chunk FastCDC, in una sola lettura. Gira in un pool di
-// isolate con il backend nativo di ciascuno.
+// File hashes for the manifest: SHA-256 of the whole file and, above the
+// threshold, of its FastCDC chunks, in a single read. Runs in an isolate
+// pool, each isolate with the native backend.
 import 'dart:async';
 import 'dart:collection';
 import 'dart:io';
@@ -15,7 +15,7 @@ import 'hash/backend.dart';
 
 export 'hash/backend.dart' show Sha256Backend, backend, backendByName;
 
-/// Esadecimale minuscolo di un digest.
+/// Lowercase hexadecimal of a digest.
 String hex(Uint8List d) {
   const digits = '0123456789abcdef';
   final out = StringBuffer();
@@ -27,28 +27,28 @@ String hex(Uint8List d) {
   return out.toString();
 }
 
-/// Risultato dell'hash di un file.
+/// Result of hashing a file.
 final class FileHash {
   const FileHash(this.size, this.h, this.chunks);
 
-  /// Byte letti (la dimensione effettiva al momento della lettura).
+  /// Bytes read (the actual size at the time of reading).
   final int size;
   final String h;
   final List<Chunk>? chunks;
 }
 
-/// Contesti riusati dall'isolate corrente.
+/// Contexts reused by the current isolate.
 final Sha256Ctx _whole = backend.newCtx();
 final Sha256Ctx _part = backend.newCtx();
 
-/// SHA-256 di byte in memoria, sincrono.
+/// SHA-256 of in-memory bytes, synchronous.
 String sha256Hex(Uint8List data) {
   _whole.update(data);
   return hex(_whole.finish());
 }
 
-/// Hash di un file, sincrono, sull'isolate corrente. Divide in chunk se il
-/// file letto è di almeno [chunkThreshold] byte.
+/// Hash of a file, synchronous, on the current isolate. Splits into chunks
+/// if the file read is at least [chunkThreshold] bytes.
 FileHash hashFileSync(String path) {
   final f = File(path).openSync();
   try {
@@ -84,8 +84,8 @@ FileHash hashFileSync(String path) {
       _part.finish();
     }
     final h = hex(_whole.finish());
-    // Se il file è cambiato sotto i piedi e ora è sotto la soglia, i chunk
-    // non servono (e la somma tornerebbe comunque).
+    // If the file changed under our feet and is now below the threshold, the
+    // chunks are not needed (and the sum would match anyway).
     final useChunks = chunked && total >= chunkThreshold;
     return FileHash(total, h, useChunks ? chunks : null);
   } finally {
@@ -93,7 +93,7 @@ FileHash hashFileSync(String path) {
   }
 }
 
-// --- Pool di isolate ---------------------------------------------------------
+// --- Isolate pool ---------------------------------------------------------
 
 const _kFile = 0, _kBytes = 1;
 
@@ -109,19 +109,19 @@ final class _Worker {
   int inflight = 0;
 }
 
-/// Pool di isolate per gli hash. Le richieste si accodano finché i worker
-/// non sono pronti.
+/// Isolate pool for hashes. Requests queue up until the workers are
+/// ready.
 final class HashPool {
   HashPool._(this._rx, this._size);
 
-  /// Job in volo per worker: 2 nasconde la latenza dei messaggi sui file
-  /// piccoli.
+  /// Jobs in flight per worker: 2 hides message latency on small
+  /// files.
   static const int depth = 2;
 
   static HashPool? _shared;
 
-  /// Pool condiviso: un worker per core, al massimo 8 (oltre, il limite è
-  /// il disco).
+  /// Shared pool: one worker per core, at most 8 (beyond that the limit is
+  /// the disk).
   static HashPool get shared =>
       _shared ??= HashPool.spawn(math.min(Platform.numberOfProcessors, 8));
 
@@ -139,8 +139,8 @@ final class HashPool {
   final int _size;
   final _isolates = <Future<Isolate>>[];
   final _workers = <_Worker>[];
-  // coda FIFO con estrazione in O(1): una scansione accoda subito un job per
-  // file, e con una List e removeAt(0) il costo cresceva col quadrato
+  // FIFO queue with O(1) removal: a scan queues a job per file at once, and
+  // with a List and removeAt(0) the cost grew quadratically
   final _queue = ListQueue<_Job>();
   final _pending = <int, (_Job, _Worker)>{};
   var _nextId = 0;
@@ -148,7 +148,7 @@ final class HashPool {
 
   int get size => _size;
 
-  /// Hash di un file (intero più chunk se grande).
+  /// Hash of a file (whole plus chunks if large).
   Future<FileHash> file(String path) async {
     final r = await _submit([_kFile, path]) as List<Object?>;
     final flat = r[2] as Int64List?;
@@ -162,7 +162,7 @@ final class HashPool {
     );
   }
 
-  /// SHA-256 di byte in memoria (sotto 1 MiB conviene [sha256Hex]).
+  /// SHA-256 of in-memory bytes (below 1 MiB [sha256Hex] is better).
   Future<String> bytes(Uint8List data) async =>
       await _submit([
             _kBytes,
@@ -171,7 +171,7 @@ final class HashPool {
           as String;
 
   Future<Object?> _submit(List<Object?> body) {
-    if (_closed) throw StateError('pool chiuso');
+    if (_closed) throw StateError('pool closed');
     final job = _Job(body);
     _queue.add(job);
     _pump();
@@ -223,7 +223,7 @@ final class HashPool {
     }
     _rx.close();
     for (final (job, _) in _pending.values) {
-      job.completer.completeError(StateError('pool chiuso'));
+      job.completer.completeError(StateError('pool closed'));
     }
     if (identical(this, _shared)) _shared = null;
   }
@@ -249,7 +249,7 @@ void _workerMain(SendPort out) {
         case _kBytes:
           result = sha256Hex((m[2] as TransferableTypedData).materialize().asUint8List());
         default:
-          throw StateError('job sconosciuto');
+          throw StateError('unknown job');
       }
       out.send([id, true, result]);
     } on FileSystemException catch (e) {

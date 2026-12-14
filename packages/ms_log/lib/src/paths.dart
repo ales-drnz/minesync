@@ -1,12 +1,12 @@
-// Dove stanno i log: una cartella per utente, la stessa per tutti i processi
-// (app, launcher, guard) così il pacchetto di diagnostica li trova insieme.
+// Where logs live: one folder per user, the same for all processes (app,
+// launcher, guard) so the diagnostics bundle finds them together.
 import 'dart:io';
 
-/// Cartella dei log per l'ambiente [env]; `MINESYNC_LOG_DIR` la sostituisce.
+/// Log folder for the environment [env]; `MINESYNC_LOG_DIR` overrides it.
 ///
-/// - Windows: `%LOCALAPPDATA%\MineSync\logs` (Local: non segue il profilo in
-///   rete come Roaming)
-/// - macOS: `~/Library/Logs/MineSync` (la mostra già Console.app)
+/// - Windows: `%LOCALAPPDATA%\MineSync\logs` (Local: it does not follow the
+///   network profile like Roaming does)
+/// - macOS: `~/Library/Logs/MineSync` (Console.app already shows it)
 /// - Linux: `${XDG_STATE_HOME:-~/.local/state}/minesync/logs`
 String logDir(Map<String, String> env, {String? os}) {
   final override = env['MINESYNC_LOG_DIR'];
@@ -25,7 +25,7 @@ String logDir(Map<String, String> env, {String? os}) {
   return '${xdg != null && xdg.isNotEmpty ? xdg : '$home/.local/state'}/minesync/logs';
 }
 
-/// Unisce [dir] e [name] con il separatore del sistema.
+/// Joins [dir] and [name] with the system separator.
 String joinPath(String dir, String name) {
   final sep = Platform.pathSeparator;
   return dir.endsWith(sep) || dir.endsWith('/') ? '$dir$name' : '$dir$sep$name';

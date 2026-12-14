@@ -14,8 +14,8 @@ void main() {
     tmp.deleteSync(recursive: true);
   });
 
-  group('cartella dei log', () {
-    test('per sistema, con la variabile che la sostituisce', () {
+  group('log folder', () {
+    test('by system, with the variable that overrides it', () {
       expect(
         logDir({'LOCALAPPDATA': r'C:\Users\Ann\AppData\Local'}, os: 'windows'),
         r'C:\Users\Ann\AppData\Local\MineSync\logs',
@@ -29,7 +29,7 @@ void main() {
       expect(logDir({'MINESYNC_LOG_DIR': '/x'}, os: 'linux'), '/x');
     });
 
-    test('livello dalla variabile', () {
+    test('level from the variable', () {
       expect(levelFromEnv({'MINESYNC_LOG_LEVEL': 'debug'}), Level.FINE);
       expect(levelFromEnv({'MINESYNC_LOG_LEVEL': 'warning'}), Level.WARNING);
       expect(levelFromEnv({'MINESYNC_LOG_LEVEL': 'boh'}), isNull);
@@ -37,10 +37,10 @@ void main() {
     });
   });
 
-  group('redazione', () {
+  group('redaction', () {
     final r = Redactor(home: r'C:\Users\Anna', names: ['Anna']);
 
-    test('token, password, Bearer, JWT, bot Telegram', () {
+    test('token, password, Bearer, JWT, Telegram bot', () {
       const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.dGhpc2lzYXNpZ25hdHVyZQ';
       final out = r(
         'token=abc123 password: "segreta" Authorization: Bearer sk-live-xyz123456 '
@@ -52,20 +52,20 @@ void main() {
       expect(out, contains(redacted));
     });
 
-    test('cartella personale e nome utente, anche con / e in minuscolo', () {
+    test('home folder and user name, also with / and in lowercase', () {
       expect(r(r'C:\Users\Anna\AppData\x.json'), r'~\AppData\x.json');
       expect(r('C:/Users/Anna/MineSync'), '~/MineSync');
       expect(r(r'c:\users\anna\x'), r'~\x');
       expect(r('ciao anna, ciao Annalisa'), 'ciao <utente>, ciao Annalisa');
     });
 
-    test('gli IP restano (servono per la rete)', () {
+    test('IPs stay (needed for the network)', () {
       expect(r('hub 10.147.17.5:7070'), 'hub 10.147.17.5:7070');
     });
   });
 
-  group('file di log', () {
-    test('righe JSON con processo, sessione, errore e stack; redatte', () {
+  group('log file', () {
+    test('JSON lines with process, session, error and stack; redacted', () {
       final s = LogSystem.start(
         process: 'app',
         dir: tmp.path,
@@ -88,13 +88,13 @@ void main() {
       expect(s.recent().single.logger, 'sync.push');
     });
 
-    test('id della richiesta dalla zona', () {
+    test('request id from the zone', () {
       final s = LogSystem.start(process: 'hub', dir: tmp.path);
       runZoned(() => Logger('http').info('GET /x'), zoneValues: {requestIdKey: 'abcd1234'});
       expect(s.recent().single.requestId, 'abcd1234');
     });
 
-    test('rotazione per dimensione, al massimo keep file', () {
+    test('size-based rotation, at most keep files', () {
       final s = LogSystem.start(process: 'app', dir: tmp.path, maxBytes: 400, keep: 3);
       for (var i = 0; i < 40; i++) {
         Logger('x').info('riga $i ${'.' * 40}');
@@ -103,19 +103,19 @@ void main() {
       expect(names, containsAll(['app.log', 'app.1.log', 'app.2.log']));
       expect(names, isNot(contains('app.3.log')));
       expect(File(s.path).lengthSync(), lessThan(800));
-      // le righe più nuove si leggono ancora, in ordine
+      // the newest lines can still be read, in order
       final recent = readRecent(tmp.path, processes: ['app'], max: 5);
       expect(recent.last.message, startsWith('riga 39'));
     });
 
-    test('un nuovo avvio con un file grande parte da un file nuovo', () {
+    test('a new start with a large file begins with a new file', () {
       File('${tmp.path}/app.log').writeAsStringSync('x' * 2000);
       final s = LogSystem.start(process: 'app', dir: tmp.path, maxBytes: 4000);
       expect(File(s.path).lengthSync(), 0);
       expect(File('${tmp.path}/app.1.log').existsSync(), isTrue);
     });
 
-    test('cartella non scrivibile: niente eccezioni, resta la memoria', () {
+    test('unwritable folder: no exceptions, memory remains', () {
       final file = File('${tmp.path}/file')..writeAsStringSync('');
       final s = LogSystem.start(process: 'app', dir: '${file.path}/sotto');
       Logger('x').warning('ancora qui');
@@ -124,11 +124,11 @@ void main() {
     });
   });
 
-  group('chiusura non pulita', () {
-    test('marker rimasto: il prossimo avvio lo vede; chiusura pulita: no', () {
+  group('unclean shutdown', () {
+    test('marker left behind: next start sees it; clean exit: no', () {
       final a = LogSystem.start(process: 'app', dir: tmp.path);
       expect(a.beginSession(version: '0.1.6'), isNull);
-      // crash: nessun close()
+      // crash: no close()
       final b = LogSystem.start(process: 'app', dir: tmp.path);
       final prev = b.beginSession(version: '0.1.7');
       expect(prev, isNotNull);
@@ -140,8 +140,8 @@ void main() {
     });
   });
 
-  group('dettagli e pacchetto', () {
-    test('Copia dettagli: intestazione, errore, ultime righe, redatti', () {
+  group('details and bundle', () {
+    test('Copia dettagli: header, error, last lines, redacted', () {
       LogSystem.start(process: 'app', dir: tmp.path);
       Logger('ui').info('aperto /home/anna/x');
       final text = detailsText(
@@ -160,7 +160,7 @@ void main() {
       expect(text, endsWith('```'));
     });
 
-    test('pacchetto zip con diagnostica, log ed extra, redatti', () async {
+    test('zip bundle with diagnostics, logs and extras, redacted', () async {
       LogSystem.start(process: 'app', dir: tmp.path);
       Logger('x').info('canary /home/anna/q');
       LogSystem.current!.close();

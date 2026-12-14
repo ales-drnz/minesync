@@ -1,8 +1,8 @@
-// Interfaccia comune dei backend SHA-256 e selezione del backend.
+// Common interface of the SHA-256 backends and backend selection.
 //
-// Ordine: backend nativo della piattaforma (CNG / CommonCrypto / OpenSSL),
-// poi package:crypto in puro Dart. MINESYNC_HASH_BACKEND=crypto forza il
-// fallback (test e diagnosi).
+// Order: the platform's native backend (CNG / CommonCrypto / OpenSSL), then
+// package:crypto in pure Dart. MINESYNC_HASH_BACKEND=crypto forces the
+// fallback (tests and diagnosis).
 import 'dart:ffi';
 import 'dart:io';
 import 'dart:typed_data';
@@ -14,37 +14,37 @@ import 'native_macos.dart' as macos;
 import 'native_windows.dart' as windows;
 import 'pure.dart';
 
-/// Contesto incrementale SHA-256. Riutilizzabile: dopo [finish] riparte da
-/// capo, così i worker non riallocano un contesto per ogni file.
+/// Incremental SHA-256 context. Reusable: after [finish] it starts over, so
+/// workers do not reallocate a context for every file.
 abstract class Sha256Ctx {
-  /// Aggiunge [data] (eventualmente solo [start]..[end]).
+  /// Adds [data] (optionally only [start]..[end]).
   void update(Uint8List data, [int start = 0, int? end]);
 
-  /// Area di staging da 1 MiB: chi legge da file ci legge dentro e poi
-  /// chiama [updateBuffer], così i byte vanno dal kernel al hash senza
-  /// altre copie (per i backend nativi è memoria nativa).
+  /// 1 MiB staging area: whoever reads from a file reads into it and then
+  /// calls [updateBuffer], so the bytes go from the kernel to the hash with
+  /// no other copy (for native backends it is native memory).
   Uint8List get buffer;
 
-  /// Aggiunge i primi [n] byte di [buffer].
+  /// Adds the first [n] bytes of [buffer].
   void updateBuffer(int n);
 
-  /// Aggiunge [n] byte dell'area di staging di [src] a partire da [start]:
-  /// serve a calcolare insieme l'hash del file e quello dei suoi chunk
-  /// leggendo una volta sola.
+  /// Adds [n] bytes of the staging area of [src] starting from [start]: it
+  /// serves to compute the hash of the file and that of its chunks together,
+  /// reading only once.
   void updateFrom(Sha256Ctx src, int start, int n);
 
-  /// Chiude il digest corrente (32 byte) e reinizializza il contesto.
+  /// Closes the current digest (32 bytes) and reinitialises the context.
   Uint8List finish();
 
-  /// Libera le risorse native. Dopo dispose il contesto non è usabile.
+  /// Frees native resources. After dispose the context is not usable.
   void dispose();
 }
 
 abstract class Sha256Backend {
-  /// Nome breve: "openssl", "commoncrypto", "cng" o "crypto".
+  /// Short name: "openssl", "commoncrypto", "cng" or "crypto".
   String get name;
 
-  /// Dettaglio per il log (libreria caricata, motivo del fallback, ...).
+  /// Detail for the log (library loaded, reason for the fallback, ...).
   String get detail;
 
   bool get isNative;
@@ -52,11 +52,11 @@ abstract class Sha256Backend {
   Sha256Ctx newCtx();
 }
 
-/// Backend scelto per questo isolate (ogni isolate ricarica la libreria:
-/// DynamicLibrary.open è economico e il risultato è identico).
+/// Backend chosen for this isolate (every isolate reloads the library:
+/// DynamicLibrary.open is cheap and the result is identical).
 final Sha256Backend backend = _select(Platform.environment['MINESYNC_HASH_BACKEND']);
 
-/// Backend per nome, per i confronti nei test. null se non disponibile.
+/// Backend by name, for comparisons in tests. null if unavailable.
 Sha256Backend? backendByName(String name) => switch (name) {
   'native' => _tryNative().$1,
   'crypto' => CryptoBackend(''),
@@ -68,31 +68,31 @@ Sha256Backend? backendByName(String name) => switch (name) {
     if (Platform.isLinux || Platform.isAndroid) return (linux.OpenSslBackend.load(), '');
     if (Platform.isMacOS || Platform.isIOS) return (macos.CommonCryptoBackend.load(), '');
     if (Platform.isWindows) return (windows.CngBackend.load(), '');
-    return (null, 'piattaforma non supportata');
+    return (null, 'platform not supported');
   } catch (e) {
     return (null, '$e');
   }
 }
 
 Sha256Backend _select(String? forced) {
-  if (forced == 'crypto') return CryptoBackend('forzato da MINESYNC_HASH_BACKEND');
+  if (forced == 'crypto') return CryptoBackend('forced by MINESYNC_HASH_BACKEND');
   final (native, why) = _tryNative();
   if (native != null) return native;
-  return CryptoBackend('nativo non disponibile: $why');
+  return CryptoBackend('native not available: $why');
 }
 
-/// Dimensione dell'area di staging.
+/// Size of the staging area.
 const stageSize = 1 << 20;
 
-/// Base dei backend FFI. `.address` dei Uint8List funziona solo con le
-/// funzioni @Native statiche, non con quelle cercate in una libreria
-/// caricata a runtime: per questo i dati passano da un buffer nativo.
+/// Base of the FFI backends. `.address` of Uint8Lists works only with static
+/// @Native functions, not with ones looked up in a library loaded at
+/// runtime: that is why the data goes through a native buffer.
 abstract class NativeCtx implements Sha256Ctx {
   NativeCtx() : this._(malloc<Uint8>(stageSize + 64));
-  // Il blocco nativo si libera da solo quando la sua vista esterna viene
-  // raccolta dal GC. [buffer] è una sublistView di quella vista e la tiene
-  // viva (un campo "proprietario" non letto verrebbe eliminato dall'AOT:
-  // provato, segfault).
+  // The native block frees itself when its outer view is collected by the
+  // GC. [buffer] is a sublistView of that view and keeps it alive (an
+  // unread "owner" field would be eliminated by the AOT: tried,
+  // segfault).
   NativeCtx._(this._stage)
     : buffer = Uint8List.sublistView(
         _stage.asTypedList(stageSize + 64, finalizer: malloc.nativeFree),
@@ -103,13 +103,13 @@ abstract class NativeCtx implements Sha256Ctx {
   @override
   final Uint8List buffer;
 
-  /// 64 byte nativi dopo l'area di staging, per digest e lunghezze in uscita.
+  /// 64 native bytes after the staging area, for digest and output lengths.
   Pointer<Uint8> get scratch => _stage + stageSize;
 
-  /// Copia del digest dallo scratch.
+  /// Copy of the digest from the scratch.
   Uint8List takeDigest() => Uint8List.fromList(scratch.asTypedList(32));
 
-  /// Aggiunge [n] byte da memoria nativa.
+  /// Adds [n] bytes from native memory.
   void updatePtr(Pointer<Uint8> p, int n);
 
   @override
@@ -127,8 +127,8 @@ abstract class NativeCtx implements Sha256Ctx {
     }
   }
 
-  /// Dati nell'heap Dart: copia a blocchi nell'area nativa (memcpy, ~10x
-  /// più veloce dell'hash stesso).
+  /// Dart-heap data: block copy into the native area (memcpy, ~10x faster
+  /// than the hash itself).
   @override
   void update(Uint8List data, [int start = 0, int? end]) {
     final e = end ?? data.length;

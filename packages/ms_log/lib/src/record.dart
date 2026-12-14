@@ -1,20 +1,20 @@
-// Un record su disco: una riga JSON (JSON Lines). Si legge facilmente, si
-// unisce fra processi ordinando per tempo e una riga troncata da un crash
-// non rovina le altre. Per le persone si mostra come testo
-// («09:31:02.123 SEVERE sync.push  Push fallito [rid=7f3e9c01]»).
+// A record on disk: one JSON line (JSON Lines). It is easy to read, it
+// merges across processes by sorting on time, and a line truncated by a
+// crash does not ruin the others. For people it is shown as text
+// ("09:31:02.123 SEVERE sync.push  Push fallito [rid=7f3e9c01]").
 import 'dart:async';
 import 'dart:convert';
 
 import 'package:logging/logging.dart';
 
-/// Chiave di zona con l'id della richiesta in corso (hub: ogni record della
-/// richiesta lo porta senza passarlo a mano).
+/// Zone key holding the id of the current request (hub: every record of the
+/// request carries it without it being passed by hand).
 const requestIdKey = #msLogRequestId;
 
-/// Id della richiesta della zona corrente, se c'è.
+/// Id of the request in the current zone, if any.
 String? get currentRequestId => Zone.current[requestIdKey] as String?;
 
-/// Un record letto da un file di log.
+/// A record read from a log file.
 final class LogLine {
   const LogLine({
     required this.time,
@@ -38,7 +38,7 @@ final class LogLine {
   final String? requestId;
   final String? code;
 
-  /// Riga non valida: null.
+  /// Invalid line: null.
   static LogLine? tryParse(String line) {
     if (line.isEmpty || line[0] != '{') return null;
     try {
@@ -66,7 +66,7 @@ final class LogLine {
 
   bool get isError => level == 'SEVERE' || level == 'SHOUT';
 
-  /// Testo leggibile, con l'ora locale e lo stack sotto (rientrato).
+  /// Readable text, with local time and the stack below (indented).
   String human({bool withStack = true}) {
     final l = time.toLocal();
     String two(int n) => n.toString().padLeft(2, '0');
@@ -88,8 +88,8 @@ final class LogLine {
   }
 }
 
-/// Riga JSON di [r] per il processo [process]; [redact] si applica a
-/// messaggio, errore e stack.
+/// JSON line of [r] for the process [process]; [redact] applies to the
+/// message, error and stack.
 String encodeRecord(
   LogRecord r, {
   required String process,

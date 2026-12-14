@@ -1,8 +1,8 @@
-// Confine tra la sessione e il server Minecraft: il processo (avviato dal
-// guard nel prodotto, finto nei test) e il riconoscimento delle righe della
-// console. La sessione dipende solo da queste interfacce.
+// Boundary between the session and the Minecraft server: the process
+// (started by the guard in the product, faked in tests) and the recognition
+// of console lines. The session depends only on these interfaces.
 
-/// Una riga della console del server.
+/// A line of the server console.
 final class ServerLine {
   const ServerLine(this.text, {this.stderr = false, required this.at});
   final String text;
@@ -10,35 +10,35 @@ final class ServerLine {
   final DateTime at;
 }
 
-/// Come è finito il processo del server.
+/// How the server process ended.
 final class ServerEnd {
   const ServerEnd({this.exitCode, this.reason = 'exited'});
   final int? exitCode;
   final String reason;
 }
 
-/// Il processo del server in esecuzione.
+/// The running server process.
 abstract interface class ServerProcess {
-  /// Ogni riga, in ordine.
+  /// Every line, in order.
   Stream<ServerLine> get lines;
 
-  /// Invia un comando sulla console.
+  /// Sends a command on the console.
   Future<void> send(String command);
 
-  /// Arresto pulito: `stop` sulla console, uccisione dopo la tolleranza.
+  /// Clean stop: `stop` on the console, kill after the grace period.
   Future<void> stop();
 
-  /// Uccisione immediata dell'intero albero di processi.
+  /// Immediate kill of the whole process tree.
   Future<void> kill();
 
   Future<ServerEnd> get exit;
   bool get running;
 }
 
-/// Avvia il server (una volta per avvio e per ogni riavvio dopo un crash).
+/// Starts the server (once per start and per restart after a crash).
 typedef ServerLauncher = Future<ServerProcess> Function();
 
-/// Fatti riconosciuti nelle righe della console.
+/// Facts recognised in console lines.
 sealed class ServerFact {
   const ServerFact();
 }
@@ -57,7 +57,7 @@ final class FactLeft extends ServerFact {
   final String name;
 }
 
-/// "Saved the game": il salvataggio chiesto con `save-all flush` è finito.
+/// "Saved the game": the save requested with `save-all flush` has finished.
 final class FactSaved extends ServerFact {
   const FactSaved();
 }
@@ -66,5 +66,5 @@ final class FactStopping extends ServerFact {
   const FactStopping();
 }
 
-/// Riconosce i fatti di una riga; null per tutto il resto (chat compresa).
+/// Recognises the facts of a line; null for everything else (chat included).
 typedef LineParser = ServerFact? Function(String line);

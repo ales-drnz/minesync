@@ -1,7 +1,7 @@
-// Linux: libcrypto di OpenSSL del sistema (EVP API, presente da 1.1.0).
+// Linux: the system's OpenSSL libcrypto (EVP API, present since 1.1.0).
 //
-// Le chiamate di update sono "leaf" e ricevono direttamente l'indirizzo del
-// Uint8List (Dart >= 3.5): nessuna copia verso memoria nativa.
+// The update calls are "leaf" and receive the Uint8List address directly
+// (Dart >= 3.5): no copy to native memory.
 import 'dart:ffi';
 import 'dart:io';
 import 'dart:typed_data';
@@ -19,9 +19,9 @@ typedef _UpdD = int Function(Pointer<Void>, Pointer<Uint8>, int);
 typedef _FinN = Int32 Function(Pointer<Void>, Pointer<Uint8>, Pointer<Uint32>);
 typedef _FinD = int Function(Pointer<Void>, Pointer<Uint8>, Pointer<Uint32>);
 
-/// Nomi provati in ordine (MINESYNC_LIBCRYPTO, se impostata, per primo).
-/// OpenSSL 4 mantiene l'API EVP usata qui (provato con 4.1.0). Lo .so senza
-/// versione è solo un symlink di sviluppo (pacchetto -dev): non lo si cerca.
+/// Names tried in order (MINESYNC_LIBCRYPTO, if set, first). OpenSSL 4 keeps
+/// the EVP API used here (tried with 4.1.0). The unversioned .so is only a
+/// development symlink (-dev package): it is not looked for.
 List<String> get _candidates => [
   ?Platform.environment['MINESYNC_LIBCRYPTO'],
   'libcrypto.so.3',
@@ -50,7 +50,7 @@ class OpenSslBackend implements Sha256Backend {
         errors.add('$name: $e');
       }
     }
-    throw StateError('libcrypto non trovata (${errors.join('; ')})');
+    throw StateError('libcrypto not found (${errors.join('; ')})');
   }
 
   @override
@@ -75,7 +75,7 @@ class OpenSslBackend implements Sha256Backend {
 
 class _OpenSslCtx extends NativeCtx implements Finalizable {
   _OpenSslCtx(this._b) : _ctx = _b._ctxNew() {
-    if (_ctx == nullptr) throw StateError('EVP_MD_CTX_new fallita');
+    if (_ctx == nullptr) throw StateError('EVP_MD_CTX_new failed');
     _b._finalizer.attach(this, _ctx, detach: this);
     _init();
   }
@@ -84,18 +84,18 @@ class _OpenSslCtx extends NativeCtx implements Finalizable {
   bool _disposed = false;
 
   void _init() {
-    if (_b._init(_ctx, _b._md, nullptr) != 1) throw StateError('EVP_DigestInit_ex fallita');
+    if (_b._init(_ctx, _b._md, nullptr) != 1) throw StateError('EVP_DigestInit_ex failed');
   }
 
   @override
   void updatePtr(Pointer<Uint8> p, int n) {
-    if (_b._upd(_ctx, p, n) != 1) throw StateError('EVP_DigestUpdate fallita');
+    if (_b._upd(_ctx, p, n) != 1) throw StateError('EVP_DigestUpdate failed');
   }
 
   @override
   Uint8List finish() {
     final len = (scratch + 32).cast<Uint32>();
-    if (_b._fin(_ctx, scratch, len) != 1) throw StateError('EVP_DigestFinal_ex fallita');
+    if (_b._fin(_ctx, scratch, len) != 1) throw StateError('EVP_DigestFinal_ex failed');
     final r = takeDigest();
     _init();
     return r;

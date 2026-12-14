@@ -1,6 +1,6 @@
-/// Log comune di MineSync: `package:logging` come API, un file JSON Lines
-/// per processo con rotazione, redazione, marker delle chiusure non pulite,
-/// testo «Copia dettagli» e pacchetto di diagnostica.
+/// MineSync's shared log: `package:logging` as the API, one JSON Lines file
+/// per process with rotation, redaction, unclean-shutdown markers, the
+/// "Copia dettagli" text and the diagnostics bundle.
 library;
 
 export 'package:logging/logging.dart' show Logger, Level, LogRecord;

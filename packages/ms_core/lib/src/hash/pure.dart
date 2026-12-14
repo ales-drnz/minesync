@@ -1,4 +1,4 @@
-// Fallback in puro Dart: package:crypto (BSD-3).
+// Pure Dart fallback: package:crypto (BSD-3).
 import 'dart:convert';
 import 'dart:typed_data';
 

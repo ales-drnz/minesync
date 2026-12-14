@@ -1,9 +1,9 @@
-// Il log di un processo: ogni record di `package:logging` diventa una riga
-// JSON in `<processo>.log`, scritta subito (niente buffer che un crash o un
-// exit() perderebbero). Rotazione per dimensione: <processo>.log,
-// <processo>.1.log … <processo>.<keep-1>.log. Un file per processo, mai
-// condiviso: su Windows l'append da più processi non è affidabile e
-// Defender o l'indicizzatore tengono aperti i file appena scritti.
+// The log of a process: every `package:logging` record becomes a JSON line
+// in `<process>.log`, written immediately (no buffer that a crash or an
+// exit() would lose). Size-based rotation: <process>.log,
+// <process>.1.log ... <process>.<keep-1>.log. One file per process, never
+// shared: on Windows appending from several processes is unreliable, and
+// Defender or the indexer keep freshly written files open.
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
@@ -15,7 +15,7 @@ import 'paths.dart';
 import 'record.dart';
 import 'redact.dart';
 
-/// Livello da `MINESYNC_LOG_LEVEL` (nome di [Level], minuscolo o no).
+/// Level from `MINESYNC_LOG_LEVEL` (name of a [Level], lowercase or not).
 Level? levelFromEnv(Map<String, String> env) {
   final v = env['MINESYNC_LOG_LEVEL']?.trim().toUpperCase();
   if (v == null || v.isEmpty) return null;
@@ -41,13 +41,13 @@ final class LogSystem {
 
   static LogSystem? _current;
 
-  /// Il log avviato in questo processo, se c'è.
+  /// The log started in this process, if any.
   static LogSystem? get current => _current;
 
-  /// Avvia il log di [process] (es. `app`, `launcher`, `guard`, `hub`) in
-  /// [dir] (predefinita: [logDir] di [env]) e collega `Logger.root`. Non
-  /// lancia mai: se il file non si apre resta il buffer in memoria (e
-  /// [mirror]). [mirror] riceve ogni riga leggibile (es. stderr).
+  /// Starts the log of [process] (e.g. `app`, `launcher`, `guard`, `hub`) in
+  /// [dir] (default: [logDir] of [env]) and hooks up `Logger.root`. It never
+  /// throws: if the file does not open, the in-memory buffer (and
+  /// [mirror]) remain. [mirror] receives every readable line (e.g. stderr).
   static LogSystem start({
     required String process,
     Map<String, String> env = const {},
@@ -58,8 +58,8 @@ final class LogSystem {
     Redactor? redactor,
     void Function(String line)? mirror,
   }) {
-    // un secondo avvio nello stesso processo stacca il precedente senza
-    // segnare l'uscita come pulita
+    // a second start in the same process detaches the previous one without
+    // marking its exit as clean
     _current?._detach();
     final rnd = Random.secure();
     final session = List.generate(
@@ -85,7 +85,7 @@ final class LogSystem {
   final String dir;
   final String process;
 
-  /// Id breve di questa esecuzione (6 cifre esadecimali), in ogni record.
+  /// Short id of this run (6 hex digits), in every record.
   final String session;
   final int maxBytes;
   final int keep;
@@ -98,24 +98,24 @@ final class LogSystem {
   StreamSubscription<LogRecord>? _sub;
   SessionMarker? _marker;
 
-  /// Ultime righe scritte (JSON), anche se il file non si è aperto.
+  /// Last lines written (JSON), even if the file did not open.
   final _recent = <String>[];
   static const _recentMax = 1000;
 
-  /// Ultimo errore aperto il file o in scrittura (mostrato in Diagnostica).
+  /// Last error opening or writing the file (shown in Diagnostica).
   Object? fileError;
 
   String get path => joinPath(dir, '$process.log');
   String rotated(int i) => joinPath(dir, '$process.$i.log');
 
-  /// Le ultime [n] righe di questo processo, dal buffer in memoria.
+  /// The last [n] lines of this process, from the in-memory buffer.
   List<LogLine> recent([int n = 200]) {
     final from = _recent.length > n ? _recent.length - n : 0;
     return [for (final l in _recent.sublist(from)) ?LogLine.tryParse(l)];
   }
 
-  /// Marker di questa esecuzione: dice al prossimo avvio se si è chiusa
-  /// male. Restituisce la chiusura non pulita precedente, se c'è stata.
+  /// Marker of this run: tells the next start whether it closed badly.
+  /// Returns the previous unclean shutdown, if there was one.
   UncleanExit? beginSession({String? version}) {
     final m = SessionMarker(dir, process);
     _marker = m;
@@ -126,8 +126,8 @@ final class LogSystem {
     try {
       Directory(dir).createSync(recursive: true);
       final f = File(path);
-      // una sessione nuova parte da un file quasi vuoto, come il latest.log
-      // dei launcher di Minecraft
+      // a new session starts from an almost empty file, like the latest.log
+      // of Minecraft launchers
       if (f.existsSync() && f.lengthSync() > rotateAbove) _rotate();
       _raf = File(path).openSync(mode: FileMode.append);
       _size = _raf!.lengthSync();
@@ -148,8 +148,8 @@ final class LogSystem {
     }
   }
 
-  /// Rinomina sostituendo; su Windows riprova se un altro processo tiene
-  /// il file (antivirus, indicizzatore).
+  /// Rename by replacing; on Windows it retries if another process holds
+  /// the file (antivirus, indexer).
   static void _renameRetry(String from, String to) {
     for (var attempt = 0; ; attempt++) {
       try {
@@ -158,7 +158,7 @@ final class LogSystem {
         File(from).renameSync(to);
         return;
       } on FileSystemException {
-        if (attempt >= 4) return; // si continua sul file vecchio
+        if (attempt >= 4) return; // continue on the old file
         sleep(Duration(milliseconds: 40 * (attempt + 1)));
       }
     }
@@ -194,8 +194,8 @@ final class LogSystem {
     }
   }
 
-  /// Chiude il file e segna l'uscita come pulita. Da chiamare prima di
-  /// uscire (anche con exit()).
+  /// Closes the file and marks the exit as clean. To be called before
+  /// exiting (even with exit()).
   void close() {
     _marker?.end();
     _marker = null;
@@ -208,7 +208,7 @@ final class LogSystem {
     try {
       _raf?.closeSync();
     } on FileSystemException {
-      // già chiuso
+      // already closed
     }
     _raf = null;
     if (identical(_current, this)) _current = null;

@@ -1,6 +1,6 @@
-// Client HTTP dell'API v1 dell'hub. Ogni richiesta porta l'intestazione
-// X-MineSync; gli errori dell'hub diventano ApiError, quelli di rete
-// HubUnreachable, i trasferimenti fermi TransferStalled.
+// HTTP client of the hub's v1 API. Every request carries the X-MineSync
+// header; hub errors become ApiError, network ones HubUnreachable, stalled
+// transfers TransferStalled.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -11,7 +11,7 @@ import 'package:ms_protocol/ms_protocol.dart';
 
 import 'windows_retry.dart';
 
-/// L'hub non risponde (rete, DNS, connessione rifiutata, timeout).
+/// The hub does not answer (network, DNS, connection refused, timeout).
 final class HubUnreachable implements Exception {
   const HubUnreachable(this.cause);
   final Object cause;
@@ -19,7 +19,7 @@ final class HubUnreachable implements Exception {
   String toString() => 'HubUnreachable: $cause';
 }
 
-/// Un trasferimento non avanza più: interrotto dal watchdog.
+/// A transfer no longer progresses: interrupted by the watchdog.
 final class TransferStalled implements Exception {
   const TransferStalled(this.what);
   final String what;
@@ -27,7 +27,7 @@ final class TransferStalled implements Exception {
   String toString() => 'TransferStalled: $what';
 }
 
-/// Client dell'hub.
+/// Hub client.
 final class HubClient {
   HubClient(
     Uri base, {
@@ -40,8 +40,8 @@ final class HubClient {
   final Uri base;
   final HttpClient _http;
 
-  /// Senza un byte in entrata o in uscita per tanto tempo, il trasferimento
-  /// è considerato fermo.
+  /// With no incoming or outgoing byte for this long, the transfer is
+  /// considered stalled.
   final Duration idleTimeout;
   final String userAgent;
 
@@ -52,7 +52,7 @@ final class HubClient {
 
   void close({bool force = false}) => _http.close(force: force);
 
-  // --- chiamate JSON ----------------------------------------------------------
+  // --- JSON calls -------------------------------------------------------------
 
   Future<HubInfo> hub() async => HubInfo.fromJson(await _json('GET', 'hub'));
 
@@ -68,7 +68,7 @@ final class HubClient {
     await _json('POST', 'spaces', body: {'name': name, 'profile': profile.name}),
   );
 
-  /// Generazione [n], o la testa se null.
+  /// Generation [n], or the head if null.
   Future<Generation> generation(String id, {int? n}) async =>
       Generation.fromJson(await _json('GET', 'spaces/${_seg(id)}/generations/${n ?? 'head'}'));
 
@@ -83,8 +83,8 @@ final class HubClient {
     return [for (final g in j['generations'] as List<Object?>) GenerationSummary.fromJson(g)];
   }
 
-  /// Crea una nuova testa uguale alla generazione [n] (solo admin, a lock
-  /// libero o proprio). Non si perde niente: la vecchia testa resta nella storia.
+  /// Creates a new head equal to generation [n] (admin only, with the lock
+  /// free or one's own). Nothing is lost: the old head stays in the history.
   Future<GenerationSummary> restore(String id, int n, {String message = ''}) async =>
       GenerationSummary.fromJson(
         await _json(
@@ -112,17 +112,19 @@ final class HubClient {
   Future<void> releaseLock(String id, String token) =>
       _json('DELETE', 'spaces/${_seg(id)}/lock', body: {'token': token});
 
-  /// Libera il lock di un altro senza prenderlo: chiunque se non risponde,
-  /// solo un admin se è vivo. Sull'hub resta un solo evento `force`. Con
-  /// [expect] (il titolare mostrato nella conferma) l'hub lo toglie solo se
-  /// è ancora quello: se nel frattempo l'ha preso un altro risponde `locked`.
+  /// Frees someone else's lock without taking it: anyone if it does not
+  /// answer, only an admin if it is alive. A single `force` event remains on
+  /// the hub. With [expect] (the holder shown in the confirmation) the hub
+  /// removes it only if it is still that one: if someone else took it in the
+  /// meantime it answers `locked`.
   Future<void> forceReleaseLock(String id, {LockHolder? expect}) => _json(
     'DELETE',
     'spaces/${_seg(id)}/lock',
     body: {'force': true, if (expect != null) 'expect': expect.expectJson()},
   );
 
-  /// Inizio di un push. Il corpo (che contiene il manifest) va compresso.
+  /// Start of a push. The body (which contains the manifest) must be
+  /// compressed.
   Future<PushStarted> beginPush(String id, PushBegin push) async => PushStarted.fromJson(
     await _json('POST', 'spaces/${_seg(id)}/pushes', body: push.toJson(), gzipBody: true),
   );
@@ -134,7 +136,7 @@ final class HubClient {
 
   Future<List<HubEvent>> events({int? after}) async => (await eventsAfter(after ?? 0)).events;
 
-  /// Eventi con seq > [after], dal più vecchio, filtrabili per spazio e tipi.
+  /// Events with seq > [after], oldest first, filterable by space and type.
   Future<EventPage> eventsAfter(
     int after, {
     int? limit,
@@ -148,9 +150,9 @@ final class HubClient {
     ),
   );
 
-  /// Eventi più vecchi di [before], **dal più recente** (anche quelli già
-  /// usciti dalla memoria dell'hub, letti dal disco): per sfogliare
-  /// l'attività all'indietro.
+  /// Events older than [before], **most recent first** (also those already
+  /// out of the hub's memory, read from disk): to browse the activity
+  /// backwards.
   Future<EventPage> eventsBefore(
     int before, {
     int? limit,
@@ -170,18 +172,18 @@ final class HubClient {
     if (types != null && types.isNotEmpty) 'types': types.join(','),
   };
 
-  // --- lock, storia, pulizia, mondo -------------------------------------------
+  // --- lock, history, cleanup, world ------------------------------------------
 
-  /// Fa ripartire la prova della porta del lock di gioco. 409 `not_locked`
-  /// senza un lock di gioco vivo, 409 `feature_off` con la prova spenta,
-  /// 429 `rate_limited` entro 10 s dall'ultima partenza.
+  /// Restarts the game lock's port probe. 409 `not_locked` without a live
+  /// game lock, 409 `feature_off` with the probe switched off, 429
+  /// `rate_limited` within 10 s of the last start.
   Future<PortCheck> portCheck(String id) async =>
       PortCheck.fromJson(await _json('POST', 'spaces/${_seg(id)}/lock/port-check'));
 
-  /// Anteprima della pulizia (admin): con [keep] tiene le ultime N
-  /// generazioni di ogni spazio, con [history] prova regole non salvate,
-  /// senza nessuno dei due applica le regole attuali. Con [space] riguarda
-  /// solo quello spazio. Non cambia niente.
+  /// Cleanup preview (admin): with [keep] it keeps the last N generations of
+  /// every space, with [history] it tries unsaved rules, with neither it
+  /// applies the current rules. With [space] it concerns only that space.
+  /// Changes nothing.
   Future<GcPreview> gcPreview({int? keep, HistorySettings? history, String? space}) async =>
       GcPreview.fromJson(
         await _json(
@@ -191,15 +193,15 @@ final class HubClient {
         ),
       );
 
-  /// Pulizia adesso (admin), con le stesse regole di [gcPreview].
+  /// Cleanup now (admin), with the same rules as [gcPreview].
   Future<GcReport> gc({int? keep, String? space}) async => GcReport.fromJson(
     await _json('POST', space == null ? 'gc' : 'spaces/${_seg(space)}/gc', body: {'keep': ?keep}),
   );
 
-  /// Spazio occupato sull'hub, per spazio.
+  /// Space used on the hub, per space.
   Future<HubUsage> usage() async => HubUsage.fromJson(await _json('GET', 'usage'));
 
-  /// level.dat, server.properties e riassunto del mondo della HEAD.
+  /// level.dat, server.properties and world summary of the HEAD.
   Future<WorldInfo> world(String id) async =>
       WorldInfo.fromJson(await _json('GET', 'spaces/${_seg(id)}/world'));
 
@@ -209,12 +211,12 @@ final class HubClient {
   Future<ModList> mods(String id) async =>
       ModList.fromJson(await _json('GET', 'spaces/${_seg(id)}/mods'));
 
-  /// Sessioni e classifiche.
+  /// Sessions and leaderboards.
   Future<SpaceStats> stats(String id) async =>
       SpaceStats.fromJson(await _json('GET', 'spaces/${_seg(id)}/stats'));
 
-  /// Cosa cambia la generazione [n] rispetto alla precedente; al più
-  /// [limit] righe per gruppo (default dell'hub: [diffDefaultLimit]).
+  /// What generation [n] changes compared to the previous one; at most
+  /// [limit] rows per group (hub default: [diffDefaultLimit]).
   Future<GenerationChanges> diff(String id, int n, {int? limit}) async =>
       GenerationChanges.fromJson(
         await _json(
@@ -224,29 +226,30 @@ final class HubClient {
         ),
       );
 
-  /// Nuova testa uguale all'attuale con un solo file ripreso da una
-  /// generazione precedente (admin, nessun lock vivo).
+  /// New head equal to the current one with a single file taken from an
+  /// earlier generation (admin, no live lock).
   Future<GenerationSummary> restoreFile(String id, RestoreFileRequest r) async =>
       GenerationSummary.fromJson(
         await _json('POST', 'spaces/${_seg(id)}/restore-file', body: r.toJson()),
       );
 
-  /// Byte che si libererebbero eliminando la generazione [n] (admin).
+  /// Bytes that would be freed by deleting generation [n] (admin).
   Future<int> freedBy(String id, int n) async {
     final j = await _json('GET', 'spaces/${_seg(id)}/generations/$n/freed') as Map<String, Object?>;
     return j['bytes'] as int? ?? 0;
   }
 
-  /// Elimina la generazione [n], non la testa (admin, irreversibile).
+  /// Deletes generation [n], not the head (admin, irreversible).
   Future<({int deleted, int bytes})> deleteGeneration(String id, int n) async {
     final j = await _json('DELETE', 'spaces/${_seg(id)}/generations/$n') as Map<String, Object?>;
     return (deleted: j['deleted'] as int? ?? n, bytes: j['bytes'] as int? ?? 0);
   }
 
-  /// Scarica la generazione [n] (la testa se null) come ZIP nel file [path].
-  /// Il file compare solo completo: si scrive in `<path>.part` e si rinomina
-  /// alla fine; con un errore il parziale si cancella. [onProgress] riceve i
-  /// byte arrivati e il totale (se l'hub lo dice). Restituisce i byte scritti.
+  /// Downloads generation [n] (the head if null) as a ZIP into the file
+  /// [path]. The file appears only complete: it is written to
+  /// `<path>.part` and renamed at the end; on an error the partial is
+  /// deleted. [onProgress] receives the bytes arrived and the total (if the
+  /// hub says it). Returns the bytes written.
   Future<int> exportZip(
     String id,
     String path, {
@@ -283,13 +286,13 @@ final class HubClient {
       out = null;
       await sink.close();
       if (total != null && got != total) {
-        throw HubUnreachable('ZIP incompleto: $got di $total byte');
+        throw HubUnreachable('incomplete ZIP: $got of $total bytes');
       }
       await renameRetrying(part, path);
       done = true;
       return got;
     } on FileSystemException {
-      // disco locale (pieno, permessi): non è colpa dell'hub
+      // local disk (full, permissions): not the hub's fault
       rethrow;
     } on IOException catch (e) {
       if (aborted != null) throw aborted!;
@@ -300,21 +303,21 @@ final class HubClient {
         try {
           await out?.close();
         } on Object {
-          // il parziale si cancella comunque
+          // the partial is deleted anyway
         }
         try {
           if (part.existsSync()) part.deleteSync();
         } on FileSystemException {
-          // niente da fare
+          // nothing to be done
         }
       }
     }
   }
 
-  /// Eventi in tempo reale (Server-Sent Events). Lo stream finisce quando la
-  /// connessione cade: chi lo usa si riconnette passando l'ultimo `seq` visto
-  /// in [after]. Un keep-alive dell'hub arriva almeno ogni 15 s, quindi un
-  /// silenzio più lungo di [idleTimeout] chiude lo stream.
+  /// Real-time events (Server-Sent Events). The stream ends when the
+  /// connection drops: whoever uses it reconnects passing the last `seq`
+  /// seen in [after]. A keep-alive from the hub arrives at least every 15 s,
+  /// so a silence longer than [idleTimeout] closes the stream.
   Stream<HubEvent> eventStream({int? after}) {
     late final StreamController<HubEvent> out;
     StreamSubscription<String>? sub;
@@ -347,14 +350,14 @@ final class HubClient {
                     try {
                       out.add(HubEvent.fromJson(jsonDecode(text)));
                     } on FormatException {
-                      // evento non riconosciuto: si salta
+                      // unrecognised event: skipped
                     }
                   } else if (line.startsWith('data:')) {
                     if (data.isNotEmpty) data.write('\n');
                     data.write(line.substring(5).trimLeft());
                   }
-                  // "id:", "event:" e i commenti ": keep-alive" non servono:
-                  // il seq è nel JSON
+                  // "id:", "event:" and the ": keep-alive" comments are not
+                  // needed: the seq is in the JSON
                 },
                 onError: (Object e) {
                   if (!out.isClosed) out.addError(e is IOException ? HubUnreachable(e) : e);
@@ -369,8 +372,8 @@ final class HubClient {
           }
         }
       },
-      // la cancellazione non aspetta la connessione: un await qui resterebbe
-      // appeso fino al prossimo evento dell'hub
+      // cancellation does not wait for the connection: an await here would
+      // hang until the hub's next event
       onCancel: () {
         sub?.cancel().ignore();
       },
@@ -380,10 +383,10 @@ final class HubClient {
 
   // --- blob -------------------------------------------------------------------
 
-  /// Carica un blob. [data] produce esattamente [size] byte; [onProgress]
-  /// riceve i byte inviati.
-  /// Carica il blob [hash]: [size] byte di [data], già compressi in gzip se
-  /// [gzipped] (l'hub lo verifica sul contenuto decompresso).
+  /// Uploads a blob. [data] produces exactly [size] bytes; [onProgress]
+  /// receives the bytes sent.
+  /// Uploads the blob [hash]: [size] bytes of [data], already gzip-compressed
+  /// if [gzipped] (the hub verifies it on the decompressed content).
   Future<void> uploadBlob(
     String pushId,
     String hash,
@@ -429,8 +432,8 @@ final class HubClient {
     }
   }
 
-  /// Scarica un blob (o un intervallo con [offset]) in [sink]. Restituisce i
-  /// byte ricevuti. [onProgress] riceve i byte man mano.
+  /// Downloads a blob (or a range with [offset]) into [sink]. Returns the
+  /// bytes received. [onProgress] receives the bytes as they come.
   Future<int> downloadBlob(
     String hash,
     void Function(Uint8List chunk) sink, {
@@ -464,7 +467,7 @@ final class HubClient {
     }
   }
 
-  // --- interni ----------------------------------------------------------------
+  // --- internals --------------------------------------------------------------
 
   static final _rnd = Random.secure();
   static String _newRequestId() =>
@@ -475,7 +478,7 @@ final class HubClient {
       final req = await _http.openUrl(method, uri);
       req.headers
         ..set(csrfHeader, '1')
-        // scelto qui: è noto anche se la risposta non arriva mai
+        // chosen here: it is known even if the response never arrives
         ..set(requestIdHeader, _newRequestId())
         ..set(HttpHeaders.userAgentHeader, userAgent);
       return req;
@@ -553,8 +556,9 @@ final class HubClient {
     throw ApiError.fromJson(j, status: res.statusCode);
   }
 
-  /// Lo stream della risposta con il watchdog: se tra due pezzi passa più di
-  /// [idleTimeout] la sottoscrizione si annulla (e la connessione si chiude).
+  /// The response stream with the watchdog: if more than [idleTimeout] passes
+  /// between two pieces the subscription is cancelled (and the connection
+  /// closes).
   Stream<List<int>> _idle(Stream<List<int>> s, String what) => s.timeout(
     idleTimeout,
     onTimeout: (sink) {
@@ -567,7 +571,7 @@ final class HubClient {
   static String _seg(String s) => Uri.encodeComponent(s);
 }
 
-/// Timer che scatta se nessuno lo "calcia" per [timeout].
+/// Timer that fires if nobody "kicks" it for [timeout].
 final class _Watchdog {
   _Watchdog(this.timeout, this.onFire) {
     kick();
@@ -589,17 +593,17 @@ final class _Watchdog {
   void stop() => _t?.cancel();
 }
 
-/// Una pagina di `GET /events`: [events] nell'ordine della richiesta (dal
-/// più vecchio con `after`, dal più recente con `before`), [last] = ultimo
-/// seq dell'hub, [oldest] = il più vecchio ancora sul disco, [more] = ce ne
-/// sono altri oltre questa pagina.
+/// A page of `GET /events`: [events] in the order of the request (oldest
+/// first with `after`, most recent first with `before`), [last] = last seq
+/// of the hub, [oldest] = the oldest still on disk, [more] = there are
+/// more beyond this page.
 final class EventPage {
   const EventPage({required this.events, this.last, this.oldest, this.more = false});
 
   factory EventPage.fromJson(Object? j) {
-    if (j is! Map<String, Object?>) throw const FormatException('events: atteso un oggetto');
+    if (j is! Map<String, Object?>) throw const FormatException('events: expected an object');
     final list = j['events'];
-    if (list is! List<Object?>) throw const FormatException('events: attesa una lista');
+    if (list is! List<Object?>) throw const FormatException('events: expected a list');
     return EventPage(
       events: [for (final e in list) HubEvent.fromJson(e)],
       last: j['last'] as int?,

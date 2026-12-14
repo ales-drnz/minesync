@@ -1,11 +1,11 @@
-// Sessione di gioco: chi ospita prende il lock, porta la copia locale alla
-// testa dell'hub, avvia il server, salva periodicamente sull'hub senza
-// fermare il gioco e alla fine carica lo stato e rilascia il lock.
+// Game session: the host takes the lock, brings the local copy to the hub
+// head, starts the server, saves periodically to the hub without stopping
+// the game and at the end uploads the state and releases the lock.
 //
-// Salvataggio automatico: save-off → save-all flush → conferma del server →
-// attesa che i file si fermino → istantanea nell'outbox → save-on, subito;
-// il caricamento verso l'hub avviene dopo, in background, e non si
-// sovrappone mai al ciclo successivo.
+// Automatic save: save-off → save-all flush → server confirmation → wait for
+// the files to settle → snapshot into the outbox → save-on, right away; the
+// upload to the hub happens afterwards, in the background, and never
+// overlaps the next cycle.
 import 'dart:async';
 import 'dart:collection';
 
@@ -14,28 +14,28 @@ import 'package:ms_protocol/ms_protocol.dart';
 
 import 'server_process.dart';
 
-/// Stato della sessione.
+/// Session state.
 enum SessionState {
   idle,
 
-  /// Lock, caricamento delle modifiche lasciate in sospeso, pull.
+  /// Lock, upload of pending changes, pull.
   syncing,
 
-  /// Server avviato, in attesa di "Done".
+  /// Server started, waiting for "Done".
   starting,
   running,
 
-  /// Ciclo di salvataggio (server in save-off).
+  /// Save cycle (server in save-off).
   saving,
   stopping,
 
-  /// Caricamento finale sull'hub.
+  /// Final upload to the hub.
   finalPush,
   ended,
   failed,
 }
 
-/// Eventi per le interfacce.
+/// Events for the interfaces.
 sealed class SessionEvent {
   const SessionEvent();
 }
@@ -55,15 +55,15 @@ final class PlayersChanged extends SessionEvent {
   final Set<String> players;
 }
 
-/// Stato salvato sull'hub: generazione e ora dell'istantanea.
+/// State saved on the hub: generation and time of the snapshot.
 final class SavedToHub extends SessionEvent {
   const SavedToHub(this.generation, this.at);
   final int generation;
   final DateTime at;
 }
 
-/// Problema che non ferma la sessione (salvataggio saltato, hub non
-/// raggiungibile, file illeggibili...). [code] è stabile, [cause] per i log.
+/// Problem that does not stop the session (save skipped, hub unreachable,
+/// unreadable files...). [code] is stable, [cause] is for the logs.
 final class SessionWarning extends SessionEvent {
   const SessionWarning(this.code, {this.cause, this.paths = const []});
   final String code;
@@ -71,7 +71,7 @@ final class SessionWarning extends SessionEvent {
   final List<String> paths;
 }
 
-/// Problema grave e persistente da mostrare finché la sessione dura.
+/// Serious, persistent problem to show for as long as the session lasts.
 final class SessionAlert extends SessionEvent {
   const SessionAlert(this.kind);
 
@@ -90,19 +90,19 @@ final class TransferProgress extends SessionEvent {
   final SyncProgress progress;
 }
 
-/// Esito di una richiesta di salvataggio manuale.
+/// Outcome of a manual save request.
 enum SaveRequest { started, queued, notRunning }
 
-/// Le impostazioni `sessions` dell'hub sono cambiate (lette all'avvio e a
-/// ogni salvataggio automatico, con [Session.followHub]).
+/// The hub's `sessions` settings changed (read at start and at every
+/// automatic save, with [Session.followHub]).
 final class SettingsApplied extends SessionEvent {
   const SettingsApplied(this.config);
   final SessionConfig config;
 }
 
-/// Parametri della sessione. I default sono quelli di fabbrica dell'hub
-/// (Admin › Sessioni, [SessionSettings]); con [Session.followHub] la
-/// sessione usa quelli effettivi dello spazio.
+/// Session parameters. The defaults are the hub's factory ones
+/// (Admin › Sessioni, [SessionSettings]); with [Session.followHub] the
+/// session uses the effective ones of the space.
 final class SessionConfig {
   const SessionConfig({
     this.autosaveEvery = const Duration(minutes: 5),
@@ -118,18 +118,18 @@ final class SessionConfig {
 
   final Duration autosaveEvery;
 
-  /// Spegnimento dopo tanto tempo senza giocatori; null = mai.
+  /// Shutdown after this long without players; null = never.
   final Duration? emptyStopAfter;
 
-  /// Spegnimento automatico acceso di default (la sessione può cambiarlo
-  /// in corsa, vedi [Session.autostop]).
+  /// Automatic shutdown on by default (the session can change it on the fly,
+  /// see [Session.autostop]).
   final bool autostop;
 
-  /// Riavvii automatici dopo un crash.
+  /// Automatic restarts after a crash.
   final int maxRestarts;
 
-  /// Questa configurazione con i valori `sessions` dell'hub (salvataggio
-  /// automatico, spegnimento, riavvii); il resto resta com'è.
+  /// This configuration with the hub's `sessions` values (automatic save,
+  /// shutdown, restarts); the rest stays as it is.
   SessionConfig withHub(SessionSettings s) => SessionConfig(
     autosaveEvery: Duration(minutes: s.autosaveMinutes),
     emptyStopAfter: Duration(minutes: s.autostopMinutes),
@@ -142,29 +142,29 @@ final class SessionConfig {
     uploadRetry: uploadRetry,
   );
 
-  /// Stessi valori che contano per chi gioca.
+  /// The same values that matter to the player.
   bool sameAs(SessionConfig o) =>
       autosaveEvery == o.autosaveEvery &&
       emptyStopAfter == o.emptyStopAfter &&
       autostop == o.autostop &&
       maxRestarts == o.maxRestarts;
 
-  /// Attesa della conferma del salvataggio, riarmata a ogni riga del server.
+  /// Wait for the save confirmation, re-armed at every server line.
   final Duration flushWait;
 
-  /// I file devono restare fermi così a lungo prima dell'istantanea.
+  /// The files must stay still this long before the snapshot.
   final Duration quietStable;
   final Duration quietCap;
 
-  /// Righe di console tenute in memoria per chi apre la vista dopo.
+  /// Console lines kept in memory for whoever opens the view later.
   final int consoleLines;
 
-  /// Dopo un caricamento fallito perché l'hub non risponde, ogni quanto si
-  /// riprova l'istantanea in attesa (senza aspettare il salvataggio dopo).
+  /// After an upload that failed because the hub does not answer, how often
+  /// to retry the pending snapshot (without waiting for the next save).
   final Duration uploadRetry;
 }
 
-/// Sessione di gioco su uno spazio.
+/// Game session on a space.
 final class Session {
   Session({
     required this.engine,
@@ -181,16 +181,16 @@ final class Session {
   final ServerLauncher launch;
   final LineParser parse;
 
-  /// Parametri in uso. Con [followHub] cambiano quando l'hub dice altro.
+  /// Parameters in use. With [followHub] they change when the hub says so.
   SessionConfig config;
 
-  /// Usa le impostazioni `sessions` effettive dello spazio (`GET
-  /// /spaces/{id}`), lette all'avvio e dopo ogni salvataggio automatico.
+  /// Uses the space's effective `sessions` settings (`GET /spaces/{id}`),
+  /// read at start and after every automatic save.
   final bool followHub;
   final String clientVersion;
   String? address;
 
-  /// Porta del server per i giocatori (si sa dopo il pull, da
+  /// Server port for the players (known after the pull, from
   /// server.properties).
   int? port;
 
@@ -206,15 +206,15 @@ final class Session {
   final Set<String> _players = SplayTreeSet<String>();
   Set<String> get players => Set.unmodifiable(_players);
 
-  /// Ultime righe della console.
+  /// Last console lines.
   final console = ListQueue<ServerLine>();
 
-  /// Scelta locale sullo spegnimento automatico per questa sessione; null =
-  /// quella di [config] (cioè dell'hub con [followHub]).
+  /// Local choice about automatic shutdown for this session; null = the one
+  /// of [config] (that is, the hub's with [followHub]).
   bool? autostopOverride;
 
-  /// Spegnimento automatico quando il server è vuoto (modificabile in corsa:
-  /// assegnarlo vale come scelta locale e vince sull'hub).
+  /// Automatic shutdown when the server is empty (changeable on the fly:
+  /// assigning it counts as a local choice and wins over the hub).
   bool get autostop => autostopOverride ?? config.autostop;
   set autostop(bool v) {
     final was = autostop;
@@ -224,8 +224,8 @@ final class Session {
 
   DateTime? _nextAutosave;
 
-  /// Quando scatta il prossimo salvataggio automatico (null se il server
-  /// non è in gioco).
+  /// When the next automatic save fires (null if the server is not in
+  /// play).
   DateTime? get nextAutosave => _nextAutosave;
 
   LockGrant? _lock;
@@ -240,25 +240,25 @@ final class Session {
   Timer? _autosaveTimer;
   Timer? _emptyTimer;
 
-  /// Da quando il server in gioco è vuoto (null se c'è qualcuno o se il
-  /// server non è in gioco).
+  /// Since when the running server has been empty (null if someone is there
+  /// or the server is not in play).
   DateTime? _emptySince;
 
-  /// Nuovo tentativo di caricare l'istantanea in attesa (hub irraggiungibile).
+  /// Retry of the pending snapshot upload (hub unreachable).
   Timer? _retryTimer;
 
   bool _saving = false;
   bool _manualQueued = false;
 
-  /// Ciclo di salvataggio in corso (save-all, istantanea): il caricamento
-  /// finale lo aspetta, così non partono due push sulla stessa base.
+  /// Save cycle in progress (save-all, snapshot): the final upload waits for
+  /// it, so two pushes on the same base never start.
   Future<void>? _cycle;
 
-  /// Il caricamento finale è iniziato: nessun ciclo o caricamento nuovo.
+  /// The final upload has begun: no new cycle or upload.
   bool _finalizing = false;
 
-  /// Il caricamento finale non è riuscito: il mondo vero è solo su questo PC
-  /// e il lock non si rilascia (vedi [run]).
+  /// The final upload failed: the real world is only on this PC and the lock
+  /// is not released (see [run]).
   bool _finalPushFailed = false;
   Completer<void>? _upload;
   CancelToken? _uploadCt;
@@ -274,7 +274,7 @@ final class Session {
     final wasReady = _state == SessionState.running || _state == SessionState.saving;
     _state = s;
     _emit(StateChanged(s));
-    // pronto o non più pronto: l'hub lo sa subito (prova della porta)
+    // ready or no longer ready: the hub knows at once (port probe)
     final ready = s == SessionState.running || s == SessionState.saving;
     if (ready != wasReady) _keeper?.beatNow();
   }
@@ -285,26 +285,25 @@ final class Session {
     players: _players.toList(),
     port: port,
     address: address,
-    // la porta si prova solo con il server in ascolto (non mentre parte o
-    // riparte dopo un crash)
+    // the port is probed only with the server listening (not while it starts
+    // or restarts after a crash)
     ready: _state == SessionState.running || _state == SessionState.saving,
     saves: _saves,
   );
 
-  /// Salvataggi automatici riusciti (anche senza niente da caricare): va
-  /// nel lock, così l'hub sa che la sessione salva anche quando il mondo è
-  /// fermo e non nascono generazioni nuove.
+  /// Successful automatic saves (even with nothing to upload): it goes into
+  /// the lock, so the hub knows the session saves even when the world is
+  /// still and no new generations appear.
   int _saves = 0;
 
-  /// Esegue l'intera sessione. Restituisce quando è finita; lancia se non è
-  /// potuta partire (lock di un altro, modifiche locali divergenti...).
+  /// Runs the whole session. Returns when it is over; throws if it could not
+  /// start (someone else's lock, diverging local changes...).
   Future<void> run({bool discardLocal = false}) async {
     _setState(SessionState.syncing);
-    // modifiche locali divergenti: si scopre prima di prendere il lock, che
-    // altrimenti verrebbe preso e rilasciato (una partita fantasma per
-    // l'hub). Vale anche con un'istantanea in attesa: se l'hub è andato
-    // avanti, i file locali che la contengono sono divergenti allo stesso
-    // modo.
+    // diverging local changes: discovered before taking the lock, which
+    // would otherwise be taken and released (a phantom game for the hub).
+    // It also holds with a pending snapshot: if the hub has moved on, the
+    // local files containing it diverge in the same way.
     if (!discardLocal) {
       try {
         await engine.checkPull();
@@ -314,7 +313,7 @@ final class Session {
           rethrow;
         }
       } on Object {
-        // hub irraggiungibile o altro: lo dirà il giro normale
+        // hub unreachable or something else: the normal pass will say so
       }
     }
     try {
@@ -337,16 +336,16 @@ final class Session {
       _stopAutosave();
       _emptyTimer?.cancel();
       _keeper?.stop();
-      // con il caricamento finale fallito il lock resta: scade da solo e gli
-      // altri vedono la partita «non risponde» invece di un mondo libero ma
-      // vecchio. La prossima sessione di questo PC carica i file rimasti.
+      // with the final upload failed the lock stays: it expires by itself and
+      // the others see the game as "not responding" instead of a free but
+      // old world. This PC's next session uploads the leftover files.
       if (_lockProblem == null && !_finalPushFailed) {
         try {
           await _client.releaseLock(_space, _lock!.token);
         } on Object catch (e) {
-          // hub irraggiungibile proprio alla fine: si riprova finché il lock
-          // non scadrebbe, così gli altri non vedono una partita fantasma e
-          // poi «non risponde» dopo una chiusura normale
+          // hub unreachable right at the end: retry until the lock would
+          // expire, so the others do not see a phantom game and then "not
+          // responding" after a normal shutdown
           if (e is HubUnreachable || e is TransferStalled) unawaited(_releaseLater(_lock!));
         }
       }
@@ -369,13 +368,13 @@ final class Session {
       } on TransferStalled {
         continue;
       } on Object {
-        return; // lock già scaduto o preso da altri: niente da rilasciare
+        return; // lock already expired or taken by others: nothing to release
       }
     }
   }
 
-  /// Prima del gioco: istantanea rimasta in sospeso, modifiche locali non
-  /// divergenti (caricate), poi pull della testa.
+  /// Before the game: leftover snapshot, non-diverging local changes
+  /// (uploaded), then pull of the head.
   Future<void> _preSync(bool discardLocal) async {
     final d = await _client.space(_space);
     _ex = Exclusions(d.exclusions);
@@ -389,7 +388,7 @@ final class Session {
       await engine.pull(discardLocal: discardLocal);
     } on SyncException catch (e) {
       if (e.kind != SyncErrorKind.dirtyLocal || e.diverged) rethrow;
-      // l'ultimo caricamento non era arrivato: lo si fa adesso
+      // the last upload had not arrived: do it now
       await engine.push(lock: _lock!, keepAlive: false, message: AutoMessage.recovered);
       await engine.pull();
     }
@@ -397,13 +396,13 @@ final class Session {
 
   Future<void> _runServer() async {
     while (true) {
-      // uno stop (o un lock perso) arrivato senza un server vivo, prima del
-      // primo avvio o durante il push dopo un crash, vale lo stesso
+      // a stop (or a lost lock) that arrived without a live server, before
+      // the first start or during the push after a crash, counts the same
       if (_stopRequested || _lockProblem != null) return;
       _setState(SessionState.starting);
       _serverStopping = false;
       final proc = _proc = await launch();
-      // stop arrivato mentre il server partiva: stop() non lo vedeva ancora
+      // stop arrived while the server was starting: stop() did not see it yet
       if (_stopRequested || _lockProblem != null) unawaited(proc.stop());
       final done = Completer<void>();
       final sub = proc.lines.listen(_onLine, onDone: done.complete);
@@ -419,10 +418,10 @@ final class Session {
         _emit(PlayersChanged(players));
       }
       if (_stopRequested || _lockProblem != null) return;
-      // /stop dato da un operatore dentro il gioco: arresto voluto, non crash
+      // /stop given by an operator in game: intended shutdown, not a crash
       if (_serverStopping && end.exitCode == 0) return;
 
-      // crash: si mette al sicuro lo stato attuale, poi si riavvia se si può
+      // crash: the current state is made safe, then restart if possible
       final restarting = _restarts < config.maxRestarts;
       _emit(ServerCrashed(end.exitCode, restarting: restarting));
       await _cancelUpload();
@@ -469,9 +468,9 @@ final class Session {
         final first = !_serverStopping;
         _serverStopping = true;
         _setState(SessionState.stopping);
-        // /stop dato in gioco: l'arresto passa comunque dal processo, così il
-        // guard sorveglia la grazia e chiude la console (uno script con
-        // `pause` alla fine, come i run.bat di Forge, altrimenti non esce)
+        // /stop given in game: the shutdown still goes through the process, so
+        // the guard supervises the grace and closes the console (a script with
+        // `pause` at the end, like Forge's run.bat, would otherwise not exit)
         final p = _proc;
         if (first && !_stopRequested && p != null && p.running) unawaited(p.stop());
       case null:
@@ -479,10 +478,10 @@ final class Session {
     }
   }
 
-  /// Spegnimento quando il server è vuoto da `config.emptyStopAfter`. Si
-  /// riarma quando cambiano i giocatori, la scelta sullo spegnimento o le
-  /// impostazioni dell'hub, e alla fine di ogni salvataggio: se il tempo
-  /// scade durante un salvataggio, il server si ferma appena finisce.
+  /// Shutdown when the server has been empty for `config.emptyStopAfter`. It
+  /// is re-armed when players, the shutdown choice or the hub settings
+  /// change, and at the end of every save: if the time runs out during a
+  /// save, the server stops as soon as it finishes.
   void _armEmpty() {
     _emptyTimer?.cancel();
     _emptyTimer = null;
@@ -499,8 +498,8 @@ final class Session {
     });
   }
 
-  /// Lo spegnimento automatico riacceso conta da adesso: il server non si
-  /// ferma di colpo solo perché era vuoto da tempo.
+  /// Automatic shutdown switched back on counts from now: the server does
+  /// not stop abruptly just because it had been empty for a while.
   void _autostopChanged(bool was) {
     if (!was && autostop && _emptySince != null) _emptySince = DateTime.now();
     _armEmpty();
@@ -514,11 +513,11 @@ final class Session {
     _retryTimer = null;
   }
 
-  /// L'hub non rispondeva durante un salvataggio: ogni [SessionConfig.uploadRetry]
-  /// lo si sonda con una richiesta leggera e, appena risponde, si carica
-  /// l'istantanea rimasta in attesa (o se ne fa una nuova). Così il
-  /// salvataggio arriva quando l'hub torna, non a quello automatico dopo, e
-  /// finché l'hub è giù il server non viene disturbato.
+  /// The hub did not answer during a save: every [SessionConfig.uploadRetry]
+  /// it is probed with a light request and, as soon as it answers, the
+  /// pending snapshot is uploaded (or a new one is made). So the save
+  /// arrives when the hub is back, not at the next automatic one, and while
+  /// the hub is down the server is not disturbed.
   void _armRetry([DateTime? at]) {
     _retryTimer?.cancel();
     _retryTimer = Timer(config.uploadRetry, () async {
@@ -542,8 +541,8 @@ final class Session {
 
   static bool _hubDown(Object e) => e is HubUnreachable || e is TransferStalled;
 
-  /// Prossimo salvataggio automatico tra `config.autosaveEvery` (un timer
-  /// alla volta, riarmato a ogni scatto: il periodo può cambiare dall'hub).
+  /// Next automatic save in `config.autosaveEvery` (one timer at a time,
+  /// re-armed at every firing: the period can change from the hub).
   void _armAutosave() {
     _autosaveTimer?.cancel();
     final every = config.autosaveEvery;
@@ -555,13 +554,13 @@ final class Session {
   }
 
   void _tick() {
-    // un ciclo alla volta, e mai mentre si carica il precedente
+    // one cycle at a time, and never while the previous one is uploading
     if (_saving || _upload != null || _state != SessionState.running) return;
     unawaited(_saveCycle().then((_) => _refreshHub()));
   }
 
-  /// Applica le impostazioni `sessions` dello spazio, se le si segue e se
-  /// l'hub le manda.
+  /// Applies the space's `sessions` settings, if they are followed and if
+  /// the hub sends them.
   void _applyHub(SpaceDetails d) {
     final s = d.settings;
     if (!followHub || s == null) return;
@@ -575,18 +574,18 @@ final class Session {
     _emit(SettingsApplied(next));
   }
 
-  /// Rilegge le impostazioni dopo un salvataggio automatico. Un errore non
-  /// conta: si resta con quelle che si hanno (l'hub può essere giù).
+  /// Re-reads the settings after an automatic save. An error does not
+  /// count: the ones already held stay (the hub may be down).
   Future<void> _refreshHub() async {
     if (!followHub || _state == SessionState.ended || _state == SessionState.failed) return;
     try {
       _applyHub(await _client.space(_space));
     } on Object {
-      // si riprova al prossimo salvataggio
+      // retry at the next save
     }
   }
 
-  /// Salvataggio chiesto dall'utente.
+  /// Save requested by the user.
   SaveRequest saveNow() {
     if (_state != SessionState.running && _state != SessionState.saving) {
       return SaveRequest.notRunning;
@@ -611,7 +610,7 @@ final class Session {
   Future<void> _runSaveCycle() async {
     final proc = _proc;
     if (proc == null || !proc.running) return;
-    // un'istantanea nuova sostituisce quella che si stava riprovando
+    // a new snapshot replaces the one that was being retried
     _retryTimer?.cancel();
     _retryTimer = null;
     _saving = true;
@@ -620,9 +619,9 @@ final class Session {
     Snapshot? snap;
     DateTime? at;
     try {
-      // l'hub prima del server: se non risponde il server non va in save-off
-      // (l'istantanea chiede la base all'hub, e con l'hub giù l'attesa dei
-      // tentativi terrebbe il mondo senza salvataggi)
+      // the hub before the server: if it does not answer the server does not
+      // go into save-off (the snapshot asks the hub for the base, and with the
+      // hub down the retry wait would keep the world without saves)
       await _client.space(_space);
       await proc.send('save-off');
       saveOff = true;
@@ -642,14 +641,14 @@ final class Session {
       at = DateTime.now();
       try {
         snap = await engine.snapshot();
-        // niente di cambiato rispetto a quanto già caricato: l'hub è in pari
+        // nothing changed since the last upload: the hub is up to date
         if (snap == null) _saves++;
       } on SyncException catch (e) {
         if (e.kind == SyncErrorKind.outboxNoSpace) {
-          // niente spazio per l'outbox: si carica direttamente, a server
-          // fermo. Conta come caricamento in corso: stop(), il crash e il
-          // caricamento finale lo annullano e ne aspettano la fine, invece di
-          // partire in parallelo sulla stessa base
+          // no room for the outbox: upload directly, with the server
+          // stopped. It counts as an upload in progress: stop(), the crash and
+          // the final upload cancel it and wait for it to end, instead of
+          // starting in parallel on the same base
           final done = _upload = Completer<void>();
           final ct = _uploadCt = CancelToken();
           try {
@@ -680,8 +679,8 @@ final class Session {
         try {
           await proc.send('save-on');
         } on Object catch (e) {
-          // a server in arresto la console è già chiusa, e lo stop salva
-          // comunque
+          // with the server shutting down the console is already closed, and
+          // stop saves anyway
           if (!_stopRequested && !_serverStopping) _emit(SessionWarning('saveOnFailed', cause: e));
         }
       }
@@ -689,13 +688,13 @@ final class Session {
       if (_state == SessionState.saving) _setState(SessionState.running);
       _armEmpty();
     }
-    // a sessione in chiusura l'istantanea resta nell'outbox: la toglie e la
-    // sostituisce il caricamento finale, dai file veri
+    // with the session closing the snapshot stays in the outbox: the final
+    // upload removes it and replaces it, from the real files
     if (snap != null && !_finalizing) _startUpload(at!);
   }
 
-  /// Attende la conferma del salvataggio; il tempo riparte a ogni riga del
-  /// server (un mondo grande scrive per un po').
+  /// Waits for the save confirmation; the time restarts at every server
+  /// line (a large world writes for a while).
   Future<bool> _waitFlush(Completer<bool> c) async {
     var deadline = DateTime.now().add(config.flushWait);
     while (!c.isCompleted) {
@@ -751,7 +750,7 @@ final class Session {
     }());
   }
 
-  /// Chiude l'attesa della conferma del salvataggio, se c'è ancora.
+  /// Ends the wait for the save confirmation, if it is still pending.
   void _abortFlush() {
     final c = _flush;
     if (c != null && !c.isCompleted) c.complete(false);
@@ -764,7 +763,7 @@ final class Session {
     await u.future;
   }
 
-  /// Comando dalla console: `stop` diventa un arresto pulito della sessione.
+  /// Command from the console: `stop` becomes a clean shutdown of the session.
   Future<void> send(String command) async {
     final c = command.trim();
     if (c == 'stop') return stop();
@@ -773,8 +772,8 @@ final class Session {
     await p.send(c);
   }
 
-  /// Arresto pulito: annulla il caricamento in corso, ferma il server; il
-  /// caricamento finale avviene a server spento, dai file veri.
+  /// Clean shutdown: cancels the upload in progress, stops the server; the
+  /// final upload happens with the server off, from the real files.
   Future<void> stop() async {
     if (_stopRequested) return;
     _stopRequested = true;
@@ -798,8 +797,8 @@ final class Session {
 
   Future<void> _finalPush() async {
     _setState(SessionState.finalPush);
-    // niente più cicli né caricamenti nuovi; quello in corso (anche dopo un
-    // crash, senza stop()) finisce prima di toccare l'outbox
+    // no new cycles or uploads; the one in progress (even after a crash,
+    // without stop()) finishes before touching the outbox
     _finalizing = true;
     _retryTimer?.cancel();
     _retryTimer = null;
@@ -808,9 +807,9 @@ final class Session {
     final cycle = _cycle;
     if (cycle != null) await cycle.catchError((Object _) {});
     await _cancelUpload();
-    // con l'hub giù si riprova ogni [SessionConfig.uploadRetry] finché il
-    // lock non scadrebbe (il keeper resta attivo): se l'hub torna in tempo
-    // il mondo arriva e solo dopo il lock si rilascia
+    // with the hub down, retry every [SessionConfig.uploadRetry] until the
+    // lock would expire (the keeper stays active): if the hub returns in time
+    // the world arrives and only then is the lock released
     final until = DateTime.now().add(Duration(milliseconds: _lock!.ttlMs));
     while (true) {
       try {
@@ -824,14 +823,14 @@ final class Session {
         if (r.kept.isNotEmpty) _emit(SessionWarning('unreadableKept', paths: r.kept));
         return;
       } on Object catch (e) {
-        // hub giù: si riprova tenendo il lock (il keeper è ancora attivo)
+        // hub down: retry while holding the lock (the keeper is still active)
         if (_hubDown(e) &&
             _lockProblem == null &&
             DateTime.now().add(config.uploadRetry).isBefore(until)) {
           await Future<void>.delayed(config.uploadRetry);
           if (_lockProblem == null) continue;
         }
-        // il mondo resta su questo PC: la prossima sessione lo caricherà
+        // the world stays on this PC: the next session will upload it
         _finalPushFailed = _lockProblem == null;
         _emit(SessionWarning('finalPushFailed', cause: e));
         if (e is SyncException && e.kind == SyncErrorKind.hubDiskFull) {

@@ -1,5 +1,5 @@
-// Chiamate del client (lock, storia, pulizia, mondo) contro l'hub finto: percorsi, query,
-// corpi e decodifica delle risposte; ZIP scaricato in streaming su file.
+// Client calls (lock, history, cleanup, world) against the fake hub: paths,
+// queries, bodies and response decoding; ZIP downloaded streaming to a file.
 import 'dart:io';
 
 import 'package:ms_core/ms_core.dart';
@@ -31,7 +31,7 @@ void main() {
     'space': 'survival',
   };
 
-  test('eventi: pagine all\'indietro con before, filtri per spazio e tipi', () async {
+  test('events: pages backwards with before, filters by space and types', () async {
     hub.stubs['GET events'] = (q, _) => {
       'events': [ev(41, 'push'), ev(40, 'lock')],
       'last': 90,
@@ -59,11 +59,11 @@ void main() {
     final a = await client.eventsAfter(7);
     expect(hub.stubbed.single.query, {'after': '7'});
     expect(a.events, hasLength(2));
-    // la forma di sempre resta una lista
+    // the usual shape stays a list
     expect(await client.events(), hasLength(2));
   });
 
-  test('B-PORT prova della porta: risposta e rifiuti dell\'hub', () async {
+  test('B-PORT port probe: response and hub refusals', () async {
     hub.stubs['POST spaces/survival/lock/port-check'] = (_, _) => {
       'state': 'pending',
       'port': 25565,
@@ -79,7 +79,7 @@ void main() {
     );
   });
 
-  test('B-GC-08 pulizia: anteprima e pulizia, globali e per spazio', () async {
+  test('B-GC-08 cleanup: preview and cleanup, global and per space', () async {
     final preview = {
       'keep': 20,
       'spaces': [
@@ -118,7 +118,7 @@ void main() {
     );
   });
 
-  test('uso del disco e mondo della HEAD', () async {
+  test('disk usage and world of the HEAD', () async {
     hub.stubs['GET usage'] = (_, _) => {
       'disk': {'free': 10, 'total': 100, 'minFree': 1},
       'blobs': 50,
@@ -149,7 +149,7 @@ void main() {
     expect(w.chip.mods, 42);
   });
 
-  test('B-GEN-12 B-GEN-15 differenze, file ripristinato, generazione eliminata', () async {
+  test('B-GEN-12 B-GEN-15 differences, restored file, deleted generation', () async {
     hub.stubs['GET spaces/survival/generations/7/diff'] = (_, _) => {
       'n': 7,
       'parent': 6,
@@ -194,7 +194,7 @@ void main() {
   });
 
   group('B-SPACE-03 ZIP', () {
-    test('scaricato in streaming nel file, con l\'avanzamento', () async {
+    test('streamed into the file, with progress', () async {
       final bytes = List<int>.generate(300000, (i) => i & 0xff);
       hub.stubs['GET spaces/survival/generations/head/zip'] = (_, _) =>
           FakeBytes(bytes, contentType: ContentType('application', 'zip'));
@@ -216,7 +216,7 @@ void main() {
       expect(File('$path.part').existsSync(), isFalse);
     });
 
-    test('blob mancanti: errore dell\'hub, nessun file', () async {
+    test('missing blobs: hub error, no file', () async {
       hub.stubs['GET spaces/survival/generations/3/zip'] = (_, _) =>
           throw const ApiError(ErrorCode.blobsMissing, 'missing');
       final path = '${tmp.path}/x.zip';
@@ -228,7 +228,7 @@ void main() {
       expect(File('$path.part').existsSync(), isFalse);
     });
 
-    test('risposta troncata: niente file a metà', () async {
+    test('truncated response: no half file', () async {
       hub.stubs['GET spaces/survival/generations/head/zip'] = (_, _) =>
           FakeBytes(List<int>.filled(1000, 1), declaredLength: 5000);
       final path = '${tmp.path}/short.zip';

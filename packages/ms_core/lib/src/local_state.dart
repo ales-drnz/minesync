@@ -1,6 +1,6 @@
-// Stato locale di una cartella collegata, in <cartella>/.minesync/:
-// la generazione da cui parte la copia locale (base), la cache degli hash e
-// i backup delle modifiche locali sovrascritte.
+// Local state of a linked folder, in <folder>/.minesync/: the generation
+// the local copy starts from (base), the hash cache and the backups of
+// overwritten local changes.
 import 'dart:convert';
 import 'dart:io';
 
@@ -11,7 +11,7 @@ import 'scanner.dart';
 import 'snapshot.dart';
 import 'windows_retry.dart';
 
-/// Generazione da cui parte la copia locale.
+/// Generation the local copy starts from.
 final class Base {
   const Base(this.space, this.n, this.digest, this.manifest, {this.pull});
 
@@ -20,8 +20,8 @@ final class Base {
   final String digest;
   final Manifest manifest;
 
-  /// Id del pull che ha scritto questa base: se coincide con quello di un
-  /// `pull.json` rimasto, quel pull era finito (vedi
+  /// Id of the pull that wrote this base: if it matches that of a leftover
+  /// `pull.json`, that pull had finished (see
   /// [LocalState.interruptedPull]).
   final String? pull;
 
@@ -35,18 +35,18 @@ final class Base {
   };
 }
 
-/// Pull iniziato e non concluso: verso quale generazione.
+/// Pull started and not finished: toward which generation.
 final class PullTarget {
   const PullTarget(this.n, this.digest, {this.id});
   final int n;
   final String digest;
 
-  /// Id del pull, ripetuto nella base che scrive alla fine.
+  /// Id of the pull, repeated in the base it writes at the end.
   final String? id;
 }
 
-/// Commit chiesto all'hub di cui non è arrivata la risposta: se l'hub l'ha
-/// fatto, la generazione dopo [parentN] ha il digest [digest] ed è nostra.
+/// Commit sent to the hub for which no response arrived: if the hub did it,
+/// the generation after [parentN] has the digest [digest] and is ours.
 final class Inflight {
   const Inflight(this.pushId, this.parentN, this.parentDigest, this.digest);
   final String pushId;
@@ -55,7 +55,7 @@ final class Inflight {
   final String digest;
 }
 
-/// Accesso alla cartella `.minesync` di una copia locale.
+/// Access to the `.minesync` folder of a local copy.
 final class LocalState {
   LocalState(this.root) : dir = '$root${Platform.pathSeparator}.minesync';
 
@@ -72,16 +72,16 @@ final class LocalState {
 
   void _ensureDir() => Directory(dir).createSync(recursive: true);
 
-  /// Base salvata, o null se la cartella non è mai stata sincronizzata (o lo
-  /// stato è illeggibile: allora si riparte come da zero, mai con dati
-  /// inventati). Una base di un altro spazio non vale.
+  /// Saved base, or null if the folder was never synchronised (or the state
+  /// is unreadable: then it starts over from scratch, never with invented
+  /// data). A base from another space does not count.
   Base? loadBase(String space) {
     try {
       final j = jsonDecode(File(_basePath).readAsStringSync()) as Map<String, Object?>;
       if (j['space'] != space) return null;
       final m = Manifest.fromJson(j['manifest']);
       final digest = j['digest'] as String;
-      if (m.digest() != digest) return null; // stato manomesso o troncato
+      if (m.digest() != digest) return null; // tampered or truncated state
       return Base(space, j['n'] as int, digest, m, pull: j['pull'] as String?);
     } on Object {
       return null;
@@ -110,22 +110,22 @@ final class LocalState {
     );
   }
 
-  /// Toglie `pull.json`. Su Windows riprova se Defender o l'indicizzatore lo
-  /// tengono aperto; se non ci riesce lo lascia: la base scritta dal pull
-  /// porta lo stesso id e [interruptedPull] lo riconosce come concluso.
+  /// Removes `pull.json`. On Windows it retries if Defender or the indexer
+  /// hold it open; if it does not succeed it leaves it: the base written by
+  /// the pull carries the same id and [interruptedPull] recognises it as done.
   Future<void> clearPullTarget() async {
     try {
       await retryOnWindowsLock(() => File(_pullPath).delete());
     } on FileSystemException {
-      // non c'era, o è rimasto: vedi sopra
+      // it was not there, or it remained: see above
     }
   }
 
-  /// Il pull interrotto da riprendere, o null. Un `pull.json` rimasto dopo
-  /// un pull finito (la base ha il suo id: è mancata solo la cancellazione)
-  /// non conta e viene tolto. Senza questo controllo un file rimasto
-  /// bloccava ogni salvataggio e toglieva la protezione delle modifiche
-  /// locali alla sessione dopo.
+  /// The interrupted pull to resume, or null. A `pull.json` left after a
+  /// finished pull (the base has its id: only the deletion was missed) does
+  /// not count and is removed. Without this check a leftover file blocked
+  /// every save and removed the protection of local changes in the next
+  /// session.
   PullTarget? interruptedPull(String space) {
     final t = loadPullTarget();
     if (t == null) return null;
@@ -134,7 +134,7 @@ final class LocalState {
       try {
         retryOnWindowsLockSync(() => File(_pullPath).deleteSync());
       } on FileSystemException {
-        // resta: la prossima volta si riconosce di nuovo
+        // it remains: next time it is recognised again
       }
       return null;
     }
@@ -174,11 +174,11 @@ final class LocalState {
     try {
       await File(_inflightPath).delete();
     } on FileSystemException {
-      // non c'era
+      // it was not there
     }
   }
 
-  /// Istantanea in attesa di caricamento, o null.
+  /// Snapshot awaiting upload, or null.
   Snapshot? loadPending(String space) {
     try {
       final j = jsonDecode(File(_pendingPath).readAsStringSync()) as Map<String, Object?>;
@@ -197,7 +197,7 @@ final class LocalState {
     try {
       await File(_pendingPath).delete();
     } on FileSystemException {
-      // non c'era
+      // it was not there
     }
   }
 

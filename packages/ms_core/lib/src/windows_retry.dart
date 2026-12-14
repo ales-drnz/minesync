@@ -1,12 +1,12 @@
-// Su Windows un file appena scritto può restare aperto per un attimo da
-// Windows Defender o dall'indicizzazione: la rinomina (e la cancellazione)
-// falliscono con «accesso negato» (5) o «file in uso» (32, 33) anche se
-// nessun programma di MineSync lo tiene. Si riprova per qualche secondo
-// prima di arrendersi; sugli altri sistemi un errore resta subito un errore.
+// On Windows a freshly written file can stay open for a moment in Windows
+// Defender or the indexer: renaming (and deleting) fail with "access
+// denied" (5) or "file in use" (32, 33) even if no MineSync program holds
+// it. It retries for a few seconds before giving up; on other systems an
+// error is an error right away.
 import 'dart:async';
 import 'dart:io';
 
-/// Attese tra un tentativo e l'altro: circa 3 secondi in tutto.
+/// Waits between attempts: about 3 seconds in all.
 const List<Duration> windowsLockDelays = [
   Duration(milliseconds: 50),
   Duration(milliseconds: 100),
@@ -16,15 +16,15 @@ const List<Duration> windowsLockDelays = [
   Duration(milliseconds: 1500),
 ];
 
-/// Vero per gli errori di Windows di un file tenuto aperto da un altro
-/// processo: accesso negato, condivisione violata, blocco di una parte.
+/// True for the Windows errors of a file held open by another process:
+/// access denied, sharing violation, lock violation.
 bool isWindowsLockError(FileSystemException e) {
   final c = e.osError?.errorCode;
   return c == 5 || c == 32 || c == 33;
 }
 
-/// Esegue [op]; su Windows, se fallisce per un file tenuto aperto da un
-/// altro processo, riprova dopo ciascuna attesa di [delays].
+/// Runs [op]; on Windows, if it fails because a file is held open by another
+/// process, retries after each wait in [delays].
 Future<T> retryOnWindowsLock<T>(
   Future<T> Function() op, {
   bool? windows,
@@ -41,7 +41,7 @@ Future<T> retryOnWindowsLock<T>(
   }
 }
 
-/// Versione sincrona di [retryOnWindowsLock] (attende con [sleep]).
+/// Synchronous version of [retryOnWindowsLock] (waits with [sleep]).
 T retryOnWindowsLockSync<T>(
   T Function() op, {
   bool? windows,
@@ -58,8 +58,8 @@ T retryOnWindowsLockSync<T>(
   }
 }
 
-/// Rinomina [f] in [to], riprovando su Windows (vedi [retryOnWindowsLock]).
+/// Renames [f] to [to], retrying on Windows (see [retryOnWindowsLock]).
 Future<File> renameRetrying(File f, String to) => retryOnWindowsLock(() => f.rename(to));
 
-/// Versione sincrona di [renameRetrying].
+/// Synchronous version of [renameRetrying].
 File renameRetryingSync(File f, String to) => retryOnWindowsLockSync(() => f.renameSync(to));

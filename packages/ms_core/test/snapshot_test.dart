@@ -1,4 +1,4 @@
-// Istantanea, outbox, attesa di quiete e limite di banda (B-PUSH-21..24,
+// Snapshot, outbox, wait for quiet and bandwidth limit (B-PUSH-21..24,
 // B-SCAN-08).
 import 'dart:async';
 import 'dart:convert';
@@ -39,12 +39,12 @@ void main() {
     ..writeAsStringSync(content);
   Future<LockGrant> lock() => client.acquireLock(space, const LockInfo());
 
-  test('B-PUSH-21 le modifiche dopo l\'istantanea non entrano in quella generazione', () async {
+  test('B-PUSH-21 changes after the snapshot do not enter that generation', () async {
     put('world/level.dat', 'v1');
     put('a.txt', 'fermo');
     final snap = await engine().snapshot();
     expect(snap, isNotNull);
-    expect(Directory('${tmp.path}/.minesync/outbox').listSync(), hasLength(3)); // 2 blob + pending
+    expect(Directory('${tmp.path}/.minesync/outbox').listSync(), hasLength(3)); // 2 blobs + pending
     put('world/level.dat', 'v2 dopo la foto');
     final r = await engine().pushSnapshot(lock: await lock());
     expect(r!.generation!.n, 1);
@@ -52,7 +52,7 @@ void main() {
     final h = hub.head(space)!.manifest['world/level.dat']!.h;
     expect(utf8.decode(hub.blobs[h]!), 'v1');
     expect(Directory('${tmp.path}/.minesync/outbox').existsSync(), isFalse);
-    // il push successivo prende la modifica tarda
+    // the next push picks up the late change
     final r2 = await engine().push(lock: await lock());
     expect(r2.generation!.n, 2);
     expect(
@@ -61,20 +61,20 @@ void main() {
     );
   });
 
-  test('nessuna modifica: nessuna istantanea', () async {
+  test('no changes: no snapshot', () async {
     put('a.txt', '1');
     await engine().push(lock: await lock());
     expect(await engine().snapshot(), isNull);
     expect(await engine().pushSnapshot(lock: await lock()), isNull);
   });
 
-  test('B-PUSH-22 blob sparito dall\'hub e file cambiato: istantanea scartata', () async {
+  test('B-PUSH-22 blob gone from the hub and file changed: snapshot discarded', () async {
     put('keep.txt', 'base');
     await engine().push(lock: await lock());
     final kh = hub.head(space)!.manifest['keep.txt']!.h;
     put('new.txt', 'nuovo');
     await engine().snapshot();
-    hub.blobs.remove(kh); // come dopo una GC
+    hub.blobs.remove(kh); // as after a GC
     put('keep.txt', 'cambiato');
     await expectLater(
       engine().pushSnapshot(lock: await lock()),
@@ -83,7 +83,7 @@ void main() {
     expect(hub.head(space)!.n, 1);
   });
 
-  test('blob sparito dall\'hub ma file uguale: si ricarica dal file vivo', () async {
+  test('blob gone from the hub but file equal: re-uploaded from the live file', () async {
     put('keep.txt', 'base');
     await engine().push(lock: await lock());
     final kh = hub.head(space)!.manifest['keep.txt']!.h;
@@ -95,7 +95,7 @@ void main() {
     expect(hub.blobs.containsKey(kh), isTrue);
   });
 
-  test('istantanea vecchia rispetto all\'hub: scartata come base superata', () async {
+  test('snapshot old compared to the hub: discarded as a superseded base', () async {
     put('a.txt', '1');
     await engine().push(lock: await lock());
     put('a.txt', '2');
@@ -108,7 +108,7 @@ void main() {
     expect(LocalState(tmp.path).loadPending(space), isNull);
   });
 
-  test('B-SCAN-08 attesa di quiete: una scrittura tardiva allunga l\'attesa', () async {
+  test('B-SCAN-08 wait for quiet: a late write extends the wait', () async {
     put('a', '1');
     final ex = Exclusions(minecraftExclusions);
     unawaited(Future<void>.delayed(const Duration(milliseconds: 300), () => put('b', 'tardi')));
@@ -123,7 +123,7 @@ void main() {
       isTrue,
     );
     expect(sw.elapsedMilliseconds, greaterThanOrEqualTo(750));
-    // una cartella che non si ferma mai: false al limite
+    // a folder that never stops: false at the limit
     final t = Timer.periodic(const Duration(milliseconds: 40), (i) => put('c', '${i.tick}'));
     addTearDown(t.cancel);
     expect(
@@ -138,18 +138,18 @@ void main() {
     );
   });
 
-  test('B-PUSH-24 limite di banda rispettato, 0 = nessun limite', () async {
+  test('B-PUSH-24 bandwidth limit respected, 0 = no limit', () async {
     final data = List.generate(20, (_) => List.filled(10000, 1));
     var sw = Stopwatch()..start();
     await throttle(Stream.fromIterable(data), 0).drain<void>();
     expect(sw.elapsedMilliseconds, lessThan(200));
     sw = Stopwatch()..start();
-    await throttle(Stream.fromIterable(data), 400000).drain<void>(); // 200 kB a 400 kB/s
+    await throttle(Stream.fromIterable(data), 400000).drain<void>(); // 200 kB at 400 kB/s
     expect(sw.elapsedMilliseconds, greaterThanOrEqualTo(200));
     expect(sw.elapsedMilliseconds, lessThan(1500));
   });
 
-  test('B-PUSH-24 il limite vale per il totale degli upload in parallelo', () async {
+  test('B-PUSH-24 the limit applies to the total of parallel uploads', () async {
     final rnd = Random(7);
     for (var i = 0; i < 8; i++) {
       File('${tmp.path}/world/f$i.dat')
@@ -168,7 +168,7 @@ void main() {
     final sw = Stopwatch()..start();
     final r = await e.pushSnapshot(lock: await lock());
     expect(r!.uploaded, 8);
-    // 512 KiB a 256 KiB/s con un burst di 64 KiB: almeno 1,75 s
+    // 512 KiB at 256 KiB/s with a 64 KiB burst: at least 1.75 s
     expect(sw.elapsedMilliseconds, greaterThanOrEqualTo(1500));
   });
 }

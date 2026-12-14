@@ -1,10 +1,10 @@
-// Scritture atomiche e durevoli: file temporaneo nella stessa cartella,
-// fsync, rename sul nome finale, fsync della cartella. Dopo un'interruzione
-// di corrente resta il file vecchio o quello nuovo, mai uno a metà.
+// Atomic, durable writes: temporary file in the same folder, fsync, rename
+// to the final name, fsync of the folder. After a power loss either the old
+// file or the new one remains, never a half-written one.
 //
-// dart:io non sa fare fsync di una cartella (File.open rifiuta le cartelle e
-// Directory non ha sync): su Linux e macOS si usa open+fsync della libc via
-// FFI. Su Windows le cartelle non si sincronizzano e MoveFileEx basta.
+// dart:io cannot fsync a folder (File.open rejects folders and Directory
+// has no sync): on Linux and macOS libc open+fsync is used through FFI. On
+// Windows folders are not synced and MoveFileEx is enough.
 import 'dart:ffi';
 import 'dart:io';
 import 'dart:isolate';
@@ -25,43 +25,43 @@ final _OpenD _open = _libc.lookupFunction<_OpenC, _OpenD>('open');
 final _FdD _fsync = _libc.lookupFunction<_FdC, _FdD>('fsync');
 final _FdD _close = _libc.lookupFunction<_FdC, _FdD>('close');
 
-/// Suffisso dei file temporanei: escluso dalla sincronizzazione.
+/// Suffix of temporary files: excluded from synchronisation.
 const String partSuffix = '.minesyncpart';
 
 final _rng = Random.secure();
 
-/// Nome temporaneo accanto a [path].
+/// Temporary name next to [path].
 String tempPathFor(String path) => '$path.${_rng.nextInt(1 << 32).toRadixString(36)}$partSuffix';
 
-/// fsync sincrono di una cartella. No-op su Windows.
+/// Synchronous fsync of a folder. No-op on Windows.
 void fsyncDirSync(String dir) {
   if (Platform.isWindows) return;
   final p = dir.toNativeUtf8();
   try {
-    // O_RDONLY = 0 ovunque; O_DIRECTORY cambia valore tra architetture.
+    // O_RDONLY = 0 everywhere; O_DIRECTORY changes value between architectures.
     final fd = _open(p, 0, 0);
-    if (fd < 0) throw FileSystemException('apertura della cartella fallita', dir);
+    if (fd < 0) throw FileSystemException('opening the folder failed', dir);
     final r = _fsync(fd);
     _close(fd);
-    if (r != 0) throw FileSystemException('fsync della cartella fallito', dir);
+    if (r != 0) throw FileSystemException('folder fsync failed', dir);
   } finally {
     malloc.free(p);
   }
 }
 
-/// fsync di una cartella fuori dall'event loop (la chiamata FFI blocca).
+/// fsync of a folder off the event loop (the FFI call blocks).
 Future<void> fsyncDir(String dir) async {
   if (Platform.isWindows) return;
   await Isolate.run(() => fsyncDirSync(dir));
 }
 
-/// Scrive [bytes] in [path] in modo atomico e durevole.
+/// Writes [bytes] to [path] atomically and durably.
 Future<void> writeAtomic(String path, List<int> bytes) async {
   final tmp = tempPathFor(path);
   final raf = await File(tmp).open(mode: FileMode.writeOnly);
   try {
     await raf.writeFrom(bytes);
-    await raf.flush(); // fsync(2) sul thread pool di I/O del VM
+    await raf.flush(); // fsync(2) on the VM's I/O thread pool
   } catch (_) {
     await raf.close();
     await _deleteQuietly(tmp);
@@ -71,7 +71,7 @@ Future<void> writeAtomic(String path, List<int> bytes) async {
   await commitTemp(tmp, path);
 }
 
-/// Versione sincrona di [writeAtomic].
+/// Synchronous version of [writeAtomic].
 void writeAtomicSync(String path, List<int> bytes) {
   final tmp = tempPathFor(path);
   final raf = File(tmp).openSync(mode: FileMode.writeOnly);
@@ -94,8 +94,8 @@ void writeAtomicSync(String path, List<int> bytes) {
   fsyncDirSync(File(path).parent.path);
 }
 
-/// Porta un file temporaneo già sincronizzato al nome finale e rende
-/// durevole la rinomina.
+/// Brings an already synced temporary file to the final name and makes the
+/// rename durable.
 Future<void> commitTemp(String tmp, String path) async {
   try {
     await renameRetrying(File(tmp), path);
@@ -106,8 +106,8 @@ Future<void> commitTemp(String tmp, String path) async {
   await fsyncDir(File(path).parent.path);
 }
 
-/// Scrive [bytes] in un file temporaneo sincronizzato e ne restituisce il
-/// percorso (per chi deve verificare il contenuto prima di [commitTemp]).
+/// Writes [bytes] to a synced temporary file and returns its path (for
+/// whoever must check the content before [commitTemp]).
 Future<String> writeTemp(String path, Uint8List bytes) async {
   final tmp = tempPathFor(path);
   final raf = await File(tmp).open(mode: FileMode.writeOnly);
@@ -124,7 +124,7 @@ Future<void> _deleteQuietly(String p) async {
   try {
     await File(p).delete();
   } on FileSystemException {
-    // già sparito
+    // already gone
   }
 }
 
@@ -132,6 +132,6 @@ void _deleteQuietlySync(String p) {
   try {
     File(p).deleteSync();
   } on FileSystemException {
-    // già sparito
+    // already gone
   }
 }

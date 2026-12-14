@@ -1,6 +1,6 @@
-// Tiene vivo il lock con heartbeat periodici. Un 409 o un 404 space_gone
-// annullano l'operazione in corso; gli errori di rete e i 5xx sono
-// transitori e si riprovano al giro dopo.
+// Keeps the lock alive with periodic heartbeats. A 409 or a 404 space_gone
+// cancels the operation in progress; network errors and 5xx are transient
+// and are retried the next round.
 import 'dart:async';
 
 import 'package:ms_protocol/ms_protocol.dart';
@@ -8,11 +8,11 @@ import 'package:ms_protocol/ms_protocol.dart';
 import 'hub_client.dart';
 import 'sync_errors.dart';
 
-/// Classifica un errore dell'hub: è la perdita del lock?
+/// Classifies a hub error: is it the loss of the lock?
 bool isLockLoss(Object e) =>
     e is ApiError && (e.code == ErrorCode.lockLost || e.code == ErrorCode.locked);
 
-/// Classifica un errore dell'hub: lo spazio è stato cancellato?
+/// Classifies a hub error: was the space deleted?
 bool isSpaceGone(Object e) => e is ApiError && e.code == ErrorCode.spaceGone;
 
 final class LockKeeper {
@@ -23,7 +23,7 @@ final class LockKeeper {
   final String space;
   final LockGrant grant;
 
-  /// Annullato con il motivo se il lock si perde.
+  /// Cancelled with the reason if the lock is lost.
   final CancelToken cancel;
   final LockInfo Function() _info;
 
@@ -31,11 +31,11 @@ final class LockKeeper {
   bool _stopped = false;
   bool _beating = false;
 
-  /// Un battito chiesto mentre un altro era in volo: quello in volo porta le
-  /// informazioni di prima, quindi ne parte subito un altro.
+  /// A beat requested while another was in flight: the one in flight carries
+  /// the earlier information, so another one starts right away.
   bool _again = false;
 
-  /// Battiti riusciti (per i test e la diagnostica).
+  /// Successful beats (for tests and diagnostics).
   int beats = 0;
 
   void start() {
@@ -61,7 +61,7 @@ final class LockKeeper {
         cancel.cancel(SyncException(SyncErrorKind.lockLost, message: 'lock lost', cause: e));
         stop();
       }
-      // altri errori: transitori, si riprova al prossimo battito
+      // other errors: transient, retry at the next beat
     } finally {
       _beating = false;
       if (_again && !_stopped) {
@@ -71,11 +71,11 @@ final class LockKeeper {
     }
   }
 
-  /// Un battito subito (le informazioni del lock sono cambiate), senza
-  /// aspettare il prossimo.
+  /// A beat right away (the lock's information changed), without waiting for
+  /// the next one.
   void beatNow() => unawaited(_beat());
 
-  /// Ferma i battiti. Idempotente; non è una perdita del lock.
+  /// Stops the beats. Idempotent; it is not a loss of the lock.
   void stop() {
     _stopped = true;
     _timer?.cancel();

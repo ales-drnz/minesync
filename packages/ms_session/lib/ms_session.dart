@@ -1,6 +1,6 @@
-/// Sessione di gioco di MineSync: lock, pull, avvio del server, salvataggi
-/// automatici verso l'hub senza fermare il gioco, crash, spegnimento quando
-/// è vuoto e caricamento finale.
+/// MineSync game session: lock, pull, server start, automatic saves to the
+/// hub without stopping the game, crashes, shutdown when empty and the final
+/// upload.
 library;
 
 export 'src/server_process.dart';

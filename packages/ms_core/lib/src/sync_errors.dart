@@ -1,57 +1,57 @@
-// Errori del motore di sincronizzazione: ognuno ha un tipo che le interfacce
-// traducono, e i dati che servono a spiegarlo all'utente.
+// Sync engine errors: each has a kind that the interfaces translate, and the
+// data needed to explain it to the user.
 import 'dart:async';
 
-/// Tipo di errore del sync.
+/// Kind of sync error.
 enum SyncErrorKind {
-  /// Ci sono modifiche locali mai caricate: il pull le sovrascriverebbe.
+  /// There are local changes never uploaded: the pull would overwrite them.
   dirtyLocal,
 
-  /// La copia locale non parte dalla testa dell'hub: serve prima un pull.
+  /// The local copy does not start from the hub head: a pull is needed first.
   staleBase,
 
-  /// Il push cancellerebbe troppi file (o tutto, da una cartella vuota).
+  /// The push would delete too many files (or all, from an empty folder).
   massDelete,
 
-  /// L'hub è vuoto e la cartella locale no: si carica, non si scarica.
+  /// The hub is empty and the local folder is not: upload, do not download.
   emptyRemote,
 
-  /// Il lock non è più nostro.
+  /// The lock is no longer ours.
   lockLost,
 
-  /// Lo spazio è stato cancellato sull'hub.
+  /// The space was deleted on the hub.
   spaceGone,
 
-  /// Il manifest ricevuto contiene percorsi o hash non validi.
+  /// The received manifest contains invalid paths or hashes.
   badManifest,
 
-  /// Un blob scaricato non corrisponde al suo hash.
+  /// A downloaded blob does not match its hash.
   corruptDownload,
 
-  /// L'hub ha rifiutato un blob caricato (il file è cambiato durante il push).
+  /// The hub rejected an uploaded blob (the file changed during the push).
   blobRejected,
 
-  /// Spazio insufficiente sul disco locale.
+  /// Not enough space on the local disk.
   localDiskFull,
 
-  /// Spazio insufficiente sull'hub.
+  /// Not enough space on the hub.
   hubDiskFull,
 
-  /// Un collegamento a una cartella non si può sincronizzare.
+  /// A link to a folder cannot be synchronised.
   dirSymlink,
 
-  /// Spazio insufficiente per l'outbox dell'istantanea.
+  /// Not enough space for the snapshot's outbox.
   outboxNoSpace,
 
-  /// L'istantanea non corrisponde più ai file (cambiati durante la copia, o
-  /// un blob richiesto non c'è più com'era).
+  /// The snapshot no longer matches the files (changed during the copy, or
+  /// a requested blob is no longer as it was).
   snapshotStale,
 
-  /// Operazione annullata da chi l'ha chiesta.
+  /// Operation cancelled by whoever asked for it.
   cancelled,
 }
 
-/// Errore del sync.
+/// Sync error.
 final class SyncException implements Exception {
   const SyncException(
     this.kind, {
@@ -68,8 +68,8 @@ final class SyncException implements Exception {
   final SyncErrorKind kind;
   final String message;
 
-  /// Per [SyncErrorKind.dirtyLocal]: qualcun altro ha caricato dopo la nostra
-  /// base (serve scegliere), altrimenti basta caricare prima di scaricare.
+  /// For [SyncErrorKind.dirtyLocal]: someone else uploaded after our base
+  /// (a choice is needed), otherwise it is enough to upload before downloading.
   final bool diverged;
   final List<String> changed;
   final List<String> removed;
@@ -82,14 +82,14 @@ final class SyncException implements Exception {
   String toString() => 'SyncException(${kind.name}): $message';
 }
 
-/// Segnale di annullamento cooperativo.
+/// Cooperative cancellation signal.
 final class CancelToken {
   bool _cancelled = false;
   SyncException? _reason;
   final _listeners = <void Function()>[];
   Completer<Object>? _done;
 
-  /// Si completa con il motivo quando l'operazione viene annullata.
+  /// Completes with the reason when the operation is cancelled.
   Future<Object> get whenCancelled {
     final c = _done ??= Completer<Object>();
     if (_cancelled && !c.isCompleted) {
@@ -100,7 +100,7 @@ final class CancelToken {
 
   bool get isCancelled => _cancelled;
 
-  /// Motivo, se l'annullamento viene da un errore (es. lock perso).
+  /// Reason, if the cancellation comes from an error (e.g. lost lock).
   SyncException? get reason => _reason;
 
   void cancel([SyncException? reason]) {
@@ -118,7 +118,7 @@ final class CancelToken {
 
   void onCancel(void Function() f) => _cancelled ? f() : _listeners.add(f);
 
-  /// Lancia se annullato.
+  /// Throws if cancelled.
   void check() {
     if (_cancelled) throw _reason ?? const SyncException(SyncErrorKind.cancelled);
   }

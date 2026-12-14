@@ -1,26 +1,26 @@
-// Compressione dei blob in transito (Content-Encoding: gzip). I blob sono al
-// più di un chunk (2 MiB): si comprimono interi in un altro isolate, così il
-// lavoro non ferma l'interfaccia, e si mandano compressi solo se conviene.
-// Sui region file di Minecraft, che contengono chunk già compressi con zlib,
-// il livello 1 toglie circa il 17% a circa 70 MB/s per core; livelli più alti
-// non danno di più.
+// Compression of blobs in transit (Content-Encoding: gzip). Blobs are at
+// most one chunk (2 MiB): they are compressed whole in another isolate, so
+// the work does not stop the interface, and sent compressed only when it
+// pays off. On Minecraft region files, which contain chunks already
+// compressed with zlib, level 1 saves about 17% at about 70 MB/s per core;
+// higher levels give no more.
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
-/// Blob più grandi di così passano senza compressione (non dovrebbero
-/// esistercene: i file grandi sono divisi in chunk).
+/// Blobs larger than this pass without compression (there should be none:
+/// large files are split into chunks).
 const int gzipMaxBlob = 4 << 20;
 
-/// Sotto questa dimensione il guadagno non vale la richiesta in più di CPU.
+/// Below this size the gain is not worth the extra CPU request.
 const int gzipMinBlob = 1024;
 
-/// Si manda compresso solo se pesa al più questa frazione dell'originale.
+/// Sent compressed only if it weighs at most this fraction of the original.
 const double gzipWorthRatio = 0.95;
 
-/// Vero se l'inizio di [b] dice che il contenuto è già compresso (zip e
-/// jar, gzip, png, jpeg, zstd, xz, 7z, ogg): comprimerlo costerebbe CPU per
-/// niente.
+/// True if the start of [b] says the content is already compressed (zip and
+/// jar, gzip, png, jpeg, zstd, xz, 7z, ogg): compressing it would cost CPU
+/// for nothing.
 bool looksCompressed(Uint8List b) {
   if (b.length < 4) return false;
   bool starts(List<int> m) {
@@ -40,8 +40,8 @@ bool looksCompressed(Uint8List b) {
       starts(const [0x4f, 0x67, 0x67, 0x53]); // ogg
 }
 
-/// [raw] compresso in gzip, o null se non conviene (troppo piccolo o grande,
-/// già compresso, guadagno sotto il 5%).
+/// [raw] compressed with gzip, or null if it does not pay off (too small or
+/// large, already compressed, gain below 5%).
 Future<Uint8List?> gzipIfWorth(Uint8List raw) async {
   if (raw.length < gzipMinBlob || raw.length > gzipMaxBlob || looksCompressed(raw)) {
     return null;

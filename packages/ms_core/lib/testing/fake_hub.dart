@@ -1,8 +1,8 @@
-// Solo per i test (di questo pacchetto e di chi lo usa): non è esportato da
+// Only for tests (of this package and of its users): it is not exported by
 // package:ms_core/ms_core.dart.
-// Hub finto in memoria per i test del motore: stessa API v1, stesse regole
-// essenziali (lock, compare-and-swap, guardia di cancellazione, commit
-// idempotente) e guasti iniettabili. Il vero hub ha i suoi test in apps/hub.
+// In-memory fake hub for the engine tests: same v1 API, same essential
+// rules (lock, compare-and-swap, deletion guard, idempotent commit) and
+// injectable faults. The real hub has its own tests in apps/hub.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -20,8 +20,8 @@ final class _Space {
   String? lockOwner;
   DateTime lockBeat = DateTime.now();
 
-  /// Impostazioni effettive restituite da GET /spaces/{id} (null = l'hub
-  /// non le manda).
+  /// Effective settings returned by GET /spaces/{id} (null = the hub does
+  /// not send them).
   SpaceSettings? settings;
 }
 
@@ -33,7 +33,7 @@ final class _Push {
   GenerationSummary? committed;
 }
 
-/// Corpo binario per una risposta di [FakeHub.stubs].
+/// Binary body for a response of [FakeHub.stubs].
 final class FakeBytes {
   FakeBytes(this.bytes, {ContentType? contentType, this.declaredLength, this.chunked = false})
     : contentType = contentType ?? ContentType.binary;
@@ -41,11 +41,11 @@ final class FakeBytes {
   final List<int> bytes;
   final ContentType contentType;
 
-  /// Content-Length dichiarato se diverso dalla lunghezza vera (risposta
-  /// troncata).
+  /// Content-Length declared if different from the real length (truncated
+  /// response).
   final int? declaredLength;
 
-  /// Senza Content-Length.
+  /// Without Content-Length.
   final bool chunked;
 }
 
@@ -67,43 +67,43 @@ final class FakeHub {
   final _pushes = <String, _Push>{};
   var _seq = 0;
 
-  /// Identità di chi chiama (il vero hub la ricava dalla rete).
+  /// Identity of the caller (the real hub derives it from the network).
   String member = 'alice';
   bool admin = false;
   Duration lockTtl = const Duration(seconds: 90);
   int heartbeatMs = 20000;
 
-  // --- guasti iniettabili ---
-  /// Il prossimo commit va a buon fine ma la risposta si perde.
+  // --- injectable faults ---
+  /// The next commit succeeds but the response is lost.
   bool dropNextCommitResponse = false;
 
-  /// Commit fatti di cui si perde la risposta (oltre ai tentativi del
-  /// client: la connessione si chiude a ogni richiesta, anche ai replay).
+  /// Commits whose response is lost (beyond the client's retries: the
+  /// connection closes at every request, even on replays).
   int dropCommitResponses = 0;
 
-  /// Upload di blob arrivati compressi in gzip.
+  /// Blob uploads that arrived gzip-compressed.
   int gzipPuts = 0;
 
-  /// Blob serviti corrotti.
+  /// Blobs served corrupted.
   final corrupt = <String>{};
 
-  /// Blob il cui download si ferma a metà senza chiudere.
+  /// Blobs whose download stops halfway without closing.
   final stall = <String>{};
 
-  /// Hub «spento»: ogni connessione si chiude senza risposta.
+  /// Hub "switched off": every connection closes without a response.
   bool down = false;
 
-  /// I commit falliscono con disk_full (errore che non si ritenta).
+  /// Commits fail with disk_full (an error that is not retried).
   bool failCommits = false;
 
-  /// Contatori per le asserzioni.
+  /// Counters for the assertions.
   final calls = <String, int>{};
   final putCounts = <String, int>{};
   final missingHeader = <String>[];
 
   Future<void> close() => _server.close(force: true);
 
-  // --- API di comodo per preparare gli scenari ---
+  // --- convenience API to set up scenarios ---
 
   String createSpace(String name) {
     final id = name.toLowerCase();
@@ -113,15 +113,15 @@ final class FakeHub {
 
   Generation? head(String id) => _spaces[id]!.gens.lastOrNull;
 
-  /// Chi tiene il lock di [id] (null se libero).
+  /// Who holds the lock of [id] (null if free).
   String? lockOwnerOf(String id) => _spaces[id]!.lockToken == null ? null : _spaces[id]!.lockOwner;
 
-  /// Impostazioni effettive dello spazio (sessioni, storia, protezioni),
-  /// come le calcola il vero hub; valgono anche per la guardia di
-  /// cancellazione del finto.
+  /// Effective settings of the space (sessions, history, protections), as the
+  /// real hub computes them; they also apply to the fake's deletion
+  /// guard.
   void setSettings(String id, SpaceSettings? s) => _spaces[id]!.settings = s;
 
-  /// Scrive direttamente una generazione (come se l'avesse caricata un altro).
+  /// Writes a generation directly (as if someone else had uploaded it).
   Generation commitDirect(String id, Map<String, List<int>> files, {String author = 'bob'}) {
     final s = _spaces[id]!;
     final entries = <String, FileEntry>{};
@@ -133,8 +133,8 @@ final class FakeHub {
     return _addGen(s, Manifest(entries), author, '', GenerationKind.push);
   }
 
-  /// Sostituisce il contenuto dell'ultima generazione tenendo il numero (hub
-  /// ripristinato da un backup).
+  /// Replaces the content of the last generation keeping the number (hub
+  /// restored from a backup).
   void rewriteHead(String id, Map<String, List<int>> files) {
     final s = _spaces[id]!;
     final old = s.gens.removeLast();
@@ -158,7 +158,7 @@ final class FakeHub {
     );
   }
 
-  /// Prende il lock come un altro membro.
+  /// Takes the lock like another member.
   void stealLock(String id, String who) {
     final s = _spaces[id]!;
     s.lockToken = 'stolen-$who';
@@ -204,7 +204,7 @@ final class FakeHub {
       return;
     }
     final res = req.response;
-    final segs = req.uri.pathSegments.skip(2).toList(); // dopo api/v1
+    final segs = req.uri.pathSegments.skip(2).toList(); // after api/v1
     final key =
         '${req.method} ${segs.isEmpty ? '' : segs.first}${segs.length > 2 ? '/${segs[2]}' : ''}';
     calls[key] = (calls[key] ?? 0) + 1;
@@ -235,13 +235,13 @@ final class FakeHub {
 
   final _gone = <String>{};
 
-  /// Cancella lo spazio (come un admin dall'hub).
+  /// Deletes the space (like an admin from the hub).
   void deleteSpace(String id) {
     _spaces.remove(id);
     _gone.add(id);
   }
 
-  /// Ultimo LockInfo ricevuto per lo spazio (acquisizione o heartbeat).
+  /// Last LockInfo received for the space (acquisition or heartbeat).
   final lockInfos = <String, Map<String, Object?>>{};
 
   _Space _space(String id) =>
@@ -250,14 +250,14 @@ final class FakeHub {
           ? const ApiError(ErrorCode.spaceGone, 'space deleted')
           : const ApiError(ErrorCode.notFound, 'no such space'));
 
-  /// Risposte preparate dai test per le rotte che il finto non implementa
-  /// (o per sostituirne una): chiave `METODO percorso` dopo `api/v1/`, es.
-  /// `POST spaces/survival/lock/port-check`. La funzione riceve la query e il
-  /// corpo JSON e restituisce il corpo della risposta, oppure [FakeBytes];
-  /// può lanciare un [ApiError].
+  /// Responses prepared by tests for the routes the fake does not implement
+  /// (or to replace one): key `METHOD path` after `api/v1/`, e.g.
+  /// `POST spaces/survival/lock/port-check`. The function receives the query
+  /// and the JSON body and returns the response body, or [FakeBytes]; it may
+  /// throw an [ApiError].
   final stubs = <String, Object? Function(Map<String, String> query, Object? body)>{};
 
-  /// Richieste arrivate alle rotte di [stubs], in ordine.
+  /// Requests that reached the routes of [stubs], in order.
   final stubbed = <({String key, Map<String, String> query, Object? body})>[];
 
   Future<Object?> _route(HttpRequest req, List<String> s) async {
@@ -277,7 +277,7 @@ final class FakeHub {
         try {
           await res.close();
         } on Object {
-          // corpo più corto del dichiarato: la connessione si chiude
+          // body shorter than declared: the connection closes
         }
         return _streamed;
       }

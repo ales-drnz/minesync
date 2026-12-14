@@ -1,10 +1,10 @@
-// Motore di sincronizzazione di una cartella con uno spazio dell'hub.
+// Engine that synchronises a folder with a hub space.
 //
-// Pull = checkout della testa dell'hub, senza mai perdere lavoro locale: le
-// modifiche mai caricate bloccano il pull (o, se l'utente sceglie di
-// scartarle, vengono prima copiate in .minesync/backup).
-// Push = begin → blob mancanti → commit, legato al lock e alla generazione da
-// cui parte la copia locale (compare-and-swap sull'hub).
+// Pull = checkout of the hub head, never losing local work: changes that
+// were never uploaded block the pull (or, if the user chooses to discard
+// them, are first copied into .minesync/backup).
+// Push = begin → missing blobs → commit, tied to the lock and to the
+// generation the local copy starts from (compare-and-swap on the hub).
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
@@ -25,10 +25,10 @@ import 'snapshot.dart';
 import 'throttle.dart';
 import 'sync_errors.dart';
 
-/// Margine di spazio libero lasciato sul disco locale dopo un pull.
+/// Free-space margin left on the local disk after a pull.
 const int localDiskMargin = 256 << 20;
 
-/// Avanzamento di un'operazione.
+/// Progress of an operation.
 final class SyncProgress {
   const SyncProgress(
     this.phase, {
@@ -55,12 +55,12 @@ final class PullResult {
     required this.warnings,
   });
 
-  /// Generazione ora presente in locale.
+  /// Generation now present locally.
   final int n;
   final int written;
   final int deleted;
 
-  /// Cartella con le copie delle modifiche locali sovrascritte, se ce ne sono.
+  /// Folder with copies of the overwritten local changes, if there are any.
   final String? backup;
   final List<String> warnings;
 }
@@ -68,11 +68,11 @@ final class PullResult {
 final class PushResult {
   const PushResult({required this.generation, required this.uploaded, required this.kept});
 
-  /// Nuova generazione, o null se non c'era niente da caricare.
+  /// New generation, or null if there was nothing to upload.
   final GenerationSummary? generation;
   final int uploaded;
 
-  /// File saltati dalla scansione per cui resta la versione dell'hub.
+  /// Files skipped by the scan for which the hub version remains.
   final List<String> kept;
 }
 
@@ -100,21 +100,20 @@ final class SyncEngine {
   final int retries;
   final Duration retryDelay;
 
-  /// Limite di banda dei caricamenti in background (istantanee), in byte al
-  /// secondo; 0 = nessun limite. I push espliciti non sono limitati: c'è
-  /// qualcuno che aspetta.
+  /// Bandwidth limit of background uploads (snapshots), in bytes per
+  /// second; 0 = no limit. Explicit pushes are not limited: someone is
+  /// waiting.
   int uploadLimit;
 
-  /// Quali file hanno una data di modifica di cui non fidarsi (i region file
-  /// su Windows); i test la cambiano per provare quel percorso anche qui.
+  /// Which files have a modification time not to be trusted (region files on
+  /// Windows); tests change it to exercise that path here too.
   final bool Function(String rel) unreliableMtime;
   final void Function(SyncProgress)? onProgress;
 
   final _tick = Stopwatch()..start();
 
-  /// Avanzamento dei byte al più ogni 100 ms (i pezzi sono di pochi KB: un
-  /// aggiornamento della UI per pezzo rallenterebbe il trasferimento) e
-  /// sempre all'ultimo byte.
+  /// Byte progress at most every 100 ms (pieces are a few KB: a UI update
+  /// per piece would slow the transfer down) and always at the last byte.
   void _byteProgress(SyncProgress p) {
     if (onProgress == null) return;
     if (p.done < p.total && _tick.elapsedMilliseconds < 100) return;
@@ -143,14 +142,14 @@ final class SyncEngine {
 
   // --- pull -------------------------------------------------------------------
 
-  /// Porta la cartella alla testa dell'hub.
+  /// Brings the folder to the hub head.
   Future<PullResult> pull({bool discardLocal = false, CancelToken? cancel}) async =>
       (await _pull(discardLocal: discardLocal, cancel: cancel))!;
 
-  /// Il controllo del pull senza scaricare né toccare file: lancia la stessa
-  /// [SyncException] `dirtyLocal` che lancerebbe [pull] (modifiche locali da
-  /// non perdere). Non serve il lock: la sessione lo usa prima di prenderlo,
-  /// così un conflitto non lascia nella Storia una partita mai iniziata.
+  /// The pull check without downloading or touching files: throws the same
+  /// `dirtyLocal` [SyncException] that [pull] would (local changes not to be
+  /// lost). It does not need the lock: the session uses it before taking it,
+  /// so a conflict does not leave a game that never started in the History.
   Future<void> checkPull() => _pull(checkOnly: true);
 
   Future<PullResult?> _pull({
@@ -196,7 +195,7 @@ final class SyncEngine {
     final local = scan.manifest;
     ct.check();
 
-    // Lavoro a rischio: file locali diversi sia dalla base sia dall'hub.
+    // Work at risk: local files different from both the base and the hub.
     final atRisk = <String>[];
     for (final e in local.files.entries) {
       final r = remote[e.key];
@@ -205,10 +204,10 @@ final class SyncEngine {
       if (b != null && b.sameContent(e.value)) continue;
       atRisk.add(e.key);
     }
-    // File saltati dalla scansione (illeggibili, instabili, duplicati di
-    // maiuscole) ma presenti su disco: il contenuto non si conosce. Se l'hub
-    // non li ha cambiati rispetto alla base restano come sono; altrimenti
-    // sono a rischio come una modifica locale (con «scarta locali» sempre).
+    // Files skipped by the scan (unreadable, unstable, case duplicates) but
+    // present on disk: the content is unknown. If the hub did not change
+    // them with respect to the base they stay as they are; otherwise they
+    // are at risk like a local change (with "discard local" always).
     final blind = <String>{};
     final untouched = <String>{};
     for (final p in scan.skipped) {
@@ -257,7 +256,7 @@ final class SyncEngine {
       if (!checkOnly) {
         final (dir, failed) = await _backup(atRisk, blind);
         backup = dir;
-        // senza una copia non si sovrascrive: resta il file locale
+        // without a copy nothing is overwritten: the local file stays
         for (final p in failed) {
           untouched.add(p);
           warnings.add('unreadable kept: $p');
@@ -266,7 +265,7 @@ final class SyncEngine {
     }
     if (checkOnly) return null;
 
-    // Piano: cancellazioni, scritture, solo permessi.
+    // Plan: deletions, writes, permissions only.
     final skipped = scan.skipped.toSet();
     final toDelete = [
       for (final p in local.files.keys)
@@ -276,8 +275,8 @@ final class SyncEngine {
     final chmodOnly = <String>[];
     for (final e in remote.files.entries) {
       if (skipped.contains(e.key)) {
-        // illeggibile o bloccato in locale: si scrive (dopo il backup), a meno
-        // che non vada lasciato com'è
+        // unreadable or locked locally: it is written (after the backup),
+        // unless it must be left as it is
         if (!untouched.contains(e.key)) toWrite.add(e.key);
         continue;
       }
@@ -301,20 +300,20 @@ final class SyncEngine {
     final pullId = _randomHex(8);
     await state.savePullTarget(PullTarget(remoteN, remoteDigest, id: pullId));
 
-    // temporanei rimasti da scritture interrotte (kill, spegnimento)
+    // temporary files left by interrupted writes (kill, power off)
     for (final p in scan.parts) {
       try {
         File(p).deleteSync();
       } on FileSystemException {
-        // già sparito
+        // already gone
       }
     }
 
-    // Prima delle scritture si cancellano solo i file che liberano un nome
-    // da scrivere (anche uno che cambia solo per maiuscole su file system che
-    // non le distinguono, o un file al posto di una cartella). Gli altri si
-    // cancellano dopo: i loro pezzi servono ancora come sorgenti locali (un
-    // file spostato o una cartella rinominata non si riscaricano).
+    // Before the writes only the files that free a name to write are
+    // deleted (even one that changes only by case on case-insensitive file
+    // systems, or a file in place of a folder). The others are deleted
+    // later: their pieces are still needed as local sources (a moved file
+    // or a renamed folder are not downloaded again).
     final names = <String>{};
     for (final p in toWrite) {
       final k = caseFoldKey(p);
@@ -327,7 +326,7 @@ final class SyncEngine {
       try {
         File(_os(p)).deleteSync();
       } on FileSystemException {
-        // già sparito
+        // already gone
       }
     }
 
@@ -352,7 +351,7 @@ final class SyncEngine {
     final total = need;
     var done = 0;
     var filesDone = 0;
-    // gli hash appena calcolati dalla scansione, per i file che restano
+    // the hashes just computed by the scan, for the files that remain
     final cacheOut = Map<String, CacheEntry>.of(scan.cache.entries)
       ..removeWhere((k, _) => remote[k] == null);
     await _forEachLimited(toWrite, parallel, (p) async {
@@ -409,10 +408,10 @@ final class SyncEngine {
     );
   }
 
-  /// Copia i file a rischio in .minesync/backup/<data>/ prima di sovrascriverli.
-  /// Un file di [mayFail] (saltato dalla scansione) che non si riesce a
-  /// copiare non interrompe: finisce nell'elenco restituito, e non va
-  /// sovrascritto.
+  /// Copies the files at risk into `.minesync/backup/<date>/` before
+  /// overwriting them. A file of [mayFail] (skipped by the scan) that cannot
+  /// be copied does not interrupt: it ends up in the returned list, and must
+  /// not be overwritten.
   Future<(String?, List<String>)> _backup(List<String> paths, Set<String> mayFail) async {
     final stamp = DateTime.now().toUtc().toIso8601String().replaceAll(':', '-').split('.').first;
     final dir = '${state.backupDir}${Platform.pathSeparator}$stamp';
@@ -428,20 +427,20 @@ final class SyncEngine {
       }
     }
     if (failed.length == paths.length) {
-      // nessuna copia: non c'è un backup da indicare
+      // no copy: there is no backup to point to
       try {
         Directory(dir).deleteSync(recursive: true);
       } on FileSystemException {
-        // resta una cartella vuota
+        // an empty folder remains
       }
       return (null, failed);
     }
     return (dir, failed);
   }
 
-  /// Dove trovare in locale i byte di un blob: chunk dei file grandi già
-  /// presenti (un region file cambia di pochi chunk tra due generazioni) e
-  /// file interi con lo stesso contenuto.
+  /// Where to find the bytes of a blob locally: chunks of large files already
+  /// present (a region file changes by a few chunks between two generations)
+  /// and whole files with the same content.
   Map<String, (String, int, int)> _localSources(Manifest local, ScanResult scan) {
     final out = <String, (String, int, int)>{};
     for (final e in local.files.entries) {
@@ -459,8 +458,8 @@ final class SyncEngine {
     return out;
   }
 
-  /// Ricostruisce un file in un temporaneo accanto alla destinazione,
-  /// verificando ogni blob e l'hash dell'intero, poi lo rinomina.
+  /// Rebuilds a file in a temporary next to the destination, verifying every
+  /// blob and the hash of the whole, then renames it.
   Future<void> _writeFile(
     String rel,
     FileEntry e,
@@ -471,7 +470,7 @@ final class SyncEngine {
     final target = _os(rel);
     final parent = File(target).parent;
     if (FileSystemEntity.typeSync(parent.path) == FileSystemEntityType.file) {
-      parent.deleteSync(); // un file locale al posto di una cartella dell'hub
+      parent.deleteSync(); // a local file in place of a hub folder
     }
     parent.createSync(recursive: true);
     if (FileSystemEntity.typeSync(target, followLinks: false) == FileSystemEntityType.directory) {
@@ -503,12 +502,12 @@ final class SyncEngine {
       try {
         await out.close();
       } on Object {
-        // già chiuso
+        // already closed
       }
       try {
         File(tmp).deleteSync();
       } on FileSystemException {
-        // non c'è
+        // not there
       }
       rethrow;
     } finally {
@@ -516,8 +515,8 @@ final class SyncEngine {
     }
   }
 
-  /// Byte di un blob: dalla copia locale se c'è ed è ancora valida,
-  /// altrimenti dall'hub, verificati contro l'hash in ogni caso.
+  /// Bytes of a blob: from the local copy if present and still valid,
+  /// otherwise from the hub, verified against the hash in every case.
   Future<Uint8List> _fetchPart(
     Chunk part,
     Map<String, (String, int, int)> sources,
@@ -538,7 +537,7 @@ final class SyncEngine {
           await f.close();
         }
       } on FileSystemException {
-        // sparito o cambiato: si scarica
+        // gone or changed: download it
       }
     }
     return _retry(() async {
@@ -590,8 +589,8 @@ final class SyncEngine {
 
   // --- push -------------------------------------------------------------------
 
-  /// Controlla che la copia locale parta dalla testa dell'hub e restituisce
-  /// la base e le esclusioni effettive.
+  /// Checks that the local copy starts from the hub head and returns the
+  /// base and the effective exclusions.
   Future<(Base, Exclusions)> _checkBase() async {
     await _adoptInflight();
     final details = await _api(() => client.space(space));
@@ -620,13 +619,13 @@ final class SyncEngine {
     return (base, ex);
   }
 
-  /// Esclusioni dello spazio lette dall'hub all'ultimo pull o controllo
-  /// della base riuscito, o null se non ancora lette.
+  /// Space exclusions read from the hub at the last successful pull or base
+  /// check, or null if not yet read.
   Exclusions? _known;
 
-  /// Base ed esclusioni senza chiedere all'hub, se le esclusioni sono già
-  /// note e lo stato locale è completo (una base e nessun pull interrotto);
-  /// altrimenti null.
+  /// Base and exclusions without asking the hub, if the exclusions are
+  /// already known and the local state is complete (one base and no
+  /// interrupted pull); otherwise null.
   (Base, Exclusions)? _localBase() {
     final ex = _known;
     if (ex == null || state.interruptedPull(space) != null) return null;
@@ -634,13 +633,13 @@ final class SyncEngine {
     return base == null ? null : (base, ex);
   }
 
-  /// Soglia della guardia di cancellazione dello spazio (Admin ›
-  /// Protezioni, con l'eventuale regola dello spazio): la stessa dell'hub,
-  /// così ci si ferma prima di caricare niente e con l'elenco dei file.
+  /// Threshold of the space's deletion guard (Admin › Protezioni, with the
+  /// space's rule if any): the same as the hub's, so it stops before
+  /// uploading anything and with the file list.
   ProtectionSettings _guard = const ProtectionSettings();
 
-  /// Manifest da caricare: quello della scansione, con la versione della
-  /// base per i file saltati (un file bloccato non deve sparire per tutti).
+  /// Manifest to upload: the scan's, with the base version for skipped files
+  /// (a locked file must not disappear for everyone).
   (Manifest, List<String>) _manifestFor(ScanResult scan, Base base, bool confirmMassDelete) {
     final files = Map<String, FileEntry>.of(scan.manifest.files);
     final kept = <String>[];
@@ -651,8 +650,8 @@ final class SyncEngine {
         kept.add(p);
       }
     }
-    // senza file reinseriti vale il manifest della scansione, già validato:
-    // ricostruirlo costa secondi su un mondo grande, a server in save-off
+    // without re-inserted files the scan manifest, already validated, holds:
+    // rebuilding it costs seconds on a large world, with the server in save-off
     final manifest = kept.isEmpty ? scan.manifest : Manifest(files);
     if (manifest.isEmpty && !base.manifest.isEmpty && !confirmMassDelete) {
       throw SyncException(
@@ -678,8 +677,9 @@ final class SyncEngine {
     return (manifest, kept);
   }
 
-  /// Carica lo stato locale come nuova generazione. Serve il lock [lock];
-  /// con [keepAlive] il motore lo tiene vivo con heartbeat per tutto il push.
+  /// Uploads the local state as a new generation. Needs the lock [lock];
+  /// with [keepAlive] the engine keeps it alive with heartbeats for the
+  /// whole push.
   Future<PushResult> push({
     required LockGrant lock,
     String message = '',
@@ -721,8 +721,8 @@ final class SyncEngine {
     return PushResult(generation: r.$1, uploaded: r.$2, kept: kept);
   }
 
-  /// begin → blob mancanti (letti con [open]) → commit, con il lock tenuto
-  /// vivo se richiesto. Aggiorna la base.
+  /// begin → missing blobs (read with [open]) → commit, with the lock kept
+  /// alive if requested. Updates the base.
   Future<(GenerationSummary, int)> _upload({
     required Base base,
     required Manifest manifest,
@@ -764,14 +764,14 @@ final class SyncEngine {
       }
       final total = started.missing.fold<int>(0, (a, h) => a + (sizes[h] ?? 0));
       var done = 0;
-      // un solo secchiello per tutti gli upload in parallelo: il limite vale
-      // per il totale, non per ogni blob
+      // one bucket for all parallel uploads: the limit applies to the total,
+      // not to each blob
       final bucket = Throttle(limit);
       await _forEachLimited(started.missing, math.min(parallel, 4), (h) async {
         ct.check();
         final size = sizes[h]!;
-        // un blob è al più un chunk: si legge intero e, se conviene, viaggia
-        // compresso (la compressione gira in un altro isolate)
+        // a blob is at most one chunk: it is read whole and, if worthwhile,
+        // travels compressed (compression runs in another isolate)
         final raw = size <= gzipMaxBlob ? await _readAll(open(h, size)) : null;
         final z = raw == null ? null : await gzipIfWorth(raw);
         final body = z ?? raw;
@@ -788,7 +788,7 @@ final class SyncEngine {
             abort: ct.whenCancelled,
             gzipped: z != null,
             onProgress: (n) {
-              // l'avanzamento conta i byte del file, non quelli compressi
+              // progress counts the file's bytes, not the compressed ones
               wire += n;
               final now = body == null ? wire : wire * size ~/ body.length;
               done += now - sent;
@@ -800,8 +800,8 @@ final class SyncEngine {
       });
       ct.check();
       onProgress?.call(SyncProgress('commit', done: total, total: total));
-      // se la risposta si perde oltre i tentativi, il prossimo giro riconosce
-      // la generazione come propria invece di vederci un hub andato avanti
+      // if the response is lost beyond the retries, the next round recognises
+      // the generation as its own instead of seeing a hub that moved on
       await state.saveInflight(Inflight(started.pushId, base.n, base.digest, manifest.digest()));
       final gen = await _api(() => client.commitPush(started.pushId), retryOn: _transient);
       await state.saveBase(Base(space, gen.n, gen.digest, manifest));
@@ -810,7 +810,7 @@ final class SyncEngine {
     } on SyncException {
       rethrow;
     } catch (e) {
-      // un errore di rete dopo un annullamento per lock perso: vale il motivo
+      // a network error after a cancellation for a lost lock: the reason counts
       ct.check();
       rethrow;
     } finally {
@@ -818,10 +818,11 @@ final class SyncEngine {
     }
   }
 
-  /// Un commit rimasto senza risposta: se l'hub l'ha fatto (la generazione
-  /// dopo la base ha il digest del manifest caricato) diventa la base, così
-  /// le proprie modifiche non sembrano né un hub andato avanti né lavoro
-  /// locale da salvare. Se non c'è, o è un'altra, il record si scarta.
+  /// A commit left without a response: if the hub did it (the generation
+  /// after the base has the digest of the uploaded manifest) it becomes the
+  /// base, so one's own changes look neither like a hub that moved on nor
+  /// like local work to save. If it is not there, or is another, the record
+  /// is discarded.
   Future<void> _adoptInflight() async {
     final f = state.loadInflight();
     if (f == null) return;
@@ -851,23 +852,23 @@ final class SyncEngine {
     return b.takeBytes();
   }
 
-  /// [b] a pezzi da 64 KiB: il limite di banda e l'avanzamento restano fluidi.
+  /// [b] in 64 KiB pieces: the bandwidth limit and progress stay smooth.
   static Stream<List<int>> _slices(Uint8List b) async* {
     for (var i = 0; i < b.length; i += 64 << 10) {
       yield Uint8List.sublistView(b, i, math.min(b.length, i + (64 << 10)));
     }
   }
 
-  // --- istantanea e outbox ----------------------------------------------------
+  // --- snapshot and outbox ----------------------------------------------------
 
-  /// Congela lo stato locale: copia nell'outbox i blob cambiati rispetto alla
-  /// base e scrive `pending.json`. Va chiamata a server in pausa (save-off):
-  /// dura quanto la copia dei pezzi cambiati, non quanto il caricamento.
-  /// Restituisce null se non è cambiato niente.
+  /// Freezes the local state: copies into the outbox the blobs changed since
+  /// the base and writes `pending.json`. To be called with the server paused
+  /// (save-off): it lasts as long as copying the changed pieces, not as long
+  /// as the upload. Returns null if nothing changed.
   ///
-  /// Con le esclusioni già note non chiede niente all'hub: con la rete giù
-  /// il server non resta in save-off per tutti i tentativi. Il confronto con
-  /// la testa dell'hub lo fa [pushSnapshot].
+  /// With the exclusions already known it asks the hub nothing: with the
+  /// network down the server does not stay in save-off for all the retries.
+  /// The comparison with the hub head is done by [pushSnapshot].
   Future<Snapshot?> snapshot({bool confirmMassDelete = false}) async {
     final (base, ex) = _localBase() ?? await _checkBase();
     final scan = await _scan(ex, snapshot: true);
@@ -896,14 +897,14 @@ final class SyncEngine {
       if (File(dst).existsSync()) continue;
       final b = await _readVerified(e.value, e.key);
       if (b == null) {
-        // il file è cambiato dopo la scansione: resta fuori da questa istantanea
+        // the file changed after the scan: it stays out of this snapshot
         skipped.add(e.key);
         continue;
       }
       await writeAtomic(dst, b);
     }
     if (skipped.isNotEmpty) {
-      // senza quei pezzi l'istantanea non è coerente: si rifà la prossima volta
+      // without those pieces the snapshot is not consistent: redo it next time
       throw const SyncException(
         SyncErrorKind.snapshotStale,
         message: 'files changed while copying',
@@ -915,9 +916,10 @@ final class SyncEngine {
     return snap;
   }
 
-  /// Carica l'istantanea in attesa, se c'è. I blob vengono dall'outbox; se
-  /// l'hub ne chiede uno che si pensava avesse già (es. raccolto dalla GC),
-  /// lo si prende dal file vivo solo se ha ancora lo stesso contenuto.
+  /// Uploads the pending snapshot, if there is one. Blobs come from the
+  /// outbox; if the hub asks for one that was thought to be there already
+  /// (e.g. collected by the GC), it is taken from the live file only if it
+  /// still has the same content.
   Future<PushResult?> pushSnapshot({
     required LockGrant lock,
     String message = '',
@@ -933,8 +935,8 @@ final class SyncEngine {
     try {
       (base, _) = await _checkBase();
     } on SyncException catch (e) {
-      // l'hub è andato avanti: l'istantanea non serve più (i file locali, che
-      // contengono le stesse modifiche, restano dove sono)
+      // the hub moved on: the snapshot is no longer needed (the local files,
+      // which contain the same changes, stay where they are)
       if (e.kind == SyncErrorKind.staleBase) await clearOutbox();
       rethrow;
     }
@@ -942,7 +944,7 @@ final class SyncEngine {
       await clearOutbox();
       throw SyncException(SyncErrorKind.staleBase, base: snap.baseN, head: base.n);
     }
-    // indice dei pezzi nei file vivi, per i blob non copiati
+    // index of pieces in the live files, for blobs not copied
     final live = <String, (String, int, int)>{};
     for (final e in snap.manifest.files.entries) {
       var off = 0;
@@ -981,14 +983,15 @@ final class SyncEngine {
     return PushResult(generation: r.$1, uploaded: r.$2, kept: snap.kept);
   }
 
-  /// Svuota l'outbox e dimentica l'istantanea in attesa.
+  /// Empties the outbox and forgets the pending snapshot.
   Future<void> clearOutbox() async {
     await state.clearPending();
     final d = Directory(state.outboxDir);
     if (d.existsSync()) d.deleteSync(recursive: true);
   }
 
-  /// Legge un pezzo di file e lo restituisce solo se ha ancora l'hash atteso.
+  /// Reads a piece of a file and returns it only if it still has the
+  /// expected hash.
   Future<Uint8List?> _readVerified((String, int, int) src, String h) async {
     try {
       final f = await File(src.$1).open();
@@ -1004,15 +1007,15 @@ final class SyncEngine {
     }
   }
 
-  // --- utilità ----------------------------------------------------------------
+  // --- utilities --------------------------------------------------------------
 
   static bool _transient(Object e) =>
       e is HubUnreachable ||
       e is TransferStalled ||
       (e is ApiError && e.httpStatus >= 500 && e.code != ErrorCode.diskFull);
 
-  /// Chiamata all'hub con riprova sugli errori transitori e traduzione degli
-  /// errori dell'API in [SyncException].
+  /// Call to the hub with retry on transient errors and translation of API
+  /// errors into [SyncException].
   Future<T> _api<T>(Future<T> Function() f, {bool Function(Object)? retryOn}) async {
     try {
       return await _retry(f, retryOn: retryOn ?? _transient);
@@ -1045,9 +1048,9 @@ final class SyncEngine {
   };
 }
 
-/// Esegue [f] su ogni elemento con al massimo [limit] in parallelo; al primo
-/// errore smette di avviarne altri e lo rilancia dopo che quelli in corso
-/// sono finiti.
+/// Runs [f] on every element with at most [limit] in parallel; at the first
+/// error it stops starting others and rethrows it after the ones in
+/// progress have finished.
 Future<void> _forEachLimited<T>(List<T> items, int limit, Future<void> Function(T) f) async {
   var next = 0;
   Object? error;
@@ -1070,6 +1073,6 @@ Future<void> _forEachLimited<T>(List<T> items, int limit, Future<void> Function(
 
 final _rng = math.Random.secure();
 
-/// [bytes] byte casuali in esadecimale (id dei pull).
+/// [bytes] random bytes in hexadecimal (pull ids).
 String _randomHex(int bytes) =>
     [for (var i = 0; i < bytes; i++) _rng.nextInt(256).toRadixString(16).padLeft(2, '0')].join();

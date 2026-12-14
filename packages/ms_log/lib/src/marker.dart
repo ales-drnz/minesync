@@ -1,14 +1,13 @@
-// Chiusure non pulite senza Crashpad: all'avvio si scrive
-// `<processo>.session` (pid, versione, ora) e lo si cancella all'uscita
-// pulita. Se all'avvio c'è già, l'esecuzione precedente è finita male (crash
-// nativo, processo ucciso, corrente mancata): l'app lo dice e propone di
-// copiare i dettagli.
+// Unclean shutdowns without Crashpad: at startup `<process>.session` (pid,
+// version, time) is written and deleted on a clean exit. If it already
+// exists at startup, the previous run ended badly (native crash, killed
+// process, power loss): the app says so and offers to copy the details.
 import 'dart:convert';
 import 'dart:io';
 
 import 'paths.dart';
 
-/// L'esecuzione precedente che non si è chiusa bene.
+/// The previous run, which did not close cleanly.
 final class UncleanExit {
   const UncleanExit({this.pid, this.version, this.startedAt, this.session});
 
@@ -16,7 +15,7 @@ final class UncleanExit {
   final String? version;
   final DateTime? startedAt;
 
-  /// Id di sessione dei suoi record nel log (per ritrovarli).
+  /// Session id of its log records (to find them again).
   final String? session;
 
   @override
@@ -33,8 +32,8 @@ final class SessionMarker {
 
   String get path => joinPath(dir, '$process.session');
 
-  /// Scrive il marker; restituisce quello lasciato da un'esecuzione
-  /// precedente non chiusa bene.
+  /// Writes the marker; returns the one left behind by a previous run that
+  /// did not close cleanly.
   UncleanExit? begin({String? version, String? session}) {
     final f = File(path);
     UncleanExit? prev;
@@ -65,17 +64,17 @@ final class SessionMarker {
         flush: true,
       );
     } on FileSystemException {
-      // senza marker si perde solo l'avviso al prossimo avvio
+      // without a marker only the warning at the next start is lost
     }
     return prev;
   }
 
-  /// Uscita pulita.
+  /// Clean exit.
   void end() {
     try {
       File(path).deleteSync();
     } on FileSystemException {
-      // già sparito
+      // already gone
     }
   }
 }

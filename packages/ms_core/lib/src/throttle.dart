@@ -1,10 +1,10 @@
-// Limite di banda degli upload: secchiello di gettoni con un piccolo burst
-// iniziale, applicato allo stream dei byte.
+// Upload bandwidth limit: token bucket with a small initial burst, applied
+// to the byte stream.
 import 'dart:async';
 
-/// Secchiello di gettoni condiviso: tutti gli stream passati ad [apply]
-/// insieme non superano [bytesPerSecond] (0 o meno = nessun limite). Serve
-/// per gli upload in parallelo, che altrimenti avrebbero un limite ciascuno.
+/// Shared token bucket: all the streams passed to [apply] together stay
+/// within [bytesPerSecond] (0 or less = no limit). Needed for parallel
+/// uploads, which would otherwise each have their own limit.
 final class Throttle {
   Throttle(this.bytesPerSecond, {Duration burst = const Duration(milliseconds: 250)})
     : _burstBytes = bytesPerSecond * burst.inMicroseconds ~/ 1000000;
@@ -14,7 +14,7 @@ final class Throttle {
   final _sw = Stopwatch()..start();
   var _sent = 0;
 
-  /// [s] limitato insieme agli altri stream di questo secchiello.
+  /// [s] limited together with the other streams of this bucket.
   Stream<List<int>> apply(Stream<List<int>> s) {
     if (bytesPerSecond <= 0) return s;
     return s.asyncMap((chunk) async {
@@ -27,7 +27,7 @@ final class Throttle {
   }
 }
 
-/// Restituisce [s] limitato a [bytesPerSecond] (0 o meno = nessun limite).
+/// Returns [s] limited to [bytesPerSecond] (0 or less = no limit).
 Stream<List<int>> throttle(
   Stream<List<int>> s,
   int bytesPerSecond, {

@@ -1,11 +1,11 @@
-// Istantanea di una copia locale in attesa di caricamento (outbox) e attesa
-// che una cartella smetta di cambiare prima di fotografarla.
+// Snapshot of a local copy awaiting upload (outbox) and wait for a folder
+// to stop changing before photographing it.
 import 'dart:async';
 import 'dart:io';
 
 import 'package:ms_protocol/ms_protocol.dart';
 
-/// Istantanea congelata: manifest e base da cui parte. I blob nuovi sono in
+/// Frozen snapshot: manifest and the base it starts from. New blobs are in
 /// `.minesync/outbox/<hash>`.
 final class Snapshot {
   const Snapshot(this.baseN, this.baseDigest, this.manifest, this.at, this.kept);
@@ -14,10 +14,10 @@ final class Snapshot {
   final String baseDigest;
   final Manifest manifest;
 
-  /// Momento dell'istantanea (è l'ora del salvataggio, non del caricamento).
+  /// Moment of the snapshot (it is the save time, not the upload time).
   final DateTime at;
 
-  /// File saltati per cui resta la versione della base.
+  /// Skipped files for which the base version remains.
   final List<String> kept;
 
   Map<String, Object?> toJson(String space) => {
@@ -42,8 +42,8 @@ final class Snapshot {
   }
 }
 
-/// Impronta di una cartella: dimensione e data di ogni file (esclusi i
-/// percorsi riservati). Due impronte uguali = nessuna scrittura nel mezzo.
+/// Fingerprint of a folder: size and date of every file (excluding reserved
+/// paths). Two equal fingerprints = no write in between.
 Future<String> treeFingerprint(String root, Exclusions ex) async {
   final b = StringBuffer();
   Future<void> walk(Directory d, String rel) async {
@@ -59,7 +59,7 @@ Future<String> treeFingerprint(String root, Exclusions ex) async {
           final st = e.statSync();
           b.write('$r ${st.size} ${st.modified.microsecondsSinceEpoch}\n');
         } on FileSystemException {
-          // sparito nel frattempo: lo dirà l'impronta successiva
+          // gone in the meantime: the next fingerprint will say so
         }
       }
     }
@@ -69,8 +69,8 @@ Future<String> treeFingerprint(String root, Exclusions ex) async {
   return b.toString();
 }
 
-/// Aspetta che [root] resti ferma per [stable]. Una scrittura tardiva
-/// allunga l'attesa; dopo [cap] restituisce false.
+/// Waits for [root] to stay still for [stable]. A late write extends the
+/// wait; after [cap] it returns false.
 Future<bool> waitQuiet(
   String root,
   Exclusions ex, {

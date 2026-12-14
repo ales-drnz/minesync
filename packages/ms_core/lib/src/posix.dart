@@ -1,5 +1,5 @@
-// Permessi dei file su Linux e macOS: dart:io legge il modo (FileStat.mode)
-// ma non sa cambiarlo, quindi chmod della libc via FFI.
+// File permissions on Linux and macOS: dart:io reads the mode
+// (FileStat.mode) but cannot change it, so libc chmod through FFI.
 import 'dart:ffi';
 import 'dart:io';
 
@@ -15,9 +15,9 @@ final _ChmodD? _chmod = Platform.isWindows
     ? DynamicLibrary.process().lookupFunction<_ChmodMacC, _ChmodD>('chmod')
     : DynamicLibrary.process().lookupFunction<_ChmodLinuxC, _ChmodD>('chmod');
 
-/// Imposta il bit di esecuzione di [path] dove c'è quello di lettura (come
-/// `chmod +x` rispettoso del resto), o lo toglie. Su Windows non fa niente.
-/// Restituisce false se il file system rifiuta (es. EPERM su una chiavetta).
+/// Sets the execute bit of [path] where the read one is set (like a
+/// considerate `chmod +x`), or clears it. It does nothing on Windows.
+/// Returns false if the file system refuses (e.g. EPERM on a USB stick).
 bool setExecutable(String path, bool x) {
   final f = _chmod;
   if (f == null) return true;
