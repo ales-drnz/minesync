@@ -204,6 +204,7 @@ class _HistorySectionState extends State<HistorySection> {
       hint: a.manualHint,
       line: MsLine.input,
       last: true,
+      wide: true,
       child: MsStack(
         gap: 8,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -505,6 +506,25 @@ class _MinFreeRow extends StatelessWidget {
       label: a.minFree,
       hint: a.minFreeHint,
       line: MsLine.input,
+      wide: true,
+      foot: MsStack(
+        gap: 8,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          FieldFoot(
+            section: 'disk',
+            field: 'minFreeGiB',
+            text: (v) => a.gib(v! as int),
+            defaultText: a.minFreeDefault(defG, defP),
+          ),
+          FieldFoot(
+            section: 'disk',
+            field: 'minFreePercent',
+            text: (v) => a.percent(v! as int),
+            defaultText: '',
+          ),
+        ],
+      ),
       child: MsStack(
         gap: 8,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -526,18 +546,6 @@ class _MinFreeRow extends StatelessWidget {
           ),
           if (today != null) MsText.small(today),
           if (env != null) MsText.small(a.minFreeEnv(s.fmt.size(env)), tone: MsTextTone.warn),
-          FieldFoot(
-            section: 'disk',
-            field: 'minFreeGiB',
-            text: (v) => a.gib(v! as int),
-            defaultText: a.minFreeDefault(defG, defP),
-          ),
-          FieldFoot(
-            section: 'disk',
-            field: 'minFreePercent',
-            text: (v) => a.percent(v! as int),
-            defaultText: '',
-          ),
         ],
       ),
     );

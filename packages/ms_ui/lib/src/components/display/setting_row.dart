@@ -80,7 +80,13 @@ class MsIconRow extends StatelessWidget {
 
 /// Titolo e descrizione a interlinea stretta (20 e 18), senza spazio tra
 /// loro; [trail] accanto al titolo in una riga che va a capo.
-Widget _titleBlock(BuildContext context, String title, String? description, List<Widget> trail) {
+Widget _titleBlock(
+  BuildContext context,
+  String title,
+  String? description,
+  List<Widget> trail, {
+  Widget? below,
+}) {
   final g = PixelScope.of(context);
   final titleText = MsText(title, weight: 700, lineHeight: 20);
   return Column(
@@ -100,6 +106,7 @@ Widget _titleBlock(BuildContext context, String title, String? description, List
         ),
       if (description != null)
         MsText.small(description, tone: MsTextTone.secondary, lineHeight: 18),
+      if (below != null) ...[const PixelGap(0, 4), below],
     ],
   );
 }
@@ -215,9 +222,23 @@ class MsSettingRow extends StatelessWidget {
     this.indent = false,
     this.value,
     this.description,
+    this.source,
+    this.sourceLabel,
+    this.below,
     this.edgeTop = false,
     this.edgeBottom = false,
   });
+
+  /// Origine fissa del valore (es. `MINESYNC_DATA`), sotto la descrizione
+  /// con il lucchetto, come in [MsKeyRow].
+  final String? source;
+
+  /// Prefisso di [source] per gli screen reader.
+  final String? sourceLabel;
+
+  /// Sotto la descrizione (e [source]), nella colonna del testo: piedi del
+  /// campo come «Predefinito: …».
+  final Widget? below;
 
   /// Prima o ultima riga: niente spazio verso il bordo, lo dà già il
   /// pannello (16), così sopra e sotto il controllo c'è lo stesso spazio in
@@ -266,7 +287,23 @@ class MsSettingRow extends StatelessWidget {
         indent: indent,
         iconColor: tone == null ? c.text2 : msToneColor(c, tone!),
         iconSize: 24,
-        text: _titleBlock(context, title, description, const []),
+        text: _titleBlock(
+          context,
+          title,
+          description,
+          const [],
+          below: source == null && below == null
+              ? null
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (source != null) _SourceLine(source: source!, label: sourceLabel),
+                    if (source != null && below != null) const PixelGap(0, 8),
+                    ?below,
+                  ],
+                ),
+        ),
         control: trail,
       ),
     );

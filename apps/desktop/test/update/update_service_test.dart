@@ -83,11 +83,16 @@ void main() {
   test('percorso buono: scarica, verifica, pronta, riavvio con 75', () async {
     await publish('0.2.0');
     final u = service();
-    var notified = 0;
-    u.addListener(() => notified++);
+    final seen = <(String?, String?)>[];
+    u.addListener(() => seen.add((u.downloading, u.ready)));
     await u.check(hub);
     expect(u.ready, '0.2.0');
-    expect(notified, 1);
+    // trovata (il dialogo può aprirsi subito), scaricata, poi pronta
+    expect(seen.first, ('0.2.0', null));
+    expect(seen, contains(('0.2.0', '0.2.0')));
+    expect(seen.last, (null, '0.2.0'));
+    expect(u.downloading, isNull);
+    expect(u.progress, isNull);
     expect(requests, contains('/dl/update/$plat/manifest.json'));
     expect(requests, contains('/dl/update/$plat/manifest.json.sig'));
     final s = await Install(root).readState();

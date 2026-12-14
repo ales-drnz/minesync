@@ -13,6 +13,7 @@ workspace:
   - packages/ms_l10n
   - packages/ms_ui
   - packages/ms_modpack
+  - packages/ms_log
   - apps/hub
   - apps/hub_web
   - apps/desktop

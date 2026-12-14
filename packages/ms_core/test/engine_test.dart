@@ -160,6 +160,31 @@ void main() {
     expect((await push('a')).generation, isNull);
   });
 
+  test('S1 pull.json rimasto dopo un pull finito: non blocca i salvataggi', () async {
+    put('a', 'x', '1');
+    await push('a');
+    hub.commitDirect(space, {'x': utf8.encode('2')});
+    await engine('a').pull();
+    final st = LocalState('${tmp.path}/a');
+    final base = st.loadBase(space)!;
+    expect(base.pull, isNotNull);
+    // la cancellazione di pull.json non è riuscita (Defender, crash)
+    await st.savePullTarget(PullTarget(base.n, base.digest, id: base.pull));
+    put('a', 'x', '3');
+    expect((await push('a')).generation, isNotNull);
+    expect(st.loadPullTarget(), isNull);
+  });
+
+  test('S1 pull.json di un altro pull: resta interrotto', () async {
+    put('a', 'x', '1');
+    await push('a');
+    final st = LocalState('${tmp.path}/a');
+    final base = st.loadBase(space)!;
+    await st.savePullTarget(PullTarget(base.n, base.digest, id: 'altro'));
+    put('a', 'x', '3');
+    await expectLater(push('a'), throwsA(kind(SyncErrorKind.staleBase)));
+  });
+
   test('B-PULL-08 generazione riscritta con lo stesso numero: base sconosciuta', () async {
     put('a', 'x', '1');
     await push('a');

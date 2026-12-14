@@ -1,7 +1,7 @@
 name: minesync_desktop
 description: "The MineSync desktop app."
 publish_to: none
-version: 0.1.6
+version: 0.1.7
 resolution: workspace
 
 environment:
@@ -13,6 +13,7 @@ dependencies:
     sdk: flutter
   ms_core: ^0.1.0
   ms_l10n: ^0.1.0
+  ms_log: ^0.1.0
   ms_minecraft: ^0.1.0
   ms_modpack: ^0.1.0
   ms_protocol: ^0.1.0

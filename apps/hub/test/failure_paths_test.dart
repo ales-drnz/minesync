@@ -161,6 +161,68 @@ void main() {
     );
   });
 
+  group('DISCO', () {
+    test('H1 members.json non scrivibile: niente errore non gestito, si riprova', () async {
+      final path = '${t.data}/members-h1.json';
+      final logs = <String>[];
+      final m = Members(path, clock: t.clock, log: logs.add);
+      obstruct(path);
+      final errors = <Object>[];
+      await runZonedGuarded(() async {
+        m.seen(alice);
+        await m.flush();
+      }, (e, _) => errors.add(e));
+      expect(errors, isEmpty);
+      expect(logs.single, contains('members.json non salvato'));
+      // setRole riferisce l'errore a chi ha chiesto il cambio
+      await expectLater(
+        m.setRole(bob.id, bob.name, Role.admin),
+        throwsA(isA<FileSystemException>()),
+      );
+      clear(path);
+      await m.setRole(bob.id, bob.name, Role.admin);
+      expect(File(path).readAsStringSync(), allOf(contains(alice.id), contains(bob.id)));
+      expect(logs.last, contains('di nuovo salvato'));
+    });
+
+    test('H2 un upload fermo libera il suo posto dopo uploadIdle', () async {
+      await t.close();
+      t = await TestHub.start(
+        options: const StoreOptions(
+          maintenanceDelay: Duration(days: 1),
+          uploadIdle: Duration(milliseconds: 200),
+        ),
+      );
+      space = await t.createSpace('World A');
+      final tok = await t.lock(space);
+      final h = await t.head(space);
+      final files = {'a.txt': bytes('abcdef')};
+      final b = await t.req(
+        'POST',
+        '/spaces/$space/pushes',
+        body: PushBegin(
+          parent: h.n,
+          parentDigest: h.digest,
+          lockToken: tok,
+          manifest: manifestOf(files),
+        ).toJson(),
+      );
+      final id = b.obj['pushId']! as String;
+      final hash = (b.obj['missing']! as List<Object?>).single! as String;
+      // il client manda un pezzo e poi tace (portatile in sospensione)
+      final body = StreamController<List<int>>()..add(bytes('abc'));
+      final up = t.store.upload(alice, id, hash, body.stream, contentLength: 6);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(t.store.blobs.uploads.active, 1);
+      await expectLater(up, throwsA(isA<ApiError>()));
+      expect(t.store.blobs.uploads.active, 0);
+      expect(t.logs.any((l) => l.contains('fermo')), isTrue);
+      unawaited(body.close());
+      // lo stesso blob si carica di nuovo senza problemi
+      expect((await t.req('PUT', '/pushes/$id/blobs/$hash', raw: files['a.txt'])).status, 201);
+    });
+  });
+
   group('SPACE', () {
     test('creazione fallita dopo space.json: lo spazio non ricompare al riavvio', () async {
       obstruct('${t.data}/spaces/survival/head.json');

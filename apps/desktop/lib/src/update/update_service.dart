@@ -53,6 +53,28 @@ final class HubUpdateService extends ChangeNotifier implements UpdateService {
   @override
   String? get ready => _ready;
 
+  String? _downloading;
+  @override
+  String? get downloading => _downloading;
+
+  double? _progress;
+  @override
+  double? get progress => _progress;
+
+  /// Ultimo avanzamento notificato, in centesimi (non un notify per pezzo).
+  int _lastPct = -1;
+
+  @override
+  Future<void> loadStaged() async {
+    if (!managed || _ready != null) return;
+    try {
+      final pend = (await Install(root!).readState()).pending;
+      if (pend != null && isNewer(pend, version!)) _setReady(pend);
+    } on Object catch (e) {
+      _log('stato dell\'installazione non letto: $e');
+    }
+  }
+
   /// Ultimo errore (firma, hash, rete), per la diagnostica.
   Object? lastError;
 
@@ -83,6 +105,20 @@ final class HubUpdateService extends ChangeNotifier implements UpdateService {
         pubKey,
         platform: platform,
         log: _log,
+        onFound: (v) {
+          _downloading = v;
+          _progress = null;
+          _lastPct = -1;
+          notifyListeners();
+        },
+        onProgress: (got, total) {
+          if (total <= 0) return;
+          final pct = got * 100 ~/ total;
+          if (pct == _lastPct) return;
+          _lastPct = pct;
+          _progress = got / total;
+          notifyListeners();
+        },
       ).checkAndStage(base);
       lastError = null;
       if (outcome == UpdateOutcome.staged || outcome == UpdateOutcome.alreadyStaged) {
@@ -92,6 +128,12 @@ final class HubUpdateService extends ChangeNotifier implements UpdateService {
       // Silenzioso: nessun aggiornamento è meglio di un errore in faccia.
       lastError = e;
       _log('controllo non riuscito: $e');
+    } finally {
+      if (_downloading != null) {
+        _downloading = null;
+        _progress = null;
+        notifyListeners();
+      }
     }
   }
 

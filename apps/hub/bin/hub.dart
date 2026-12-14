@@ -7,6 +7,15 @@ import 'dart:io';
 import 'package:minesync_hub/minesync_hub.dart';
 
 Future<void> main(List<String> args) async {
+  // un errore asincrono sfuggito a una richiesta o a un timer non deve
+  // spegnere l'hub (e farlo ripartire in ciclo, con il disco pieno):
+  // si scrive nel log con lo stack e si continua
+  await runZonedGuarded(() => _main(args), (e, st) {
+    stderr.writeln('hub: errore non gestito: $e\n$st');
+  });
+}
+
+Future<void> _main(List<String> args) async {
   final HubConfig config;
   try {
     config = HubConfig.fromEnv(Platform.environment);
@@ -82,6 +91,13 @@ Future<({Future<void> Function() stop})> _startExtras(Hub hub) async {
     config: await file.load(),
     dnsZone: () => dns != null && dns.running ? dns.zone : null,
     hubLanguage: () => _botLanguage(store.settings.language),
+    autosaveMinutes: (id) {
+      try {
+        return store.effectiveSettingsOf(id).sections.sessions.autosaveMinutes;
+      } on Object {
+        return null; // spazio appena eliminato
+      }
+    },
     publish: hub.events.publish,
     log: stderr.writeln,
   )..start();

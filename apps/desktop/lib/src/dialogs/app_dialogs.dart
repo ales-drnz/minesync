@@ -4,12 +4,15 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter/widgets.dart';
 import 'package:ms_core/ms_core.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
 
+import '../app.dart' show ToastScope;
 import '../l10n/l10n.dart';
+import '../platform/platform.dart' show UpdateService;
 import '../state/app_state.dart';
 
 /// Paragrafo del corpo di un dialogo.
@@ -258,11 +261,17 @@ class _QuitDialogState extends State<QuitDialog> {
   void initState() {
     super.initState();
     if (widget.autoStop) {
-      // dopo il primo fotogramma: l'arresto notifica subito lo stato
-      WidgetsBinding.instance.addPostFrameCallback((_) {
+      // in un microtask, fuori dalla build (l'arresto notifica subito lo
+      // stato) ma senza aspettare un fotogramma: con la finestra nascosta
+      // non ne arriverebbero
+      Future.microtask(() {
         unawaited(
-          widget.session.stopAndWait(max: widget.max).then((_) {
-            if (mounted) widget.onDone();
+          widget.session.stopAndWait(max: widget.max).then((finished) {
+            if (!mounted) return;
+            // tempo scaduto con il caricamento finale ancora in corso: chiudere
+            // ora lascerebbe il lock preso e il mondo non salvato sull'hub, si
+            // continua in background e l'app esce quando la sessione finisce
+            finished ? widget.onDone() : widget.onBackground();
           }),
         );
       });
@@ -352,10 +361,11 @@ class _QuitDialogState extends State<QuitDialog> {
 
 /// Da collegare a `PlatformServices.window.onCloseRequested`: senza
 /// sessione attiva restituisce subito vero; con una sessione mostra
-/// l'arresto in corso e restituisce vero quando il mondo è sull'hub (o dopo
-/// 60 s: il guard ferma comunque il server in modo pulito). "Continua in
-/// background" nasconde la finestra e restituisce falso; l'app si chiude da
-/// sola quando la sessione finisce se [onFinishedInBackground] lo fa.
+/// l'arresto in corso (prima mostra la finestra, se era nella barra di
+/// sistema) e restituisce vero quando il mondo è sull'hub. "Continua in
+/// background", o il tempo [max] scaduto con l'arresto ancora in corso,
+/// nasconde la finestra e restituisce falso; l'app si chiude da sola quando
+/// la sessione finisce se [onFinishedInBackground] lo fa.
 Future<bool> confirmQuit(
   BuildContext context, {
   Duration max = const Duration(seconds: 60),
@@ -364,6 +374,10 @@ Future<bool> confirmQuit(
   final app = AppStateScope.read(context);
   final s = app.session;
   if (s == null || !s.active) return true;
+  // «Esci» dalla barra di sistema con la finestra nascosta: senza mostrarla
+  // il dialogo non si vede e, con la finestra nascosta, Flutter non disegna
+  // fotogrammi, quindi l'arresto non partirebbe mai
+  unawaited(app.deps.platform.window.show());
   final r = await showMsDialog<bool>(
     context: context,
     builder: (ctx) => QuitDialog(
@@ -389,6 +403,8 @@ class UpdateReadyDialog extends StatelessWidget {
     required this.notes,
     required this.onRestart,
     required this.onLater,
+    this.stage = UpdateStage.ready,
+    this.progress,
   });
 
   final String version;
@@ -396,17 +412,34 @@ class UpdateReadyDialog extends StatelessWidget {
   final VoidCallback onRestart;
   final VoidCallback onLater;
 
+  /// Pronto, ancora in scaricamento (con [progress]) o scaricamento fallito.
+  final UpdateStage stage;
+  final double? progress;
+
   @override
   Widget build(BuildContext context) {
     final t = context.s.dialogs;
+    final ready = stage == UpdateStage.ready;
     return MsDialog(
-      title: t.updateTitle(version),
+      title: ready ? t.updateTitle(version) : t.updateFoundTitle(version),
       icon: const MsIcon(MsIcons.download),
       onDismiss: onLater,
       body: MsStack(
         gap: 12,
         children: [
-          _p(t.updateText),
+          switch (stage) {
+            UpdateStage.ready => _p(t.updateText),
+            UpdateStage.downloading => _p(t.updateDownloading),
+            UpdateStage.failed => _p(t.updateFailed, tone: MsTextTone.secondary),
+          },
+          if (stage == UpdateStage.downloading)
+            progress == null
+                ? MsProgress.indeterminate(semanticLabel: t.updateDownloading)
+                : MsProgress(
+                    value: progress!,
+                    semanticLabel: t.updateDownloading,
+                    valueLabel: '${(progress! * 100).round()}%',
+                  ),
           if (notes.isNotEmpty)
             Semantics(
               label: t.updateNotes,
@@ -418,33 +451,55 @@ class UpdateReadyDialog extends StatelessWidget {
       ),
       actions: [
         MsButton(label: t.notNow, onPressed: onLater),
-        MsButton(
-          label: t.restartNow,
-          variant: MsButtonVariant.primary,
-          autofocus: true,
-          onPressed: onRestart,
-        ),
+        if (stage != UpdateStage.failed)
+          MsButton(
+            label: t.restartNow,
+            variant: MsButtonVariant.primary,
+            autofocus: ready,
+            onPressed: ready ? onRestart : null,
+          ),
       ],
     );
   }
 }
 
+/// Fase dell'aggiornamento mostrata da [UpdateReadyDialog].
+enum UpdateStage { downloading, ready, failed }
+
 /// "Riavvia / Non ora". Mai durante una sessione: con un server acceso
 /// restituisce falso senza mostrare niente (resta il chip nella barra).
+/// Con [updates] il dialogo segue lo scaricamento: si apre appena la
+/// versione nuova è trovata e il riavvio si abilita quando è pronta.
 Future<bool> showUpdateReady(
   BuildContext context, {
   required String version,
   List<String> notes = const [],
+  UpdateService? updates,
 }) async {
   if (AppStateScope.read(context).hosting) return false;
+  Widget dialog(BuildContext ctx, UpdateStage stage, String v, double? progress) =>
+      UpdateReadyDialog(
+        version: v,
+        notes: notes,
+        stage: stage,
+        progress: progress,
+        onRestart: () => Navigator.of(ctx).pop(true),
+        onLater: () => Navigator.of(ctx).pop(false),
+      );
   final r = await showMsDialog<bool>(
     context: context,
-    builder: (ctx) => UpdateReadyDialog(
-      version: version,
-      notes: notes,
-      onRestart: () => Navigator.of(ctx).pop(true),
-      onLater: () => Navigator.of(ctx).pop(false),
-    ),
+    builder: (ctx) => updates == null
+        ? dialog(ctx, UpdateStage.ready, version, null)
+        : ListenableBuilder(
+            listenable: updates,
+            builder: (ctx, _) {
+              final ready = updates.ready;
+              if (ready != null) return dialog(ctx, UpdateStage.ready, ready, null);
+              final d = updates.downloading;
+              if (d != null) return dialog(ctx, UpdateStage.downloading, d, updates.progress);
+              return dialog(ctx, UpdateStage.failed, version, null);
+            },
+          ),
   );
   return r ?? false;
 }
@@ -736,4 +791,62 @@ Future<bool> showSessionEnded(BuildContext context, SessionController session) a
     ),
   );
   return r ?? false;
+}
+
+// --- 9 · errore imprevisto e chiusura non pulita ------------------------------------
+
+/// Errore imprevisto (o chiusura non pulita, con [unclean]): cosa è successo,
+/// il riferimento da citare e «Copia dettagli» con intestazione, errore e
+/// ultime righe del log, da incollare in chat a chi gestisce l'hub.
+class ErrorReportDialog extends StatelessWidget {
+  const ErrorReportDialog({
+    super.key,
+    required this.details,
+    required this.onClose,
+    required this.onOpenLogs,
+    this.reference,
+    this.unclean = false,
+    this.version,
+  });
+
+  /// Testo copiato da «Copia dettagli» (calcolato all'apertura).
+  final String Function() details;
+  final VoidCallback onClose;
+  final VoidCallback onOpenLogs;
+  final String? reference;
+  final bool unclean;
+  final String? version;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.s.dialogs;
+    return MsDialog(
+      title: unclean ? t.uncleanTitle : t.errorTitle,
+      icon: const MsIcon(MsIcons.warn),
+      onDismiss: onClose,
+      body: MsStack(
+        gap: 12,
+        children: [
+          _p(unclean ? t.uncleanText(version) : t.errorText),
+          if (reference != null) MsText.mono(t.errorRef(reference!), tone: MsTextTone.secondary),
+        ],
+      ),
+      actions: [
+        MsButton(label: t.openLogs, variant: MsButtonVariant.ghost, onPressed: onOpenLogs),
+        MsButton(label: t.close, onPressed: onClose),
+        MsButton(
+          label: t.copyDetails,
+          variant: MsButtonVariant.primary,
+          icon: const MsIcon(MsIcons.copy),
+          autofocus: true,
+          onPressed: () {
+            unawaited(Clipboard.setData(ClipboardData(text: details())));
+            ToastScope.maybeOf(
+              context,
+            )?.show(MsToastData(title: t.detailsCopied, tone: MsToastTone.ok));
+          },
+        ),
+      ],
+    );
+  }
 }

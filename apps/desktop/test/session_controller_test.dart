@@ -52,6 +52,9 @@ void main() {
         admins: const ['alice'],
         keepAlive: const Duration(milliseconds: 200),
       ),
+      // lock brevi: con l'hub giù il caricamento finale riprova fino alla
+      // scadenza del lock (S4), e 90 s sarebbero troppi per un test
+      options: const StoreOptions(lockTtl: Duration(seconds: 8), heartbeat: Duration(seconds: 1)),
       log: (_) {},
     );
     client = HubClient(Uri.parse('http://127.0.0.1:${hub.port}/'));

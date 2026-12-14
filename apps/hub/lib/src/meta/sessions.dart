@@ -324,7 +324,10 @@ final class SessionRecorder {
       }
       try {
         await writeJsonAtomic(_path(space), body);
-      } on FileSystemException catch (e) {
+      } on Object catch (e) {
+        // anche errori diversi da FileSystemException: una scrittura persa
+        // non deve far uscire l'hub; si riscrive al prossimo cambio
+        t.dirty = true;
         _log('hub: sessioni di $space non scritte: $e');
       }
     });

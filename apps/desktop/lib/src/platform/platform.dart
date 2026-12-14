@@ -29,6 +29,10 @@ abstract interface class WindowService {
   /// Chiamato quando l'utente chiude la finestra; se restituisce false la
   /// chiusura è annullata (es. sessione in corso: si chiede prima).
   set onCloseRequested(Future<bool> Function()? handler);
+
+  /// Esce senza chiedere (la sessione è già finita in background): salva la
+  /// posizione, libera icona e istanza come la chiusura normale.
+  Future<void> quitNow();
 }
 
 /// Icona nella barra di sistema. Nel menu un'azione con etichetta vuota è un
@@ -61,6 +65,16 @@ abstract interface class AutostartService {
 abstract interface class UpdateService implements Listenable {
   /// Versione pronta per il riavvio, o null.
   String? get ready;
+
+  /// Versione nuova trovata sull'hub e in scaricamento, o null.
+  String? get downloading;
+
+  /// Avanzamento di [downloading], da 0 a 1 (null se non si sa ancora).
+  double? get progress;
+
+  /// Versione già scaricata in un'esecuzione precedente: la legge dal
+  /// disco senza l'hub, così il dialogo all'avvio può comparire subito.
+  Future<void> loadStaged();
 
   /// Controlla e scarica in background un aggiornamento dall'hub.
   Future<void> check(Uri hub);
@@ -113,6 +127,8 @@ final class _InertWindow implements WindowService {
   Future<void> setMinimumSize(Size size) async {}
   @override
   set onCloseRequested(Future<bool> Function()? handler) {}
+  @override
+  Future<void> quitNow() async {}
 }
 
 final class _InertTray implements TrayService {
@@ -141,6 +157,12 @@ final class _InertAutostart implements AutostartService {
 final class _InertUpdates extends ChangeNotifier implements UpdateService {
   @override
   String? get ready => null;
+  @override
+  String? get downloading => null;
+  @override
+  double? get progress => null;
+  @override
+  Future<void> loadStaged() async {}
   @override
   Future<void> check(Uri hub) async {}
   @override

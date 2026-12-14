@@ -11,7 +11,10 @@ import 'package:flutter/widgets.dart';
 import 'package:ms_l10n/ms_l10n.dart' show parseLang;
 import 'package:ms_ui/ms_ui.dart';
 
+import 'package:ms_log/ms_log.dart' show LogSystem, Logger, logDir;
+
 import '../app.dart';
+import '../platform/diagnostics.dart';
 import '../l10n/l10n.dart';
 import '../state/app_state.dart';
 import 'common.dart' show AutoGrid;
@@ -586,14 +589,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final up = app.deps.platform.updates;
     final ready = up.ready;
     final os = Platform.operatingSystem;
-    final diag = [
-      'MineSync $appVersion',
-      '${Platform.operatingSystem} ${Platform.operatingSystemVersion}',
-      'hub: ${app.config.hub ?? '-'} (${app.hub?.version ?? '?'})',
-      'connection: ${app.connection.name}',
-      'servers: ${app.spaces.length}, linked: ${app.config.links.length}',
-      if (app.session != null) 'session: ${app.session!.space} ${app.session!.phase.name}',
-    ].join('\n');
+    final env = app.deps.env;
+    // dati dell'app nell'intestazione di «Copia» e del pacchetto
+    final extra = {
+      'hub': '${app.config.hub ?? '-'} (${app.hub?.version ?? '?'})',
+      'connessione': app.connection.name,
+      'server': '${app.spaces.length}, collegati ${app.config.links.length}',
+      if (app.session != null)
+        'sessione di gioco': '${app.session!.space} ${app.session!.phase.name}',
+    };
+    final toasts = ToastScope.of(context);
     return [
       _Item(
         'MineSync $appVersion',
@@ -645,9 +650,42 @@ class _SettingsScreenState extends State<SettingsScreen> {
           size: MsButtonSize.sm,
           icon: const MsIcon(MsIcons.copy),
           onPressed: () {
-            unawaited(Clipboard.setData(ClipboardData(text: diag)));
-            ToastScope.of(context).show(MsToastData(title: t.copied, tone: MsToastTone.ok));
+            final text = copyableDetails(env: env, extra: extra, title: 'Diagnostica');
+            unawaited(Clipboard.setData(ClipboardData(text: text)));
+            toasts.show(MsToastData(title: t.copied, tone: MsToastTone.ok));
           },
+        ),
+      ),
+      _Item(
+        t.logs,
+        hint: t.logsHint,
+        MsRow(
+          gap: 8,
+          children: [
+            MsButton(
+              label: t.openLogs,
+              size: MsButtonSize.sm,
+              icon: const MsIcon(MsIcons.folder),
+              onPressed: () => unawaited(openFolder(LogSystem.current?.dir ?? logDir(env))),
+            ),
+            MsButton(
+              label: t.exportBundle,
+              size: MsButtonSize.sm,
+              icon: const MsIcon(MsIcons.download),
+              onPressed: () async {
+                try {
+                  final path = await exportDiagnostics(env: env, extra: extra);
+                  toasts.show(
+                    MsToastData(title: t.exported(app.displayPath(path)), tone: MsToastTone.ok),
+                  );
+                  await openFolder(File(path).parent.path);
+                } on Object catch (e, st) {
+                  Logger('diagnostics').warning('esportazione non riuscita', e, st);
+                  toasts.show(MsToastData(title: t.exportFailed, tone: MsToastTone.err));
+                }
+              },
+            ),
+          ],
         ),
       ),
     ];

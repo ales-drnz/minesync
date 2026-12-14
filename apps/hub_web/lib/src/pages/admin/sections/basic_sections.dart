@@ -28,24 +28,21 @@ class GeneralSection extends StatelessWidget {
           label: s.nameLabel,
           hint: s.nameHint,
           line: MsLine.input,
-          child: MsStack(
-            gap: 8,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              TextSettingInput(
-                section: 'general',
-                field: 'name',
-                maxLength: maxHubName,
-                semanticLabel: s.nameLabel,
-                validate: (v) => v.isEmpty ? s.nameRequired : null,
-              ),
-              FieldFoot(
-                section: 'general',
-                field: 'name',
-                text: (v) => '$v',
-                extra: s.nameCount(name.characters.length, maxHubName),
-              ),
-            ],
+          foot: FieldFoot(
+            section: 'general',
+            field: 'name',
+            text: (v) => '$v',
+            extra: s.nameCount(name.characters.length, maxHubName),
+          ),
+          child: SizedBox(
+            width: PixelScope.of(context).d(320),
+            child: TextSettingInput(
+              section: 'general',
+              field: 'name',
+              maxLength: maxHubName,
+              semanticLabel: s.nameLabel,
+              validate: (v) => v.isEmpty ? s.nameRequired : null,
+            ),
           ),
         ),
         ChoiceSetting(
@@ -132,24 +129,10 @@ class SessionsSection extends StatelessWidget {
           field: 'autostop',
           label: s.autostop,
           hint: s.autostopHint,
-          foot: false,
-          after: MsStack(
+          footWidget: MsStack(
             gap: 8,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              MsRow(
-                gap: 8,
-                children: [
-                  MsText(s.autostopAfter, tone: MsTextTone.secondary),
-                  NumberInput(
-                    section: 'sessions',
-                    field: 'autostopMinutes',
-                    enabled: stop,
-                    semanticLabel: s.autostopUnit,
-                  ),
-                  MsText(s.autostopUnit, tone: MsTextTone.secondary),
-                ],
-              ),
               FieldFoot(
                 section: 'sessions',
                 field: 'autostop',
@@ -162,6 +145,19 @@ class SessionsSection extends StatelessWidget {
                 text: (v) => s.minutes(v! as int),
                 defaultText: '',
               ),
+            ],
+          ),
+          after: MsRow(
+            gap: 8,
+            children: [
+              MsText(s.autostopAfter, tone: MsTextTone.secondary),
+              NumberInput(
+                section: 'sessions',
+                field: 'autostopMinutes',
+                enabled: stop,
+                semanticLabel: s.autostopUnit,
+              ),
+              MsText(s.autostopUnit, tone: MsTextTone.secondary),
             ],
           ),
         ),
@@ -230,6 +226,12 @@ class ProtectionSection extends StatelessWidget {
           label: s.ratio,
           hint: s.ratioHint,
           line: MsLine.input,
+          wide: true,
+          foot: FieldFoot(
+            section: 'protection',
+            field: 'massDeletePercent',
+            text: (v) => s.percent(v! as int),
+          ),
           child: MsStack(
             gap: 8,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -259,11 +261,6 @@ class ProtectionSection extends StatelessWidget {
                 ],
               ),
               ?example,
-              FieldFoot(
-                section: 'protection',
-                field: 'massDeletePercent',
-                text: (v) => s.percent(v! as int),
-              ),
             ],
           ),
         ),

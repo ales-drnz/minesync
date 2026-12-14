@@ -9,11 +9,19 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:ms_core/ms_core.dart' show renameRetrying;
+
 /// Prova a prendere il lock di [path]; null se lo tiene un altro processo.
 typedef InstanceLocker = Future<RandomAccessFile?> Function(String path);
 
 Future<RandomAccessFile?> _fileLock(String path) async {
-  final raf = await File(path).open(mode: FileMode.append);
+  final RandomAccessFile raf;
+  try {
+    raf = await File(path).open(mode: FileMode.append);
+  } on FileSystemException {
+    // aperto in esclusiva da un altro processo (antivirus): come occupato
+    return null;
+  }
   try {
     await raf.lock(FileLock.exclusive);
     return raf;
@@ -55,10 +63,13 @@ final class PrimaryInstance extends InstanceRole {
 }
 
 final class SecondaryInstance extends InstanceRole {
-  const SecondaryInstance({required this.signaled});
+  const SecondaryInstance({required this.signaled, this.otherPid});
 
   /// true se la principale ha confermato la richiesta.
   final bool signaled;
+
+  /// Pid della principale, da instance.json (per il log).
+  final int? otherPid;
 }
 
 const _hello = 'minesync-show';
@@ -80,21 +91,55 @@ abstract final class SingleInstance {
     final deadline = DateTime.now().add(wait);
     while (true) {
       if (await _signal(info)) return const SecondaryInstance(signaled: true);
-      if (DateTime.now().isAfter(deadline)) return const SecondaryInstance(signaled: false);
+      if (DateTime.now().isAfter(deadline)) {
+        return SecondaryInstance(signaled: false, otherPid: await _pidOf(info));
+      }
       await Future<void>.delayed(const Duration(milliseconds: 200));
     }
   }
 
+  static Future<int?> _pidOf(File info) async {
+    try {
+      final j = jsonDecode(await info.readAsString());
+      return j is Map<String, Object?> ? j['pid'] as int? : null;
+    } on Object {
+      return null;
+    }
+  }
+
   static Future<PrimaryInstance> _becomePrimary(RandomAccessFile raf, File info) async {
-    final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
-    final rnd = Random.secure();
-    final token = List.generate(16, (_) => rnd.nextInt(256).toRadixString(16).padLeft(2, '0'));
-    final me = PrimaryInstance._(raf, server, info);
-    final tmp = File('${info.path}.tmp');
-    await tmp.writeAsString(jsonEncode({'port': server.port, 'token': token.join()}), flush: true);
-    await tmp.rename(info.path);
-    server.listen((s) => _serve(s, '$_hello ${token.join()}', me._show));
-    return me;
+    ServerSocket? server;
+    try {
+      server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final rnd = Random.secure();
+      final token = List.generate(16, (_) => rnd.nextInt(256).toRadixString(16).padLeft(2, '0'));
+      final me = PrimaryInstance._(raf, server, info);
+      final data = jsonEncode({'port': server.port, 'token': token.join(), 'pid': pid});
+      final tmp = File('${info.path}.tmp');
+      await tmp.writeAsString(data, flush: true);
+      try {
+        // su Windows Defender, l'indicizzatore o una seconda istanza che lo
+        // sta leggendo tengono aperto instance.json: si riprova
+        await renameRetrying(tmp, info.path);
+      } on FileSystemException {
+        // ancora bloccato: si scrive sul posto (chi legge riprova se trova
+        // un JSON a metà)
+        await info.writeAsString(data, flush: true);
+        try {
+          await tmp.delete();
+        } on FileSystemException {
+          // resta il temporaneo, innocuo
+        }
+      }
+      server.listen((s) => _serve(s, '$_hello ${token.join()}', me._show));
+      return me;
+    } on Object {
+      // senza segnale la principale non serve: si libera il lock, altrimenti
+      // ogni avvio dopo diventerebbe una seconda istanza muta
+      await server?.close();
+      await raf.close();
+      rethrow;
+    }
   }
 
   static void _serve(Socket s, String expected, StreamController<void> show) {

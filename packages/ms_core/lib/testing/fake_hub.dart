@@ -93,6 +93,9 @@ final class FakeHub {
   /// Hub «spento»: ogni connessione si chiude senza risposta.
   bool down = false;
 
+  /// I commit falliscono con disk_full (errore che non si ritenta).
+  bool failCommits = false;
+
   /// Contatori per le asserzioni.
   final calls = <String, int>{};
   final putCounts = <String, int>{};
@@ -374,6 +377,7 @@ final class FakeHub {
     }
     if (s.length == 3 && s[0] == 'pushes' && s[2] == 'commit' && m == 'POST') {
       final p = _pushes[s[1]] ?? (throw const ApiError(ErrorCode.notFound, 'no push'));
+      if (failCommits) throw const ApiError(ErrorCode.diskFull, 'disk full');
       if (p.committed != null) {
         if (dropCommitResponses > 0) {
           dropCommitResponses--;

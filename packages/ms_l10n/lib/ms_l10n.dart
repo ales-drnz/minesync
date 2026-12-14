@@ -244,7 +244,7 @@ Comandi:
       'caricamento dopo la chiusura imprevista non riuscito: il mondo resta su questo PC',
     'finalPushFailed' =>
       'caricamento finale non riuscito: il mondo resta su questo PC e verrà caricato la prossima '
-          'volta',
+          'volta. Per gli altri la partita risulta ancora tua, così nessuno gioca su un mondo vecchio',
     'unreadableKept' => 'alcuni file non sono leggibili: sull\'hub resta la versione precedente',
     'autostop' => 'nessun giocatore da tempo: arresto del server',
     _ => 'avviso: $code',
@@ -435,7 +435,8 @@ Commands:
     'uploadFailed' => 'upload failed: retrying as soon as the hub answers or at the next save',
     'pushAfterCrashFailed' => 'upload after the unexpected exit failed: the world stays on this PC',
     'finalPushFailed' =>
-      'final upload failed: the world stays on this PC and will be uploaded next time',
+      'final upload failed: the world stays on this PC and will be uploaded next time. Others '
+          'still see the game as yours, so nobody plays an old world',
     'unreadableKept' => 'some files cannot be read: the hub keeps their previous version',
     'autostop' => 'no players for a while: stopping the server',
     _ => 'warning: $code',

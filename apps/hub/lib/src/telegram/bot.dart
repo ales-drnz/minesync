@@ -7,6 +7,7 @@
 // nel messaggio di chiusura. La configurazione cambia a caldo con [apply].
 import 'dart:async';
 import 'dart:collection';
+import 'dart:math' show max;
 
 import 'package:ms_protocol/ms_protocol.dart';
 
@@ -39,9 +40,13 @@ final class _Session {
   /// Inizio mostrato (resta quello vero se si riapre subito).
   final int start;
 
-  /// Ultimo push visto (tempo monotono).
+  /// Ultimo push visto (tempo monotono), o ultimo salvataggio riuscito
+  /// senza niente da caricare ([LockInfo.saves]).
   int lastPush;
   bool warned = false;
+
+  /// Ultimo [LockInfo.saves] visto.
+  int? saves;
 }
 
 /// Chiusura non ancora annunciata (coalescenza, B-TG-11).
@@ -71,6 +76,7 @@ final class TelegramBot {
     this.events,
     String? Function()? dnsZone,
     String Function()? hubLanguage,
+    int? Function(String space)? autosaveMinutes,
     PublishEvent? publish,
     void Function(String)? log,
     Future<void> Function(Duration)? sleep,
@@ -85,6 +91,7 @@ final class TelegramBot {
   }) : api = TelegramApi(transport),
        _dnsZone = dnsZone ?? (() => null),
        _hubLanguage = hubLanguage ?? (() => 'it'),
+       _autosaveMinutes = autosaveMinutes ?? ((_) => null),
        _publish = publish,
        _log = log ?? ((_) {}),
        _sleep = sleep ?? Future<void>.delayed,
@@ -100,6 +107,10 @@ final class TelegramBot {
 
   /// Lingua dell'hub (`it`/`en`) per `language: hub`.
   final String Function() _hubLanguage;
+
+  /// Minuti tra i salvataggi automatici dello spazio (impostazione
+  /// effettiva), per la soglia dell'avviso «non salva».
+  final int? Function(String space) _autosaveMinutes;
   final PublishEvent? _publish;
   final void Function(String) _log;
   final Future<void> Function(Duration) _sleep;
@@ -438,14 +449,31 @@ final class TelegramBot {
   /// (dopo un crash) l'attesa riparte.
   void _watchdog(Map<String, SpaceSummary> snap) {
     final now = clock.monoMs();
-    final limit = _cfg.pushWarnMinutes * 60000;
     for (final e in _open.entries) {
       final s = e.value;
+      // con salvataggi radi (Admin › Sessioni) l'avviso a 30 minuti
+      // scatterebbe in ogni sessione: servono almeno tre salvataggi mancati
+      final every = _autosaveMinutes(e.key) ?? 0;
+      final limit = max(_cfg.pushWarnMinutes, every * 3) * 60000;
       final sp = snap[e.key];
       final lk = sp?.lock;
       if (lk != null && !_ready(lk)) {
         s.lastPush = now;
         continue;
+      }
+      // un salvataggio riuscito anche senza generazione nuova (mondo fermo,
+      // server vuoto in pausa): l'hub ha già lo stato, nessun avviso
+      final saves = lk?.info.saves;
+      if (saves != null && saves != s.saves) {
+        final first = s.saves == null;
+        s.saves = saves;
+        // il primo valore visto (sessione adottata al riavvio) non dice quando
+        // è stato fatto il salvataggio: conta solo un cambio
+        if (!first) {
+          s
+            ..lastPush = now
+            ..warned = false;
+        }
       }
       if (s.warned || now - s.lastPush < limit) continue;
       if (sp == null || lk == null || lk.stale) continue;

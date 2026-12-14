@@ -221,6 +221,33 @@ final class FakeWorld {
     emit(EventType.lock, space: id);
   }
 
+  /// Heartbeat con il conto dei salvataggi riusciti ([LockInfo.saves]),
+  /// senza evento: lo legge la sorveglianza.
+  void setSaves(String id, int saves) {
+    final l = lockOf(id)!;
+    final i = l.info;
+    _setLock(
+      id,
+      LockHolder(
+        memberId: l.memberId,
+        name: l.name,
+        since: l.since,
+        lastBeat: l.lastBeat,
+        stale: l.stale,
+        info: LockInfo(
+          client: i.client,
+          action: i.action,
+          players: i.players,
+          port: i.port,
+          lan: i.lan,
+          ready: i.ready,
+          saves: saves,
+        ),
+        ip: l.ip,
+      ),
+    );
+  }
+
   void setStale(String id, bool stale) {
     final l = lockOf(id)!;
     _setLock(
@@ -276,6 +303,7 @@ final class BotRig {
     TelegramConfig? config,
     String? zone = 'mc.test',
     bool start = true,
+    int? autosaveMinutes,
     List<void Function(FakeWorld)> before = const [],
   }) : clock = FakeClock(DateTime.utc(2026, 5, 1, 12)) {
     world = FakeWorld(clock);
@@ -293,6 +321,7 @@ final class BotRig {
       events: world.events,
       dnsZone: () => zone,
       hubLanguage: () => hubLang,
+      autosaveMinutes: (_) => autosaveMinutes,
       publish: (type, {actor, data = const {}}) => published.add((type, data)),
       sleep: (d) async => waits.add(d),
       pollIdle: const Duration(milliseconds: 1),

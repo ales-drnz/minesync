@@ -192,7 +192,75 @@ void main() {
     },
   );
 
-  test('hub irraggiungibile alla chiusura: il lock si rilascia appena torna', () async {
+  test('S2 stop durante un salvataggio: un solo caricamento, quello finale', () async {
+    final s = session(
+      config: const SessionConfig(
+        autosaveEvery: Duration(hours: 1),
+        emptyStopAfter: null,
+        maxRestarts: 0,
+        // l'attesa dei file fermi tiene il ciclo aperto mentre arriva lo stop
+        quietStable: Duration(milliseconds: 400),
+        uploadRetry: Duration(hours: 1),
+      ),
+    );
+    final warnings = <String>[];
+    s.events.listen((e) {
+      if (e is SessionWarning) warnings.add(e.code);
+    });
+    final run = s.run();
+    await until<StateChanged>(
+      s.events,
+      (e) => e is StateChanged && e.state == SessionState.running,
+    );
+    servers.single.play();
+    final before = hub.head(space)?.n ?? 0;
+    putLocal('giocato.txt', '1');
+    expect(s.saveNow(), SaveRequest.started);
+    // dentro l'attesa dei file fermi (400 ms): l'istantanea non è ancora fatta
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    expect(s.state, SessionState.saving);
+    await s.stop();
+    await run;
+    expect(hub.head(space)!.n, before + 1);
+    expect(hub.head(space)!.summary.kind, isNot(GenerationKind.autosave));
+    expect(hubFile('giocato.txt'), '1');
+    expect(warnings, isNot(contains('finalPushFailed')));
+    expect(hub.lockOwnerOf(space), isNull);
+  });
+
+  test(
+    'S4 hub irraggiungibile alla chiusura: il mondo si carica appena torna, poi il lock',
+    () async {
+      final s = session(
+        config: const SessionConfig(
+          autosaveEvery: Duration(hours: 1),
+          emptyStopAfter: null,
+          maxRestarts: 0,
+          quietStable: Duration(milliseconds: 100),
+          uploadRetry: Duration(milliseconds: 200),
+        ),
+      );
+      final run = s.run();
+      await until<StateChanged>(
+        s.events,
+        (e) => e is StateChanged && e.state == SessionState.running,
+      );
+      putLocal('giocato.txt', '1');
+      hub.down = true;
+      final before = hub.head(space)?.n ?? 0;
+      await s.stop();
+      // il caricamento finale aspetta l'hub tenendo il lock
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      expect(hub.lockOwnerOf(space), isNotNull);
+      hub.down = false;
+      await run.timeout(const Duration(seconds: 10));
+      expect(hub.head(space)!.n, greaterThan(before));
+      expect(hubFile('giocato.txt'), '1');
+      expect(hub.lockOwnerOf(space), isNull);
+    },
+  );
+
+  test('S4 caricamento finale fallito: il lock non si rilascia', () async {
     final s = session(
       config: const SessionConfig(
         autosaveEvery: Duration(hours: 1),
@@ -202,21 +270,21 @@ void main() {
         uploadRetry: Duration(milliseconds: 200),
       ),
     );
+    final warnings = <String>[];
+    s.events.listen((e) {
+      if (e is SessionWarning) warnings.add(e.code);
+    });
     final run = s.run();
     await until<StateChanged>(
       s.events,
       (e) => e is StateChanged && e.state == SessionState.running,
     );
-    hub.down = true;
+    putLocal('giocato.txt', '1');
+    hub.failCommits = true;
     await s.stop();
     await run;
+    expect(warnings, contains('finalPushFailed'));
     expect(hub.lockOwnerOf(space), isNotNull);
-    hub.down = false;
-    final sw = Stopwatch()..start();
-    while (hub.lockOwnerOf(space) != null && sw.elapsed < const Duration(seconds: 5)) {
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-    }
-    expect(hub.lockOwnerOf(space), isNull);
   });
 
   test('B-SESSION-10 il lock dice "play", con porta e giocatori', () async {

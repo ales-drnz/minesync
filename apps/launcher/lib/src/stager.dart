@@ -85,7 +85,13 @@ final class UpdateHub {
   }
 
   /// Scarica in [dest] verificando dimensione e SHA-256 in streaming.
-  Future<void> download(Manifest m, String dest, {StageHook? hook}) async {
+  /// [onProgress] riceve i byte arrivati e il totale dichiarato.
+  Future<void> download(
+    Manifest m,
+    String dest, {
+    StageHook? hook,
+    void Function(int got, int total)? onProgress,
+  }) async {
     if (m.archiveSize <= 0 || m.archiveSize > maxArchiveSize) {
       throw UpdateException('dimensione archivio');
     }
@@ -101,6 +107,7 @@ final class UpdateHub {
         if (n > m.archiveSize) throw HashException('archivio più grande del dichiarato');
         hasher.add(c);
         await out.writeFrom(c);
+        onProgress?.call(n, m.archiveSize);
         if (hook != null && !hooked && n > m.archiveSize ~/ 2) {
           hooked = true;
           await out.flush();
@@ -155,6 +162,8 @@ final class Stager {
     String? platform,
     this.log = _noLog,
     this.hook,
+    this.onFound,
+    this.onProgress,
   }) : platform = platform ?? currentPlatform();
 
   final Install inst;
@@ -163,6 +172,13 @@ final class Stager {
   final String platform;
   final void Function(String) log;
   final StageHook? hook;
+
+  /// Versione nuova valida trovata, prima di scaricarla: l'app può già
+  /// annunciarla (il dialogo all'avvio non aspetta tutto lo scaricamento).
+  final void Function(String version)? onFound;
+
+  /// Avanzamento dello scaricamento (byte arrivati, totale).
+  final void Function(int got, int total)? onProgress;
 
   static void _noLog(String _) {}
 
@@ -191,6 +207,7 @@ final class Stager {
 
       final lock = await inst.tryUpdateLock();
       if (lock == null) return (UpdateOutcome.busy, v);
+      onFound?.call(v);
       try {
         await _stage(hub, m);
         return (UpdateOutcome.staged, v);
@@ -214,7 +231,7 @@ final class Stager {
     final dl = p.join(inst.downloadsDir, 'update.tar.gz.part');
     log('scarico ${m.archiveName} (${m.archiveSize} byte)');
     try {
-      await hub.download(m, dl, hook: hook);
+      await hub.download(m, dl, hook: hook, onProgress: onProgress);
     } catch (_) {
       await rmrf(inst.downloadsDir);
       rethrow;

@@ -11,6 +11,13 @@ const int apiVersion = 1;
 /// Intestazione obbligatoria sulle richieste che cambiano stato.
 const String csrfHeader = 'X-MineSync';
 
+/// Id della richiesta: lo sceglie il client (così è noto anche se la
+/// risposta non arriva), l'hub lo rimanda e lo scrive nei suoi log.
+const String requestIdHeader = 'X-Request-Id';
+
+/// Id accettabile: 8–32 cifre esadecimali minuscole.
+bool validRequestId(String? s) => s != null && RegExp(r'^[0-9a-f]{8,32}$').hasMatch(s);
+
 /// Profilo di uno spazio.
 enum Profile {
   minecraft,
@@ -126,6 +133,7 @@ final class LockInfo {
     this.address,
     this.lan,
     this.ready,
+    this.saves,
   });
 
   factory LockInfo.fromJson(Object? j) {
@@ -139,6 +147,7 @@ final class LockInfo {
       address: m['address'] as String?,
       lan: optStr(m, 'lan'),
       ready: m['ready'] as bool?,
+      saves: m['saves'] as int?,
     );
   }
 
@@ -160,6 +169,12 @@ final class LockInfo {
   /// la porta solo da quando è vero.
   final bool? ready;
 
+  /// Salvataggi automatici riusciti nella sessione (`play`), compresi quelli
+  /// senza niente da caricare perché il mondo non è cambiato (server vuoto in
+  /// pausa): nessuna generazione nuova, ma l'hub ha già tutto. Il bot lo usa
+  /// per non avvisare a vuoto; null dai client vecchi.
+  final int? saves;
+
   /// Copia senza l'indirizzo LAN, come la serve l'hub.
   LockInfo public() => lan == null
       ? this
@@ -170,6 +185,7 @@ final class LockInfo {
           port: port,
           address: address,
           ready: ready,
+          saves: saves,
         );
 
   Map<String, Object?> toJson() => {
@@ -180,6 +196,7 @@ final class LockInfo {
     if (address != null) 'address': address,
     if (lan != null) 'lan': lan,
     'ready': ?ready,
+    'saves': ?saves,
   };
 }
 

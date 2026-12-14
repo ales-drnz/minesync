@@ -1,3 +1,45 @@
+## [0.1.7] - 14-12-2026
+
+### Desktop app
+**Added**
+- Logs and errors in one place. Every part of the app writes to `app.log` (one JSON line per record, 2 MB × 5 files) in `%LOCALAPPDATA%\MineSync\logs`, `~/Library/Logs/MineSync` or `~/.local/state/minesync/logs`. Tokens, passwords, the home folder and the user name are hidden before anything is written.
+- An unexpected error opens a dialog with a reference code, «Copia dettagli» (text ready to paste in a chat) and «Apri cartella dei log». The same error again goes only to the log.
+- After a run that did not close cleanly the app says so at the next start.
+- Settings › Info › Logs: «Apri cartella» and «Esporta pacchetto», a zip with the logs of app and launcher and the installation state, everything redacted.
+- The update dialog at startup is the first thing you see. An update already downloaded shows at once, without waiting for the hub; a new one opens the dialog as soon as the hub offers it, with the download progress, and «Riavvia ora» turns on when it is ready.
+
+**Fixed**
+- «Esci» from the system tray with a session running and the window hidden did nothing on Windows: the stop never started, the app stayed alive without a window and would not open again. The window now shows first and the stop starts at once; a stop longer than 60 seconds goes on in the background and the app quits at the end.
+- An error at startup before the window appeared left a process holding the instance lock, and every later start exited silently. Startup errors are logged, free the lock and exit; a second start that gets no answer from the first one logs it and exits with code 77.
+- `instance.json` is written with retries on Windows (Defender, indexer).
+- Two quits at once (tray and Alt+F4) opened two dialogs.
+
+### Sessions and sync
+**Fixed**
+- With the hub down at the end of a session, the final upload is retried while the lock is held, until the lock would expire. If it fails for good the lock is not released: friends see the game as still yours instead of starting an old world.
+- A stop during an autosave could start two uploads on the same base. The final upload now waits for the save in progress.
+- A `pull.json` left behind after a finished download (Windows, crash) blocked every save and turned off the protection of local changes. Each download now has an id stored with the base, so a finished one is recognised.
+
+### Hub
+**Fixed**
+- A failed write of `members.json` (full disk, I/O error) crashed the hub, which then restarted in a loop. It is logged and retried; an unhandled asynchronous error no longer stops the hub.
+- An upload that stops sending (a laptop going to sleep) held one of the four upload slots forever. After 60 seconds without data it fails and frees the slot.
+- Every request carries an `X-Request-Id`: the hub sends it back, puts it in error bodies (`rid`) and in its log lines, so an error a friend copies can be found in the hub log.
+
+### Telegram bot
+**Fixed**
+- «⚠️ … non salva sull'hub» was a false alarm on idle servers: an autosave with nothing new creates no generation, and an empty server (Minecraft pauses after 60 seconds) never does. The client now reports its successful saves in the lock and the bot counts them. Clients up to 0.1.6 still raise it until they update.
+- The same warning came in every session on servers that save every 30 minutes or less often. It now waits for at least three missed autosaves.
+
+### Web UI
+**Changed**
+- Admin settings look like the settings of the desktop app: sidebar with search, sections with a title and a line about them, label and explanation on the left and the control on the right edge.
+
+### Launcher
+**Fixed**
+- Errors of the launcher itself go to `launcher.log`, and every exit code of the app is written with its meaning (Windows crash codes, signals).
+- A second instance (exit 76) during the trial of an update is no longer counted as a crash and does not roll back a good version.
+
 ## [0.1.6] - 01-12-2026
 
 ### Desktop app

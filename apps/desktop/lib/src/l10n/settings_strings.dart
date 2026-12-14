@@ -143,6 +143,12 @@ abstract final class SettingsStrings {
   String get diagnosticsHint;
   String get copyDiagnostics;
   String get copied;
+  String get logs;
+  String get logsHint;
+  String get openLogs;
+  String get exportBundle;
+  String exported(String path);
+  String get exportFailed;
 }
 
 final class _It implements SettingsStrings {
@@ -391,6 +397,19 @@ final class _It implements SettingsStrings {
   String get copyDiagnostics => 'Copia info diagnostiche';
   @override
   String get copied => 'Copiato negli appunti';
+  @override
+  String get logs => 'Log';
+  @override
+  String get logsHint =>
+      'L\'app registra cosa fa e gli errori. Il pacchetto .zip contiene i log e le informazioni tecniche, senza token né il percorso della tua cartella personale.';
+  @override
+  String get openLogs => 'Apri cartella';
+  @override
+  String get exportBundle => 'Esporta pacchetto';
+  @override
+  String exported(String path) => 'Pacchetto salvato in $path';
+  @override
+  String get exportFailed => 'Esportazione non riuscita';
 }
 
 final class _En implements SettingsStrings {
@@ -636,4 +655,17 @@ final class _En implements SettingsStrings {
   String get copyDiagnostics => 'Copy diagnostic info';
   @override
   String get copied => 'Copied to the clipboard';
+  @override
+  String get logs => 'Logs';
+  @override
+  String get logsHint =>
+      'The app records what it does and its errors. The .zip package holds the logs and technical details, without tokens or the path of your home folder.';
+  @override
+  String get openLogs => 'Open folder';
+  @override
+  String get exportBundle => 'Export package';
+  @override
+  String exported(String path) => 'Package saved in $path';
+  @override
+  String get exportFailed => 'Export failed';
 }

@@ -1,8 +1,9 @@
-// Area Admin (`/admin/<sezione>`): intestazione con l'ultima modifica e la
-// ricerca di un'impostazione, menu delle sezioni con i loro segnali (membri,
-// disco, server con valori propri, Telegram) e i server, strip di stato
-// (ZTNET, disco, Telegram, aggiornamenti), la sezione e la barra delle
-// modifiche non salvate. I membri vedono «Area riservata agli admin».
+// Area Admin (`/admin/<sezione>`), impaginata come le impostazioni dell'app:
+// barra laterale propria con la ricerca di un'impostazione, le sezioni con i
+// loro segnali (membri, disco, server con valori propri, Telegram), i server
+// e l'ultima modifica nel piede; a destra la sezione (titolo, testo, righe),
+// in Generale la strip di stato (ZTNET, disco, Telegram, aggiornamenti), e la
+// barra delle modifiche non salvate. I membri vedono «Area riservata agli admin».
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -114,54 +115,93 @@ class _AdminAreaState extends State<_AdminArea> {
 
   @override
   Widget build(BuildContext context) {
-    final s = context.s;
-    final a = s.admin;
+    final a = context.s.admin;
     final g = PixelScope.of(context);
     return AdminScope(
       data: _data,
       child: Builder(
         builder: (context) {
           final d = AdminScope.of(context);
-          final body = PageBody(
-            title: widget.section == null ? a.title : AdminPage.sectionLabel(a, widget.section!),
-            children: [
-              _Head(search: _q),
-              if (_q.text.trim().isNotEmpty) _SearchResults(query: _q.text, onPick: _q.clear),
-              LayoutBuilder(
-                builder: (context, box) {
-                  final nav = _Menu(current: _current);
-                  final content = MsStack(
-                    gap: 16,
-                    children: [const _StatusStrip(), _sectionBody(d)],
-                  );
-                  if (box.maxWidth < g.d(256 + 16 + 640)) {
-                    return MsStack(gap: 16, children: [nav, content]);
-                  }
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: g.d(16),
-                    children: [
-                      SizedBox(width: g.d(256), child: nav),
-                      Expanded(child: content),
-                    ],
-                  );
-                },
-              ),
-              // spazio per la barra delle modifiche
-              if (d.pending > 0) SizedBox(height: g.d(72)),
-            ],
+          final searching = _q.text.trim().isNotEmpty;
+          final search = MsTextInput(
+            controller: _q,
+            placeholder: a.searchPlaceholder,
+            semanticLabel: a.searchLabel,
           );
-          return Stack(
-            children: [
-              Positioned.fill(child: body),
-              if (d.pending > 0 || d.saving)
-                Positioned(
-                  left: g.d(16),
-                  right: g.d(16),
-                  bottom: g.d(16),
-                  child: const Align(alignment: Alignment.bottomCenter, child: _SaveBar()),
-                ),
-            ],
+          // la sezione come una pagina delle impostazioni dell'app: cercando,
+          // al suo posto i risultati
+          final content = searching
+              ? _SearchResults(query: _q.text, onPick: _q.clear)
+              : MsStack(
+                  gap: 16,
+                  children: [
+                    _sectionBody(d),
+                    // i quattro riquadri di stato in Generale, sotto le sue righe
+                    if (_current == AdminSection.general) const _StatusStrip(),
+                  ],
+                );
+          // spazio per la barra delle modifiche
+          final bottom = [if (d.pending > 0) SizedBox(height: g.d(72))];
+          final title = widget.section == null
+              ? a.title
+              : AdminPage.sectionLabel(a, widget.section!);
+          return LayoutBuilder(
+            builder: (context, box) {
+              final Widget body;
+              if (box.maxWidth < g.d(820 + 64)) {
+                // stretta: l'indice sopra la sezione, tutto scorre insieme
+                body = PageBody(
+                  title: title,
+                  children: [
+                    MsText.h2(a.title),
+                    const _LastChange(),
+                    search,
+                    _Menu(current: _current, raised: false),
+                    content,
+                    ...bottom,
+                  ],
+                );
+              } else {
+                // la barra delle sezioni a tutta altezza a sinistra, come
+                // nelle impostazioni dell'app: la ricerca in cima, le sezioni
+                // e i server; la sezione nell'area che scorre
+                body = Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    MsSidebar(
+                      raised: true,
+                      width: 240,
+                      semanticLabel: a.navLabel,
+                      footer: const [_LastChange(sidebar: true)],
+                      children: [
+                        search,
+                        const PixelGap(0, 4),
+                        Expanded(
+                          child: SingleChildScrollView(
+                            child: _Menu(current: searching ? null : _current),
+                          ),
+                        ),
+                      ],
+                    ),
+                    Expanded(
+                      child: PageBody(title: title, children: [content, ...bottom]),
+                    ),
+                  ],
+                );
+              }
+              return Stack(
+                children: [
+                  Positioned.fill(child: body),
+                  if (d.pending > 0 || d.saving)
+                    Positioned(
+                      left: g.d(16),
+                      right: g.d(16),
+                      bottom: g.d(16),
+                      child: const Align(alignment: Alignment.bottomCenter, child: _SaveBar()),
+                    ),
+                ],
+              );
+            },
           );
         },
       ),
@@ -191,11 +231,12 @@ class _AdminAreaState extends State<_AdminArea> {
   }
 }
 
-/// Titolo, ultima modifica e ricerca.
-class _Head extends StatelessWidget {
-  const _Head({required this.search});
+/// «Modifiche a caldo» e l'ultima modifica: nel piede della barra delle
+/// sezioni o, stretta, sotto il titolo.
+class _LastChange extends StatelessWidget {
+  const _LastChange({this.sidebar = false});
 
-  final TextEditingController search;
+  final bool sidebar;
 
   @override
   Widget build(BuildContext context) {
@@ -203,45 +244,16 @@ class _Head extends StatelessWidget {
     final d = AdminScope.of(context);
     final s = context.s;
     final a = s.admin;
-    final g = PixelScope.of(context);
     final ch = d.settings?.changed;
-    final lead = ch == null
+    final text = ch == null
         ? a.leadHot
         : '${a.leadHot} ${a.lastChange(ch.by, s.fmt.when(app.localTime(ch.at), app.now()))}';
-    final text = MsStack(
-      gap: 4,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        MsEyebrow(a.eyebrow(app.hub?.name ?? 'MineSync')),
-        if (narrow(context)) MsText.h2(a.title) else MsText.h1(a.title),
-        MsText(lead, tone: MsTextTone.secondary),
-      ],
-    );
-    final field = MsTextInput(
-      controller: search,
-      placeholder: a.searchPlaceholder,
-      semanticLabel: a.searchLabel,
-    );
-    // il testo prende lo spazio che c'è, la ricerca sta tutta a destra,
-    // allineata al bordo dei riquadri sotto; stretta, una sotto l'altro
-    return LayoutBuilder(
-      builder: (context, box) {
-        if (box.maxWidth < g.d(720)) {
-          return MsStack(
-            gap: 16,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [text, field],
-          );
-        }
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Expanded(child: text),
-            SizedBox(width: g.d(24)),
-            SizedBox(width: g.d(320), child: field),
-          ],
-        );
-      },
+    final t = MsText.small(text, tone: MsTextTone.tertiary);
+    if (!sidebar) return t;
+    final g = PixelScope.of(context);
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: g.d(8)),
+      child: t,
     );
   }
 }
@@ -345,9 +357,13 @@ class _SearchResults extends StatelessWidget {
 
 /// Menu delle sezioni e dei server.
 class _Menu extends StatelessWidget {
-  const _Menu({required this.current});
+  const _Menu({required this.current, this.raised = true});
 
-  final AdminSection current;
+  /// null cercando: nessuna voce piena.
+  final AdminSection? current;
+
+  /// Dentro la barra laterale (true) o, stretta, in un riquadro.
+  final bool raised;
 
   @override
   Widget build(BuildContext context) {
@@ -389,55 +405,55 @@ class _Menu extends StatelessWidget {
     }
 
     final g = PixelScope.of(context);
+    final items = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        MsSidebarSection(a.navHub),
+        MsNav(
+          children: [
+            for (final sec in AdminSection.values)
+              MsNavItem(
+                label: sec == AdminSection.sessions
+                    ? a.sessionsNav
+                    : AdminPage.sectionLabel(a, sec),
+                icon: MsIcon(AdminPage.sectionIcon(sec)),
+                current: sec == current,
+                trailing: trail(sec),
+                onPressed: () => context.go(HubRoutes.adminSection(sec)),
+              ),
+          ],
+        ),
+        if (app.spaces.isNotEmpty) ...[
+          const PixelGap(0, 8),
+          MsSidebarSection(a.navServers),
+          MsNav(
+            children: [
+              for (final sp in app.spaces)
+                MsNavItem(
+                  label: sp.name,
+                  icon: MsTexture(textureFor(sp.id), width: g.d(16), height: g.d(16)),
+                  trailing: MsNavTrail(
+                    dot: sp.lock == null
+                        ? MsNavDotKind.free
+                        : sp.lock!.stale
+                        ? MsNavDotKind.stale
+                        : MsNavDotKind.play,
+                  ),
+                  onPressed: () => context.go(HubRoutes.server(sp.id, ServerTab.admin)),
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+    // nella barra laterale il landmark lo dà MsSidebar
+    if (raised) return items;
     return Semantics(
       container: true,
       label: a.navLabel,
       child: MsPanel(
         padding: MsPanelPadding.none,
-        child: Padding(
-          padding: EdgeInsets.all(g.d(8)),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              MsSidebarSection(a.navHub),
-              MsNav(
-                children: [
-                  for (final sec in AdminSection.values)
-                    MsNavItem(
-                      label: sec == AdminSection.sessions
-                          ? a.sessionsNav
-                          : AdminPage.sectionLabel(a, sec),
-                      icon: MsIcon(AdminPage.sectionIcon(sec)),
-                      current: sec == current,
-                      trailing: trail(sec),
-                      onPressed: () => context.go(HubRoutes.adminSection(sec)),
-                    ),
-                ],
-              ),
-              if (app.spaces.isNotEmpty) ...[
-                const PixelGap(0, 8),
-                MsSidebarSection(a.navServers),
-                MsNav(
-                  children: [
-                    for (final sp in app.spaces)
-                      MsNavItem(
-                        label: sp.name,
-                        icon: MsTexture(textureFor(sp.id), width: g.d(16), height: g.d(16)),
-                        trailing: MsNavTrail(
-                          dot: sp.lock == null
-                              ? MsNavDotKind.free
-                              : sp.lock!.stale
-                              ? MsNavDotKind.stale
-                              : MsNavDotKind.play,
-                        ),
-                        onPressed: () => context.go(HubRoutes.server(sp.id, ServerTab.admin)),
-                      ),
-                  ],
-                ),
-              ],
-            ],
-          ),
-        ),
+        child: Padding(padding: EdgeInsets.all(g.d(8)), child: items),
       ),
     );
   }

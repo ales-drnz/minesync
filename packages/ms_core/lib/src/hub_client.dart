@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:ms_protocol/ms_protocol.dart';
@@ -32,7 +33,7 @@ final class HubClient {
     Uri base, {
     HttpClient? http,
     this.idleTimeout = const Duration(seconds: 30),
-    this.userAgent = 'minesync/0.1.6',
+    this.userAgent = 'minesync/0.1.7',
   }) : base = base.replace(path: base.path.endsWith('/') ? base.path : '${base.path}/'),
        _http = http ?? (HttpClient()..connectionTimeout = const Duration(seconds: 10));
 
@@ -465,11 +466,17 @@ final class HubClient {
 
   // --- interni ----------------------------------------------------------------
 
+  static final _rnd = Random.secure();
+  static String _newRequestId() =>
+      List.generate(4, (_) => _rnd.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+
   Future<HttpClientRequest> _open(String method, Uri uri) async {
     try {
       final req = await _http.openUrl(method, uri);
       req.headers
         ..set(csrfHeader, '1')
+        // scelto qui: è noto anche se la risposta non arriva mai
+        ..set(requestIdHeader, _newRequestId())
         ..set(HttpHeaders.userAgentHeader, userAgent);
       return req;
     } on IOException catch (e) {

@@ -59,9 +59,12 @@ void main() {
     await settle(t);
     expect(documentTitle(t), 'Telegram (Homelab)');
     expect(t.state(area), same(page));
-    // la ricerca tutta a destra, sul bordo dei riquadri sotto
-    final searchRight = t.getRect(find.byType(MsTextInput).first).right;
-    expect(searchRight, moreOrLessEquals(t.getRect(find.byType(MsCard).last).right, epsilon: 1));
+    // la ricerca in cima alla barra delle sezioni, come nelle impostazioni
+    // dell'app
+    final sidebar = t.getRect(find.byType(MsSidebar));
+    final search = t.getRect(find.byType(MsTextInput).first);
+    expect(sidebar.contains(search.center), isTrue);
+    expect(search.top, lessThan(t.getRect(find.byType(MsNavItem).first).top));
     routerOf(t).go(HubRoutes.admin);
     await settle(t);
     expect(documentTitle(t), 'Amministrazione (Homelab)');

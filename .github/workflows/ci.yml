@@ -59,7 +59,7 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - name: Test dei pacchetti Dart
         run: |
-          for p in packages/ms_protocol packages/ms_core packages/ms_l10n packages/ms_minecraft packages/ms_session packages/ms_modpack apps/guard apps/cli apps/launcher; do
+          for p in packages/ms_protocol packages/ms_core packages/ms_log packages/ms_l10n packages/ms_minecraft packages/ms_session packages/ms_modpack apps/guard apps/cli apps/launcher; do
             echo "== $p"
             (cd "$p" && dart test -r expanded)
           done

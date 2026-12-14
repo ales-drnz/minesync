@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
+import 'package:ms_log/ms_log.dart' show LogSystem, Logger;
 import 'package:screen_retriever/screen_retriever.dart';
 
 import '../state/app_state.dart';
@@ -44,7 +45,8 @@ final class DesktopPlatform {
     Future<TrayService> Function(void Function() onOpen)? tray,
     Future<NotificationService> Function()? notifications,
   }) async {
-    final say = log ?? (s) => debugPrint('[platform] $s');
+    final platformLog = Logger('platform');
+    final say = log ?? platformLog.info;
     final inert = PlatformServices.inert();
     final unavailable = <String>[];
     Future<T?> attempt<T>(String name, Future<T> Function() make) async {
@@ -111,6 +113,7 @@ final class DesktopPlatform {
   // il primo controllo degli aggiornamenti aspetta l'hub: si toglie da
   // [AppState] appena parte (o alla chiusura)
   (AppState, VoidCallback)? _startupListener;
+  (UpdateService, VoidCallback)? _foundListener;
 
   /// Collega i servizi allo stato: finestra con le dimensioni salvate,
   /// contenuto dell'icona, richieste "mostrati" dalle altre istanze,
@@ -120,7 +123,8 @@ final class DesktopPlatform {
     if (w != null) {
       w
         ..trayAvailable = (() => tray != null)
-        ..beforeQuit = dispose;
+        ..beforeQuit = dispose
+        ..onQuitError = (e, st) => Logger('platform').severe('pulizia prima dell\'uscita', e, st);
       try {
         await w.setup(
           saved: state.config.prefs['window'],
@@ -166,6 +170,25 @@ final class DesktopPlatform {
 
       _startupListener = (state, startup);
       state.addListener(startup);
+      // già scaricata in un'esecuzione precedente: il dialogo compare subito,
+      // senza aspettare l'hub
+      unawaited(
+        updates.loadStaged().then((_) {
+          if (updates.ready != null) state.requestUpdatePrompt(explicit: false);
+        }),
+      );
+      // versione nuova appena trovata sull'hub: il dialogo si apre durante
+      // lo scaricamento (con l'avanzamento) invece che alla fine
+      String? announced;
+      void found() {
+        final v = updates.downloading;
+        if (v == null || v == announced) return;
+        announced = v;
+        state.requestUpdatePrompt(explicit: false);
+      }
+
+      updates.addListener(found);
+      _foundListener = (updates, found);
       startup();
       _updateTimer = Timer.periodic(updateEvery, (_) => tick());
     }
@@ -199,6 +222,8 @@ final class DesktopPlatform {
     _updateTimer?.cancel();
     if (_startupListener case (final st, final l)) st.removeListener(l);
     _startupListener = null;
+    if (_foundListener case (final u, final l)) u.removeListener(l);
+    _foundListener = null;
     _trayStatus?.dispose();
     await _showSub?.cancel();
     try {
@@ -207,6 +232,9 @@ final class DesktopPlatform {
       // icona già sparita
     }
     await instance?.dispose();
+    Logger('platform').info('uscita');
+    // uscita pulita: il prossimo avvio non segnala una chiusura inattesa
+    LogSystem.current?.close();
   }
 
   static Future<List<Rect>> _screens() async {

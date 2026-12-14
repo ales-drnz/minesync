@@ -193,7 +193,9 @@ void main() {
       expect(await confirmQuit(_ctx(t)), isTrue);
     });
 
-    testWidgets('con una sessione: arresto pulito, poi chiude (tempo massimo)', (t) async {
+    testWidgets('con una sessione: arresto pulito; scaduto il tempo continua in background', (
+      t,
+    ) async {
       final s = sampleSession();
       await pumpApp(t, _app(session: s));
       final r = confirmQuit(_ctx(t), max: const Duration(seconds: 2));
@@ -202,7 +204,8 @@ void main() {
       expect(s.console.last.note, ConsoleNote.stopping);
       await t.pump(const Duration(seconds: 3));
       await _settle(t);
-      expect(await r, isTrue);
+      // il caricamento finale non è finito: niente uscita a metà
+      expect(await r, isFalse);
     });
 
     testWidgets('continua in background: la finestra si nasconde, l\'app resta', (t) async {

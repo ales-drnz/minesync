@@ -9,30 +9,40 @@ import 'package:ms_protocol/ms_protocol.dart';
 import 'atomic.dart';
 import 'scanner.dart';
 import 'snapshot.dart';
+import 'windows_retry.dart';
 
 /// Generazione da cui parte la copia locale.
 final class Base {
-  const Base(this.space, this.n, this.digest, this.manifest);
+  const Base(this.space, this.n, this.digest, this.manifest, {this.pull});
 
   final String space;
   final int n;
   final String digest;
   final Manifest manifest;
 
+  /// Id del pull che ha scritto questa base: se coincide con quello di un
+  /// `pull.json` rimasto, quel pull era finito (vedi
+  /// [LocalState.interruptedPull]).
+  final String? pull;
+
   Map<String, Object?> toJson() => {
     'v': 1,
     'space': space,
     'n': n,
     'digest': digest,
+    'pull': ?pull,
     'manifest': manifest.toJson(),
   };
 }
 
 /// Pull iniziato e non concluso: verso quale generazione.
 final class PullTarget {
-  const PullTarget(this.n, this.digest);
+  const PullTarget(this.n, this.digest, {this.id});
   final int n;
   final String digest;
+
+  /// Id del pull, ripetuto nella base che scrive alla fine.
+  final String? id;
 }
 
 /// Commit chiesto all'hub di cui non è arrivata la risposta: se l'hub l'ha
@@ -72,7 +82,7 @@ final class LocalState {
       final m = Manifest.fromJson(j['manifest']);
       final digest = j['digest'] as String;
       if (m.digest() != digest) return null; // stato manomesso o troncato
-      return Base(space, j['n'] as int, digest, m);
+      return Base(space, j['n'] as int, digest, m, pull: j['pull'] as String?);
     } on Object {
       return null;
     }
@@ -86,7 +96,7 @@ final class LocalState {
   PullTarget? loadPullTarget() {
     try {
       final j = jsonDecode(File(_pullPath).readAsStringSync()) as Map<String, Object?>;
-      return PullTarget(j['n'] as int, j['digest'] as String);
+      return PullTarget(j['n'] as int, j['digest'] as String, id: j['id'] as String?);
     } on Object {
       return null;
     }
@@ -94,15 +104,41 @@ final class LocalState {
 
   Future<void> savePullTarget(PullTarget t) async {
     _ensureDir();
-    await writeAtomic(_pullPath, utf8.encode(jsonEncode({'n': t.n, 'digest': t.digest})));
+    await writeAtomic(
+      _pullPath,
+      utf8.encode(jsonEncode({'n': t.n, 'digest': t.digest, 'id': ?t.id})),
+    );
   }
 
+  /// Toglie `pull.json`. Su Windows riprova se Defender o l'indicizzatore lo
+  /// tengono aperto; se non ci riesce lo lascia: la base scritta dal pull
+  /// porta lo stesso id e [interruptedPull] lo riconosce come concluso.
   Future<void> clearPullTarget() async {
     try {
-      await File(_pullPath).delete();
+      await retryOnWindowsLock(() => File(_pullPath).delete());
     } on FileSystemException {
-      // non c'era
+      // non c'era, o è rimasto: vedi sopra
     }
+  }
+
+  /// Il pull interrotto da riprendere, o null. Un `pull.json` rimasto dopo
+  /// un pull finito (la base ha il suo id: è mancata solo la cancellazione)
+  /// non conta e viene tolto. Senza questo controllo un file rimasto
+  /// bloccava ogni salvataggio e toglieva la protezione delle modifiche
+  /// locali alla sessione dopo.
+  PullTarget? interruptedPull(String space) {
+    final t = loadPullTarget();
+    if (t == null) return null;
+    final b = loadBase(space);
+    if (t.id != null && b != null && b.pull == t.id && b.n == t.n && b.digest == t.digest) {
+      try {
+        retryOnWindowsLockSync(() => File(_pullPath).deleteSync());
+      } on FileSystemException {
+        // resta: la prossima volta si riconosce di nuovo
+      }
+      return null;
+    }
+    return t;
   }
 
   Inflight? loadInflight() {

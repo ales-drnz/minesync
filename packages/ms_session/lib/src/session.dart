@@ -172,7 +172,7 @@ final class Session {
     required this.parse,
     this.config = const SessionConfig(),
     this.followHub = false,
-    this.clientVersion = '0.1.6',
+    this.clientVersion = '0.1.7',
     this.address,
     this.port,
   });
@@ -249,6 +249,17 @@ final class Session {
 
   bool _saving = false;
   bool _manualQueued = false;
+
+  /// Ciclo di salvataggio in corso (save-all, istantanea): il caricamento
+  /// finale lo aspetta, così non partono due push sulla stessa base.
+  Future<void>? _cycle;
+
+  /// Il caricamento finale è iniziato: nessun ciclo o caricamento nuovo.
+  bool _finalizing = false;
+
+  /// Il caricamento finale non è riuscito: il mondo vero è solo su questo PC
+  /// e il lock non si rilascia (vedi [run]).
+  bool _finalPushFailed = false;
   Completer<void>? _upload;
   CancelToken? _uploadCt;
   Completer<bool>? _flush;
@@ -277,7 +288,13 @@ final class Session {
     // la porta si prova solo con il server in ascolto (non mentre parte o
     // riparte dopo un crash)
     ready: _state == SessionState.running || _state == SessionState.saving,
+    saves: _saves,
   );
+
+  /// Salvataggi automatici riusciti (anche senza niente da caricare): va
+  /// nel lock, così l'hub sa che la sessione salva anche quando il mondo è
+  /// fermo e non nascono generazioni nuove.
+  int _saves = 0;
 
   /// Esegue l'intera sessione. Restituisce quando è finita; lancia se non è
   /// potuta partire (lock di un altro, modifiche locali divergenti...).
@@ -320,7 +337,10 @@ final class Session {
       _stopAutosave();
       _emptyTimer?.cancel();
       _keeper?.stop();
-      if (_lockProblem == null) {
+      // con il caricamento finale fallito il lock resta: scade da solo e gli
+      // altri vedono la partita «non risponde» invece di un mondo libero ma
+      // vecchio. La prossima sessione di questo PC carica i file rimasti.
+      if (_lockProblem == null && !_finalPushFailed) {
         try {
           await _client.releaseLock(_space, _lock!.token);
         } on Object catch (e) {
@@ -503,7 +523,7 @@ final class Session {
     _retryTimer?.cancel();
     _retryTimer = Timer(config.uploadRetry, () async {
       _retryTimer = null;
-      if (_stopRequested || _lockProblem != null) return;
+      if (_stopRequested || _finalizing || _lockProblem != null) return;
       try {
         await _client.space(_space);
       } on Object {
@@ -579,7 +599,16 @@ final class Session {
     return SaveRequest.started;
   }
 
-  Future<void> _saveCycle() async {
+  Future<void> _saveCycle() {
+    if (_finalizing) return Future.value();
+    final f = _runSaveCycle();
+    _cycle = f;
+    return f.whenComplete(() {
+      if (identical(_cycle, f)) _cycle = null;
+    });
+  }
+
+  Future<void> _runSaveCycle() async {
     final proc = _proc;
     if (proc == null || !proc.running) return;
     // un'istantanea nuova sostituisce quella che si stava riprovando
@@ -613,6 +642,8 @@ final class Session {
       at = DateTime.now();
       try {
         snap = await engine.snapshot();
+        // niente di cambiato rispetto a quanto già caricato: l'hub è in pari
+        if (snap == null) _saves++;
       } on SyncException catch (e) {
         if (e.kind == SyncErrorKind.outboxNoSpace) {
           // niente spazio per l'outbox: si carica direttamente, a server
@@ -628,6 +659,7 @@ final class Session {
               kind: GenerationKind.autosave,
               cancel: ct,
             );
+            if (!ct.isCancelled) _saves++;
             if (r.generation != null && !ct.isCancelled) _emit(SavedToHub(r.generation!.n, at));
           } on Object {
             if (!ct.isCancelled) rethrow;
@@ -657,7 +689,9 @@ final class Session {
       if (_state == SessionState.saving) _setState(SessionState.running);
       _armEmpty();
     }
-    if (snap != null) _startUpload(at!);
+    // a sessione in chiusura l'istantanea resta nell'outbox: la toglie e la
+    // sostituisce il caricamento finale, dai file veri
+    if (snap != null && !_finalizing) _startUpload(at!);
   }
 
   /// Attende la conferma del salvataggio; il tempo riparte a ogni riga del
@@ -692,6 +726,7 @@ final class Session {
           cancel: ct,
           kind: GenerationKind.autosave,
         );
+        if (!ct.isCancelled) _saves++;
         if (r?.generation != null && !ct.isCancelled) _emit(SavedToHub(r!.generation!.n, at));
         if (r != null && r.kept.isNotEmpty) {
           _emit(SessionWarning('unreadableKept', paths: r.kept));
@@ -763,17 +798,46 @@ final class Session {
 
   Future<void> _finalPush() async {
     _setState(SessionState.finalPush);
+    // niente più cicli né caricamenti nuovi; quello in corso (anche dopo un
+    // crash, senza stop()) finisce prima di toccare l'outbox
+    _finalizing = true;
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    _abortFlush();
+    _uploadCt?.cancel();
+    final cycle = _cycle;
+    if (cycle != null) await cycle.catchError((Object _) {});
     await _cancelUpload();
-    try {
-      await engine.clearOutbox();
-      final r = await engine.push(lock: _lock!, keepAlive: false, message: AutoMessage.sessionEnd);
-      if (r.generation != null) _emit(SavedToHub(r.generation!.n, DateTime.now()));
-      if (r.kept.isNotEmpty) _emit(SessionWarning('unreadableKept', paths: r.kept));
-    } on Object catch (e) {
-      // il mondo resta su questo PC: la prossima sessione lo caricherà
-      _emit(SessionWarning('finalPushFailed', cause: e));
-      if (e is SyncException && e.kind == SyncErrorKind.hubDiskFull) {
-        _emit(const SessionAlert('hubDiskFull'));
+    // con l'hub giù si riprova ogni [SessionConfig.uploadRetry] finché il
+    // lock non scadrebbe (il keeper resta attivo): se l'hub torna in tempo
+    // il mondo arriva e solo dopo il lock si rilascia
+    final until = DateTime.now().add(Duration(milliseconds: _lock!.ttlMs));
+    while (true) {
+      try {
+        await engine.clearOutbox();
+        final r = await engine.push(
+          lock: _lock!,
+          keepAlive: false,
+          message: AutoMessage.sessionEnd,
+        );
+        if (r.generation != null) _emit(SavedToHub(r.generation!.n, DateTime.now()));
+        if (r.kept.isNotEmpty) _emit(SessionWarning('unreadableKept', paths: r.kept));
+        return;
+      } on Object catch (e) {
+        // hub giù: si riprova tenendo il lock (il keeper è ancora attivo)
+        if (_hubDown(e) &&
+            _lockProblem == null &&
+            DateTime.now().add(config.uploadRetry).isBefore(until)) {
+          await Future<void>.delayed(config.uploadRetry);
+          if (_lockProblem == null) continue;
+        }
+        // il mondo resta su questo PC: la prossima sessione lo caricherà
+        _finalPushFailed = _lockProblem == null;
+        _emit(SessionWarning('finalPushFailed', cause: e));
+        if (e is SyncException && e.kind == SyncErrorKind.hubDiskFull) {
+          _emit(const SessionAlert('hubDiskFull'));
+        }
+        return;
       }
     }
   }

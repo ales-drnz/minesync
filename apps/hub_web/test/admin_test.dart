@@ -226,7 +226,7 @@ void main() {
       expect(msText('impostato all\'avvio'), findsNothing);
       expect(
         find.byWidgetPredicate(
-          (w) => w is MsKeyRow && w.source != null && w.sourceLabel == 'impostato all\'avvio',
+          (w) => w is MsSettingRow && w.source != null && w.sourceLabel == 'impostato all\'avvio',
         ),
         findsNWidgets(3),
       );

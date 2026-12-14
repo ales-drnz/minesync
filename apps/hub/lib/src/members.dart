@@ -353,11 +353,21 @@ enum Role { member, admin }
 
 /// Registro dei membri visti (members.json) e regola degli admin.
 final class Members {
-  Members(this.path, {Iterable<String> admins = const [], required Clock clock})
-    : _admins = {for (final a in admins) a.trim().toLowerCase()}..remove(''),
-      _clock = clock;
+  Members(
+    this.path, {
+    Iterable<String> admins = const [],
+    required Clock clock,
+    void Function(String)? log,
+  }) : _admins = {for (final a in admins) a.trim().toLowerCase()}..remove(''),
+       _clock = clock,
+       _log = log ?? ((_) {});
 
   final String path;
+  final void Function(String) _log;
+
+  /// L'ultima scrittura è fallita (disco pieno, EIO): si riprova alla
+  /// prossima modifica e [setRole] lo segnala al chiamante.
+  Object? _writeError;
   final Set<String> _admins;
   final Clock _clock;
   final _records = <String, Map<String, Object?>>{};
@@ -397,6 +407,8 @@ final class Members {
     r['role'] = role.name;
     _schedule();
     await flush();
+    final e = _writeError;
+    if (e != null) throw FileSystemException('membri non salvati: $e', path);
   }
 
   /// Registra che [who] ha fatto una richiesta. Salva subito i membri nuovi
@@ -427,7 +439,17 @@ final class Members {
       _pending = null;
       if (!_dirty) return;
       _dirty = false;
-      await writeJsonAtomic(path, {'members': _records}, mode: 0x180);
+      try {
+        await writeJsonAtomic(path, {'members': _records}, mode: 0x180);
+        if (_writeError != null) _log('hub: members.json di nuovo salvato');
+        _writeError = null;
+      } on Object catch (e) {
+        // mai un errore non gestito: con il disco pieno l'hub uscirebbe e
+        // ripartirebbe in ciclo. I dati restano in memoria e si riprova.
+        if (_writeError == null) _log('hub: members.json non salvato: $e');
+        _writeError = e;
+        _dirty = true;
+      }
     });
   }
 

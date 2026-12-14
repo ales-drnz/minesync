@@ -262,6 +262,8 @@ class _TelegramSectionState extends State<TelegramSection> {
       label: b.chat,
       hint: b.chatHint,
       line: MsLine.input,
+      wide: true,
+      foot: FieldFoot(section: _tg, field: 'chat', text: (v) => '$v'),
       child: MsStack(
         gap: 8,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -302,7 +304,6 @@ class _TelegramSectionState extends State<TelegramSection> {
                 ],
               ),
           ],
-          FieldFoot(section: _tg, field: 'chat', text: (v) => '$v'),
         ],
       ),
     );
@@ -389,6 +390,7 @@ class _TelegramSectionState extends State<TelegramSection> {
       label: b.topics,
       hint: b.topicsHint,
       line: MsLine.input,
+      wide: true,
       child: LayoutBuilder(
         builder: (context, box) {
           if (designWidth(context, box.maxWidth) < 400) {

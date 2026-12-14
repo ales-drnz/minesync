@@ -149,14 +149,42 @@ final class DesktopWindow with WindowListener implements WindowService {
   /// Chiusura chiesta dal sistema (Alt+F4, Cmd+Q, menu del dock) o da "Esci"
   /// nella barra di sistema: se il gestore dice di no (sessione in corso e
   /// l'utente annulla) non succede niente.
+  ///
+  /// Una sola uscita alla volta: «Esci» nella barra di sistema e Alt+F4
+  /// insieme aprirebbero due dialoghi e libererebbero l'istanza due volte.
   Future<void> requestQuit() async {
-    final ok = await (_onClose?.call() ?? Future.value(true));
-    if (!ok) return;
+    if (_quitting) return;
+    _quitting = true;
+    try {
+      final ok = await (_onClose?.call() ?? Future.value(true));
+      if (!ok) return;
+      await quitNow();
+    } finally {
+      _quitting = false;
+    }
+  }
+
+  bool _quitting = false;
+  bool _destroyed = false;
+
+  @override
+  Future<void> quitNow() async {
+    if (_destroyed) return;
+    _destroyed = true;
     await _flushBounds();
-    await beforeQuit?.call();
+    try {
+      await beforeQuit?.call();
+    } on Object catch (e, st) {
+      // la finestra si chiude comunque: un errore nella pulizia non deve
+      // lasciare vivo un processo senza finestra
+      onQuitError?.call(e, st);
+    }
     await windowManager.setPreventClose(false);
     await windowManager.destroy();
   }
+
+  /// Errore nella pulizia prima dell'uscita (va nel log).
+  void Function(Object error, StackTrace stack)? onQuitError;
 
   @override
   void onWindowClose() => unawaited(requestQuit());

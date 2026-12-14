@@ -123,7 +123,7 @@ final class Hub {
       ..worldPendingOf = world.pending
       ..lastSessionOf = world.lastSession;
     await world.open();
-    final members = Members('$root/members.json', admins: config.admins, clock: c);
+    final members = Members('$root/members.json', admins: config.admins, clock: c, log: lg);
     await members.load();
     final res = resolver ?? defaultResolver(config, c, lg);
     final ss = await ServerSocket.bind(config.address, config.port, v6Only: false);
@@ -366,9 +366,24 @@ final class Hub {
 
   // ---------------------------------------------------------------- richiesta
 
+  /// Id della richiesta: quello del client se valido, altrimenti nuovo.
+  final _ridOf = Expando<String>('rid');
+  final _ridRandom = Random.secure();
+
+  String _rid(HttpRequest req) => _ridOf[req] ??= () {
+    final h = req.headers.value(requestIdHeader);
+    if (validRequestId(h)) return h!;
+    return List.generate(
+      4,
+      (_) => _ridRandom.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ).join();
+  }();
+
   Future<void> _handle(HttpRequest req) async {
     final res = req.response;
+    final rid = _rid(req);
     res.headers
+      ..set(requestIdHeader, rid)
       ..set('X-Content-Type-Options', 'nosniff')
       ..set('X-Frame-Options', 'DENY')
       ..set('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'")
@@ -420,14 +435,14 @@ final class Hub {
       await _error(req, ApiError(ErrorCode.badRequest, 'bad request: ${e.message}'));
     } on HttpException catch (e) {
       // client caduto a metà richiesta
-      _log('hub: ${req.method} ${req.uri.path}: connessione interrotta ($e)');
+      _log('hub: [$rid] ${req.method} ${req.uri.path}: connessione interrotta ($e)');
       try {
         await res.close();
       } catch (_) {
         // già chiusa
       }
     } catch (e, st) {
-      _log('hub: ${req.method} ${req.uri.path}: $e\n$st');
+      _log('hub: [$rid] ${req.method} ${req.uri.path}: $e\n$st');
       await _error(req, const ApiError(ErrorCode.internal, 'internal error'));
     }
   }
@@ -463,7 +478,7 @@ final class Hub {
         ..headers.contentType = ContentType.json
         // il corpo della richiesta potrebbe non essere stato letto tutto
         ..persistentConnection = false
-        ..write(jsonEncode(e.toJson()));
+        ..write(jsonEncode(e.withRequestId(_ridOf[req]).toJson()));
       await res.close();
     } on StateError {
       // intestazioni già inviate (stream): si chiude e basta

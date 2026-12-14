@@ -151,6 +151,39 @@ void main() {
       expect(t, hasLength(3));
     });
 
+    test('B-TG-06 salvataggi senza niente da caricare (server vuoto): nessun avviso', () async {
+      final r = BotRig();
+      addTearDown(r.close);
+      r.world
+        ..play('survival', 'alice')
+        ..setSaves('survival', 0);
+      // un salvataggio ogni 5 minuti, il mondo fermo: nessuna generazione
+      for (var i = 1; i <= 12; i++) {
+        await r.after(const Duration(minutes: 5));
+        r.world.setSaves('survival', i);
+      }
+      // la sorveglianza (ogni 5 s) vede l'ultimo salvataggio
+      await r.after(const Duration(seconds: 5));
+      expect(await r.texts(), hasLength(1), reason: 'solo «è aperto»');
+      // i salvataggi si fermano davvero: l'avviso arriva
+      await r.after(const Duration(minutes: 31));
+      final t = await r.texts();
+      expect(t, hasLength(2));
+      expect(t[1], contains('non salva'));
+    });
+
+    test('B-TG-06 salvataggi ogni ora: l\'avviso aspetta tre salvataggi mancati', () async {
+      final r = BotRig(autosaveMinutes: 60);
+      addTearDown(r.close);
+      r.world.play('survival', 'alice');
+      await r.after(const Duration(minutes: 179));
+      expect(await r.texts(), hasLength(1));
+      await r.after(const Duration(minutes: 2));
+      final t = await r.texts();
+      expect(t, hasLength(2));
+      expect(t[1], contains('non salva'));
+    });
+
     test('aperto solo a server pronto: il download non conta', () async {
       final r = BotRig();
       addTearDown(r.close);

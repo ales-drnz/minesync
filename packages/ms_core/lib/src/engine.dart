@@ -191,7 +191,7 @@ final class SyncEngine {
     final ex = _known = Exclusions(details.exclusions);
     _guard = details.settings?.protection ?? const ProtectionSettings();
     final base = state.loadBase(space);
-    final interrupted = state.loadPullTarget() != null;
+    final interrupted = state.interruptedPull(space) != null;
     final scan = await _scan(ex);
     final local = scan.manifest;
     ct.check();
@@ -298,7 +298,8 @@ final class SyncEngine {
       }
     }
 
-    await state.savePullTarget(PullTarget(remoteN, remoteDigest));
+    final pullId = _randomHex(8);
+    await state.savePullTarget(PullTarget(remoteN, remoteDigest, id: pullId));
 
     // temporanei rimasti da scritture interrotte (kill, spegnimento)
     for (final p in scan.parts) {
@@ -396,7 +397,7 @@ final class SyncEngine {
     deferred.forEach(delete);
     _pruneEmptyDirs(ex);
 
-    await state.saveBase(Base(space, remoteN, remoteDigest, remote));
+    await state.saveBase(Base(space, remoteN, remoteDigest, remote, pull: pullId));
     await state.saveCache(HashCache(cacheOut));
     await state.clearPullTarget();
     return PullResult(
@@ -597,7 +598,7 @@ final class SyncEngine {
     final headN = details.summary.headN;
     final headDigest = details.summary.headDigest;
     var base = state.loadBase(space);
-    if (state.loadPullTarget() != null) {
+    if (state.interruptedPull(space) != null) {
       throw SyncException(
         SyncErrorKind.staleBase,
         base: base?.n,
@@ -628,7 +629,7 @@ final class SyncEngine {
   /// altrimenti null.
   (Base, Exclusions)? _localBase() {
     final ex = _known;
-    if (ex == null || state.loadPullTarget() != null) return null;
+    if (ex == null || state.interruptedPull(space) != null) return null;
     final base = state.loadBase(space);
     return base == null ? null : (base, ex);
   }
@@ -1066,3 +1067,9 @@ Future<void> _forEachLimited<T>(List<T> items, int limit, Future<void> Function(
   await Future.wait([for (var i = 0; i < math.max(1, limit); i++) worker()]);
   if (error != null) Error.throwWithStackTrace(error!, stack!);
 }
+
+final _rng = math.Random.secure();
+
+/// [bytes] byte casuali in esadecimale (id dei pull).
+String _randomHex(int bytes) =>
+    [for (var i = 0; i < bytes; i++) _rng.nextInt(256).toRadixString(16).padLeft(2, '0')].join();

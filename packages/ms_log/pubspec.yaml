@@ -1,0 +1,15 @@
+name: ms_log
+description: "MineSync logging: JSON Lines files with rotation, redaction, unclean-exit marker, diagnostics text and bundle."
+publish_to: none
+version: 0.1.7
+resolution: workspace
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  archive: ^4.0.0
+  logging: ^1.3.0
+
+dev_dependencies:
+  test: ^1.26.0

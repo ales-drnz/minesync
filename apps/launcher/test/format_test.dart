@@ -21,6 +21,7 @@ Manifest _m(String v, {String platform = 'linux-x64'}) => Manifest(
 );
 
 void main() {
+  describeExitTests();
   group('semver', () {
     test('solo versioni strettamente più nuove', () {
       expect(isNewer('0.1.1', '0.1.0'), isTrue);
@@ -229,5 +230,17 @@ void main() {
       expect(() => peSubsystem(Uint8List(512)), throwsFormatException);
       expect(() => peSubsystem(fakePe(magic: 0x1234)), throwsFormatException);
     });
+  });
+}
+
+// exit code dell'app nel launcher.log: crash nativi e segnali leggibili
+void describeExitTests() {
+  test('describeExit: crash nativi di Windows, segnali, codici dell\'app', () {
+    expect(describeExit(-1073741819), contains('access violation'));
+    expect(describeExit(0xC0000409), contains('stack buffer overrun'));
+    expect(describeExit(-9), '-9 (segnale 9)');
+    expect(describeExit(exitRestart), contains('aggiornamento'));
+    expect(describeExit(exitSecondary), contains('già in esecuzione'));
+    expect(describeExit(42), '42');
   });
 }

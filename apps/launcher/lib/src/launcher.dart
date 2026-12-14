@@ -74,6 +74,10 @@ final class Launcher {
     _openLogFile();
     try {
       return await _run(args);
+    } on Object catch (e, st) {
+      // exe GUI su Windows: senza questa riga un errore qui sparisce del tutto
+      log('ERRORE: $e\n$st');
+      return 1;
     } finally {
       await _logFile?.flush();
       await _logFile?.close();
@@ -281,7 +285,10 @@ final class Launcher {
       });
       return moved ? null : 1;
     }
-    final exitFuture = proc.exitCode;
+    final exitFuture = proc.exitCode.then((c) {
+      log('$v uscita: ${describeExit(c)}');
+      return c;
+    });
     if (!trial) return exitFuture;
 
     int? exit;
@@ -290,8 +297,19 @@ final class Launcher {
     while (true) {
       if (await _healthy(health, v)) break;
       if (exit != null) {
+        if (exit == exitSecondary) {
+          // c'era già un'altra istanza: la prova non è partita davvero, non
+          // conta come tentativo
+          await inst.withState((s) async {
+            if (s.pending == v && s.pendingAttempts > 0) {
+              s.pendingAttempts--;
+              await inst.writeState(s);
+            }
+          });
+          return exitSecondary;
+        }
         // Morta prima di confermare: il prossimo _pick riprova o fa rollback.
-        log('$v è uscita con codice $exit prima di confermare l\'avvio');
+        log('$v è uscita con codice ${describeExit(exit!)} prima di confermare l\'avvio');
         return null;
       }
       if (DateTime.now().isAfter(deadline)) {

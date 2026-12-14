@@ -56,7 +56,7 @@ class Shell extends StatelessWidget {
           MsTitlebar(
             os: os ?? hostTitlebarOs,
             title: s.appName,
-            version: '0.1.6',
+            version: '0.1.7',
             logo: const MsLogo(size: 16),
             minimizeLabel: s.minimize,
             maximizeLabel: s.maximize,
@@ -181,11 +181,14 @@ class _UpdatePromptState extends State<_UpdatePrompt> {
     if (!mounted || _open || app.updatePromptSeq == _seen) return;
     _seen = app.updatePromptSeq;
     final explicit = app.updatePromptExplicit;
-    final v = widget.platform.updates.ready;
+    final up = widget.platform.updates;
+    // anche una versione ancora in scaricamento: il dialogo è la prima cosa
+    // che si vede e diventa «Riavvia ora» quando è pronta
+    final v = up.ready ?? up.downloading;
     if (v == null || app.hosting || !app.shouldPromptUpdate(v, explicit: explicit)) return;
     _open = true;
     try {
-      if (await showUpdateReady(context, version: v)) {
+      if (await showUpdateReady(context, version: v, updates: up)) {
         await widget.platform.updates.restart();
       } else {
         // la preferenza vale subito; il file si scrive dopo, senza tenere

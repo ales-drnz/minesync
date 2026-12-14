@@ -1,6 +1,6 @@
 // Pezzi comuni alle sezioni Admin: riquadro della sezione con «a caldo»,
-// riga di un'impostazione (MsKeyRow: etichetta, aiuto e variabile
-// d'ambiente a sinistra, controllo a destra, a capo su schermi stretti), piede del campo (errore,
+// riga di un'impostazione (come MsSettingRow nell'app: etichetta, aiuto,
+// variabile d'ambiente e piede a sinistra, controllo contro il bordo destro), piede del campo (errore,
 // «Predefinito: …», «Modificato · era … · Ripristina»), campi numerici,
 // interruttori, scelte.
 import 'package:flutter/widgets.dart';
@@ -15,9 +15,10 @@ import 'admin_data.dart';
 /// Formatta un valore di un campo per «Predefinito: …» e «era …».
 typedef ValueText = String Function(Object? v);
 
-/// Riquadro di una sezione: titolo, «a caldo» (o altre azioni), testo
-/// introduttivo e righe. L'icona della sezione sta nel menu: la testa ha il
-/// quadratino d'accento come i pannelli dell'app.
+/// Una sezione come una pagina delle impostazioni dell'app: in testa il
+/// nome (h2) con il testo introduttivo sotto e, a destra, «a caldo» e le
+/// altre azioni; sotto il riquadro con le righe, senza titolo (lo dà la
+/// testa). L'icona della sezione sta nel menu.
 class SectionPanel extends StatelessWidget {
   const SectionPanel({
     super.key,
@@ -44,32 +45,49 @@ class SectionPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.s.admin;
     final g = PixelScope.of(context);
-    return MsPanel(
-      semanticLabel: title,
-      head: MsPanelHead(
-        title: title,
-        actions: [
-          ...actions,
-          // sul telefono «a caldo» toglierebbe posto al titolo
-          if (hot && !narrow(context))
-            MsPill(s.hotChip, tone: MsStatusTone.ok, icon: const MsIcon(MsIcons.signal)),
-        ],
-      ),
-      foot: foot,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (lead != null)
-            Padding(
-              padding: EdgeInsets.only(bottom: g.d(12)),
-              child: MsText(lead!, tone: MsTextTone.secondary),
+    final trail = [
+      ...actions,
+      // sul telefono «a caldo» toglierebbe posto al titolo
+      if (hot && !narrow(context))
+        MsPill(s.hotChip, tone: MsStatusTone.ok, icon: const MsIcon(MsIcons.signal)),
+    ];
+    final head = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Semantics(
+            header: true,
+            child: MsStack(
+              gap: 4,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                MsText(title, kind: MsTextKind.h2),
+                if (lead != null) MsText(lead!, tone: MsTextTone.secondary),
+              ],
             ),
-          // la prima riga non ha spazio sopra: lo danno il pannello o il
-          // testo introduttivo
-          for (var i = 0; i < children.length; i++)
-            i == 0 ? _FirstRow(child: children[i]) : children[i],
-        ],
-      ),
+          ),
+        ),
+        if (trail.isNotEmpty) ...[SizedBox(width: g.d(16)), MsRow(gap: 8, children: trail)],
+      ],
+    );
+    return MsStack(
+      gap: 16,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        head,
+        MsPanel(
+          semanticLabel: title,
+          foot: foot,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // la prima riga non ha spazio sopra: lo dà il pannello
+              for (var i = 0; i < children.length; i++)
+                i == 0 ? _FirstRow(child: children[i]) : children[i],
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -94,11 +112,13 @@ class ReadOnlyChip extends StatelessWidget {
       MsCompact(child: MsChip(context.s.admin.access.readOnly, icon: const MsIcon(MsIcons.lock)));
 }
 
-/// Riga di un'impostazione ([MsKeyRow]): etichetta, aiuto e origine fissa
-/// ([source], la variabile d'ambiente, con il lucchetto) a sinistra, valore
-/// o controllo a destra; sotto i 560 px una sotto l'altra. Le righe sono
-/// separate da un divisore; la prima e l'ultima ([last]) non hanno spazio
-/// verso il bordo del riquadro.
+/// Riga di un'impostazione come nelle impostazioni dell'app
+/// ([MsSettingRow]): etichetta, aiuto, origine fissa ([source], la
+/// variabile d'ambiente, con il lucchetto) e piede del campo ([foot]) a
+/// sinistra con tutto lo spazio, il controllo contro il bordo destro; i
+/// gruppi ([MsLine.text] non [compact]: caselle, elenchi) vanno sotto
+/// l'etichetta a tutta larghezza. Le righe sono separate da un divisore;
+/// la prima e l'ultima ([last]) non hanno spazio verso il bordo.
 class SettingRow extends StatelessWidget {
   const SettingRow({
     super.key,
@@ -106,40 +126,77 @@ class SettingRow extends StatelessWidget {
     required this.child,
     this.hint,
     this.source,
+    this.foot,
     this.last = false,
     this.line = MsLine.text,
     this.compact = false,
+    this.wide = false,
   });
 
   final String label;
   final String? hint;
   final Widget child;
 
+  /// Editor largo (cursore con casella, più campi, aiuto che si apre): va
+  /// sotto l'etichetta a tutta larghezza come un gruppo.
+  final bool wide;
+
   /// Variabile d'ambiente che imposta il valore all'avvio.
   final String? source;
 
-  /// Prima riga del controllo: l'etichetta si centra su di essa.
+  /// Sotto l'aiuto: errore, predefinito, «Modificato» ([FieldFoot]).
+  final Widget? foot;
+
+  /// Altezza del controllo; [MsLine.text] senza [compact] è un gruppo.
   final MsLine line;
 
   /// Ultima riga del riquadro: niente linea sotto.
   final bool last;
 
-  /// Valori di sola lettura: pillole e chip alti 24 (vedi [MsKeyRow.compact]).
+  /// Valori di sola lettura: pillole e chip alti 24.
   final bool compact;
 
   @override
   Widget build(BuildContext context) {
-    final row = MsKeyRow(
-      label: label,
-      hint: hint,
-      source: source,
-      sourceLabel: source == null ? null : context.s.admin.envSet,
-      line: line,
-      compact: compact,
-      edgeTop: _FirstRow.of(context),
-      edgeBottom: last,
-      child: child,
-    );
+    final first = _FirstRow.of(context);
+    // sul telefono ogni editor va sotto l'etichetta: a destra non ci sta
+    final group = wide || (line == MsLine.text && !compact) || (!compact && narrow(context));
+    final sourceLabel = source == null ? null : context.s.admin.envSet;
+    final Widget row;
+    if (group) {
+      final g = PixelScope.of(context);
+      row = Padding(
+        padding: EdgeInsets.only(top: first ? 0 : g.d(16), bottom: last ? 0 : g.d(16)),
+        child: MsStack(
+          gap: 12,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            MsSettingRow(
+              title: label,
+              description: hint,
+              source: source,
+              sourceLabel: sourceLabel,
+              control: const SizedBox.shrink(),
+              edgeTop: true,
+              edgeBottom: true,
+            ),
+            child,
+            ?foot,
+          ],
+        ),
+      );
+    } else {
+      row = MsSettingRow(
+        title: label,
+        description: hint,
+        source: source,
+        sourceLabel: sourceLabel,
+        below: foot,
+        control: compact ? MsCompact(child: child) : child,
+        edgeTop: first,
+        edgeBottom: last,
+      );
+    }
     if (last) return row;
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -351,9 +408,16 @@ class NumberSetting extends StatelessWidget {
     hint: hint,
     last: last,
     line: MsLine.input,
+    foot: FieldFoot(
+      section: section,
+      field: field,
+      text: text,
+      defaultText: defaultText,
+      extra: extra,
+    ),
     child: MsStack(
       gap: 8,
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         MsRow(
           gap: 8,
@@ -363,13 +427,6 @@ class NumberSetting extends StatelessWidget {
           ],
         ),
         ?below,
-        FieldFoot(
-          section: section,
-          field: field,
-          text: text,
-          defaultText: defaultText,
-          extra: extra,
-        ),
       ],
     ),
   );
@@ -385,8 +442,12 @@ class SwitchSetting extends StatelessWidget {
     this.hint,
     this.last = false,
     this.foot = true,
+    this.footWidget,
     this.after,
   });
+
+  /// Piede al posto di quello del campo (es. due campi insieme).
+  final Widget? footWidget;
 
   final String section;
   final String field;
@@ -408,9 +469,12 @@ class SwitchSetting extends StatelessWidget {
       hint: hint,
       last: last,
       line: MsLine.toggle,
+      foot:
+          footWidget ??
+          (foot ? FieldFoot(section: section, field: field, text: (v) => onOff(context, v)) : null),
       child: MsStack(
         gap: 8,
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           MsSwitch(
             value: on,
@@ -419,7 +483,6 @@ class SwitchSetting extends StatelessWidget {
             onChanged: (v) => d.set(section, field, v),
           ),
           ?after,
-          if (foot) FieldFoot(section: section, field: field, text: (v) => onOff(context, v)),
         ],
       ),
     );
@@ -458,18 +521,12 @@ class ChoiceSetting extends StatelessWidget {
       hint: hint,
       last: last,
       line: MsLine.toggle,
-      child: MsStack(
-        gap: 8,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          MsSegmented<String>(
-            semanticLabel: label,
-            value: d.value(section, field)! as String,
-            segments: [for (final o in options) MsSegment(value: o.$1, label: o.$2)],
-            onChanged: (v) => d.set(section, field, v),
-          ),
-          FieldFoot(section: section, field: field, text: text),
-        ],
+      foot: FieldFoot(section: section, field: field, text: text),
+      child: MsSegmented<String>(
+        semanticLabel: label,
+        value: d.value(section, field)! as String,
+        segments: [for (final o in options) MsSegment(value: o.$1, label: o.$2)],
+        onChanged: (v) => d.set(section, field, v),
       ),
     );
   }

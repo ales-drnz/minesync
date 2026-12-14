@@ -39,6 +39,7 @@ final class StoreOptions {
     this.maintenanceDelay = const Duration(seconds: 2),
     this.minFreeOverride,
     this.usageEvery = const Duration(minutes: 10),
+    this.uploadIdle = const Duration(seconds: 60),
   });
 
   final Duration lockTtl;
@@ -60,6 +61,11 @@ final class StoreOptions {
 
   /// Ogni quanto al più si ricalcola l'uso del disco per spazio.
   final Duration usageEvery;
+
+  /// Silenzio massimo nel corpo di un upload. Un client fermo (portatile in
+  /// sospensione, rete caduta senza FIN) altrimenti tiene per sempre uno dei
+  /// posti di [BlobStore.uploads] e dopo pochi casi nessuno salva più.
+  final Duration uploadIdle;
 }
 
 /// Esito di una manutenzione (retention + GC).
@@ -1685,6 +1691,7 @@ final class HubStore {
     }
     checkDisk();
     p.touch(clock);
+    body = _idleLimited(body, hash);
     if (blobs.has(hash)) {
       await _drain(body, size);
       return false;
@@ -1709,6 +1716,20 @@ final class HubStore {
     }
     p.touch(clock);
     return true;
+  }
+
+  /// [body] che fallisce dopo [StoreOptions.uploadIdle] senza dati.
+  Stream<List<int>> _idleLimited(Stream<List<int>> body, String hash) {
+    final idle = options.uploadIdle;
+    return body.timeout(
+      idle,
+      onTimeout: (sink) {
+        _log('hub: upload di $hash fermo da ${idle.inSeconds} s, interrotto');
+        sink
+          ..addError(ApiError(ErrorCode.badRequest, 'upload stalled for ${idle.inSeconds} s'))
+          ..close();
+      },
+    );
   }
 
   Future<void> _drain(Stream<List<int>> body, int max) async {

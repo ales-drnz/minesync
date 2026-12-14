@@ -60,6 +60,7 @@ COPY packages/ms_session/pubspec.yaml packages/ms_session/
 COPY packages/ms_l10n/pubspec.yaml packages/ms_l10n/
 COPY packages/ms_ui/pubspec.yaml packages/ms_ui/
 COPY packages/ms_modpack/pubspec.yaml packages/ms_modpack/
+COPY packages/ms_log/pubspec.yaml packages/ms_log/
 COPY apps/hub/pubspec.yaml apps/hub/
 COPY apps/hub_web/pubspec.yaml apps/hub_web/
 COPY apps/desktop/pubspec.yaml apps/desktop/
