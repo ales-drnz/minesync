@@ -18,7 +18,7 @@ dev_dependencies:
     sdk: flutter
 
 flutter:
-  # logo dell'app: le app lo installano come icona di sistema (es. Linux)
+  # app logo: the apps install it as the system icon (e.g. Linux)
   assets:
     - assets/brand/minesync-256.png
   fonts:

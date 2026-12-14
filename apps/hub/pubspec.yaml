@@ -8,7 +8,7 @@ environment:
   sdk: ^3.10.0
 
 dependencies:
-  # crypto: BSD-3 (SHA-256 dell'id della build web), già nel workspace
+  # crypto: BSD-3 (SHA-256 of the web build id), already in the workspace
   crypto: ^3.0.8
   ffi: ^2.2.0
   ms_core: ^0.1.0
