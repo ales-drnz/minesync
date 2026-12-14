@@ -1,8 +1,9 @@
-// Procedura «Nuovo server»: prima l'origine, poi il nome obbligatorio con
-// versione e tipo di server e il controllo di Java (Temurin e «Cerca di
-// nuovo» se manca), Avanti spento che dice cosa manca, passi fissi da
-// Origine a EULA, mod consigliate, EULA con un clic, creazione con l'esito
-// dei passi, errore senza niente a metà sull'hub, golden dei passi.
+// «Nuovo server» wizard: first the origin, then the required name with
+// version and server type and the Java check (Temurin and «Cerca di nuovo»
+// if missing), a disabled Avanti that says what is missing, fixed steps from
+// Origine to EULA, recommended mods, EULA with one click, creation with the
+// outcome of the steps, error with nothing left half-done on the hub, step
+// goldens.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minesync_desktop/src/state/app_state.dart';
@@ -58,7 +59,9 @@ AppState nsState({
 void main() {
   setUpAll(loadFonts);
 
-  testWidgets('origine prima del nome: tre strade, poi il nome; senza non si va avanti', (t) async {
+  testWidgets('origin before the name: three ways, then the name; without it you cannot go on', (
+    t,
+  ) async {
     final h = t.ensureSemantics();
     final s = nsState(name: '');
     await pumpApp(t, s);
@@ -86,7 +89,7 @@ void main() {
     h.dispose();
   });
 
-  testWidgets('passi fissi da Origine a EULA; Vanilla salta le mod', (t) async {
+  testWidgets('fixed steps from Origine to EULA; Vanilla skips the mods', (t) async {
     final c = nsState().newServer;
     expect(c.steps, [NsStep.origin, NsStep.version, NsStep.mods, NsStep.eula]);
     c.setOrigin(NsOrigin.modpack);
@@ -106,7 +109,7 @@ void main() {
     expect(c.step, NsStep.version);
   });
 
-  testWidgets('versione: Java mancante blocca Avanti, con Temurin e «Cerca di nuovo»', (t) async {
+  testWidgets('version: missing Java blocks Avanti, with Temurin and «Cerca di nuovo»', (t) async {
     final s = nsState(step: NsStep.version, javas: _java17);
     await pumpApp(t, s);
     expect(msText('Manca Java 21'), findsOneWidget);
@@ -118,7 +121,7 @@ void main() {
     expect(msButton('Cerca di nuovo'), findsOneWidget);
   });
 
-  testWidgets('versione con Java: Avanti porta alle mod, poi all\'EULA', (t) async {
+  testWidgets('version with Java: Avanti leads to the mods, then to the EULA', (t) async {
     final s = nsState(step: NsStep.version);
     await pumpApp(t, s);
     expect(msText('Java 21: presente'), findsOneWidget);
@@ -133,7 +136,7 @@ void main() {
     expect(msText('Fabric API, Lithium, FerriteCore, Chunky'), findsOneWidget);
   });
 
-  testWidgets('errore: niente a metà sull\'hub, Riprova', (t) async {
+  testWidgets('error: nothing left half-done on the hub, Riprova', (t) async {
     await pumpApp(
       t,
       nsState(
@@ -154,22 +157,22 @@ void main() {
   });
 
   group('golden', () {
-    testWidgets('origine', (t) async {
+    testWidgets('origin', (t) async {
       await expectAppGolden(t, 'new_server_origin', nsState());
     });
-    testWidgets('versione e loader', (t) async {
+    testWidgets('version and loader', (t) async {
       await expectAppGolden(t, 'new_server_version', nsState(step: NsStep.version));
     });
-    testWidgets('Java mancante', (t) async {
+    testWidgets('Java missing', (t) async {
       await expectAppGolden(t, 'new_server_java', nsState(step: NsStep.version, javas: _java17));
     });
-    testWidgets('mod consigliate', (t) async {
+    testWidgets('recommended mods', (t) async {
       await expectAppGolden(t, 'new_server_mods', nsState(step: NsStep.mods));
     });
     testWidgets('EULA', (t) async {
       await expectAppGolden(t, 'new_server_eula', nsState(step: NsStep.eula));
     });
-    testWidgets('creazione', (t) async {
+    testWidgets('creation', (t) async {
       await expectAppGolden(
         t,
         'new_server_create',
@@ -184,7 +187,7 @@ void main() {
         ),
       );
     });
-    testWidgets('errore', (t) async {
+    testWidgets('error', (t) async {
       await expectAppGolden(
         t,
         'new_server_error',
@@ -201,7 +204,7 @@ void main() {
         ),
       );
     });
-    testWidgets('pronto', (t) async {
+    testWidgets('done', (t) async {
       await expectAppGolden(
         t,
         'new_server_done',

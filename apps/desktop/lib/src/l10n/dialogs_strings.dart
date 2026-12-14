@@ -1,6 +1,6 @@
-// Testi dei dialoghi critici: conflitto con le modifiche locali, forzatura
-// del lock, chiusura durante una sessione, aggiornamento pronto, EULA, Java
-// mancante, crash del server, sessione terminata, errori di avvio.
+// Texts of the critical dialogs: conflict with local changes, lock
+// override, closing during a session, update ready, EULA, missing Java,
+// server crash, session ended, startup errors.
 import 'package:ms_core/ms_core.dart';
 import 'package:ms_l10n/ms_l10n.dart';
 import 'package:ms_protocol/ms_protocol.dart';
@@ -15,7 +15,7 @@ abstract final class DialogsStrings {
   String get close;
   String get retry;
 
-  // conflitto
+  // conflict
   String get conflictTitle;
   String conflictText(String server);
   String get changedFiles;
@@ -35,7 +35,7 @@ abstract final class DialogsStrings {
   String get noGoBack;
   String get confirmKeepMine;
 
-  // forzatura del lock
+  // lock override
   String get forceStep1;
   String get forceStep1Stale;
   String forceTitle(String server);
@@ -43,7 +43,7 @@ abstract final class DialogsStrings {
   String forceTextStale(String who);
   String get lastSafe;
 
-  /// [ago] null: il salvataggio è di un altro giorno, [time] lo dice già.
+  /// [ago] null: the save is from another day, [time] already says so.
   String lastSafeValue(String? ago, String time);
   String get risk;
   String riskValue(String who);
@@ -61,7 +61,7 @@ abstract final class DialogsStrings {
   String get noWait;
   String get yesForce;
 
-  // chiusura durante una sessione
+  // closing during a session
   String get quitTitle;
   String quitText(String server);
   String get quitStepPlayers;
@@ -72,7 +72,7 @@ abstract final class DialogsStrings {
   String get quitHint;
   String get quitBackground;
 
-  // aggiornamento
+  // update
   String updateTitle(String version);
   String updateFoundTitle(String version);
   String get updateDownloading;
@@ -82,7 +82,7 @@ abstract final class DialogsStrings {
   String updateHint(String version);
   String get notNow;
 
-  // errori imprevisti e chiusura non pulita
+  // unexpected errors and unclean shutdown
   String get errorTitle;
   String get errorText;
   String errorRef(String id);
@@ -100,7 +100,7 @@ abstract final class DialogsStrings {
   String get eulaHint;
   String get eulaAccept;
 
-  // Java mancante e altri errori di avvio
+  // missing Java and other startup errors
   String javaTitle(int major);
   String javaText(String server, int major);
   String get nothingTouched;
@@ -123,11 +123,11 @@ abstract final class DialogsStrings {
   String get console;
   String get dontRestart;
 
-  // sessione terminata
+  // session ended
   String get endedTitle;
   String endedText(String server);
 
-  /// Fine sessione con il caricamento finale non riuscito.
+  /// End of session with the final upload failed.
   String endedNotUploaded(String server);
   String get endedDuration;
   String get endedPlayers;
@@ -135,7 +135,7 @@ abstract final class DialogsStrings {
   String get endedNoSave;
   String get playAgain;
 
-  /// Spiegazione per l'utente di un errore del sync, dell'hub o dell'avvio.
+  /// Explanation for the user of a sync, hub or startup error.
   String describeError(Strings s, Object e);
 }
 

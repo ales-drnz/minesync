@@ -1,7 +1,6 @@
-// Storia di un server: elenco delle versioni con filtro e ricerca, dettaglio
-// della versione scelta con le differenze rispetto a quella da cui parte e,
-// per gli admin, il ripristino (che crea una nuova versione: non si perde
-// niente).
+// A server's history: list of versions with filter and search, detail of the
+// chosen version with the differences from the one it starts from and, for
+// admins, the restore (which creates a new version: nothing is lost).
 import 'dart:async';
 
 import 'package:flutter/services.dart';
@@ -15,10 +14,10 @@ import '../state/space_state.dart';
 import 'common.dart';
 import 'server.dart' show GenerationRow;
 
-/// File mostrati per scheda nel dettaglio.
+/// Files shown per tab in the detail.
 const _filesShown = 12;
 
-/// File mostrati quando l'elenco scorre dentro la colonna.
+/// Files shown when the list scrolls inside the column.
 const _filesShownScroll = 300;
 
 enum _Filter { all, saves, restores }
@@ -28,7 +27,7 @@ enum _DiffTab { added, changed, removed }
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key, required this.space});
 
-  /// Id dello spazio.
+  /// Space id.
   final String space;
 
   @override
@@ -49,9 +48,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
     if (ss.history.isEmpty) unawaited(ss.loadHistory());
   }
 
-  /// La lista si rilegge quando sull'hub c'è una versione più nuova della
-  /// prima caricata (salvataggi arrivati mentre la pagina era chiusa o
-  /// aperta), come nella panoramica.
+  /// The list is reloaded when the hub has a version newer than the first one
+  /// loaded (saves that arrived while the page was closed or open), as in the
+  /// overview.
   void _maybeReload(SpaceSummary sp, SpaceState ss) {
     if (!ss.historyBehind(sp.head?.n)) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -118,7 +117,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       onOlder: older,
                       scroll: scroll,
                     );
-              // finestra stretta: una colonna sola che scorre tutta
+              // narrow window: a single column that scrolls as a whole
               if (box.maxWidth < g.d(820)) {
                 return ScreenBody(
                   children: [
@@ -129,8 +128,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   ],
                 );
               }
-              // le due colonne occupano tutta l'altezza della finestra e
-              // scorrono al loro interno: si aprono già della loro misura
+              // the two columns take the whole window height and scroll
+              // inside: they open already at their own size
               return Padding(
                 padding: EdgeInsets.fromLTRB(g.d(24), g.d(24), g.d(24), g.d(24)),
                 child: Column(
@@ -191,13 +190,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: PixelScope.of(context).d(12),
         children: [
-          // ricerca e filtro alti uguali; in una colonna stretta la ricerca
-          // va sotto invece di ridursi a poche lettere
+          // search and filter of equal height; in a narrow column the search
+          // goes below instead of shrinking to a few letters
           LayoutBuilder(
             builder: (context, box) {
               final g = PixelScope.of(context);
-              // largo quanto la colonna solo da solo su una riga; accanto alla
-              // ricerca prende la sua larghezza (in una Row non ha un limite)
+              // as wide as the column only when alone on a row; next to the
+              // search it takes its own width (in a Row it has no limit)
               MsSegmented<_Filter> filter({required bool expand}) => MsSegmented<_Filter>(
                 expand: expand,
                 semanticLabel: s.filterLabel,
@@ -250,13 +249,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     ),
             )
           else if (scroll)
-            // fino al fondo del pannello, con le righe che scorrono dentro
+            // down to the bottom of the panel, with the rows scrolling inside
             Expanded(
               child: MsList(fill: true, semanticLabel: s.listLabel(sp.name), children: rows),
             )
           else
             MsList(semanticLabel: s.listLabel(sp.name), children: rows),
-          // le azioni stanno a destra, come nei piedi dei pannelli
+          // the actions sit on the right, as in the panel footers
           if (!ss.historyEnd && ss.history.isNotEmpty)
             Align(
               alignment: Alignment.centerRight,
@@ -281,7 +280,7 @@ class _Title extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.s.history;
-    // la spiegazione sta sempre sotto il titolo, come nelle altre sezioni
+    // the explanation is always below the title, as in the other sections
     return MsStack(
       gap: 4,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -306,7 +305,7 @@ class _Detail extends StatelessWidget {
     this.scroll = false,
   });
 
-  /// Alto quanto la colonna, con il contenuto che scorre dentro.
+  /// As tall as the column, with the content scrolling inside.
   final bool scroll;
 
   final SpaceSummary space;
@@ -327,7 +326,7 @@ class _Detail extends StatelessWidget {
     final admin = app.me?.admin ?? false;
     final isHead = gen.n == space.headN;
     final free = space.lock == null || space.lock!.stale;
-    // il ripristino si offre solo agli admin e mai per la versione attuale
+    // restore is offered only to admins and never for the current version
     final canOffer = admin && !isHead;
     final title = sv.genTitle(
       kind: gen.kind.name,
@@ -388,10 +387,10 @@ class _Detail extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: PixelScope.of(context).d(16),
         children: [
-          // il messaggio della versione così com'è, non in maiuscolo come
-          // l'etichetta della testata
+          // the version message as it is, not uppercase like the header
+          // label
           MsText.h3(title),
-          // chi, e sotto il nome quando, quanto e da dove
+          // who, and below the name when, how much and from where
           Row(
             children: [
               MsAvatar(gen.author),
@@ -413,7 +412,7 @@ class _Detail extends StatelessWidget {
               ),
             ],
           ),
-          // con la colonna alta quanto la finestra, i file arrivano al fondo
+          // with the column as tall as the window, the files reach the bottom
           if (scroll)
             Expanded(
               child: FutureBuilder<GenerationDiff>(
@@ -443,8 +442,8 @@ class _Detail extends StatelessWidget {
       _DiffTab.removed => d.removed,
     };
     final g = PixelScope.of(context);
-    // filtro dentro un pannello: un selettore a segmenti come gli altri, le
-    // schede grandi restano per la navigazione della pagina
+    // filter inside a panel: a segmented selector like the others, the big
+    // tabs stay for the page navigation
     final shown = scroll ? _filesShownScroll : _filesShown;
     final box = MsSlot(
       fill: scroll,

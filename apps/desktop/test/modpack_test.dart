@@ -1,7 +1,7 @@
-// Scheda Mod e pacchetto per i giocatori: elenco con lati e stati,
-// aggiornamenti (anche bloccati), ricerca, barra delle modifiche (libero, in
-// gioco, Modrinth giù), cambio di versione con il controllo, pacchetto per i
-// giocatori (vecchio, Prism mancante, vanilla), dialoghi e golden.
+// Mods tab and player pack: list with sides and states, updates (also
+// blocked), search, changes bar (free, in game, Modrinth down), version
+// change with the check, player pack (old, Prism missing, vanilla), dialogs
+// and goldens.
 import 'dart:async';
 import 'dart:ui' show PointerDeviceKind;
 
@@ -151,7 +151,7 @@ const _layout = LocalScan(
   ),
 );
 
-/// Stato dell'app sulla scheda Mod di [space] con il pack pronto.
+/// App state on the Mods tab of [space] with the pack ready.
 AppState modState({
   String space = 'creativo',
   bool client = false,
@@ -216,7 +216,7 @@ void main() {
   setUpAll(loadFonts);
   tearDown(() => RetargetPanel.debugReport = null);
 
-  test('applicazione fermata da una mod che chiede un loader più nuovo: il messaggio lo dice', () {
+  test('apply stopped by a mod that asks for a newer loader: the message says so', () {
     final e = ModsIncompatible([
       ModIncompat(mod('CobbleFurnies', version: '1.2.1'), 'fabricloader', '>=0.20.1', '0.19.5'),
     ]);
@@ -231,17 +231,15 @@ void main() {
     );
   });
 
-  testWidgets('elenco: lati, aggiunte a mano, nuove e nelle modifiche; schede del server', (
-    t,
-  ) async {
+  testWidgets('list: sides, manual additions, new ones and in the changes; server tabs', (t) async {
     await pumpApp(t, modState(), size: _big);
-    // niente titolo grande né «gen #N»: la vista la dice il selettore
+    // no big title nor «gen #N»: the selector says which view it is
     expect(msText('Mod di Creativo'), findsNothing);
     expect(msTextContaining('gen #'), findsNothing);
-    // un solo modo per aggiungere: il pannello di Modrinth con il file a parte
+    // a single way to add: the Modrinth panel with the separate file
     expect(msButton('Da file…'), findsOneWidget);
     expect(msButton('Pacchetto per i giocatori'), findsNothing);
-    // filtri: tutte, le due eccezioni di lato, disattivate
+    // filters: all, the two side exceptions, disabled
     final filters = t.widget<MsSegmented<ModFilter>>(find.byType(MsSegmented<ModFilter>));
     expect(filters.segments.map((s) => s.label.split(' ').first), [
       'Tutte',
@@ -251,10 +249,10 @@ void main() {
     ]);
     expect(filters.segments[1].label, 'Solo server 2');
     expect(filters.segments[2].label, 'Solo giocatori 3');
-    // «server e giocatori» è il caso normale: niente segnale, solo le eccezioni
+    // «server e giocatori» is the normal case: no signal, only the exceptions
     expect(_tag(serverTip), findsNWidgets(2));
     expect(_tag(clientTip), findsNWidgets(3));
-    // l'aiuto della barra sta nel tooltip della «i»
+    // the bar's help is in the tooltip of the «i»
     expect(
       find.byWidgetPredicate(
         (w) =>
@@ -265,11 +263,11 @@ void main() {
       findsOneWidget,
     );
     expect(msText('Farmers Delight Refabricated'), findsWidgets);
-    // nella riga lo stato; versione e file stanno nel dettaglio (pulsante «i»)
+    // the state in the row; version and file are in the detail («i» button)
     expect(msTextContaining('nuova'), findsWidgets);
     expect(find.bySemanticsLabel('Dettaglio: Farmers Delight Refabricated'), findsOneWidget);
     expect(msText('aggiunto a mano'), findsOneWidget);
-    // nella barra solo le modifiche che entrano intere, le altre contate
+    // in the bar only the changes that fit whole, the others counted
     expect(
       msTextContaining('Non trovato su Modrinth').evaluate().isNotEmpty ||
           msTextContaining('e altre').evaluate().isNotEmpty,
@@ -277,13 +275,11 @@ void main() {
     );
     expect(msText('3 modifiche da applicare'), findsOneWidget);
     expect(msButton('Applica e carica sull\'hub'), findsOneWidget);
-    // versione e loader in testa come etichette piatte
+    // version and loader on top as flat labels
     expect(msMeta(['Minecraft 1.21.1', 'Fabric 0.16.14']), findsOneWidget);
   });
 
-  testWidgets('finestra stretta: testa e barra delle modifiche vanno a capo senza uscire', (
-    t,
-  ) async {
+  testWidgets('narrow window: header and changes bar wrap without overflowing', (t) async {
     for (final space in ['creativo', 'survival']) {
       await pumpApp(t, modState(space: space), size: const Size(700, 900));
       expect(t.takeException(), isNull);
@@ -291,25 +287,23 @@ void main() {
     }
   });
 
-  testWidgets('barra delle modifiche: tre pulsanti su una riga, modifiche sotto il conteggio', (
-    t,
-  ) async {
+  testWidgets('changes bar: three buttons on a row, changes under the count', (t) async {
     for (final w in [1280.0, 1440.0]) {
       await pumpApp(t, modState(space: 'survival'), size: Size(w, 900));
       final discard = t.getRect(msButton('Annulla le modifiche'));
       final when = t.getRect(msButton('Applica quando bob chiude'));
       final apply = t.getRect(msButton('Applica e carica sull\'hub'));
-      expect(when.top, discard.top, reason: 'larghezza $w');
-      expect(apply.top, discard.top, reason: 'larghezza $w');
+      expect(when.top, discard.top, reason: 'width $w');
+      expect(apply.top, discard.top, reason: 'width $w');
       expect(discard.right, lessThan(when.left));
       expect(when.right, lessThan(apply.left));
       final count = t.getRect(msText('3 modifiche da applicare'));
       final chips = t.getRect(find.byWidgetPredicate((x) => x is MsMeta && x.maxLines == 1).last);
-      expect(chips.top, greaterThan(count.bottom - 1), reason: 'chip sotto il conteggio');
+      expect(chips.top, greaterThan(count.bottom - 1), reason: 'chip under the count');
     }
   });
 
-  testWidgets('filtro «Solo server»: solo le mod che i giocatori non scaricano', (t) async {
+  testWidgets('«Solo server» filter: only the mods players do not download', (t) async {
     await pumpApp(t, modState(dirty: false, search: false), size: _big);
     t.widget<MsSegmented<ModFilter>>(find.byType(MsSegmented<ModFilter>)).onChanged!(
       ModFilter.server,
@@ -321,7 +315,7 @@ void main() {
     expect(msText('Sodium'), findsNothing);
   });
 
-  testWidgets('dettaglio: dialogo dal pulsante «i» e dalla riga, Esc chiude', (t) async {
+  testWidgets('detail: dialog from the «i» button and from the row, Esc closes', (t) async {
     final s = modState(dirty: false, search: false);
     await pumpApp(t, s, size: _big);
     await t.tap(find.bySemanticsLabel('Dettaglio: Chunky'));
@@ -332,19 +326,19 @@ void main() {
     expect(msText(RegExp(r'^1[,.]?0? MB$')), findsOneWidget);
     expect(msButton('Apri su Modrinth'), findsOneWidget);
     expect(msText('Le modifiche vanno nell\'elenco da applicare.'), findsOneWidget);
-    // selettore con le icone dei lati, nell'ordine server · entrambi · giocatori
+    // selector with the side icons, in the order server · both · players
     final side = t.widget<MsSegmented<PackSide>>(find.byType(MsSegmented<PackSide>));
     expect(side.segments.map((s) => s.label), ['Server', 'Server e giocatori', 'Giocatori']);
     expect(side.segments.every((s) => s.icon != null), isTrue);
     expect(msText('resta solo sul server'), findsOneWidget);
-    // le modifiche si vedono subito nel dialogo
+    // the changes show up right away in the dialog
     side.onChanged!(PackSide.both);
     await t.pump();
     expect(s.modpack('creativo').draft!.byKey(chunky.key)!.side, PackSide.both);
     expect(msText('incluso anche nel pacchetto per i giocatori'), findsOneWidget);
     t.widget<MsSegmented<PackSide>>(find.byType(MsSegmented<PackSide>)).onChanged!(PackSide.client);
     await t.pump();
-    // solo giocatori: non «anche», non va sul server
+    // players only: not «anche», it does not go on the server
     expect(msText('solo nel pacchetto per i giocatori, non sul server'), findsOneWidget);
     t.widget<MsSegmented<PackSide>>(find.byType(MsSegmented<PackSide>)).onChanged!(PackSide.both);
     await t.pump();
@@ -355,7 +349,7 @@ void main() {
     await t.sendKeyEvent(LogicalKeyboardKey.escape);
     await t.pump(const Duration(milliseconds: 400));
     expect(find.byType(MsDialog), findsNothing);
-    // anche la riga apre il dettaglio
+    // the row opens the detail too
     await t.tap(msText('Lithium'));
     await t.pump(const Duration(milliseconds: 400));
     expect(find.byType(MsDialog), findsOneWidget);
@@ -365,14 +359,14 @@ void main() {
     expect(find.byType(MsDialog), findsNothing);
   });
 
-  testWidgets('dettaglio: «Rimuovi…» chiude il dettaglio prima di chiedere conferma', (t) async {
+  testWidgets('detail: «Rimuovi…» closes the detail before asking for confirmation', (t) async {
     final s = modState(dirty: false, search: false);
     await pumpApp(t, s, size: _big);
     await t.tap(find.bySemanticsLabel('Dettaglio: Fabric API'));
     await t.pump(const Duration(milliseconds: 400));
     await t.tap(msButton('Rimuovi…'));
     await t.pump(const Duration(milliseconds: 400));
-    // mai due dialoghi uno sopra l'altro
+    // never two dialogs on top of each other
     expect(find.byType(MsDialog), findsOneWidget);
     expect(msText('Rimuovere Fabric API?'), findsOneWidget);
     await t.tap(msButton('Rimuovi Fabric API e 2 mod'));
@@ -381,7 +375,7 @@ void main() {
     expect(find.byType(MsDialog), findsNothing);
   });
 
-  testWidgets('dettaglio: si chiude da solo se la mod sparisce', (t) async {
+  testWidgets('detail: closes by itself if the mod disappears', (t) async {
     final s = modState(search: false);
     await pumpApp(t, s, size: _big);
     await t.tap(find.bySemanticsLabel('Dettaglio: Farmers Delight Refabricated'));
@@ -393,7 +387,7 @@ void main() {
     expect(find.byType(MsDialog), findsNothing);
   });
 
-  testWidgets('in gioco: dettaglio in sola lettura per lato e rimozione', (t) async {
+  testWidgets('in game: read-only detail for side and removal', (t) async {
     await pumpApp(t, modState(space: 'survival', search: false), size: _big);
     await t.tap(find.bySemanticsLabel('Dettaglio: Chunky'));
     await t.pump(const Duration(milliseconds: 400));
@@ -401,7 +395,7 @@ void main() {
     expect(t.widget<MsButton>(msButton('Rimuovi…')).onPressed, isNull);
   });
 
-  testWidgets('segnali di lato: tooltip anche al passaggio del mouse', (t) async {
+  testWidgets('side signals: tooltip on mouse hover too', (t) async {
     await pumpApp(t, modState(dirty: false, search: false), size: _big);
     final tag = _tag(serverTip).first;
     await t.ensureVisible(tag);
@@ -414,7 +408,7 @@ void main() {
     expect(find.byType(MsTooltipBubble), findsOneWidget);
   });
 
-  testWidgets('aggiornamenti: «Aggiorna tutte» e «Perché?» per quello bloccato', (t) async {
+  testWidgets('updates: «Aggiorna tutte» and «Perché?» for the blocked one', (t) async {
     final s = modState(dirty: false);
     await pumpApp(t, s, size: _big);
     expect(msButton('Aggiorna tutte (2)'), findsOneWidget);
@@ -426,7 +420,7 @@ void main() {
     expect(s.modpack('creativo').draft!.byKey(iris.key)!.pinned, isTrue);
   });
 
-  testWidgets('spegnere e togliere: rimozione con il dialogo delle dipendenti', (t) async {
+  testWidgets('turning off and removing: removal with the dependents dialog', (t) async {
     final s = modState(dirty: false, search: false);
     await pumpApp(t, s, size: _big);
     final mp = s.modpack('creativo');
@@ -439,9 +433,7 @@ void main() {
     expect(mp.changes!.removed, hasLength(3));
   });
 
-  testWidgets('in gioco: interruttori spenti, Applica rifiutato con l\'opzione della coda', (
-    t,
-  ) async {
+  testWidgets('in game: switches off, Applica refused with the queue option', (t) async {
     final s = modState(space: 'survival');
     await pumpApp(t, s, size: _big);
     expect(msText('bob sta giocando: le mod sono in sola lettura'), findsOneWidget);
@@ -456,15 +448,15 @@ void main() {
     expect(msButton('Togli dalla coda'), findsOneWidget);
   });
 
-  testWidgets('applicazione in corso: niente avviso «sta giocando» per il proprio lock', (t) async {
-    // survival è tenuto da bob nei dati di prova: qui lo tiene chi applica
+  testWidgets('apply in progress: no «sta giocando» notice for one\'s own lock', (t) async {
+    // survival is held by bob in the test data: here the applier holds it
     final s = modState(space: 'survival', apply: const Applying('upload'));
     await pumpApp(t, s, size: _big);
     expect(s.modpack('survival').locked, isTrue);
     expect(msTextContaining('sta giocando: le mod sono in sola lettura'), findsNothing);
   });
 
-  testWidgets('libero: Applica chiede conferma con il riepilogo', (t) async {
+  testWidgets('free: Applica asks for confirmation with the summary', (t) async {
     await pumpApp(t, modState(), size: _big);
     await t.ensureVisible(msButton('Applica e carica sull\'hub'));
     await t.tap(msButton('Applica e carica sull\'hub'));
@@ -477,7 +469,7 @@ void main() {
     expect(msText('~ Lithium 0.15.0 › 0.15.1'), findsWidgets);
   });
 
-  testWidgets('cambio di loader: conferma pericolosa prima di togliere le mod', (t) async {
+  testWidgets('loader change: dangerous confirmation before removing the mods', (t) async {
     final s = modState(dirty: false, search: false);
     final b = s.modpack('creativo').base!;
     RetargetPanel.debugReport = _report(b);
@@ -493,7 +485,7 @@ void main() {
     expect(s.modpack('creativo').draft!.loader, Loader.neoforge);
   });
 
-  testWidgets('pacchetto per i giocatori: facoltative per questo PC, Prism, profilo', (t) async {
+  testWidgets('player pack: optional for this PC, Prism, profile', (t) async {
     final s = modState(
       client: true,
       dirty: false,
@@ -506,7 +498,7 @@ void main() {
       findsOneWidget,
     );
     expect(msText('Sodium'), findsOneWidget);
-    // anche qui solo le eccezioni di lato, con il tooltip
+    // here too only the side exceptions, with the tooltip
     expect(_tag(clientTip), findsWidgets);
     expect(_tag(serverTip), findsWidgets);
     final box = find.byWidgetPredicate((w) => w is MsCheckbox && w.label == 'includi').first;
@@ -517,7 +509,7 @@ void main() {
     expect(s.modpack('creativo').chosenOptional, isNot(contains(iris.key)));
   });
 
-  testWidgets('pacchetto non ancora creato: si torna alle mod del server', (t) async {
+  testWidgets('pack not created yet: back to the server mods', (t) async {
     final s = modState(client: true, dirty: false, packIsNew: true);
     await pumpApp(t, s, size: _big);
     expect(msText('Ancora nessun pacchetto'), findsOneWidget);
@@ -527,10 +519,10 @@ void main() {
     expect(s.route, const ModpackRoute('creativo'));
   });
 
-  testWidgets('prima volta: avviso solo per le mod non trovate, niente file interni', (t) async {
+  testWidgets('first time: notice only for the mods not found, no internal files', (t) async {
     final s = modState(dirty: false, search: false, packIsNew: true);
     await pumpApp(t, s, size: _big);
-    // non più un avviso in cima: una riga sotto i filtri di «Installate»
+    // no longer a notice on top: a row under the «Installate» filters
     expect(msText('Le mod non trovate su Modrinth restano come sono.'), findsOneWidget);
     expect(find.byType(MsAlert), findsNothing);
     expect(msTextContaining('minesync-pack'), findsNothing);
@@ -546,7 +538,7 @@ void main() {
     );
   });
 
-  testWidgets('prima volta con altre modifiche: il conteggio e l\'elenco coincidono', (t) async {
+  testWidgets('first time with other changes: the count and the list match', (t) async {
     final s = modState(packIsNew: true);
     await pumpApp(t, s, size: _big);
     final mp = s.modpack('creativo');
@@ -564,11 +556,11 @@ void main() {
   });
 
   group('golden', () {
-    testWidgets('scheda Mod con modifiche e ricerca', (t) async {
+    testWidgets('Mods tab with changes and search', (t) async {
       await expectAppGolden(t, 'modpack_mods', modState(), size: _big);
     });
 
-    testWidgets('scheda Mod in gioco con Modrinth irraggiungibile', (t) async {
+    testWidgets('Mods tab in game with Modrinth unreachable', (t) async {
       await expectAppGolden(
         t,
         'modpack_locked',
@@ -577,7 +569,7 @@ void main() {
       );
     });
 
-    testWidgets('applicazione in corso', (t) async {
+    testWidgets('apply in progress', (t) async {
       await expectAppGolden(
         t,
         'modpack_applying',
@@ -593,7 +585,7 @@ void main() {
       );
     });
 
-    testWidgets('cambia versione o loader: controllo delle mod', (t) async {
+    testWidgets('change version or loader: mod check', (t) async {
       final s = modState(dirty: false, search: false);
       RetargetPanel.debugReport = _report(s.modpack('creativo').base!);
       var opened = false;
@@ -611,7 +603,7 @@ void main() {
       );
     });
 
-    testWidgets('pacchetto per i giocatori, vecchio', (t) async {
+    testWidgets('player pack, old', (t) async {
       await expectAppGolden(
         t,
         'modpack_client',
@@ -624,7 +616,7 @@ void main() {
       );
     });
 
-    testWidgets('pacchetto per i giocatori, Prism non trovato', (t) async {
+    testWidgets('player pack, Prism not found', (t) async {
       await expectAppGolden(
         t,
         'modpack_client_noprism',
@@ -632,7 +624,7 @@ void main() {
       );
     });
 
-    testWidgets('pacchetto per i giocatori, server vanilla', (t) async {
+    testWidgets('player pack, vanilla server', (t) async {
       await expectAppGolden(
         t,
         'modpack_client_vanilla',
@@ -645,7 +637,7 @@ void main() {
     });
   });
 
-  group('dialoghi: golden', () {
+  group('dialogs: golden', () {
     Future<void> dialog(
       WidgetTester t,
       String name,
@@ -670,7 +662,7 @@ void main() {
     final waystones = mod('Waystones', version: '21.1.25', requires: ['BALMBALM']);
     final balm = mod('Balm', project: 'BALMBALM', version: '21.0.46', auto: true);
 
-    testWidgets('dipendenze', (t) async {
+    testWidgets('dependencies', (t) async {
       await dialog(
         t,
         'add',
@@ -689,7 +681,7 @@ void main() {
       );
     });
 
-    testWidgets('aggiornamento incompatibile', (t) async {
+    testWidgets('incompatible update', (t) async {
       await dialog(
         t,
         'blocked',
@@ -697,7 +689,7 @@ void main() {
       );
     });
 
-    testWidgets('cambio di loader', (t) async {
+    testWidgets('loader change', (t) async {
       await dialog(
         t,
         'loader',
@@ -726,7 +718,7 @@ void main() {
       );
     });
 
-    testWidgets('applica mentre qualcuno gioca', (t) async {
+    testWidgets('apply while someone plays', (t) async {
       await dialog(
         t,
         'locked',
@@ -742,7 +734,7 @@ void main() {
       );
     });
 
-    testWidgets('applica e carica', (t) async {
+    testWidgets('apply and upload', (t) async {
       await dialog(
         t,
         'confirm',
@@ -756,11 +748,11 @@ void main() {
       );
     });
 
-    testWidgets('rimozione con le dipendenti', (t) async {
+    testWidgets('removal with the dependents', (t) async {
       await dialog(t, 'remove', (c) => showRemoveDialog(c, planRemove(b, fabricApi.key)));
     });
 
-    testWidgets('dettaglio di una mod', (t) async {
+    testWidgets('detail of a mod', (t) async {
       await dialog(
         t,
         'detail',
@@ -768,7 +760,7 @@ void main() {
       );
     });
 
-    testWidgets('dettaglio di una mod aggiunta a mano', (t) async {
+    testWidgets('detail of a manually added mod', (t) async {
       await dialog(
         t,
         'detail_manual',
@@ -778,8 +770,8 @@ void main() {
   });
 }
 
-/// Controllo per NeoForge: tutte pronte tranne Sodium e Iris; la mod a mano
-/// da controllare.
+/// Check for NeoForge: all ready except Sodium and Iris; the manual mod
+/// to be checked.
 CompatReport _report(Pack b) => CompatReport(
   from: b,
   target: const PackTarget('1.21.1', Loader.neoforge),

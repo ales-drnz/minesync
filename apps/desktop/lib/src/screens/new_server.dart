@@ -1,8 +1,8 @@
-// Procedura «Nuovo server» a passi (solo admin): prima l'origine, poi nome
-// e versione e tipo di server, o modpack, o cartella; mod consigliate,
-// EULA con un clic, creazione con l'esito di ogni passo, errori con
-// «Riprova» dal passo fallito. Avanti spento dice sempre cosa manca. La
-// strada «Da una cartella» carica la cartella del server così com'è.
+// «Nuovo server» step-by-step flow (admin only): first the source, then name
+// and version and server type, or modpack, or folder; recommended mods,
+// one-click EULA, creation with the outcome of each step, errors with
+// «Riprova» from the failed step. A disabled Avanti always says what is
+// missing. The «Da una cartella» path uploads the server folder as it is.
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -16,7 +16,7 @@ import 'common.dart';
 import 'modpack_dialogs.dart' show loaderLabel;
 import 'pack_browser.dart';
 
-/// Testo dell'EULA di Mojang.
+/// Text of the Mojang EULA.
 const eulaUrl = 'https://aka.ms/MinecraftEULA';
 
 class NewServerScreen extends StatelessWidget {
@@ -53,7 +53,7 @@ class NewServerScreen extends StatelessWidget {
   }
 }
 
-/// Chiude la procedura e torna a [to] (Home se null).
+/// Closes the flow and returns to [to] (Home if null).
 Future<void> _leave(BuildContext context, NewServerController c, [AppRoute? to]) async {
   final app = AppStateScope.read(context);
   await c.abandon();
@@ -70,7 +70,7 @@ class _Steps extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.s.newServer;
     final steps = c.steps;
-    // creazione: tutti i passi fatti
+    // creation: all steps done
     final at = c.step == NsStep.create ? steps.length : steps.indexOf(c.step);
     return MsSteps(
       semanticLabel: s.stepsLabel,
@@ -81,8 +81,8 @@ class _Steps extends StatelessWidget {
   }
 }
 
-/// Piede dei passi: Annulla o Indietro, Avanti; con Avanti spento, accanto,
-/// [why] dice cosa manca.
+/// Footer of the steps: Annulla or Indietro, Avanti; with Avanti disabled,
+/// beside it, [why] says what is missing.
 class _Nav extends StatelessWidget {
   const _Nav({required this.c, this.next, this.nextLabel, this.why, this.extra = const []});
   final NewServerController c;
@@ -109,8 +109,9 @@ class _Nav extends StatelessWidget {
   }
 }
 
-/// Il nome del server, nel passo dopo l'origine. Segue [NewServerController.name]
-/// quando lo propone la procedura (titolo del modpack, nome della cartella).
+/// The server name, in the step after the source. It follows
+/// [NewServerController.name] when the flow proposes it (modpack title, folder
+/// name).
 class _NameField extends StatefulWidget {
   const _NameField({required this.c, this.onSubmitted, this.autofocus = false});
   final NewServerController c;
@@ -151,14 +152,14 @@ class _NameFieldState extends State<_NameField> {
   }
 }
 
-/// Perché Avanti è spento per Java: lo cerco ancora, o manca.
+/// Why Avanti is disabled because of Java: still looking for it, or missing.
 String? _javaWhy(BuildContext context, NewServerController c) {
   if (c.javaOk) return null;
   final s = context.s.newServer;
   return c.javas == null ? s.javaSearching : s.needJava(c.javaNeeded);
 }
 
-// --- 1 · origine -------------------------------------------------------------------
+// --- 1 · source --------------------------------------------------------------
 
 class _Origin extends StatelessWidget {
   const _Origin({required this.c});
@@ -171,7 +172,7 @@ class _Origin extends StatelessWidget {
       selected: c.origin == o,
       semanticLabel: title,
       onTap: () => c.setOrigin(o),
-      // icona d'accento centrata su titolo e spiegazione, come le altre righe
+      // accent icon centered on title and explanation, like the other rows
       child: MsIconRow(
         icon: MsIcon(icon),
         tone: MsTextTone.accent,
@@ -185,7 +186,7 @@ class _Origin extends StatelessWidget {
       child: MsStack(
         children: [
           MsText.small(s.originIntro, tone: MsTextTone.secondary),
-          // tre scelte a tutta larghezza, alte uguali
+          // three choices at full width, of equal height
           Columns(
             minWidth: 220,
             gap: 16,
@@ -201,7 +202,7 @@ class _Origin extends StatelessWidget {
   }
 }
 
-// --- 2 · versione e loader -------------------------------------------------------------
+// --- 2 · version and loader --------------------------------------------------
 
 Widget _javaAlert(BuildContext context, NewServerController c) {
   final s = context.s.newServer;
@@ -357,7 +358,7 @@ class _Version extends StatelessWidget {
   }
 }
 
-// --- 2b · modpack -------------------------------------------------------------------------
+// --- 2b · modpack ------------------------------------------------------------
 
 class _Modpack extends StatelessWidget {
   const _Modpack({required this.c});
@@ -409,7 +410,7 @@ class _Modpack extends StatelessWidget {
   }
 }
 
-/// «Ho già un file .mrpack»: il percorso del file sul PC.
+/// «Ho già un file .mrpack»: the path of the file on the PC.
 class _MrpackFile extends StatefulWidget {
   const _MrpackFile({required this.c});
   final NewServerController c;
@@ -463,7 +464,7 @@ class _MrpackFileState extends State<_MrpackFile> {
   }
 }
 
-// --- 2c · cartella -----------------------------------------------------------------------
+// --- 2c · folder -------------------------------------------------------------
 
 class _Folder extends StatefulWidget {
   const _Folder({required this.c});
@@ -502,7 +503,7 @@ class _FolderState extends State<_Folder> {
           c: c,
           next: next,
           why: why,
-          // cartella generica: niente EULA, Avanti crea subito
+          // generic folder: no EULA, Avanti creates right away
           nextLabel: c.skipped(NsStep.eula) ? s.create : null,
         ),
       ],
@@ -562,7 +563,7 @@ class _FolderState extends State<_Folder> {
   }
 }
 
-// --- 3 · mod consigliate ----------------------------------------------------------------------
+// --- 3 · recommended mods ----------------------------------------------------
 
 class _Mods extends StatelessWidget {
   const _Mods({required this.c});
@@ -629,7 +630,7 @@ class _Mods extends StatelessWidget {
   }
 }
 
-// --- 4 · EULA -----------------------------------------------------------------------------------
+// --- 4 · EULA ----------------------------------------------------------------
 
 class _Eula extends StatelessWidget {
   const _Eula({required this.c});
@@ -696,7 +697,7 @@ class _Eula extends StatelessWidget {
   }
 }
 
-// --- 5 · creazione, errore, pronto ----------------------------------------------------------------
+// --- 5 · creation, error, ready ----------------------------------------------
 
 class _Create extends StatelessWidget {
   const _Create({required this.c});
@@ -790,7 +791,7 @@ class _Create extends StatelessWidget {
   }
 }
 
-/// La base del server (loader con versione, Minecraft) come etichette.
+/// The server base (loader with version, Minecraft) as labels.
 MsFact _baseFact(String term, List<String> items) {
   final parts = [
     for (final p in items)

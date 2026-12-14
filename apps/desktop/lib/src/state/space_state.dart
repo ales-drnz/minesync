@@ -1,8 +1,7 @@
-// Stato locale di un server su questo PC: cartella collegata, versione da
-// cui parte la copia locale, server Minecraft trovato nella cartella, Java,
-// spazio libero; e le azioni di sincronizzazione (scarica, carica,
-// verifica) con l'avanzamento. Le schermate leggono questo oggetto e ne
-// chiamano i metodi: niente IO e niente hub direttamente dai widget.
+// Local state of a server on this PC: linked folder, version the local copy
+// starts from, Minecraft server found in the folder, Java, free space; and the
+// sync actions (download, upload, verify) with their progress. The screens read
+// this object and call its methods: no IO and no hub directly from widgets.
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
@@ -14,45 +13,45 @@ import 'package:ms_protocol/ms_protocol.dart';
 
 import 'app_state.dart';
 
-/// Versione dell'app nelle informazioni del lock.
+/// App version in the lock information.
 const desktopClient = 'minesync-desktop/0.1.0';
 
-// --- sonde sul PC -----------------------------------------------------------------
+// --- probes on the PC --------------------------------------------------------
 
-/// Cosa c'è in una cartella locale.
+/// What is in a local folder.
 final class LocalScan {
   const LocalScan({this.exists = false, this.layout, this.mods = 0, this.disk});
 
-  /// La cartella esiste.
+  /// The folder exists.
   final bool exists;
 
-  /// Server Minecraft trovato (null se la cartella non c'è).
+  /// Minecraft server found (null if the folder does not exist).
   final ServerLayout? layout;
 
-  /// Numero di mod (jar in `mods/`).
+  /// Number of mods (jars in `mods/`).
   final int mods;
 
-  /// Spazio del disco che contiene la cartella (o la sua prima antenata
-  /// esistente).
+  /// Space of the disk that holds the folder (or its first existing
+  /// ancestor).
   final DiskSpace? disk;
 }
 
-/// Letture del PC (file system, Java, file manager), fuori dal thread
-/// dell'interfaccia. Sostituibile nei test.
+/// Reads from the PC (file system, Java, file manager), off the UI thread.
+/// Replaceable in tests.
 class LocalProbe {
   const LocalProbe();
 
-  /// Fotografa la cartella [folder] in un isolate.
+  /// Snapshots the folder [folder] in an isolate.
   Future<LocalScan> scan(String folder) => Isolate.run(() => scanFolder(folder));
 
-  /// Spazio del disco che ospiterà [path].
+  /// Space of the disk that will host [path].
   Future<DiskSpace?> disk(String path) => Isolate.run(() => diskOf(path));
 
-  /// Runtime Java installati (e quelli dentro [serverRoot]).
+  /// Installed Java runtimes (and those inside [serverRoot]).
   Future<List<JavaRuntime>> java({String? serverRoot}) =>
       Isolate.run(() => findJavaRuntimes(serverRoot: serverRoot));
 
-  /// Apre [folder] nel file manager del sistema.
+  /// Opens [folder] in the system file manager.
   Future<void> openFolder(String folder) async {
     final (cmd, args) = Platform.isWindows
         ? ('explorer', [folder])
@@ -62,7 +61,7 @@ class LocalProbe {
     await Process.start(cmd, args, mode: ProcessStartMode.detached);
   }
 
-  /// Lettura sincrona di [folder] (gira dentro l'isolate).
+  /// Synchronous read of [folder] (runs inside the isolate).
   static LocalScan scanFolder(String folder) {
     final exists = Directory(folder).existsSync();
     if (!exists) return LocalScan(disk: diskOf(folder));
@@ -77,7 +76,7 @@ class LocalProbe {
     return LocalScan(exists: true, layout: layout, mods: mods, disk: diskOf(folder));
   }
 
-  /// Spazio del volume di [path], risalendo alla prima cartella esistente.
+  /// Space of the volume of [path], climbing to the first existing folder.
   static DiskSpace? diskOf(String path) {
     var d = Directory(path).absolute;
     for (var i = 0; i < 64 && !d.existsSync(); i++) {
@@ -93,12 +92,12 @@ class LocalProbe {
   }
 }
 
-// --- avanzamento e risultati --------------------------------------------------------
+// --- progress and results ----------------------------------------------------
 
-/// Operazione su una copia locale.
+/// Operation on a local copy.
 enum SpaceOp { pull, push, verify }
 
-/// Avanzamento di un'operazione in corso.
+/// Progress of an operation in progress.
 @immutable
 final class Transfer {
   const Transfer({
@@ -122,19 +121,19 @@ final class Transfer {
   final int files;
   final int totalFiles;
 
-  /// Velocità media recente, null finché non si sa.
+  /// Recent average speed, null until known.
   final double? bytesPerSecond;
 
-  /// Pre-scarico automatico (nessuno lo sta aspettando).
+  /// Automatic prefetch (nobody is waiting for it).
   final bool background;
 
-  /// Versione verso cui si scarica, se nota.
+  /// Version being downloaded, if known.
   final int? target;
 
-  /// Frazione completata (0..1), null se indeterminata.
+  /// Completed fraction (0..1), null if indeterminate.
   double? get fraction => total > 0 ? (done / total).clamp(0.0, 1.0) : null;
 
-  /// Tempo che manca, se si può stimare.
+  /// Remaining time, if it can be estimated.
   Duration? get eta {
     final v = bytesPerSecond;
     if (v == null || v <= 0 || total <= 0) return null;
@@ -142,7 +141,7 @@ final class Transfer {
   }
 }
 
-/// Esito dell'ultima operazione, da mostrare finché l'utente non lo chiude.
+/// Outcome of the last operation, shown until the user dismisses it.
 sealed class SpaceOutcome {
   const SpaceOutcome();
 }
@@ -161,10 +160,10 @@ final class PushDone extends SpaceOutcome {
 final class VerifyDone extends SpaceOutcome {
   const VerifyDone(this.files, this.diff);
 
-  /// File controllati.
+  /// Files checked.
   final int files;
 
-  /// Differenze dall'ultima sincronizzazione (vuote se è tutto a posto).
+  /// Differences from the last sync (empty if all is fine).
   final ManifestDiff diff;
 }
 
@@ -172,12 +171,12 @@ final class OpFailed extends SpaceOutcome {
   const OpFailed(this.op, this.error, {this.background = false});
   final SpaceOp op;
 
-  /// [SyncException], [HubUnreachable], [ApiError] o altro.
+  /// [SyncException], [HubUnreachable], [ApiError] or other.
   final Object error;
   final bool background;
 }
 
-/// Cosa manca alla copia locale per arrivare alla testa dell'hub.
+/// What the local copy lacks to reach the hub head.
 @immutable
 final class PendingDownload {
   const PendingDownload({
@@ -187,14 +186,14 @@ final class PendingDownload {
     required this.bytes,
   });
 
-  /// Versione locale (0 = mai sincronizzata).
+  /// Local version (0 = never synced).
   final int from;
   final int to;
   final int files;
   final int bytes;
 }
 
-/// Differenze di una versione rispetto a quella da cui parte.
+/// Differences of a version compared to the one it starts from.
 @immutable
 final class GenerationDiff {
   const GenerationDiff({
@@ -212,41 +211,41 @@ final class GenerationDiff {
   final int files;
   final int size;
 
-  /// Percorso → dimensione (per i rimossi, quella che avevano).
+  /// Path -> size (for removed files, the size they had).
   final List<(String, int)> added;
   final List<(String, int)> changed;
   final List<(String, int)> removed;
 }
 
-// --- stato di un server -----------------------------------------------------------
+// --- state of a server -------------------------------------------------------
 
 final class SpaceState extends ChangeNotifier {
   SpaceState(this.app, this.id);
 
   final AppState app;
 
-  /// Id dello spazio.
+  /// Id of the space.
   final String id;
 
   bool _disposed = false;
   bool _loaded = false;
   bool _loading = false;
 
-  /// Le informazioni locali sono state lette almeno una volta.
+  /// The local information has been read at least once.
   bool get loaded => _loaded;
 
-  /// Cartella collegata, o null.
+  /// Linked folder, or null.
   String? get folder => app.folderOf(id);
   bool get linked => folder != null;
 
-  /// Cartella proposta se non è collegata.
+  /// Proposed folder if none is linked.
   String get suggestedFolder => app.defaultFolderFor(id);
 
   SpaceSummary? get summary => app.space(id);
 
   int? _baseN;
 
-  /// Versione da cui parte la copia locale (null = mai sincronizzata).
+  /// Version the local copy starts from (null = never synced).
   int? get baseN => _baseN;
 
   LocalScan _scan = const LocalScan();
@@ -255,29 +254,29 @@ final class SpaceState extends ChangeNotifier {
 
   PendingDownload? _pending;
 
-  /// Cosa manca per arrivare alla testa (null se aggiornata o non si sa).
+  /// What is missing to reach the head (null if up to date or unknown).
   PendingDownload? get pending => _pending;
 
-  /// La copia locale è alla testa dell'hub.
+  /// The local copy is at the hub head.
   bool get upToDate {
     final head = summary?.headN ?? 0;
     return linked && (_baseN ?? 0) == head && (_baseN != null || head == 0);
   }
 
-  // --- Java -----------------------------------------------------------------------
+  // --- Java ------------------------------------------------------------------
 
   List<JavaRuntime>? _javas;
   bool _javaLoading = false;
 
-  /// Runtime trovati (null finché la ricerca non è finita).
+  /// Runtimes found (null until the search has finished).
   List<JavaRuntime>? get javas => _javas;
   bool get javaLoading => _javaLoading;
 
-  /// Major richiesto dal server (0 = non si sa).
+  /// Major version required by the server (0 = unknown).
   int get requiredJava => layout?.requiredJavaMajor ?? 0;
 
-  /// Runtime scelto: quello impostato per questo server, altrimenti il
-  /// migliore trovato.
+  /// Chosen runtime: the one set for this server, otherwise the best one
+  /// found.
   JavaRuntime? get java {
     final list = _javas;
     if (list == null) return null;
@@ -290,28 +289,28 @@ final class SpaceState extends ChangeNotifier {
     return pickJava(list, requiredJava);
   }
 
-  /// Il runtime scelto è più vecchio di quello richiesto.
+  /// The chosen runtime is older than the required one.
   bool get javaTooOld {
     final j = java;
     return j != null && requiredJava > 0 && j.major > 0 && j.major < requiredJava;
   }
 
-  /// Un runtime adatto, se quello scelto non lo è.
+  /// A suitable runtime, if the chosen one is not.
   JavaRuntime? get betterJava {
     if (!javaTooOld) return null;
     final best = pickJava(_javas ?? const [], requiredJava);
     return best != null && best.major >= requiredJava ? best : null;
   }
 
-  /// Usa [j] per questo server (null: il migliore trovato), anche nella
-  /// sessione in corso.
+  /// Uses [j] for this server (null: the best one found), also in the
+  /// current session.
   Future<void> useJava(JavaRuntime? j) async {
     final saved = app.setServerPref(id, 'java', j?.path);
     _notify();
     await saved;
   }
 
-  /// Cerca Java (una volta; [force] per ripetere).
+  /// Searches for Java (once; [force] to repeat).
   Future<void> ensureJava({bool force = false}) async {
     if (_javaLoading || (_javas != null && !force)) return;
     _javaLoading = true;
@@ -326,15 +325,15 @@ final class SpaceState extends ChangeNotifier {
     }
   }
 
-  // --- lettura dello stato locale ---------------------------------------------------
+  // --- reading the local state -----------------------------------------------
 
-  /// Legge lo stato locale una volta.
+  /// Reads the local state once.
   void ensureLoaded() {
     if (_loaded || _loading) return;
     unawaited(refresh());
   }
 
-  /// Rilegge base, cartella e cosa manca rispetto all'hub.
+  /// Rereads base, folder and what is missing compared to the hub.
   Future<void> refresh() async {
     _loading = true;
     try {
@@ -352,7 +351,7 @@ final class SpaceState extends ChangeNotifier {
     }
   }
 
-  /// Confronta la base locale con la testa dell'hub.
+  /// Compares the local base with the hub head.
   Future<void> _computePending() async {
     final head = summary?.head;
     final c = app.client;
@@ -375,7 +374,7 @@ final class SpaceState extends ChangeNotifier {
     );
   }
 
-  /// Collega il server a [path] (creata se manca) e rilegge lo stato.
+  /// Links the server to [path] (created if missing) and rereads the state.
   Future<void> linkTo(String path) async {
     final abs = Directory(path).absolute.path;
     Directory(abs).createSync(recursive: true);
@@ -388,19 +387,19 @@ final class SpaceState extends ChangeNotifier {
     if (f != null) await app.localProbe.openFolder(f);
   }
 
-  // --- azioni ---------------------------------------------------------------------
+  // --- actions ---------------------------------------------------------------
 
   Transfer? _transfer;
   CancelToken? _cancel;
   Future<void>? _running;
 
-  /// Operazione in corso, o null.
+  /// Operation in progress, or null.
   Transfer? get transfer => _transfer;
   bool get busy => _transfer != null;
 
   SpaceOutcome? _outcome;
 
-  /// Esito dell'ultima operazione (null dopo [clearOutcome]).
+  /// Outcome of the last operation (null after [clearOutcome]).
   SpaceOutcome? get outcome => _outcome;
 
   void clearOutcome() {
@@ -408,27 +407,27 @@ final class SpaceState extends ChangeNotifier {
     _notify();
   }
 
-  /// Annulla l'operazione in corso (no-op se non ce n'è).
+  /// Cancels the operation in progress (no-op if there is none).
   void cancel() => _cancel?.cancel();
 
-  /// Annulla l'eventuale pre-scarico e aspetta che finisca: da chiamare prima
-  /// di usare la cartella per altro (es. avviare una sessione).
+  /// Cancels any prefetch and waits for it to finish: to call before using
+  /// the folder for something else (e.g. starting a session).
   Future<void> settle() async {
     if (_transfer?.background ?? false) cancel();
     await _running;
   }
 
-  /// Aspetta che finisca l'operazione in corso (es. il pre-scarico partito
-  /// quando il server si è liberato) senza annullarla.
+  /// Waits for the operation in progress to finish (e.g. the prefetch started
+  /// when the server became free) without cancelling it.
   Future<void> whenIdle() async {
     while (_running != null) {
       await _running;
     }
   }
 
-  /// Scarica la testa dell'hub. Con [discardLocal] le modifiche locali mai
-  /// caricate vengono prima copiate in un backup. Restituisce null se
-  /// fallisce (l'errore è in [outcome]).
+  /// Downloads the hub head. With [discardLocal] local changes never uploaded
+  /// are first copied to a backup. Returns null on failure (the error is in
+  /// [outcome]).
   Future<PullResult?> pull({bool discardLocal = false, bool background = false}) =>
       _run(SpaceOp.pull, background: background, (engine, ct) async {
         final r = await engine.pull(discardLocal: discardLocal, cancel: ct);
@@ -438,8 +437,8 @@ final class SpaceState extends ChangeNotifier {
         return r;
       });
 
-  /// Carica la copia locale come nuova versione, prendendo il lock per il
-  /// tempo del caricamento.
+  /// Uploads the local copy as a new version, taking the lock for the duration
+  /// of the upload.
   Future<PushResult?> push({String message = '', bool confirmMassDelete = false}) =>
       _run(SpaceOp.push, (engine, ct) async {
         final c = app.client!;
@@ -458,13 +457,13 @@ final class SpaceState extends ChangeNotifier {
           try {
             await c.releaseLock(id, lock.token);
           } on Object {
-            // il lock scade comunque da solo
+            // the lock expires on its own anyway
           }
         }
       });
 
-  /// Rilegge tutti i file (senza cache) e li confronta con l'ultima
-  /// sincronizzazione.
+  /// Rereads all files (without cache) and compares them with the last
+  /// sync.
   Future<VerifyDone?> verify() => _run(SpaceOp.verify, (engine, ct) async {
     final c = app.client!;
     final d = await c.space(id);
@@ -535,8 +534,8 @@ final class SpaceState extends ChangeNotifier {
       _cancel = null;
       done.complete();
       _running = null;
-      // subito: la nuova scansione della cartella (migliaia di file) dura
-      // qualche secondo e intanto la barra laterale restava al 100%
+      // immediately: the new scan of the folder (thousands of files) takes
+      // a few seconds and meanwhile the sidebar stayed at 100%
       _notify();
       if (!_disposed) {
         _scan = await app.localProbe.scan(f).catchError((Object _) => _scan);
@@ -545,7 +544,7 @@ final class SpaceState extends ChangeNotifier {
     }
   }
 
-  // --- storia ---------------------------------------------------------------------
+  // --- history ---------------------------------------------------------------
 
   final _history = <GenerationSummary>[];
   bool _historyLoading = false;
@@ -553,11 +552,11 @@ final class SpaceState extends ChangeNotifier {
   Object? _historyError;
   final _diffs = <int, Future<GenerationDiff>>{};
 
-  /// Versioni caricate, dalla più nuova.
+  /// Uploaded versions, newest first.
   List<GenerationSummary> get history => List.unmodifiable(_history);
 
-  /// La lista caricata non arriva alla testa [head] dell'hub (salvataggi
-  /// arrivati dopo): va riletta.
+  /// The loaded list does not reach the hub head [head] (saves that arrived
+  /// later): it must be reread.
   bool historyBehind(int? head) =>
       head != null &&
       !_historyLoading &&
@@ -566,11 +565,11 @@ final class SpaceState extends ChangeNotifier {
       _history.first.n != head;
   bool get historyLoading => _historyLoading;
 
-  /// Non ci sono versioni più vecchie da caricare.
+  /// There are no older versions to load.
   bool get historyEnd => _historyEnd;
   Object? get historyError => _historyError;
 
-  /// Carica la prima pagina della storia (o, con [more], la successiva).
+  /// Loads the first page of the history (or, with [more], the next one).
   Future<void> loadHistory({bool more = false, int page = 50}) async {
     final c = app.client;
     if (c == null || _historyLoading) return;
@@ -591,12 +590,12 @@ final class SpaceState extends ChangeNotifier {
     }
   }
 
-  /// Differenze della versione [n] rispetto a quella da cui parte.
+  /// Differences of version [n] compared to the one it starts from.
   Future<GenerationDiff> diff(int n) {
     final known = _diffs[n];
     if (known != null) return known;
     final f = _diffs[n] = _loadDiff(n);
-    // un errore non resta in memoria: la prossima volta si riprova
+    // an error is not kept in memory: next time it is retried
     unawaited(
       f.then<void>(
         (_) {},
@@ -630,16 +629,16 @@ final class SpaceState extends ChangeNotifier {
     );
   }
 
-  /// Dimentica la storia letta (es. dopo un ripristino).
+  /// Forgets the history read (e.g. after a restore).
   void invalidateHistory() {
     _history.clear();
     _historyEnd = false;
     _notify();
   }
 
-  // --- test -----------------------------------------------------------------------
+  // --- tests -----------------------------------------------------------------
 
-  /// Imposta lo stato senza IO, per i test e le anteprime.
+  /// Sets the state without IO, for tests and previews.
   @visibleForTesting
   void debugSet({
     int? baseN,

@@ -1,6 +1,6 @@
-// Testi dell'app in italiano e inglese, divisi per area: ogni area è una
-// classe astratta con le due implementazioni, così una lingua a cui manca
-// un testo non compila. Le aree si aggiungono qui sotto.
+// App texts in Italian and English, split by area: each area is an abstract
+// class with the two implementations, so a language missing a text does not
+// compile. Areas are added below.
 import 'package:flutter/widgets.dart';
 import 'package:ms_l10n/ms_l10n.dart';
 
@@ -31,7 +31,7 @@ export 'session_strings.dart';
 export 'settings_strings.dart';
 export 'shell_strings.dart';
 
-/// Tutti i testi dell'app in una lingua.
+/// All the app's texts in one language.
 final class AppStrings {
   AppStrings(this.lang)
     : common = Strings.of(lang),
@@ -50,16 +50,16 @@ final class AppStrings {
 
   final Lang lang;
 
-  /// Testi condivisi con CLI e hub (errori del sync…).
+  /// Texts shared with the CLI and hub (sync errors…).
   final Strings common;
   final ShellStrings shell;
 
-  /// Formati di dimensioni, durate e date.
+  /// Formats for sizes, durations and dates.
   final FormatStrings fmt;
   final FirstRunStrings firstRun;
   final HomeStrings home;
 
-  /// Dettaglio di un server (anche etichette comuni a Home e Storia).
+  /// Server detail (also labels shared with Home and History).
   final ServerStrings server;
   final HistoryStrings history;
 
@@ -67,17 +67,17 @@ final class AppStrings {
   final SettingsStrings settings;
   final DialogsStrings dialogs;
 
-  /// Scheda Mod, dialoghi del modpack e pacchetto per i giocatori.
+  /// Mods tab, modpack dialogs and the players' package.
   final ModpackStrings modpack;
 
-  /// Procedura «Nuovo server».
+  /// «Nuovo server» wizard.
   final NewServerStrings newServer;
 
-  /// Catalogo dei modpack di Modrinth nella procedura «Nuovo server».
+  /// Modrinth modpack catalog in the «Nuovo server» wizard.
   final PackBrowserStrings packBrowser;
 }
 
-/// Fornisce i testi ai widget.
+/// Provides the texts to the widgets.
 class AppStringsScope extends InheritedWidget {
   const AppStringsScope({super.key, required this.strings, required super.child});
 
@@ -91,6 +91,6 @@ class AppStringsScope extends InheritedWidget {
 }
 
 extension AppStringsContext on BuildContext {
-  /// I testi dell'app nella lingua corrente.
+  /// The app's texts in the current language.
   AppStrings get s => AppStringsScope.of(this);
 }

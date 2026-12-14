@@ -1,16 +1,16 @@
-// Testi della schermata della sessione: stato, salvataggi, giocatori,
-// console, avvisi gravi e notifiche del desktop durante il gioco.
+// Texts of the session screen: state, saves, players, console, serious
+// warnings and desktop notifications during play.
 import 'package:ms_l10n/ms_l10n.dart';
 
 String _two(int v) => v.toString().padLeft(2, '0');
 
-/// Ora `hh:mm`.
+/// Time `hh:mm`.
 String hhmm(DateTime t) => '${_two(t.hour)}:${_two(t.minute)}';
 
-/// Ora `hh:mm:ss`.
+/// Time `hh:mm:ss`.
 String hhmmss(DateTime t) => '${_two(t.hour)}:${_two(t.minute)}:${_two(t.second)}';
 
-/// Conto alla rovescia `mm:ss`.
+/// Countdown `mm:ss`.
 String mmss(Duration d) {
   final s = d.inSeconds.clamp(0, 359999);
   return '${_two(s ~/ 60)}:${_two(s % 60)}';
@@ -22,12 +22,12 @@ abstract final class SessionStrings {
     Lang.en => const _En(),
   };
 
-  // schede del server
+  // server tabs
   String get tabOverview;
   String get tabHistory;
   String get tabsLabel;
 
-  // stato
+  // state
   String get statusLabel;
   String get pillSyncing;
   String get pillStarting;
@@ -77,7 +77,7 @@ abstract final class SessionStrings {
   String get retry;
   String get playAgain;
 
-  // pannello sessione
+  // session panel
   String get panelSession;
   String get onHub;
   String onHubValue(String ago, String time);
@@ -92,14 +92,14 @@ abstract final class SessionStrings {
   String secondsLeft(int s);
   String get uploadProgress;
 
-  /// Pillola della fase «Aggiornamento» mentre scarica, con la percentuale.
+  /// Pill of the «Aggiornamento» phase while downloading, with the percentage.
   String pillSyncingPercent(int percent);
   String get downloadProgress;
   String downloadFiles(int done, int total);
   String get lagTitle;
   String lagText(double seconds);
 
-  // indirizzi
+  // addresses
   String get panelAddress;
   String get directIp;
   String get copy;
@@ -119,7 +119,7 @@ abstract final class SessionStrings {
   String get portNotLocked;
   String get portFeatureOff;
 
-  // giocatori
+  // players
   String get panelOnline;
   String playersCount(int n, int? max);
   String since(String duration);
@@ -154,11 +154,11 @@ abstract final class SessionStrings {
   String get quick;
   String note(String kind, List<Object?> args);
 
-  // avvisi recenti
+  // recent warnings
   String get panelNotices;
   String noticeText(String code, List<String> paths, Strings common);
 
-  // avvisi gravi
+  // serious warnings
   String lockLostTitle(String server);
   String lockLostText(String server);
   String spaceGoneTitle(String server);
@@ -178,19 +178,19 @@ abstract final class SessionStrings {
   String get hubLostKeepOpen;
   String get hubBackTitle;
 
-  /// Un altro ha preso il server un attimo prima di questo Gioca.
+  /// Someone else took the server a moment before this Gioca.
   String startedFirstTitle(String who);
   String get startedFirstText;
   String get hubBackText;
 
-  // notifiche del desktop
+  // desktop notifications
   String get notifySaved;
   String notifyOpened(String who);
   String get notifyFree;
   String notifyCrashed(bool restarting);
   String notifyAlert(String kind, String server);
 
-  // tempi
+  // times
   String duration(Duration d);
   String ago(Duration d);
 }
@@ -893,8 +893,9 @@ final class _En implements SessionStrings {
   String ago(Duration d) => d.inMinutes < 1 ? 'just now' : '${duration(d)} ago';
 }
 
-/// Nota di avvio in console: «[MineSync] Avvio con Java 21 (Fabric, 6,0 GB)».
-/// [a]: avvio usato, versione di Java, memoria in MiB.
+/// Startup note in the console:
+/// «[MineSync] Avvio con Java 21 (Fabric, 6,0 GB)».
+/// [a]: startup used, Java version, memory in MiB.
 String _starting(String word, String withJava, List<Object?> a, String Function(double) gib) {
   final extra = [
     if (a.isNotEmpty && a[0] != null) '${a[0]}',
@@ -907,8 +908,8 @@ String _starting(String word, String withJava, List<Object?> a, String Function(
   ].join(' ');
 }
 
-/// Tempo che manca: secondi sotto il minuto, poi minuti, poi ore e minuti
-/// (su una connessione lenta «circa 5400 s» non si legge).
+/// Time remaining: seconds under a minute, then minutes, then hours and
+/// minutes (on a slow connection «circa 5400 s» is unreadable).
 String _left(int s, String h) {
   if (s < 60) return '$s s';
   if (s < 3600) return '${(s / 60).ceil()} min';

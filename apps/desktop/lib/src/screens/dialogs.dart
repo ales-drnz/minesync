@@ -1,5 +1,5 @@
-// Dialoghi delle schermate dei server: forza e gioca
-// con doppia conferma, scelta di Java, impostazioni del server su questo PC.
+// Dialogs of the server screens: force and play with double confirmation,
+// Java choice, server settings on this PC.
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -12,10 +12,11 @@ import '../state/app_state.dart';
 import '../state/space_state.dart';
 import 'common.dart';
 
-// --- forza e gioca ------------------------------------------------------------------
+// --- force and play ----------------------------------------------------------
 
-/// Doppia conferma per togliere il lock a chi lo tiene (vivo: solo admin;
-/// stale: chiunque). Se confermata libera il server e porta alla sessione.
+/// Double confirmation to take the lock from whoever holds it (live: admin
+/// only; stale: anyone). If confirmed it frees the server and goes to the
+/// session.
 Future<void> showForceDialog(BuildContext context, String id) async {
   final app = AppStateScope.read(context);
   final strings = context.s;
@@ -28,10 +29,10 @@ Future<void> showForceDialog(BuildContext context, String id) async {
   final now = app.now();
   final head = sp.head;
   final friends = (l.info.players.where((p) => p != l.name).length);
-  // la versione si indica con l'ora, non con il numero
+  // the version is shown by its time, not by its number
   final headAt = head == null ? null : app.localTime(head.ts);
-  // l'ora con il giorno se non è oggi; «(… fa)» solo per oggi, altrimenti
-  // ripeterebbe il giorno
+  // the time with the day if it is not today; «(… fa)» only for today,
+  // otherwise it would repeat the day
   final savedAgo = headAt == null || f.otherDay(headAt, now) ? null : f.ago(headAt, now);
   final savedAt = headAt == null ? null : f.clockOn(headAt, now);
   final safe = savedAt == null ? null : d.lastSafeValue(savedAgo, savedAt);
@@ -92,9 +93,9 @@ Future<void> showForceDialog(BuildContext context, String id) async {
   }
 }
 
-// --- Java ---------------------------------------------------------------------------
+// --- Java --------------------------------------------------------------------
 
-/// Scelta del Java da usare per un server.
+/// Choice of the Java to use for a server.
 Future<void> showJavaDialog(BuildContext context, SpaceState ss) {
   unawaited(ss.ensureJava());
   return showMsDialog<void>(
@@ -174,9 +175,9 @@ class JavaDialog extends StatelessWidget {
   }
 }
 
-// --- impostazioni del server --------------------------------------------------------
+// --- server settings ---------------------------------------------------------
 
-/// Cartella del server su questo PC.
+/// The server's folder on this PC.
 Future<void> showServerSettingsDialog(BuildContext context, SpaceState ss) {
   return showMsDialog<void>(
     context: context,
@@ -244,17 +245,17 @@ class _ServerSettingsDialogState extends State<ServerSettingsDialog> {
   }
 }
 
-// --- pulizia dell'hub (admin) ------------------------------------------------------
+// --- hub cleanup (admin) -----------------------------------------------------
 
-/// Versioni tenute per server di default, come la pulizia manuale di
+/// Versions kept per server by default, like the manual cleanup in
 /// Admin › Storia.
 const gcKeepDefault = 20;
 
-/// Scelte del dialogo (versioni da tenere per server).
+/// Choices of the dialog (versions to keep per server).
 const gcKeepChoices = [5, 10, 20, 50];
 
-/// "Fai pulizia…" (admin): anteprima di cosa si toglie, conferma, pulizia e
-/// notifica con il risultato.
+/// "Fai pulizia…" (admin): preview of what is removed, confirmation, cleanup
+/// and notification with the result.
 Future<void> showGcDialog(BuildContext context) async {
   final app = AppStateScope.read(context);
   final s = context.s;
@@ -283,7 +284,7 @@ class _GcDialogState extends State<GcDialog> {
   Object? _error;
   var _running = false;
 
-  /// Richiesta più recente: una risposta vecchia non sovrascrive la nuova.
+  /// Latest request: an old response does not overwrite the new one.
   var _ask = 0;
 
   @override
@@ -396,10 +397,10 @@ class _GcDialogState extends State<GcDialog> {
   }
 }
 
-/// «testo (nota, nota)»: le note tra parentesi, se ci sono.
+/// «text (note, note)»: the notes in parentheses, if any.
 String _withNotes(String text, List<String> notes) =>
     notes.isEmpty ? text : '$text (${notes.join(', ')})';
 
-/// Voce di [MsFacts] con più dati brevi come etichette.
+/// [MsFacts] entry with several short values as labels.
 MsFact _metaFact(String term, List<String> items) =>
     MsFact(term, items.join(', '), child: MsMeta(items));

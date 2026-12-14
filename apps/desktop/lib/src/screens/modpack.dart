@@ -1,8 +1,8 @@
-// Scheda Mod di un server: «Mod del server» (installate, aggiornamenti,
-// ricerca su Modrinth, cambio di versione o loader, modifiche da applicare)
-// e «Pacchetto per i giocatori». Le modifiche si accumulano nella barra in
-// basso: sull'hub non va niente finché non si preme Applica. Mentre qualcuno
-// gioca si cerca e si preparano le modifiche, ma non si applica.
+// Mods tab of a server: "Server mods" (installed, updates, Modrinth
+// search, version or loader change, changes to apply) and "Pack for
+// players". Changes pile up in the bar at the bottom: nothing goes to the
+// hub until Apply is pressed. While someone is playing you can search and
+// prepare changes, but not apply them.
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -23,7 +23,7 @@ class ModpackScreen extends StatefulWidget {
 
   final String space;
 
-  /// Apre il pacchetto per i giocatori.
+  /// Opens the pack for players.
   final bool client;
 
   @override
@@ -85,7 +85,7 @@ class _ModpackScreenState extends State<ModpackScreen> {
                 ],
               ),
             ),
-            // la barra delle modifiche resta sempre in basso, fuori dallo scorrimento
+            // the changes bar always stays at the bottom, outside the scrolling
             if (bar)
               Padding(
                 padding: EdgeInsets.fromLTRB(g.d(24), g.d(8), g.d(24), g.d(16)),
@@ -136,8 +136,8 @@ class _ModpackScreenState extends State<ModpackScreen> {
         break;
     }
     return [
-      // durante la propria applicazione il lock è di chi applica: niente
-      // «X sta giocando» a sé stessi
+      // during one's own apply the lock belongs to whoever is applying: no
+      // "X is playing" to oneself
       if (mp.locked && !mp.applying) _LockedAlert(space: sp, mp: mp),
       if (mp.modrinthDown) _ModrinthDown(mp: mp),
       if (mp.watchReady && mp.watch != null)
@@ -163,7 +163,7 @@ class _ModpackScreenState extends State<ModpackScreen> {
                 ],
               ),
             ),
-            // il dettaglio di una mod è un dialogo: a destra resta solo la ricerca
+            // a mod's detail is a dialog: only the search stays on the right
             (
               2,
               mp.draft?.loader != Loader.vanilla
@@ -177,11 +177,11 @@ class _ModpackScreenState extends State<ModpackScreen> {
 
   var _retarget = false;
 
-  /// Apre il pannello «Cambia versione o loader» (dal pulsante in testa).
+  /// Opens the "Change version or loader" panel (from the button at the top).
   void openRetarget() => setState(() => _retarget = true);
 }
 
-// --- intestazione ---------------------------------------------------------------------
+// --- header ---------------------------------------------------------------------------
 
 class _Header extends StatelessWidget {
   const _Header({required this.space, required this.mp, required this.client});
@@ -208,8 +208,8 @@ class _Header extends StatelessWidget {
       ],
       onChanged: (v) => app.go(ModpackRoute(space.id, client: v)),
     );
-    // versione, loader e (per i giocatori) il numero di mod come etichette
-    // piatte; senza pacchetto la riga non c'è
+    // version, loader and (for players) the mod count as flat labels;
+    // without a pack the row is not there
     final parts = client && mp.packIsNew
         ? const <String>[]
         : [
@@ -228,8 +228,8 @@ class _Header extends StatelessWidget {
             onPressed: () => context.findAncestorStateOfType<_ModpackScreenState>()?.openRetarget(),
           )
         : null;
-    // la vista con sotto versione e loader; «Cambia…» a destra, o sotto a
-    // tutto se la finestra è stretta
+    // the view with version and loader below; "Change..." on the right, or
+    // underneath everything if the window is narrow
     final left = MsStack(
       gap: 8,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -254,7 +254,7 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// Il server non è su questo PC: un solo avviso con «Scarica il server».
+/// The server is not on this PC: a single notice with "Download the server".
 class NoFolderAlert extends StatelessWidget {
   const NoFolderAlert({super.key, required this.space, required this.mp});
   final SpaceSummary space;
@@ -338,10 +338,10 @@ class _ModrinthDown extends StatelessWidget {
   }
 }
 
-// --- aggiornamenti ---------------------------------------------------------------------
+// --- updates ---------------------------------------------------------------------------
 
-/// Aggiornamenti mostrati prima di "Mostra tutti": il pannello non deve
-/// spingere giù l'elenco delle mod.
+/// Updates shown before "Show all": the panel must not push the mod list
+/// down.
 const _updatesShort = 3;
 
 class _UpdatesPanel extends StatefulWidget {
@@ -380,7 +380,7 @@ class _UpdatesPanelState extends State<_UpdatesPanel> {
             size: MsButtonSize.sm,
             onPressed: mp.updateAll,
           )
-        // durante il controllo lo dice solo il corpo del pannello
+        // during the check only the panel body says so
         else if (!mp.updatesLoading)
           MsButton(
             label: s.checkUpdates,
@@ -405,10 +405,11 @@ class _UpdatesPanelState extends State<_UpdatesPanel> {
                   children: [
                     for (final u in list)
                       MsListRow(
-                        // il nome, sotto le versioni; per quelli bloccati anche il motivo
+                        // the name, the versions below; for blocked ones
+                        // also the reason
                         title: modName(u.mod),
-                        // le versioni come dato, il motivo (una frase) sotto
-                        // come testo
+                        // the versions as data, the reason (a sentence)
+                        // below as text
                         metaChild: _metaWithNote(
                           [s.fromTo(modVersion(u.mod), u.latest?.versionNumber ?? '?')],
                           u.status == UpdateStatus.blocked && u.blockers.isNotEmpty
@@ -456,10 +457,10 @@ class _UpdatesPanelState extends State<_UpdatesPanel> {
   }
 }
 
-// --- installate -----------------------------------------------------------------------
+// --- installed ------------------------------------------------------------------------
 
-/// Filtri dell'elenco: tutte, le due eccezioni di lato (solo server, solo
-/// giocatori) e le disattivate. Il lato resta anche nel segnale delle righe.
+/// List filters: all, the two side exceptions (server only, players only)
+/// and the disabled ones. The side also stays in the rows' signal.
 enum ModFilter { all, server, client, disabled }
 
 class _InstalledPanel extends StatefulWidget {
@@ -478,7 +479,7 @@ class _InstalledPanelState extends State<_InstalledPanel> {
   void initState() {
     super.initState();
     _q.addListener(() => setState(() {}));
-    // le icone si leggono dopo il primo frame, mai durante il build
+    // icons are read after the first frame, never during build
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(widget.mp.loadIcons());
     });
@@ -526,7 +527,7 @@ class _InstalledPanelState extends State<_InstalledPanel> {
       }
     }
     final locked = mp.locked;
-    // prima volta: si avvisa solo se qualche mod non è stata trovata su Modrinth
+    // first time: warn only if some mod was not found on Modrinth
     final manualKept =
         mp.packIsNew && (mp.base?.mods.any((m) => m.source == PackSource.manual) ?? false);
     return MsPanel(
@@ -621,9 +622,9 @@ class _ModRow extends StatelessWidget {
       if (mod.disabled) s.chipDisabled,
       if (queuedToggle || queuedUpdate) s.inChanges,
     ];
-    // nella riga solo quello che serve a colpo d'occhio: versione, file e
-    // hash stanno nel dettaglio (la riga stessa o il pulsante "i")
-    // le spiegazioni sono frasi: stanno sotto i dati, come testo
+    // in the row only what is needed at a glance: version, file and
+    // hash are in the detail (the row itself or the "i" button)
+    // explanations are sentences: they go below the data, as text
     final note = mod.source == PackSource.manual
         ? s.manualNote
         : requiredBy > 0 && mod.auto
@@ -665,18 +666,18 @@ class _ModRow extends StatelessWidget {
   }
 }
 
-/// Rimozione con il dialogo delle dipendenti.
+/// Removal with the dependents dialog.
 Future<void> removeMod(BuildContext context, ModpackController mp, String key) async {
   final plan = mp.planRemoval(key);
   if (plan == null) return;
   if (await showRemoveDialog(context, plan)) mp.remove(plan);
 }
 
-// --- dettaglio --------------------------------------------------------------------------
+// --- detail -----------------------------------------------------------------------------
 
-/// Dettaglio di una mod in un dialogo a parte (dalla riga o dal pulsante
-/// "i"): identità, file, dove serve, interruttori e «Rimuovi…». Segue le
-/// modifiche dal vivo e si chiude da solo se la mod sparisce dall'elenco.
+/// Detail of a mod in a dialog of its own (from the row or the "i"
+/// button): identity, file, where it is needed, switches and "Remove...".
+/// Follows the changes live and closes itself if the mod leaves the list.
 Future<void> showModDetailDialog(BuildContext context, ModpackController mp, String key) =>
     showMsDialog<void>(
       context: context,
@@ -686,8 +687,8 @@ Future<void> showModDetailDialog(BuildContext context, ModpackController mp, Str
 class _ModDetailDialog extends StatefulWidget {
   const _ModDetailDialog({required this.host, required this.mp, required this.modKey});
 
-  /// Contesto della scheda: «Rimuovi…» apre il suo dialogo da lì, dopo aver
-  /// chiuso questo (mai due dialoghi uno sopra l'altro).
+  /// Context of the tab: "Remove..." opens its dialog from there, after
+  /// closing this one (never two dialogs on top of each other).
   final BuildContext host;
   final ModpackController mp;
   final String modKey;
@@ -719,7 +720,7 @@ class _ModDetailDialogState extends State<_ModDetailDialog> {
       builder: (context, _) {
         final mod = mp.draft?.byKey(widget.modKey);
         if (mod == null) {
-          // rimossa o modifiche annullate: il dettaglio non ha più senso
+          // removed or changes undone: the detail no longer makes sense
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) _close();
           });
@@ -737,7 +738,7 @@ class _ModDetailDialogState extends State<_ModDetailDialog> {
     final manual = mod.source == PackSource.manual;
     final modrinth = mod.source == PackSource.modrinth;
     final locked = mp.locked;
-    // fonte, dimensione e la nota per quelle aggiunte a mano, come etichette
+    // source, size and the note for hand-added ones, as labels
     final line = <String>[
       ?switch (mod.source) {
         PackSource.modrinth => 'Modrinth',
@@ -819,12 +820,12 @@ class _ModDetailDialogState extends State<_ModDetailDialog> {
           MsText.small(s.detailNote, tone: MsTextTone.secondary),
         ],
       ),
-      // a sinistra, lontano da «Chiudi»: rimuovere è l'azione da non sbagliare
+      // on the left, away from "Close": removing is the action not to get wrong
       leadingActions: [
         MsButton(
           label: s.remove,
           variant: MsButtonVariant.ghost,
-          // il rosso solo sull'icona: il pulsante resta discreto
+          // red only on the icon: the button stays discreet
           icon: MsIcon(MsIcons.trash, color: locked ? null : MsTheme.colorsOf(context).err),
           onPressed: locked ? null : _remove,
         ),
@@ -841,8 +842,8 @@ class _ModDetailDialogState extends State<_ModDetailDialog> {
   }
 }
 
-/// «Aggiungi un jar…»: percorso del file (come la cartella del server nelle
-/// impostazioni), lato di default solo server.
+/// "Add a jar...": file path (like the server folder in the settings),
+/// side defaulting to server only.
 Future<void> showAddJarDialog(BuildContext context, ModpackController mp) => showMsDialog<void>(
   context: context,
   builder: (_) => _AddJarDialog(mp: mp),
@@ -918,7 +919,7 @@ class _AddJarDialogState extends State<_AddJarDialog> {
   }
 }
 
-// --- ricerca su Modrinth ---------------------------------------------------------------------
+// --- Modrinth search -------------------------------------------------------------------------
 
 class SearchPanel extends StatefulWidget {
   const SearchPanel({super.key, required this.mp, required this.space});
@@ -981,7 +982,8 @@ class _SearchPanelState extends State<SearchPanel> {
     final ln = loaderLabel(context, d.loader);
     return MsPanel(
       title: s.searchTitle(ln, d.mcVersion),
-      // l'unico punto da cui si aggiungono mod: Modrinth, o un file scaricato a parte
+      // the only place mods are added from: Modrinth, or a separately
+      // downloaded file
       actions: [
         MsButton(
           label: s.addJar,
@@ -1043,7 +1045,7 @@ class _SearchPanelState extends State<SearchPanel> {
                   MsListRow(
                     title: h.hit.title,
                     meta: s.hitMeta(h.hit.author, s.downloads(h.hit.downloads), h.hit.description),
-                    // stati, non attributi: pillole come nel resto dell'app
+                    // states, not attributes: pills as in the rest of the app
                     trail: h.installed
                         ? MsPill(s.chipInstalled, tone: MsStatusTone.ok)
                         : !h.fits
@@ -1069,7 +1071,7 @@ class _SearchPanelState extends State<SearchPanel> {
   }
 }
 
-// --- barra delle modifiche ---------------------------------------------------------------------
+// --- changes bar -------------------------------------------------------------------------------
 
 class PendingBar extends StatelessWidget {
   const PendingBar({super.key, required this.space, required this.mp});
@@ -1178,7 +1180,7 @@ class PendingBar extends StatelessWidget {
         : waiting
         ? s.waitingModrinthText
         : s.appliesNext;
-    // conteggio con l'aiuto nel tooltip della «i», sotto le prime modifiche
+    // count with the help in the "i" tooltip, below the first changes
     final gap = PixelScope.of(context).d(8);
     final summary = MsStack(
       gap: 4,
@@ -1194,13 +1196,13 @@ class PendingBar extends StatelessWidget {
             ),
           ],
         ),
-        // le modifiche che entrano intere, poi «e altre N»: niente etichette
-        // tagliate a metà sul bordo
+        // the changes that fit whole, then "and N more": no labels
+        // cut in half at the edge
         MsMeta([if (waiting) s.waitingModrinth, ...lines], maxLines: 1, more: s.andMore),
       ],
     );
-    // come nei dialoghi e nel wizard: «Annulla» poi l'azione principale, a
-    // destra anche quando vanno a capo
+    // as in dialogs and in the wizard: "Cancel" then the main action, on
+    // the right even when they wrap
     final actions = MsRow(
       gap: 8,
       end: true,
@@ -1237,7 +1239,7 @@ class PendingBar extends StatelessWidget {
       child: Padding(
         padding: EdgeInsets.symmetric(vertical: g.d(12), horizontal: g.d(16)),
         child: LayoutBuilder(
-          // stretta: i pulsanti vanno sotto, a destra; mai oltre il bordo
+          // narrow: the buttons go below, on the right; never past the edge
           builder: (context, box) => box.maxWidth < g.d(640)
               ? MsStack(
                   gap: 12,
@@ -1251,8 +1253,9 @@ class PendingBar extends StatelessWidget {
                   children: [
                     Expanded(child: summary),
                     SizedBox(width: g.d(16)),
-                    // i pulsanti su una riga, con lo spazio che serve; al
-                    // riepilogo restano almeno 180 px (sotto, a capo tra loro)
+                    // the buttons on one row, with the space they need; the
+                    // summary keeps at least 180 px (below that, they wrap
+                    // among themselves)
                     ConstrainedBox(
                       constraints: BoxConstraints(maxWidth: box.maxWidth - g.d(196)),
                       child: actions,
@@ -1265,7 +1268,7 @@ class PendingBar extends StatelessWidget {
   }
 }
 
-// --- cambia versione o loader -------------------------------------------------------------------
+// --- change version or loader -------------------------------------------------------------------
 
 class RetargetPanel extends StatefulWidget {
   const RetargetPanel({super.key, required this.mp, required this.space, required this.onClose});
@@ -1273,7 +1276,7 @@ class RetargetPanel extends StatefulWidget {
   final SpaceSummary space;
   final VoidCallback onClose;
 
-  /// Controllo già fatto da mostrare all'apertura (test e anteprime).
+  /// Check already done to show on opening (tests and previews).
   @visibleForTesting
   static CompatReport? debugReport;
 
@@ -1583,7 +1586,7 @@ class _RetargetPanelState extends State<RetargetPanel> {
               MsListRow(
                 title: modName(e.mod),
                 meta: e.blockers.isEmpty ? '' : blockerText(s, e.blockers.first, _name),
-                // stesse pillole del riepilogo sopra
+                // same pills as the summary above
                 trail: MsPill(s.notReady, tone: MsStatusTone.err),
               ),
             for (final e in r.manual)
@@ -1602,8 +1605,8 @@ class _RetargetPanelState extends State<RetargetPanel> {
   }
 }
 
-/// Dati brevi di una riga ([items], etichette piatte) e sotto una frase di
-/// spiegazione ([note]) in testo piccolo: le frasi non vanno in [MsMeta].
+/// Short data of a row ([items], flat labels) and below an explanatory
+/// sentence ([note]) in small text: sentences do not go in [MsMeta].
 Widget? _metaWithNote(List<String> items, String? note) {
   if (items.isEmpty && note == null) return null;
   return MsStack(

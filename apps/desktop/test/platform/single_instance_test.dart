@@ -1,12 +1,12 @@
-// Istanza singola: la seconda chiede alla prima di mostrarsi ed esce.
+// Single instance: the second one asks the first to show itself and exits.
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minesync_desktop/src/platform/single_instance.dart';
 
-/// Lock sempre occupato: simula un'altra istanza nello stesso processo
-/// (su POSIX i lock fcntl non si escludono dentro un processo).
+/// Always-taken lock: simulates another instance in the same process (on
+/// POSIX, fcntl locks do not exclude each other within a process).
 Future<RandomAccessFile?> _held(String _) async => null;
 
 void main() {
@@ -14,7 +14,7 @@ void main() {
   setUp(() => dir = Directory.systemTemp.createTempSync('ms_instance'));
   tearDown(() => dir.deleteSync(recursive: true));
 
-  test('la prima è principale, la seconda le chiede di mostrarsi', () async {
+  test('the first is primary, the second asks it to show itself', () async {
     final first = await SingleInstance.acquire(dir.path);
     expect(first, isA<PrimaryInstance>());
     final primary = first as PrimaryInstance;
@@ -27,7 +27,7 @@ void main() {
     expect(File('${dir.path}/instance.json').existsSync(), isFalse);
   });
 
-  test('token sbagliato: la principale non obbedisce', () async {
+  test('wrong token: the primary does not obey', () async {
     final primary = await SingleInstance.acquire(dir.path) as PrimaryInstance;
     var shown = false;
     final sub = primary.showRequests.listen((_) => shown = true);
@@ -45,7 +45,7 @@ void main() {
     await primary.dispose();
   });
 
-  test('file di una istanza morta (lock libero): si diventa principali', () async {
+  test('file of a dead instance (lock free): we become primary', () async {
     File('${dir.path}/instance.json').writeAsStringSync(jsonEncode({'port': 1, 'token': 'x'}));
     final role = await SingleInstance.acquire(dir.path);
     expect(role, isA<PrimaryInstance>());
@@ -54,7 +54,7 @@ void main() {
     await role.dispose();
   });
 
-  test('principale irraggiungibile: secondaria che non ha avvisato nessuno', () async {
+  test('primary unreachable: secondary that notified no one', () async {
     final role = await SingleInstance.acquire(
       dir.path,
       lock: _held,
@@ -63,8 +63,9 @@ void main() {
     expect((role as SecondaryInstance).signaled, isFalse);
   });
 
-  test('lock tenuto da un altro processo: non si diventa principali', () async {
-    // Un processo dart a parte tiene il lock sul file, come una prima istanza.
+  test('lock held by another process: we do not become primary', () async {
+    // A separate dart process holds the lock on the file, like a first
+    // instance.
     final script = File('${dir.path}/hold.dart')
       ..writeAsStringSync('''
 import 'dart:io';

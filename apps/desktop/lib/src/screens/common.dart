@@ -1,5 +1,5 @@
-// Pezzi comuni alle schermate dei server: cornice di pagina, schede,
-// lock, testo con grassetti, copia negli appunti, testi degli errori.
+// Pieces shared by the server screens: page frame, tabs, lock, text with
+// bold parts, copy to clipboard, error texts.
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ms_core/ms_core.dart';
@@ -10,8 +10,8 @@ import '../app.dart';
 import '../l10n/l10n.dart';
 import '../state/app_state.dart';
 
-/// Contenuto di una schermata: scorre in verticale, margine di pagina di 24
-/// su tutti i lati, tutta la larghezza della finestra.
+/// Content of a screen: scrolls vertically, 24 page margin on all sides,
+/// the full width of the window.
 class ScreenBody extends StatelessWidget {
   const ScreenBody({super.key, required this.children, this.gap = 16});
 
@@ -23,20 +23,20 @@ class ScreenBody extends StatelessWidget {
     final g = PixelScope.of(context);
     return SingleChildScrollView(
       padding: EdgeInsets.all(g.d(24)),
-      // tutta la larghezza della finestra: niente spazio vuoto a destra
+      // the full width of the window: no empty space on the right
       child: MsStack(gap: gap, children: children),
     );
   }
 }
 
-/// Colonne affiancate che vanno a capo sotto [minWidth] (come le griglie
-/// flex del canvas): ogni figlio ha un peso.
+/// Side-by-side columns that wrap below [minWidth] (like the canvas flex
+/// grids): each child has a weight.
 ///
-/// Affiancate sono alte uguali ([MsEqualRow]): un pannello riempie la
-/// colonna con il piede in fondo, una colonna di più pannelli usa
-/// `MsStack(fillLast: true)` così l'ultimo arriva al fondo della vicina.
-/// Con [equal] falso ogni colonna resta alta quanto il suo contenuto (es.
-/// un dettaglio accanto a un elenco lungo).
+/// Side by side they have equal height ([MsEqualRow]): a panel fills the
+/// column with its footer at the bottom, a column of several panels uses
+/// `MsStack(fillLast: true)` so the last one reaches the bottom of its
+/// neighbour. With [equal] false each column is only as tall as its content
+/// (e.g. a detail next to a long list).
 class Columns extends StatelessWidget {
   const Columns({
     super.key,
@@ -48,10 +48,10 @@ class Columns extends StatelessWidget {
 
   final List<(int, Widget)> children;
 
-  /// Colonne alte uguali quando sono affiancate.
+  /// Columns of equal height when they are side by side.
   final bool equal;
 
-  /// Larghezza minima della colonna più stretta, in px di design.
+  /// Minimum width of the narrowest column, in design px.
   final double minWidth;
   final double gap;
 
@@ -60,8 +60,8 @@ class Columns extends StatelessWidget {
     final g = PixelScope.of(context);
     return LayoutBuilder(
       builder: (context, c) {
-        // affiancate solo se anche la colonna più stretta (flex minore) è
-        // larga almeno [minWidth]: con 5:3 la colonna da 3 non va sotto
+        // side by side only if even the narrowest column (smaller flex) is at
+        // least [minWidth] wide: with 5:3 the 3 column does not wrap below
         final flexes = [for (final e in children) e.$1];
         final total = flexes.fold(0, (a, b) => a + b);
         final least = flexes.reduce((a, b) => a < b ? a : b);
@@ -86,7 +86,7 @@ class Columns extends StatelessWidget {
   }
 }
 
-/// Griglia di elementi larghi almeno [minWidth] (auto-fill del canvas).
+/// Grid of items at least [minWidth] wide (canvas auto-fill).
 class AutoGrid extends StatelessWidget {
   const AutoGrid({
     super.key,
@@ -100,8 +100,8 @@ class AutoGrid extends StatelessWidget {
   final double minWidth;
   final double gap;
 
-  /// Con pochi figli non si usano più colonne del necessario, ma almeno
-  /// [minColumns]: una card sola prende metà riga invece di un terzo.
+  /// With few children no more columns than needed are used, but at least
+  /// [minColumns]: a single card takes half a row instead of a third.
   final int minColumns;
 
   @override
@@ -113,8 +113,8 @@ class AutoGrid extends StatelessWidget {
         final fit = ((c.maxWidth + gap) / (g.d(minWidth) + gap)).floor().clamp(1, 99);
         final want = children.length < minColumns ? minColumns : children.length;
         final cols = minColumns > 1 ? fit.clamp(1, want) : fit;
-        // righe di elementi alti uguali (come le colonne affiancate): due
-        // card vicine finiscono sulla stessa riga anche con testi diversi
+        // rows of items of equal height (like the side-by-side columns): two
+        // neighbouring cards end up on the same row even with different texts
         return MsStack(
           gap: this.gap,
           children: [
@@ -133,7 +133,7 @@ class AutoGrid extends StatelessWidget {
   }
 }
 
-/// Testo con parti in grassetto.
+/// Text with bold parts.
 class RichLine extends StatelessWidget {
   const RichLine(this.parts, {super.key, this.kind = MsTextKind.body, this.tone});
 
@@ -149,7 +149,7 @@ class RichLine extends StatelessWidget {
   );
 }
 
-/// Schede del server: Panoramica, Sessione, Mod, Storia.
+/// Server tabs: Overview, Session, Mods, History.
 enum ServerTab { overview, mods, history }
 
 class ServerTabs extends StatelessWidget {
@@ -192,7 +192,7 @@ class ServerTabs extends StatelessWidget {
   }
 }
 
-/// Come appare il lock di un server a chi guarda.
+/// How a server's lock looks to whoever is looking.
 enum LockView { free, play, stale, mine }
 
 LockView lockViewOf(SpaceSummary sp, Me? me) {
@@ -203,16 +203,15 @@ LockView lockViewOf(SpaceSummary sp, Me? me) {
   return LockView.play;
 }
 
-/// Riga secondaria di [MsListRow] con più dati brevi (autore, ora,
-/// dimensione…): [MsListRow] la riconosce e mostra ogni dato come
-/// etichetta piatta ([MsMeta]), senza separatori a schermo. I dati vuoti
-/// si saltano.
+/// Secondary row of [MsListRow] with several short data (author, time,
+/// size...): [MsListRow] recognises it and shows each datum as a flat label
+/// ([MsMeta]), without separators on screen. Empty data are skipped.
 String listMeta(Iterable<String?> items) => [
   for (final i in items)
     if (i != null && i.isNotEmpty) i,
 ].join(' · ');
 
-/// Il lock di [sp] come [MsLock].
+/// The lock of [sp] as an [MsLock].
 Widget lockBadge(BuildContext context, SpaceSummary sp, {bool big = false}) {
   final app = AppStateScope.of(context);
   final s = context.s.server;
@@ -230,7 +229,7 @@ Widget lockBadge(BuildContext context, SpaceSummary sp, {bool big = false}) {
   };
 }
 
-/// Texture del riquadro di un server, scelta in modo stabile dall'id.
+/// Texture of a server's tile, chosen stably from the id.
 MsTextureKind textureFor(String id) {
   const kinds = [
     MsTextureKind.grass,
@@ -248,16 +247,16 @@ MsTextureKind textureFor(String id) {
   return kinds[h % kinds.length];
 }
 
-/// Riquadro quadrato del server: la sua `server-icon.png` dall'hub
-/// ([iconUrl]) disegnata a pixel netti, o una texture scelta dall'id se non
-/// c'è.
+/// Square tile of the server: its `server-icon.png` from the hub
+/// ([iconUrl]) drawn with crisp pixels, or a texture chosen from the id if
+/// there is none.
 class ServerTile extends StatelessWidget {
   const ServerTile({super.key, required this.id, this.iconUrl, this.size = 56});
 
   final String id;
   final Uri? iconUrl;
 
-  /// Lato esterno in px di design.
+  /// Outer side in design px.
   final double size;
 
   @override
@@ -275,7 +274,7 @@ class ServerTile extends StatelessWidget {
               width: inner,
               height: inner,
               fit: BoxFit.cover,
-              // l'icona è pixel art 64×64: niente sfumature
+              // the icon is 64x64 pixel art: no smoothing
               filterQuality: FilterQuality.none,
               isAntiAlias: false,
               gaplessPlayback: true,
@@ -286,8 +285,8 @@ class ServerTile extends StatelessWidget {
   }
 }
 
-/// Icona di un server nella barra laterale: la sua `server-icon.png` se
-/// c'è, altrimenti l'icona generica dei server.
+/// Icon of a server in the sidebar: its `server-icon.png` if there is one,
+/// otherwise the generic server icon.
 class ServerNavIcon extends StatelessWidget {
   const ServerNavIcon({super.key, required this.url});
   final Uri? url;
@@ -297,7 +296,7 @@ class ServerNavIcon extends StatelessWidget {
     const fallback = MsIcon(MsIcons.server);
     final u = url;
     if (u == null) return fallback;
-    // riempie lo spazio dell'icona della voce (24 px nella barra laterale)
+    // fills the space of the entry icon (24 px in the sidebar)
     final side = IconTheme.of(context).size ?? PixelScope.of(context).d(16);
     return Image.network(
       u.toString(),
@@ -313,23 +312,23 @@ class ServerNavIcon extends StatelessWidget {
   }
 }
 
-/// URL dell'icona del server [id] sull'hub, legato alla versione [n] perché
-/// la cache dell'immagine cambi quando cambia l'icona.
+/// URL of the icon of server [id] on the hub, tied to version [n] so the
+/// image cache changes when the icon changes.
 Uri? serverIconUrl(AppState app, String id, int? n) =>
     app.client?.base.resolve('api/v1/spaces/${Uri.encodeComponent(id)}/icon?v=${n ?? 0}');
 
-/// Indirizzi con cui gli amici entrano in [sp]: [fixed] è il nome DNS
-/// dell'hub (`zerotier.<id>.<zona>`, sempre lo stesso chiunque ospiti; la
-/// porta arriva dal record SRV), [direct] l'IP di chi ospita visto dall'hub,
-/// con la porta. Null quando non si sanno (DNS spento, nessuno ospita).
+/// Addresses friends use to join [sp]: [fixed] is the hub's DNS name
+/// (`zerotier.<id>.<zone>`, always the same whoever hosts; the port comes
+/// from the SRV record), [direct] the host's IP as seen by the hub, with the
+/// port. Null when unknown (DNS off, nobody hosting).
 typedef JoinAddresses = ({String? fixed, String? direct});
 
 JoinAddresses joinAddresses(SpaceSummary sp, {List<String> local = const [], int? port}) {
   final l = sp.lock;
   final fixed = sp.dnsName == null || sp.dnsName!.isEmpty ? null : sp.dnsName;
   final p = port ?? l?.info.port ?? defaultMcPort;
-  // l'IP registrato dall'hub; in mancanza (hub vecchio, lock appena preso)
-  // quello dichiarato dal client o il primo di questo PC
+  // the IP registered by the hub; failing that (old hub, lock just taken)
+  // the one declared by the client or the first of this PC
   final ip = [
     l?.ip,
     l?.info.address,
@@ -338,18 +337,18 @@ JoinAddresses joinAddresses(SpaceSummary sp, {List<String> local = const [], int
   return (fixed: fixed, direct: ip == null ? null : '$ip:$p');
 }
 
-/// L'indirizzo principale per entrare in [sp]: quello fisso se c'è,
-/// altrimenti l'IP diretto.
+/// The main address to join [sp]: the fixed one if there is one,
+/// otherwise the direct IP.
 String? joinAddress(SpaceSummary sp) {
   final a = joinAddresses(sp);
   return a.fixed ?? a.direct;
 }
 
-/// Colore del badge di un evento dell'attività: neutro per la vita normale
-/// (salvataggi, partite), giallo da guardare, rosso quando qualcosa non va.
-/// Così il colore si nota solo quando serve.
+/// Colour of an activity event's badge: neutral for normal life (saves,
+/// games), yellow to look at, red when something is wrong. This way the
+/// colour is noticed only when needed.
 MsBadgeKind eventBadgeKind(HubEvent e) => switch (e.type) {
-  // la propria sessione appesa ripresa: niente rosso
+  // one's own hung session resumed: no red
   EventType.force when e.isResume => MsBadgeKind.neutral,
   EventType.force || EventType.gcError => MsBadgeKind.force,
   EventType.stale || EventType.telegramError => MsBadgeKind.disk,
@@ -360,21 +359,21 @@ MsBadgeKind eventBadgeKind(HubEvent e) => switch (e.type) {
   _ => MsBadgeKind.neutral,
 };
 
-/// Porta di Minecraft se server.properties non dice altro.
+/// Minecraft port if server.properties says nothing else.
 const defaultMcPort = 25565;
 
-/// Copia [text] negli appunti e lo dice con una notifica.
+/// Copies [text] to the clipboard and says so with a notification.
 Future<void> copyText(BuildContext context, String text, String done) async {
   final toasts = ToastScope.of(context);
   await Clipboard.setData(ClipboardData(text: text));
   toasts.show(MsToastData(title: done, tone: MsToastTone.ok));
 }
 
-/// Mostra una notifica a comparsa.
+/// Shows a pop-up notification.
 void toast(BuildContext context, String title, {String? text, MsToastTone tone = MsToastTone.ok}) =>
     ToastScope.of(context).show(MsToastData(title: title, text: text, tone: tone));
 
-/// Testo per l'utente di un errore del sync o dell'hub.
+/// User-facing text of a sync or hub error.
 String errorText(AppStrings s, Object e) {
   final c = s.common;
   String cap(String t) => t.isEmpty ? t : t[0].toUpperCase() + t.substring(1);
@@ -422,9 +421,8 @@ String? _holder(ApiError e) {
   return l is Map<String, Object?> ? l['name'] as String? : null;
 }
 
-/// Scorciatoie da tastiera di una schermata. Una scorciatoia senza
-/// callback è spenta; nessuna scatta mentre si scrive in un campo di testo,
-/// così le lettere arrivano al campo.
+/// Keyboard shortcuts of a screen. A shortcut without a callback is off;
+/// none fires while typing in a text field, so the letters reach the field.
 class KeyShortcuts extends StatelessWidget {
   const KeyShortcuts({super.key, required this.bindings, required this.child});
 
@@ -467,12 +465,12 @@ class _KeyAction extends Action<_KeyIntent> {
   }
 }
 
-/// Gioca su [id]: collega la cartella proposta se serve, ferma il
-/// pre-scarico e avvia la sessione (con [force] prende il lock di chi lo
-/// tiene: [expect] è il titolare mostrato nella conferma, e se nel frattempo
-/// il lock è passato a un altro non si toglie). Se la sessione non può
-/// partire da qui (es. ne gira già una) si va comunque alla sua schermata,
-/// che spiega cosa succede.
+/// Play on [id]: links the proposed folder if needed, stops the
+/// prefetch and starts the session (with [force] it takes the lock from its
+/// holder: [expect] is the owner shown in the confirmation, and if the lock
+/// has meanwhile passed to someone else it is not taken away). If the
+/// session cannot start from here (e.g. one is already running) we still go
+/// to its screen, which explains what is happening.
 Future<void> startPlay(AppState app, String id, {bool force = false, LockHolder? expect}) async {
   final ss = app.spaceState(id);
   if (!ss.linked) await ss.linkTo(ss.suggestedFolder);

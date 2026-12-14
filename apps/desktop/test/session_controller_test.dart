@@ -1,7 +1,7 @@
-// Sessione dell'app contro l'hub vero in-process, con il server Minecraft
-// finto: EULA chiesta all'utente, avvio, giocatori, salvataggio, arresto,
-// conflitto con le modifiche locali (versione dell'hub o le mie), Java
-// mancante, avvio da AppState.
+// The app session against the real in-process hub, with the fake Minecraft
+// server: EULA asked of the user, start, players, saving, stop, conflict
+// with local changes (hub version or mine), missing Java, start from
+// AppState.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -52,8 +52,8 @@ void main() {
         admins: const ['alice'],
         keepAlive: const Duration(milliseconds: 200),
       ),
-      // lock brevi: con l'hub giù il caricamento finale riprova fino alla
-      // scadenza del lock (S4), e 90 s sarebbero troppi per un test
+      // short locks: with the hub down the final upload retries until the lock
+      // expires (S4), and 90 s would be too much for a test
       options: const StoreOptions(lockTtl: Duration(seconds: 8), heartbeat: Duration(seconds: 1)),
       log: (_) {},
     );
@@ -109,31 +109,31 @@ void main() {
     }
   }
 
-  test('forza e gioca: il lock dell\'altro si libera senza una partita finta', () async {
+  test('force and play: the other\'s lock is freed without a fake game', () async {
     final f = dir('pc');
     put(f, 'server.jar', 'jar');
     put(f, 'world/level.dat', 'world 0');
     put(f, 'eula.txt', 'eula=true');
-    // un'altra sessione tiene il server
+    // another session holds the server
     await client.acquireLock(space, const LockInfo(client: 'test', action: 'play'));
     final before = (await client.events()).length;
     final c = controller(f);
     unawaited(c.start(force: true));
     await until(() => c.phase == SessionPhase.running);
     final evs = (await client.events()).skip(before).toList();
-    // poi il primo caricamento della cartella nuova
+    // then the first upload of the new folder
     expect([for (final e in evs.where((e) => e.type != EventType.port)) e.type].take(2), [
       EventType.force,
       EventType.lock,
     ]);
     expect(evs.first.data['from'], 'alice');
     expect(evs.first.data['released'], true);
-    expect(evs.where((e) => e.type == EventType.unlock), isEmpty, reason: 'nessuna partita di 0 s');
+    expect(evs.where((e) => e.type == EventType.unlock), isEmpty, reason: 'no 0 s game');
     await c.send('stop');
     await c.done;
   });
 
-  test('sessione completa: EULA chiesta, avvio, giocatori, salva ora, arresto pulito', () async {
+  test('full session: EULA asked, start, players, save now, clean stop', () async {
     final f = dir('pc');
     put(f, 'server.jar', 'jar');
     put(f, 'world/level.dat', 'world 0');
@@ -163,7 +163,7 @@ void main() {
     expect(c.commandHistory, ['say ciao']);
     expect(c.console.last.kind, anyOf(ConsoleKind.cmd, ConsoleKind.info));
 
-    // "stop" dalla console = arresto pulito
+    // "stop" from the console = clean stop
     await c.send('stop');
     await c.done;
     expect(c.phase, SessionPhase.ended);
@@ -174,7 +174,7 @@ void main() {
     expect(signals.whereType<SignalEnded>().single.ok, isTrue);
   });
 
-  test('EULA rifiutata: niente server, il lock torna libero', () async {
+  test('EULA declined: no server, the lock is freed again', () async {
     final f = dir('pc');
     put(f, 'server.jar', 'jar');
     final c = controller(f);
@@ -188,7 +188,7 @@ void main() {
     expect((await client.space(space)).summary.lock, isNull);
   });
 
-  test('Java mancante: errore chiaro, nessun server avviato', () async {
+  test('Java missing: clear error, no server started', () async {
     final f = dir('pc');
     put(f, 'server.jar', 'jar');
     put(f, 'eula.txt', 'eula=true\n');
@@ -199,7 +199,7 @@ void main() {
     expect(servers, isEmpty);
   });
 
-  group('conflitto con le modifiche locali', () {
+  group('conflict with local changes', () {
     late String mine;
     late String other;
 
@@ -216,7 +216,7 @@ void main() {
       put(mine, 'world/level.dat', 'v1 + mie modifiche');
     });
 
-    test('si ferma prima del gioco e chiede; Annulla non cambia niente', () async {
+    test('stops before the game and asks; Annulla changes nothing', () async {
       final c = controller(mine);
       await c.start();
       expect(c.phase, SessionPhase.conflict);
@@ -231,7 +231,7 @@ void main() {
       expect(servers, isEmpty);
     });
 
-    test('versione dell\'hub: copia di sicurezza dei miei file, poi si gioca', () async {
+    test('hub version: backup of my files, then we play', () async {
       final c = controller(mine);
       await c.start();
       expect(c.phase, SessionPhase.conflict);
@@ -245,7 +245,7 @@ void main() {
       expect(c.phase, SessionPhase.ended);
     });
 
-    test('le mie come nuova versione: #3 per tutti, la #2 resta nella storia', () async {
+    test('mine as the new version: #3 for everyone, #2 stays in the history', () async {
       final c = controller(mine);
       await c.start();
       unawaited(c.resolveConflict(ConflictChoice.keepMine));
@@ -260,7 +260,7 @@ void main() {
     });
   });
 
-  test('AppState.play: sessione esposta, rotta della sessione, chiusura dopo la fine', () async {
+  test('AppState.play: session exposed, session route, closing after the end', () async {
     final f = dir('pc');
     put(f, 'server.jar', 'jar');
     put(f, 'eula.txt', 'eula=true\n');
@@ -294,8 +294,8 @@ void main() {
     expect(app.session, isNull);
   });
 
-  test('sessione finita ma ancora sullo schermo: l\'avvio di un amico si notifica', () async {
-    // un hub con due giocatori: alice su 127.0.0.1, bob su 127.0.0.2
+  test('session ended but still on screen: a friend\'s start is notified', () async {
+    // a hub with two players: alice on 127.0.0.1, bob on 127.0.0.2
     final h2 = await Hub.start(
       HubConfig(
         dataDir: '${tmp.path}/data2',
@@ -330,7 +330,7 @@ void main() {
     final s = await app.play(id);
     await until(() => s.phase == SessionPhase.running);
     expect(await s.stopAndWait(), isTrue);
-    // la schermata «Terminata» è ancora aperta: la sessione non è chiusa
+    // the «Terminata» screen is still open: the session is not closed
     expect(app.session, same(s));
     final notes = app.deps.platform.notifications as InertNotifications;
     notes.shown.clear();
@@ -339,7 +339,7 @@ void main() {
     await until(() => notes.shown.any((n) => n.$2.contains('bob')));
   });
 
-  test('dialogo di crash: errori senza doppioni e il motivo delle mod incompatibili', () {
+  test('crash dialog: errors without duplicates and the reason for incompatible mods', () {
     final t = DateTime(2026);
     ConsoleEntry c(String s) => classifyLine(ServerLine(s, at: t));
     final lines = crashLines([
@@ -357,7 +357,7 @@ void main() {
     expect(lines.last, contains('Incompatible mods found!'));
   });
 
-  test('hub spento all\'arresto: la fine della sessione non dice «salvato sull\'hub»', () async {
+  test('hub off at stop: the end of the session does not say «salvato sull\'hub»', () async {
     final f = dir('pc');
     put(f, 'server.jar', 'jar');
     put(f, 'eula.txt', 'eula=true\n');
@@ -365,7 +365,7 @@ void main() {
     unawaited(c.start());
     await until(() => c.phase == SessionPhase.running);
     servers.single.play();
-    // l'hub cade: il caricamento finale non può riuscire
+    // the hub goes down: the final upload cannot succeed
     await hub.close();
     await c.stop();
     await c.done.timeout(const Duration(seconds: 60));
@@ -377,7 +377,7 @@ void main() {
     );
   });
 
-  test('righe della console: livelli e ingressi', () {
+  test('console lines: levels and entries', () {
     final t = DateTime(2026);
     ConsoleEntry c(String s, {bool err = false}) => classifyLine(ServerLine(s, at: t, stderr: err));
     expect(c('[18:00:00] [Server thread/WARN]: Can\'t keep up!').kind, ConsoleKind.warn);
@@ -388,8 +388,8 @@ void main() {
     expect(c('qualcosa', err: true).kind, ConsoleKind.err);
   });
 
-  group('impostazioni delle sessioni dall\'hub', () {
-    /// Regola propria del server (Admin › server › Sessioni).
+  group('session settings from the hub', () {
+    /// The server's own rule (Admin › server › Sessioni).
     Future<void> override(Map<String, Object?> sessions) async {
       final h = HttpClient();
       try {
@@ -433,7 +433,7 @@ void main() {
       return c;
     }
 
-    test('salvataggio, spegnimento e riavvii come li vuole l\'hub per il server', () async {
+    test('saving, shutdown and restarts as the hub wants them for the server', () async {
       await override({
         'autosaveMinutes': 7,
         'autostop': false,
@@ -444,18 +444,18 @@ void main() {
       expect(c.config.autosaveEvery, const Duration(minutes: 7));
       expect(c.config.emptyStopAfter, const Duration(minutes: 3));
       expect(c.config.maxRestarts, 4);
-      // i tempi interni restano quelli dell'app
+      // the internal timings remain the app's
       expect(c.config.flushWait, _config.flushWait);
       expect(c.autostop, isFalse);
       final next = c.nextSaveAt!;
       expect(next.difference(DateTime.now()).inMinutes, greaterThanOrEqualTo(6));
-      // l'interruttore della sessione vale solo per questa sessione
+      // the session switch applies only to this session
       c.autostop = true;
       expect(c.autostop, isTrue);
       await c.stopAndWait();
     });
 
-    test('la preferenza del server su questo PC vince sull\'hub', () async {
+    test('the server preference on this PC wins over the hub', () async {
       await override({'autostop': false});
       final c = await running(prefs: const ServerPrefs(autostop: true));
       expect(c.autostop, isTrue);
@@ -464,7 +464,7 @@ void main() {
     });
   });
 
-  test('limite di banda dalle preferenze', () {
+  test('bandwidth limit from the preferences', () {
     expect(UploadLimit.fromPrefs(const {}).bytesPerSecond(null), 0);
     expect(UploadLimit.fromPrefs(const {}).bytesPerSecond(1000), 700);
     final p = {

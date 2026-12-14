@@ -1,7 +1,6 @@
-// Dialoghi critici: scelte del conflitto (con la seconda conferma),
-// forzatura in due passi, chiusura durante una sessione, aggiornamento mai
-// durante il gioco, EULA e conflitto aperti dalla schermata della sessione,
-// golden di ogni dialogo.
+// Critical dialogs: conflict choices (with the second confirmation), forcing
+// in two steps, closing during a session, update never during play, EULA and
+// conflict opened from the session screen, golden of every dialog.
 import 'dart:async';
 
 import 'package:flutter/services.dart';
@@ -59,7 +58,7 @@ Future<void> _settle(WidgetTester t) async {
   await t.pump(const Duration(milliseconds: 400));
 }
 
-/// Golden con un dialogo aperto da [open].
+/// Golden with a dialog opened by [open].
 Future<void> _golden(
   WidgetTester t,
   String name,
@@ -87,8 +86,8 @@ Future<void> _golden(
 void main() {
   setUpAll(loadFonts);
 
-  group('conflitto', () {
-    testWidgets('versione dell\'hub è la scelta a fuoco; Esc annulla', (t) async {
+  group('conflict', () {
+    testWidgets('the hub version is the focused choice; Esc cancels', (t) async {
       await pumpApp(t, _app());
       var r = showConflictDialog(_ctx(t), _facts);
       await _settle(t);
@@ -103,7 +102,7 @@ void main() {
       expect(await r, ConflictChoice.cancel);
     });
 
-    testWidgets('le mie: seconda conferma, "torna indietro" riporta alla prima', (t) async {
+    testWidgets('mine: second confirmation, "go back" returns to the first', (t) async {
       await pumpApp(t, _app());
       final r = showConflictDialog(_ctx(t), _facts);
       var done = false;
@@ -123,7 +122,7 @@ void main() {
       expect(await r, ConflictChoice.keepMine);
     });
 
-    testWidgets('aperto dalla sessione; Annulla annulla la sessione', (t) async {
+    testWidgets('opened by the session; Annulla cancels the session', (t) async {
       final s = sampleSession(
         phase: SessionPhase.conflict,
         setup: (s) => s.debugSet(conflict: _conflict),
@@ -140,7 +139,7 @@ void main() {
       await _golden(t, 'conflict', (c) => showConflictDialog(c, _facts));
     });
 
-    testWidgets('golden, seconda conferma', (t) async {
+    testWidgets('golden, second confirmation', (t) async {
       await _golden(
         t,
         'conflict_confirm',
@@ -151,8 +150,8 @@ void main() {
     });
   });
 
-  group('forza e gioca', () {
-    testWidgets('due conferme a pulsante, senza scrivere il nome', (t) async {
+  group('force and play', () {
+    testWidgets('two button confirmations, without typing the name', (t) async {
       await pumpApp(t, _app());
       var r = showForceDialog(_ctx(t), server: 'Survival', lock: _lock, now: sampleNow);
       await _settle(t);
@@ -171,7 +170,7 @@ void main() {
       expect(await r, isFalse);
     });
 
-    testWidgets('golden, primo e secondo passo', (t) async {
+    testWidgets('golden, first and second step', (t) async {
       final head = sampleGen(131);
       await _golden(
         t,
@@ -187,13 +186,13 @@ void main() {
     });
   });
 
-  group('chiusura durante una sessione', () {
-    testWidgets('senza sessione si chiude subito', (t) async {
+  group('closing during a session', () {
+    testWidgets('without a session it closes right away', (t) async {
       await pumpApp(t, _app());
       expect(await confirmQuit(_ctx(t)), isTrue);
     });
 
-    testWidgets('con una sessione: arresto pulito; scaduto il tempo continua in background', (
+    testWidgets('with a session: clean stop; when time runs out it continues in the background', (
       t,
     ) async {
       final s = sampleSession();
@@ -204,11 +203,11 @@ void main() {
       expect(s.console.last.note, ConsoleNote.stopping);
       await t.pump(const Duration(seconds: 3));
       await _settle(t);
-      // il caricamento finale non è finito: niente uscita a metà
+      // the final upload is not finished: no exit halfway
       expect(await r, isFalse);
     });
 
-    testWidgets('continua in background: la finestra si nasconde, l\'app resta', (t) async {
+    testWidgets('continue in the background: the window hides, the app stays', (t) async {
       final s = sampleSession();
       await pumpApp(t, _app(session: s));
       final r = confirmQuit(_ctx(t), max: const Duration(seconds: 2));
@@ -238,8 +237,8 @@ void main() {
     });
   });
 
-  group('aggiornamento pronto', () {
-    testWidgets('mai durante una sessione', (t) async {
+  group('update ready', () {
+    testWidgets('never during a session', (t) async {
       final s = sampleSession();
       await pumpApp(t, _app(session: s));
       expect(await showUpdateReady(_ctx(t), version: '0.1.1'), isFalse);
@@ -247,7 +246,7 @@ void main() {
       expect(find.byType(UpdateReadyDialog), findsNothing);
     });
 
-    testWidgets('riavvia ora / non ora', (t) async {
+    testWidgets('restart now / not now', (t) async {
       await pumpApp(t, _app());
       var r = showUpdateReady(_ctx(t), version: '0.1.1');
       await _settle(t);
@@ -275,7 +274,7 @@ void main() {
   });
 
   group('EULA', () {
-    testWidgets('chiesta dalla sessione: Accetto risponde sì', (t) async {
+    testWidgets('asked by the session: Accetto answers yes', (t) async {
       final s = sampleSession(
         phase: SessionPhase.starting,
         setup: (s) => s.debugSet(prompt: SessionPrompt.eula),
@@ -294,7 +293,7 @@ void main() {
     });
   });
 
-  testWidgets('Java mancante: golden', (t) async {
+  testWidgets('Java missing: golden', (t) async {
     await _golden(
       t,
       'java_missing',
@@ -302,7 +301,7 @@ void main() {
     );
   });
 
-  testWidgets('crash con riavvio: golden', (t) async {
+  testWidgets('crash with restart: golden', (t) async {
     final crash = CrashInfo(
       at: at(18, 51, 2),
       exitCode: 1,
@@ -318,7 +317,7 @@ void main() {
     await _golden(t, 'crash', (c) => showCrashDialog(c, server: 'Survival', crash: crash));
   });
 
-  testWidgets('crash ripetuti: un solo dialogo, che mostra l\'ultimo', (t) async {
+  testWidgets('repeated crashes: a single dialog, showing the last one', (t) async {
     CrashInfo crash(int attempt, {bool restarting = true}) => CrashInfo(
       at: at(18, 50 + attempt),
       exitCode: 1,
@@ -344,16 +343,16 @@ void main() {
     expect(find.byType(CrashDialog), findsNothing);
   });
 
-  testWidgets('sessione terminata: golden', (t) async {
+  testWidgets('session ended: golden', (t) async {
     final s = sampleSession(phase: SessionPhase.ended);
     await _golden(t, 'ended', (c) => showSessionEnded(c, s), state: _app(session: s));
   });
 
-  group('pulizia dell\'hub (admin)', () {
+  group('hub cleanup (admin)', () {
     GcPreview preview(int keep) => GcPreview(
       keep: keep,
       now: 400,
-      // con 50 non c'è niente da togliere
+      // with 50 there is nothing to remove
       after: keep == 50 ? 400 : keep * 3,
       bytes: keep == 50 ? 0 : 18 << 30,
       spaces: [
@@ -370,7 +369,7 @@ void main() {
       ],
     );
 
-    /// Monta l'app e apre il dialogo; restituisce il suo esito futuro.
+    /// Mounts the app and opens the dialog; returns its future outcome.
     Future<({Future<GcReport?> result})> open(
       WidgetTester t, {
       List<int>? asked,
@@ -391,7 +390,7 @@ void main() {
       return (result: r);
     }
 
-    testWidgets('anteprima con le ultime 20, cambio a 5, pulizia', (t) async {
+    testWidgets('preview with the last 20, change to 5, cleanup', (t) async {
       final asked = <int>[];
       final r = (await open(t, asked: asked)).result;
       await _settle(t);
@@ -410,7 +409,7 @@ void main() {
       expect(find.byType(GcDialog), findsNothing);
     });
 
-    testWidgets('niente da togliere: Pulisci ora spento', (t) async {
+    testWidgets('nothing to remove: Pulisci ora disabled', (t) async {
       await open(t);
       await _settle(t);
       await t.tap(find.bySemanticsLabel('ultime 50').first);
@@ -422,7 +421,7 @@ void main() {
       expect(run.onPressed, isNull);
     });
 
-    testWidgets('errore della pulizia: il dialogo resta aperto e lo dice', (t) async {
+    testWidgets('cleanup error: the dialog stays open and says so', (t) async {
       await open(t, run: (_) async => throw const ApiError(ErrorCode.forbidden, 'no'));
       await _settle(t);
       await t.tap(find.bySemanticsLabel('Pulisci ora').first);

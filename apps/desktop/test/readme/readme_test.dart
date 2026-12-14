@@ -1,5 +1,5 @@
-// Schermate del README, in inglese, disegnate dall'app stessa: sono golden
-// che stanno in imgs/ alla radice del repository. Dopo un cambio grafico:
+// README screenshots, in English, drawn by the app itself: they are goldens
+// that live in imgs/ at the repository root. After a graphics change:
 //   flutter test --update-goldens test/readme
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -14,7 +14,7 @@ import '../session_screen_test.dart' show reachablePort, sessionAppState;
 import '../support/app_harness.dart';
 import '../support/session_fixtures.dart';
 
-/// Disegna [state] in inglese a dpr 1.5 e lo confronta con imgs/[name].png.
+/// Draws [state] in English at dpr 1.5 and compares it with imgs/[name].png.
 Future<void> shot(
   WidgetTester t,
   String name,
@@ -39,11 +39,11 @@ void main() {
     await shot(t, 'home', homeState(fullDisk: false), size: const Size(1280, 900));
   });
 
-  testWidgets('server in gioco', (t) async {
+  testWidgets('server in game', (t) async {
     await shot(t, 'server', serverState(route: 'survival'), size: const Size(1280, 1000));
   });
 
-  testWidgets('sessione', (t) async {
+  testWidgets('session', (t) async {
     await shot(
       t,
       'session',
@@ -52,11 +52,11 @@ void main() {
     );
   });
 
-  testWidgets('mod', (t) async {
+  testWidgets('mods', (t) async {
     await shot(t, 'mods', modState(), size: const Size(1280, 1000));
   });
 
-  testWidgets('storia', (t) async {
+  testWidgets('history', (t) async {
     final s = historyState();
     await shot(
       t,
@@ -70,7 +70,7 @@ void main() {
     );
   });
 
-  testWidgets('tema chiaro', (t) async {
+  testWidgets('light theme', (t) async {
     final s = homeState(fullDisk: false);
     s.config.prefs['theme'] = 'light';
     await shot(t, 'light', s, size: const Size(1280, 900));

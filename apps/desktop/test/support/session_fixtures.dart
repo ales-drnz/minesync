@@ -1,10 +1,10 @@
-// Sessioni di esempio per i test delle schermate: stato impostato a mano,
-// ora fissa, nomi e indirizzi generici (192.0.2.x).
+// Sample sessions for the screen tests: hand-set state, fixed time, generic
+// names and addresses (192.0.2.x).
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minesync_desktop/src/state/app_state.dart';
 import 'package:ms_core/ms_core.dart';
 
-/// Ora fissa delle anteprime.
+/// Fixed time of the previews.
 final sampleNow = DateTime(2026, 11, 22, 18, 42, 19);
 
 DateTime at(int h, int m, [int s = 0]) => DateTime(2026, 11, 22, h, m, s);
@@ -91,7 +91,7 @@ List<ConsoleEntry> sampleConsole() => [
   ),
 ];
 
-/// Una sessione "in gioco" su Survival, senza rete.
+/// An "in game" session on Survival, without network.
 SessionController sampleSession({
   SessionPhase phase = SessionPhase.running,
   void Function(SessionController)? setup,

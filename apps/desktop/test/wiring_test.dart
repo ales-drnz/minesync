@@ -1,4 +1,4 @@
-// Collegamenti tra cornice, aggiornamento e chiusura della finestra.
+// Wiring between the frame, the update and closing the window.
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show Size;
 import 'package:flutter_test/flutter_test.dart';
@@ -60,7 +60,7 @@ PlatformServices _platform(_Updates u, _Window w) {
 void main() {
   setUpAll(loadFonts);
 
-  testWidgets('chip "Riavvia per" e dialogo di aggiornamento', (t) async {
+  testWidgets('"Riavvia per" chip and update dialog', (t) async {
     final u = _Updates();
     final w = _Window();
     await pumpApp(t, testState(), platform: _platform(u, w));
@@ -81,7 +81,7 @@ void main() {
     expect(u.restarts, 1);
   });
 
-  testWidgets('dialogo all\'avvio; «Non ora» vale fino alla versione dopo', (t) async {
+  testWidgets('dialog at startup; «Non ora» holds until the next version', (t) async {
     final u = _Updates()..ready = '0.1.5';
     final w = _Window();
     final s = testState();
@@ -93,7 +93,7 @@ void main() {
     }
 
     final dialog = find.byType(UpdateReadyDialog);
-    // primo controllo dell'avvio: dialogo al centro
+    // first check at startup: dialog in the center
     s.requestUpdatePrompt(explicit: false);
     await settle();
     expect(dialog, findsOneWidget);
@@ -101,19 +101,19 @@ void main() {
     await settle();
     expect(dialog, findsNothing);
     expect(s.updateLater, '0.1.5');
-    // resta la notifica in alto
+    // the notification stays at the top
     expect(find.bySemanticsLabel(RegExp('Riavvia per 0.1.5')), findsWidgets);
-    // un altro avvio con la stessa versione: niente dialogo
+    // another start with the same version: no dialog
     s.requestUpdatePrompt(explicit: false);
     await settle();
     expect(dialog, findsNothing);
-    // «Controlla ora» nelle impostazioni: il dialogo torna
+    // «Controlla ora» in the settings: the dialog comes back
     s.requestUpdatePrompt(explicit: true);
     await settle();
     expect(dialog, findsOneWidget);
     await t.tap(find.bySemanticsLabel('Non ora').first);
     await settle();
-    // esce una versione ancora più nuova: all'avvio il dialogo torna
+    // an even newer version comes out: at startup the dialog comes back
     u
       ..ready = '0.1.6'
       ..notifyListeners();
@@ -125,9 +125,7 @@ void main() {
     expect(u.restarts, 1);
   });
 
-  testWidgets('dialogo all\'avvio durante lo scaricamento: poi «Riavvia ora» si abilita', (
-    t,
-  ) async {
+  testWidgets('dialog at startup while downloading: then «Riavvia ora» gets enabled', (t) async {
     final u = _Updates()..downloading = '0.1.7';
     final w = _Window();
     final s = testState();
@@ -144,7 +142,7 @@ void main() {
     expect(dialog, findsOneWidget);
     expect(t.widget<UpdateReadyDialog>(dialog).stage, UpdateStage.downloading);
     expect(find.textContaining('È disponibile MineSync 0.1.7'), findsOneWidget);
-    // il riavvio non fa niente finché non è pronto
+    // the restart does nothing until it is ready
     await t.tap(find.bySemanticsLabel('Riavvia ora').first, warnIfMissed: false);
     await settle();
     expect(u.restarts, 0);
@@ -165,11 +163,11 @@ void main() {
     expect(u.restarts, 1);
   });
 
-  testWidgets('la chiusura della finestra passa dalla conferma dell\'app', (t) async {
+  testWidgets('closing the window goes through the app confirmation', (t) async {
     final w = _Window();
     await pumpApp(t, testState(), platform: _platform(_Updates(), w));
     expect(w.handler, isNotNull);
-    // senza sessione si chiude subito
+    // without a session it closes right away
     expect(await w.handler!(), isTrue);
   });
 }

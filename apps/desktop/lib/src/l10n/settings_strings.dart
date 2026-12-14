@@ -1,5 +1,5 @@
-// Testi delle impostazioni: preferenze dell'app su questo PC, preferenze
-// per server, rete e informazioni sull'app.
+// Settings texts: app preferences on this PC, per-server preferences,
+// network and app info.
 import 'package:ms_l10n/ms_l10n.dart';
 
 abstract final class SettingsStrings {
@@ -16,19 +16,19 @@ abstract final class SettingsStrings {
   String get autosaved;
   String get noMatch;
 
-  // generali
+  // general
   String get general;
 
-  /// Sezioni dell'indice (una pagina ciascuna).
+  /// Index sections (one page each).
   String get sectionHub;
   String get sectionLook;
   String get sectionStartup;
   String get sectionNotifications;
 
-  /// Riga della pagina Hub (il titolo del pannello dice già «Hub»).
+  /// Row of the Hub page (the panel title already says «Hub»).
   String get hubConnection;
 
-  // sezione Server e sottotitoli delle sezioni (in testa alla pagina)
+  // Server section and section subtitles (at the top of the page)
   String get sectionServers;
   String get subHub;
   String get subServers;
@@ -40,7 +40,7 @@ abstract final class SettingsStrings {
   String get searchTitle;
   String searchSub(String q);
 
-  // impostazioni nuove
+  // new settings
   String get worldsDir;
   String get worldsDirHint;
   String get defaultMemory;
@@ -62,7 +62,7 @@ abstract final class SettingsStrings {
   String get dark;
   String get light;
   String get style;
-  // nulli: il titolo basta
+  // null: the title is enough
   String get styleHint;
   String get prato;
   String get abisso;
@@ -85,7 +85,7 @@ abstract final class SettingsStrings {
   String get notifyEverySave;
   String get notifyUpdate;
 
-  // spiegazioni: ogni riga delle impostazioni ha titolo e sottotitolo
+  // explanations: each settings row has a title and a subtitle
   String get languageHint;
   String get themeHint;
   String get notifyFriendOpensHint;
@@ -114,7 +114,7 @@ abstract final class SettingsStrings {
   String get autostop;
   String autostopHint(int minutes);
 
-  // rete
+  // network
   String get network;
   String get bandwidth;
   String get bandwidthHint;

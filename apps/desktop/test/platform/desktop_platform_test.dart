@@ -1,7 +1,6 @@
-// Servizi di piattaforma senza plugin (come nei test o su un sistema a cui
-// manca una libreria): l'app deve partire lo stesso con i servizi inerti.
-// Più le parti pure: dimensioni salvate della finestra, menu della barra di
-// sistema.
+// Platform services without plugins (as in tests or on a system missing a
+// library): the app must still start with the inert services. Plus the pure
+// parts: saved window size, tray menu.
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -33,16 +32,16 @@ final class _RecordingTray implements TrayService {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('plugin assenti: tutto ripiega sugli inerti senza errori', () async {
+  test('missing plugins: everything falls back to the inert ones without errors', () async {
     final logs = <String>[];
     final d = await DesktopPlatform.create(env: const {}, log: logs.add);
     expect(d.window, isNull);
     expect(d.tray, isNull);
-    // local_notifier su Linux e macOS non parla col nativo finché non mostra
-    // una notifica: lì il ripiego avviene dentro show().
+    // local_notifier on Linux and macOS does not talk to the native side until
+    // it shows a notification: there the fallback happens inside show().
     expect(d.unavailable, containsAll(['window', 'tray']));
     expect(logs, hasLength(d.unavailable.length));
-    // i servizi inerti rispondono comunque
+    // the inert services answer anyway
     await d.services.window.minimize();
     await d.services.notifications.show(title: 't', body: 'b');
     expect(d.services.updates, isA<HubUpdateService>());
@@ -52,7 +51,7 @@ void main() {
     await d.dispose();
   });
 
-  test('plugin che falliscono a metà: stesso ripiego', () async {
+  test('plugins that fail halfway: same fallback', () async {
     final d = await DesktopPlatform.create(
       env: const {},
       log: (_) {},
@@ -63,12 +62,12 @@ void main() {
     expect(d.unavailable, ['window', 'tray', 'notifications']);
   });
 
-  test('i costruttori veri lanciano senza plugin (non si bloccano)', () async {
+  test('the real constructors launch without plugins (they do not hang)', () async {
     await expectLater(DesktopWindow.create(), throwsA(anything));
     await expectLater(DesktopTray.create(onOpen: () {}), throwsA(anything));
   });
 
-  test('icona collegata allo stato: menu aggiornato, "esci" ed "apri"', () async {
+  test('icon linked to the state: menu updated, "quit" and "open"', () async {
     final tray = _RecordingTray();
     final d = await DesktopPlatform.create(
       env: const {'MINESYNC_AUTOSTART': '1'},
@@ -85,30 +84,30 @@ void main() {
     expect(tray.disposed, isTrue);
   });
 
-  group('dimensioni salvate', () {
+  group('saved sizes', () {
     const screen = Rect.fromLTWH(0, 0, 1920, 1080);
 
-    test('rettangolo valido su uno schermo: ripristinato', () {
+    test('valid rectangle on a screen: restored', () {
       final r = restorableBounds({'x': 100, 'y': 50, 'w': 1300, 'h': 900}, [screen]);
       expect(r, const Rect.fromLTWH(100, 50, 1300, 900));
     });
 
-    test('mai sotto la dimensione minima', () {
+    test('never below the minimum size', () {
       final r = restorableBounds({'x': 0, 'y': 0, 'w': 300, 'h': 200}, [screen]);
       expect(r!.size, minWindowSize);
     });
 
-    test('su un monitor staccato o illeggibile: si ricomincia dal centro', () {
+    test('on a disconnected or unreadable monitor: start again from the center', () {
       expect(restorableBounds({'x': 4000, 'y': 50, 'w': 1300, 'h': 900}, [screen]), isNull);
       expect(restorableBounds({'x': 'a'}, [screen]), isNull);
       expect(restorableBounds(null, [screen]), isNull);
     });
 
-    test('schermi sconosciuti: ci si fida del salvato', () {
+    test('unknown screens: trust the saved one', () {
       expect(restorableBounds({'x': 4000, 'y': 0, 'w': 1300, 'h': 900}, const []), isNotNull);
     });
 
-    test('preferenza salvata: interi e stato massimizzato', () {
+    test('saved preference: integers and maximized state', () {
       expect(boundsPref(const Rect.fromLTWH(1.4, 2.6, 1300, 900), maximized: true), {
         'x': 1,
         'y': 3,
@@ -119,15 +118,15 @@ void main() {
     });
   });
 
-  group('menu della barra di sistema', () {
-    test('senza hub: solo apri ed esci', () {
+  group('tray menu', () {
+    test('without hub: only open and quit', () {
       final state = testState();
       final (tooltip, actions) = trayContent(state, onOpen: () {}, onQuit: () {});
       expect(tooltip, 'MineSync');
       expect(actions.map((a) => a.label), ['Apri MineSync', '', 'Esci']);
     });
 
-    test('con hub: stato dell\'hub e dei server, in sola lettura', () {
+    test('with hub: hub and server status, read-only', () {
       var quit = 0;
       final state = testState()..config.hub = 'http://hub.test:8084';
       final (tooltip, actions) = trayContent(state, onOpen: () {}, onQuit: () => quit++);
@@ -139,7 +138,7 @@ void main() {
       expect(quit, 1);
     });
 
-    test('hub offline: niente server', () {
+    test('hub offline: no servers', () {
       final state = testState()
         ..config.hub = 'http://hub.test:8084'
         ..debugSet(connection: Connection.offline);
@@ -147,7 +146,7 @@ void main() {
       expect(actions.where((a) => !a.enabled), hasLength(1));
     });
 
-    test('in inglese', () async {
+    test('in English', () async {
       final state = testState();
       await state.setLang(Lang.en);
       final (_, actions) = trayContent(state, onOpen: () {}, onQuit: () {});

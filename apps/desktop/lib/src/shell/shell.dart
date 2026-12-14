@@ -1,5 +1,5 @@
-// Cornice dell'app: barra del titolo disegnata dall'app, barra laterale con
-// i server e il contenuto della schermata corrente.
+// App frame: app-drawn title bar, sidebar with the servers and the content
+// of the current screen.
 import 'dart:async';
 import 'dart:io';
 
@@ -15,14 +15,14 @@ import '../screens/common.dart' show ServerNavIcon, serverIconUrl;
 import '../screens/screens.dart';
 import '../state/app_state.dart';
 
-/// Sistema operativo per l'aspetto della barra del titolo.
+/// Operating system for the title bar appearance.
 MsTitlebarOs get hostTitlebarOs => Platform.isMacOS
     ? MsTitlebarOs.mac
     : Platform.isWindows
     ? MsTitlebarOs.windows
     : MsTitlebarOs.linux;
 
-/// Scala per cui è stata impostata l'ultima dimensione minima della finestra.
+/// Scale for which the last minimum window size was set.
 double? _minScale;
 
 class Shell extends StatelessWidget {
@@ -30,7 +30,7 @@ class Shell extends StatelessWidget {
 
   final PlatformServices platform;
 
-  /// Aspetto della barra del titolo (di default quello del sistema).
+  /// Title bar appearance (the system one by default).
   final MsTitlebarOs? os;
 
   @override
@@ -39,7 +39,7 @@ class Shell extends StatelessWidget {
     final s = context.s.shell;
     final c = MsTheme.colorsOf(context);
     final route = app.route;
-    // finestra minima in proporzione alla dimensione dell'interfaccia
+    // minimum window size in proportion to the interface size
     final scale = PixelScope.of(context).scale;
     if (scale != _minScale) {
       _minScale = scale;
@@ -81,7 +81,7 @@ class Shell extends StatelessWidget {
                 ? const FirstRunScreen()
                 : CallbackShortcuts(
                     bindings: {
-                      // nuovo server (solo admin), da ogni schermata
+                      // new server (admin only), from every screen
                       const SingleActivator(LogicalKeyboardKey.keyN, control: true): () {
                         if (app.me?.admin ?? false) app.go(const NewServerRoute());
                       },
@@ -121,8 +121,8 @@ class Shell extends StatelessWidget {
   }
 }
 
-/// "Riavvia per vX" quando un aggiornamento è pronto; il dialogo non si apre
-/// mai durante una sessione.
+/// "Riavvia per vX" when an update is ready; the dialog never opens during a
+/// session.
 class _UpdateChip extends StatelessWidget {
   const _UpdateChip({required this.platform});
   final PlatformServices platform;
@@ -145,10 +145,10 @@ class _UpdateChip extends StatelessWidget {
   );
 }
 
-/// Il dialogo al centro per un aggiornamento pronto: all'avvio (se la
-/// versione non è stata rimandata) e dopo «Controlla ora» nelle
-/// impostazioni. «Più tardi» lascia solo la notifica in alto e vale finché
-/// non esce una versione ancora più nuova. Mai durante una sessione.
+/// The centered dialog for a ready update: at startup (if the version was
+/// not postponed) and after «Controlla ora» in the settings. «Più tardi»
+/// leaves only the notification at the top and holds until an even newer
+/// version comes out. Never during a session.
 class _UpdatePrompt extends StatefulWidget {
   const _UpdatePrompt({required this.app, required this.platform});
   final AppState app;
@@ -166,7 +166,7 @@ class _UpdatePromptState extends State<_UpdatePrompt> {
   void initState() {
     super.initState();
     widget.app.addListener(_check);
-    // la richiesta dell'avvio può arrivare prima che la shell esista
+    // the startup request can arrive before the shell exists
     WidgetsBinding.instance.addPostFrameCallback((_) => _check());
   }
 
@@ -182,8 +182,8 @@ class _UpdatePromptState extends State<_UpdatePrompt> {
     _seen = app.updatePromptSeq;
     final explicit = app.updatePromptExplicit;
     final up = widget.platform.updates;
-    // anche una versione ancora in scaricamento: il dialogo è la prima cosa
-    // che si vede e diventa «Riavvia ora» quando è pronta
+    // also a version still downloading: the dialog is the first thing seen
+    // and becomes «Riavvia ora» when it is ready
     final v = up.ready ?? up.downloading;
     if (v == null || app.hosting || !app.shouldPromptUpdate(v, explicit: explicit)) return;
     _open = true;
@@ -191,8 +191,8 @@ class _UpdatePromptState extends State<_UpdatePrompt> {
       if (await showUpdateReady(context, version: v, updates: up)) {
         await widget.platform.updates.restart();
       } else {
-        // la preferenza vale subito; il file si scrive dopo, senza tenere
-        // chiuso il dialogo per il prossimo «Controlla ora»
+        // the preference applies at once; the file is written later, without
+        // keeping the dialog closed for the next «Controlla ora»
         unawaited(app.setPref('updateLater', v));
       }
     } finally {
@@ -219,8 +219,7 @@ class _ConnectionChip extends StatelessWidget {
   }
 }
 
-/// Barra laterale: Home, i server dell'hub con lo stato del lock, le
-/// impostazioni.
+/// Sidebar: Home, the hub's servers with the lock state, the settings.
 class AppSidebar extends StatelessWidget {
   const AppSidebar({super.key});
 
@@ -252,7 +251,7 @@ class AppSidebar extends StatelessWidget {
               _ => false,
             },
             trailing: MsNavTrail(dot: _dot(sp.lock)),
-            // lo stato non solo dal colore del pallino
+            // the state not only by the dot's color
             semanticLabel:
                 '${sp.name}, ${switch (_dot(sp.lock)) {
                   MsNavDotKind.free => context.s.server.lockFree,
@@ -266,8 +265,8 @@ class AppSidebar extends StatelessWidget {
             padding: EdgeInsets.fromLTRB(g.d(8), g.d(4), g.d(8), g.d(8)),
             child: MsText.small(context.s.home.noServers, tone: MsTextTone.secondary),
           ),
-        // slot tratteggiato allineato alle voci (stessa colonna dell'icona);
-        // Ctrl+N funziona ma non si mostra
+        // dashed slot aligned with the items (same column as the icon);
+        // Ctrl+N works but is not shown
         if (app.me?.admin ?? false)
           MsNavItem(
             label: s.newServer,
@@ -280,8 +279,8 @@ class AppSidebar extends StatelessWidget {
         const Spacer(),
         if (app.prefetching case final id?) _Prefetch(space: id),
       ],
-      // Impostazioni in fondo, sotto un filo: voce di servizio, non un luogo
-      // come i server
+      // Settings at the bottom, under a thin line: a utility item, not a place
+      // like the servers
       footer: [
         MsNavItem(
           label: s.settings,
@@ -300,7 +299,7 @@ class AppSidebar extends StatelessWidget {
       : MsNavDotKind.play;
 }
 
-/// Pre-scarico in background in fondo alla barra laterale.
+/// Background prefetch at the bottom of the sidebar.
 class _Prefetch extends StatelessWidget {
   const _Prefetch({required this.space});
   final String space;
@@ -315,10 +314,10 @@ class _Prefetch extends StatelessWidget {
       listenable: ss,
       builder: (context, _) {
         final t = ss.transfer;
-        // solo mentre scarica davvero: nella scansione iniziale e nella
-        // chiusura dopo l'ultimo byte la frazione non c'è e il riquadro
-        // mostrava 0% prima di sparire; arrivato al 100% sparisce subito,
-        // come la barra nella pagina del server
+        // only while it is really downloading: in the initial scan and in the
+        // closing after the last byte there is no fraction and the box used to
+        // show 0% before disappearing; at 100% it disappears at once, like the
+        // bar on the server page
         if (t == null || t.phase != 'download' || t.total <= 0 || t.done >= t.total) {
           return const SizedBox.shrink();
         }

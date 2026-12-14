@@ -1,6 +1,6 @@
-// Testi del catalogo dei modpack nella procedura «Nuovo server»: elenco di
-// Modrinth con ricerca, ordinamento e filtri, dettagli e versioni del
-// modpack, divisione fra server e giocatori dei modpack solo client.
+// Texts of the modpack catalog in the «Nuovo server» wizard: Modrinth list
+// with search, sorting and filters, modpack details and versions, split
+// between server and players for client-only modpacks.
 import 'package:ms_l10n/ms_l10n.dart';
 
 abstract final class PackBrowserStrings {
@@ -51,7 +51,7 @@ abstract final class PackBrowserStrings {
   String get versionsError;
   String get use;
 
-  /// Download del modpack; [progress] è «45 MB / 101 MB» quando si sa.
+  /// Modpack download; [progress] is «45 MB / 101 MB» when known.
   String downloading(String? done, String? total);
   String get openPage;
   String get links;
@@ -89,7 +89,7 @@ String _group(int n, String sep) {
   return b.toString();
 }
 
-/// 41,2 / 41.2 con una cifra decimale sotto 100.
+/// 41,2 / 41.2 with one decimal digit below 100.
 String _short(double v, String dec) =>
     (v < 100 ? v.toStringAsFixed(1) : v.toStringAsFixed(0)).replaceAll('.', dec);
 

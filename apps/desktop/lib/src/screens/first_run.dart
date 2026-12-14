@@ -1,7 +1,7 @@
-// Primo avvio: presentazione a sinistra, a destra la connessione all'hub in
-// tre passi (hub, rete ZeroTier, pronto). Niente viene salvato finché
-// l'utente non preme "Inizia": prima si prova l'hub, si mostrano i server
-// che aspettano e si sceglie dove tenere i mondi.
+// First run: introduction on the left, on the right the connection to the hub
+// in three steps (hub, ZeroTier network, ready). Nothing is saved until the
+// user presses "Inizia": first the hub is tried, the waiting servers are
+// shown and the user chooses where to keep the worlds.
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -15,7 +15,7 @@ import 'common.dart';
 
 enum _Step { welcome, connecting, error, connected }
 
-/// Motivo per cui la connessione non è riuscita.
+/// Reason why the connection failed.
 enum _Failure { unreachable, timeout, notMember, other }
 
 class FirstRunScreen extends StatefulWidget {
@@ -115,7 +115,7 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
     try {
       await app.deps.platform.autostart.setEnabled(_autostart);
     } on Object {
-      // l'avvio automatico si può sistemare dalle impostazioni
+      // autostart can be fixed from the settings
     }
     try {
       await app.connectTo(_address.text);
@@ -143,7 +143,7 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
         if (!wide) {
           return SingleChildScrollView(child: Column(children: [const _Intro(), panel]));
         }
-        // presentazione a sinistra, collegamento a destra
+        // introduction on the left, connection on the right
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -201,7 +201,7 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
             ),
           ),
         ),
-        // una volta sola: nel passo finale c'è già abbastanza da leggere
+        // only once: the final step already has enough to read
         if (_step != _Step.connected)
           MsText.small(s.footer, tone: MsTextTone.secondary, align: TextAlign.center),
       ],
@@ -212,7 +212,7 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
     final s = context.s.firstRun;
     return MsField(
       label: s.addressLabel,
-      // senza indirizzo precompilato basta l'esempio nel campo
+      // without a prefilled address the example in the field is enough
       help: _prefilled ? s.addressHintPrefilled : null,
       error: _invalid,
       child: MsTextInput(
@@ -473,8 +473,8 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
   }
 }
 
-/// Indicatore dei tre passi: quello corrente su fondo d'accento (o di
-/// errore) con una barra di 4 px sotto.
+/// Indicator of the three steps: the current one on an accent background (or
+/// error) with a 4 px bar below.
 class _Steps extends StatelessWidget {
   const _Steps({required this.current, required this.error, required this.done});
   final int current;
@@ -537,7 +537,7 @@ class _Steps extends StatelessWidget {
   }
 }
 
-/// Presentazione: logo, nome e i tre punti.
+/// Introduction: logo, name and the three points.
 class _Intro extends StatelessWidget {
   const _Intro();
 

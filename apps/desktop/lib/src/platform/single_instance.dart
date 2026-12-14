@@ -1,9 +1,9 @@
-// Una sola istanza dell'app per utente. La prima prende un lock esclusivo su
-// instance.lock nella cartella di configurazione (lo tiene finché vive: il
-// sistema lo rilascia anche se il processo muore) e ascolta su 127.0.0.1 a una
-// porta scelta dal sistema, scritta con un token casuale in instance.json.
-// Una seconda istanza non ottiene il lock, legge porta e token, chiede
-// "mostrati" alla prima ed esce.
+// A single app instance per user. The first takes an exclusive lock on
+// instance.lock in the config folder (it holds it as long as it lives: the
+// system releases it even if the process dies) and listens on 127.0.0.1 on a
+// port chosen by the system, written with a random token in instance.json.
+// A second instance does not get the lock, reads port and token, asks the
+// first to "show yourself" and exits.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -11,7 +11,7 @@ import 'dart:math';
 
 import 'package:ms_core/ms_core.dart' show renameRetrying;
 
-/// Prova a prendere il lock di [path]; null se lo tiene un altro processo.
+/// Tries to take the lock of [path]; null if another process holds it.
 typedef InstanceLocker = Future<RandomAccessFile?> Function(String path);
 
 Future<RandomAccessFile?> _fileLock(String path) async {
@@ -19,7 +19,7 @@ Future<RandomAccessFile?> _fileLock(String path) async {
   try {
     raf = await File(path).open(mode: FileMode.append);
   } on FileSystemException {
-    // aperto in esclusiva da un altro processo (antivirus): come occupato
+    // opened exclusively by another process (antivirus): treat as busy
     return null;
   }
   try {
@@ -31,8 +31,8 @@ Future<RandomAccessFile?> _fileLock(String path) async {
   }
 }
 
-/// Esito dell'avvio: istanza principale, oppure secondaria (ha già chiesto
-/// alla principale di mostrarsi, o non è riuscita a raggiungerla).
+/// Outcome of the startup: primary instance, or secondary (it already asked
+/// the primary to show itself, or could not reach it).
 sealed class InstanceRole {
   const InstanceRole();
 }
@@ -45,7 +45,7 @@ final class PrimaryInstance extends InstanceRole {
   final File _info;
   final _show = StreamController<void>.broadcast();
 
-  /// Un'altra istanza ha chiesto di mostrare la finestra.
+  /// Another instance asked to show the window.
   Stream<void> get showRequests => _show.stream;
 
   int get port => _server.port;
@@ -55,7 +55,7 @@ final class PrimaryInstance extends InstanceRole {
     try {
       await _info.delete();
     } on FileSystemException {
-      // già sparito
+      // already gone
     }
     await _lock.close();
     await _show.close();
@@ -65,17 +65,17 @@ final class PrimaryInstance extends InstanceRole {
 final class SecondaryInstance extends InstanceRole {
   const SecondaryInstance({required this.signaled, this.otherPid});
 
-  /// true se la principale ha confermato la richiesta.
+  /// true if the primary confirmed the request.
   final bool signaled;
 
-  /// Pid della principale, da instance.json (per il log).
+  /// Pid of the primary, from instance.json (for the log).
   final int? otherPid;
 }
 
 const _hello = 'minesync-show';
 
 abstract final class SingleInstance {
-  /// Decide il ruolo di questo processo usando i file in [dir].
+  /// Decides the role of this process using the files in [dir].
   static Future<InstanceRole> acquire(
     String dir, {
     InstanceLocker lock = _fileLock,
@@ -86,8 +86,8 @@ abstract final class SingleInstance {
     final info = File('$dir${sep}instance.json');
     final raf = await lock('$dir${sep}instance.lock');
     if (raf != null) return _becomePrimary(raf, info);
-    // La principale potrebbe essere appena partita e non aver ancora scritto
-    // la porta: si riprova per qualche secondo.
+    // The primary may have just started and not yet written the port: retry
+    // for a few seconds.
     final deadline = DateTime.now().add(wait);
     while (true) {
       if (await _signal(info)) return const SecondaryInstance(signaled: true);
@@ -118,24 +118,24 @@ abstract final class SingleInstance {
       final tmp = File('${info.path}.tmp');
       await tmp.writeAsString(data, flush: true);
       try {
-        // su Windows Defender, l'indicizzatore o una seconda istanza che lo
-        // sta leggendo tengono aperto instance.json: si riprova
+        // on Windows, Defender, the indexer or a second instance reading it
+        // keep instance.json open: retry
         await renameRetrying(tmp, info.path);
       } on FileSystemException {
-        // ancora bloccato: si scrive sul posto (chi legge riprova se trova
-        // un JSON a metà)
+        // still blocked: write in place (a reader retries if it finds a
+        // half-written JSON)
         await info.writeAsString(data, flush: true);
         try {
           await tmp.delete();
         } on FileSystemException {
-          // resta il temporaneo, innocuo
+          // the temp file stays, harmless
         }
       }
       server.listen((s) => _serve(s, '$_hello ${token.join()}', me._show));
       return me;
     } on Object {
-      // senza segnale la principale non serve: si libera il lock, altrimenti
-      // ogni avvio dopo diventerebbe una seconda istanza muta
+      // without the signal the primary is useless: release the lock,
+      // otherwise every later start would become a mute second instance
       await server?.close();
       await raf.close();
       rethrow;
@@ -160,7 +160,7 @@ abstract final class SingleInstance {
           try {
             await s.flush();
           } on Object {
-            // client già andato
+            // client already gone
           }
           s.destroy();
         });
@@ -174,7 +174,7 @@ abstract final class SingleInstance {
       port = j['port']! as int;
       token = j['token']! as String;
     } on Object {
-      return false; // non ancora scritto, o illeggibile
+      return false; // not written yet, or unreadable
     }
     Socket? s;
     try {

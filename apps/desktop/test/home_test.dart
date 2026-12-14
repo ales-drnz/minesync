@@ -1,5 +1,5 @@
-// Home: card dei server per stato del lock, avvisi, attività, stato vuoto,
-// dialogo "Nuovo server".
+// Home: server cards by lock state, warnings, activity, empty state,
+// "Nuovo server" dialog.
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,7 +16,7 @@ import 'support/app_harness.dart';
 import 'support/finders.dart';
 import 'support/space_fakes.dart';
 
-/// Attività di esempio (la più vecchia per prima).
+/// Sample activity (the oldest first).
 List<HubEvent> sampleEvents() {
   int at(int h, int m) => DateTime.utc(2026, 11, 22, h, m).millisecondsSinceEpoch;
   return [
@@ -59,9 +59,9 @@ List<HubEvent> sampleEvents() {
   ];
 }
 
-/// Stato della Home come nel canvas: un server collegato con il
-/// pre-scarico in corso e il layout Minecraft riconosciuto.
-/// Server di esempio con l'indirizzo di chi ospita e un lock stale recente.
+/// Home state as in the canvas: a linked server with the prefetch in
+/// progress and the Minecraft layout recognized.
+/// Sample servers with the host's address and a recent stale lock.
 List<SpaceSummary> homeSpaces() {
   final base = sampleSpaces();
   final ms = DateTime.utc(2026, 11, 22, 17, 58).millisecondsSinceEpoch;
@@ -178,12 +178,12 @@ HubInfo roomyHub({bool admin = true}) {
 void main() {
   setUpAll(loadFonts);
 
-  testWidgets('pre-scarico nella barra laterale: solo mentre scarica, via al 100%', (t) async {
+  testWidgets('prefetch in the sidebar: only while downloading, gone at 100%', (t) async {
     final s = homeState();
     await pumpApp(t, s);
     await t.pump();
     final box = msTextContaining('Pre-scarico');
-    expect(box, findsOneWidget, reason: 'al 63% si vede');
+    expect(box, findsOneWidget, reason: 'visible at 63%');
     for (final (phase, done, total) in [('scan', 0, 0), ('download', 100, 100), ('start', 0, 0)]) {
       s
           .spaceState('creativo')
@@ -197,22 +197,23 @@ void main() {
             ),
           );
       await t.pump();
-      expect(box, findsNothing, reason: '$phase $done/$total: niente 0% né 100% fermo');
+      expect(box, findsNothing, reason: '$phase $done/$total: no 0% nor stuck 100%');
     }
   });
 
-  testWidgets('card per stato del lock e azioni', (t) async {
+  testWidgets('cards by lock state and actions', (t) async {
     final s = homeState();
     await pumpApp(t, s);
     await t.pump();
-    // libero: Gioca porta alla sessione
+    // free: Gioca leads to the session
     expect(msText('Gioca'), findsOneWidget);
-    // in gioco: chi gioca e quanti sono online
+    // in game: who is playing and how many are online
     expect(msMeta(['2 online', 'da 34 min']), findsOneWidget);
-    // stale: lo stato basta, la card offre «Cosa fare» (niente frase ripetuta)
+    // stale: the state is enough, the card offers «Cosa fare» (no repeated
+    // sentence)
     expect(msTextContaining('L\'app di carol non risponde'), findsNothing);
     expect(msButton('Cosa fare'), findsOneWidget);
-    // pre-scarico in corso sul server collegato
+    // prefetch in progress on the linked server
     expect(msText('Download degli aggiornamenti'), findsOneWidget);
     expect(msMeta(['Vanilla', 'Minecraft 1.21.4']), findsOneWidget);
     await t.tap(msText('Gioca'));
@@ -220,7 +221,7 @@ void main() {
     expect(s.route, const ServerRoute('creativo'));
   });
 
-  testWidgets('la propria sessione rimasta appesa: «Riprendi» anche nella card', (t) async {
+  testWidgets('one\'s own hung session: «Riprendi» in the card too', (t) async {
     final s = homeState();
     s.debugSet(
       spaces: [
@@ -248,7 +249,7 @@ void main() {
     expect(find.byWidgetPredicate((w) => w is MsLock && w.meta == 'tu'), findsOneWidget);
   });
 
-  testWidgets('avvisi: disco dell\'hub quasi pieno, offline con riprova', (t) async {
+  testWidgets('warnings: hub disk almost full, offline with retry', (t) async {
     final s = homeState();
     await pumpApp(t, s);
     expect(msTextContaining('Disco dell\'hub quasi pieno'), findsOneWidget);
@@ -260,19 +261,19 @@ void main() {
     expect(msText('Offline: hub non raggiungibile'), findsOneWidget);
   });
 
-  testWidgets('attività dal vivo con i nomi dei server', (t) async {
+  testWidgets('live activity with the server names', (t) async {
     await pumpApp(t, homeState());
     expect(msTextContaining('ha salvato'), findsOneWidget);
     expect(msText('salvato'), findsWidgets);
     expect(msText('ieri'), findsOneWidget);
   });
 
-  testWidgets('chi non è admin non vede "Nuovo server"', (t) async {
+  testWidgets('non-admins do not see "Nuovo server"', (t) async {
     await pumpApp(t, homeState(admin: false));
     expect(msText('Nuovo server'), findsNothing);
   });
 
-  testWidgets('nuovo server: prima l\'origine, poi il nome obbligatorio', (t) async {
+  testWidgets('new server: first the origin, then the required name', (t) async {
     final s = homeState();
     await pumpApp(t, s);
     s.go(const NewServerRoute());
@@ -280,7 +281,7 @@ void main() {
     expect(find.byType(NewServerScreen), findsOneWidget);
     await t.tap(msButton('Avanti'));
     await t.pump();
-    // senza nome non si va avanti
+    // without a name you cannot go on
     expect(t.widget<MsButton>(msButton('Avanti')).onPressed, isNull);
     expect(msText('Scrivi un nome'), findsOneWidget);
     await t.enterText(find.byType(EditableText).first, 'Avventura');
@@ -289,7 +290,7 @@ void main() {
     expect(msText('Scrivi un nome'), findsNothing);
   });
 
-  testWidgets('stato vuoto per admin e membro', (t) async {
+  testWidgets('empty state for admin and member', (t) async {
     final s = testState(setup: (s) => s.debugSet(spaces: const []));
     await pumpApp(t, s);
     expect(msText('Ancora nessun server'), findsOneWidget);
@@ -299,7 +300,7 @@ void main() {
     expect(msText('Crea il primo server'), findsNothing);
   });
 
-  testWidgets('barra laterale: pre-scarico in background e Ctrl+N per un nuovo server', (t) async {
+  testWidgets('sidebar: background prefetch and Ctrl+N for a new server', (t) async {
     await pumpApp(t, homeState());
     expect(msText('In background'), findsOneWidget);
     expect(msText('Il server parte subito quando premi Gioca.'), findsOneWidget);
@@ -310,19 +311,19 @@ void main() {
     expect(find.byType(NewServerScreen), findsOneWidget);
   });
 
-  testWidgets('card: mondo dall\'hub, indirizzo fisso, ultima sessione', (t) async {
+  testWidgets('card: world from the hub, fixed address, last session', (t) async {
     await pumpApp(t, homeState());
-    // server non collegati: versione e loader dalla HEAD dell'hub
+    // unlinked servers: version and loader from the hub's HEAD
     expect(msMeta(['Fabric', 'Minecraft 1.21.1']), findsOneWidget);
     expect(msMeta(['NeoForge', 'Minecraft 1.21.1']), findsOneWidget);
-    // B-DNS-01: si entra dal nome fisso, non dall'IP di chi ospita
+    // B-DNS-01: you join by the fixed name, not by the host's IP
     expect(msText('zerotier.survival.internal'), findsWidgets);
     expect(msTextContaining('192.0.2.31'), findsNothing);
-    // libero: chi ha giocato per ultimo, dalla sessione registrata dall'hub
+    // free: who played last, from the session recorded by the hub
     expect(msText('carol ha giocato ieri 22:10'), findsOneWidget);
   });
 
-  testWidgets('senza DNS sull\'hub: si entra con l\'IP diretto e la porta', (t) async {
+  testWidgets('without DNS on the hub: you join with the direct IP and the port', (t) async {
     final spaces = homeSpaces();
     final sp = spaces.first;
     spaces[0] = SpaceSummary(
@@ -338,7 +339,7 @@ void main() {
     expect(msText('192.0.2.31:25565'), findsWidgets);
   });
 
-  testWidgets('disco quasi pieno: "Fai pulizia…" solo per gli admin', (t) async {
+  testWidgets('disk almost full: "Fai pulizia…" only for admins', (t) async {
     await pumpApp(t, homeState(admin: false));
     expect(msTextContaining('Disco dell\'hub quasi pieno'), findsOneWidget);
     expect(msButton('Pulizia…'), findsNothing);
@@ -350,10 +351,10 @@ void main() {
     expect(msText('Pulizia delle versioni vecchie'), findsOneWidget);
   });
 
-  testWidgets('tutta l\'attività: anche le più vecchie, dall\'hub', (t) async {
+  testWidgets('all the activity: the oldest too, from the hub', (t) async {
     final s = homeState()..debugSet(olderEnd: false);
     await pumpApp(t, s, size: const Size(1280, 1400));
-    // solo 6 righe in memoria, ma l'hub ne ha altre: il pulsante c'è
+    // only 6 rows in memory, but the hub has more: the button is there
     await t.tap(msButton('Tutta l\'attività'));
     await t.pump();
     expect(msButton('Più vecchie'), findsOneWidget);
@@ -363,7 +364,7 @@ void main() {
     expect(msButton('Più vecchie'), findsNothing);
   });
 
-  testWidgets('nuovi tipi di evento con testo e badge', (t) async {
+  testWidgets('new event types with text and badge', (t) async {
     int at(int m) => DateTime.utc(2026, 11, 22, 17, m).millisecondsSinceEpoch;
     final s = homeState()
       ..debugSet(
@@ -436,14 +437,14 @@ void main() {
     expect(msText('bob ha chiuso Creativo dopo 2 h 05 min'), findsOneWidget);
     final badges = t.widgetList<MsBadge>(find.byType(MsBadge)).toList();
     MsBadgeKind kindOf(String label) => badges.firstWhere((b) => b.label == label).kind;
-    // il colore solo dove serve: avvisi e problemi, il resto neutro
+    // color only where needed: warnings and problems, the rest neutral
     expect(kindOf('non risponde'), MsBadgeKind.disk);
     expect(kindOf('porta'), MsBadgeKind.force);
     expect(kindOf('ripristino'), MsBadgeKind.restore);
     expect(kindOf('membri'), MsBadgeKind.neutral);
   });
 
-  test('testi degli eventi nuovi anche in inglese', () {
+  test('texts of the new events in English too', () {
     final s = AppStrings(Lang.en);
     String text(String type, Map<String, Object?> data, {String? actor, String? space}) =>
         s.home.eventText(type, actor, space, data, s.fmt).map((p) => p.$1).join();
@@ -485,10 +486,10 @@ void main() {
     expect(testo(const {'action': 'play'}), 'alice gioca su Avventura');
     expect(testo(const {'tookOver': 'carol'}), 'alice gioca su Avventura (era di carol)');
     expect(testo(const {'tookOver': 'alice'}), 'alice riprende Avventura');
-    // lock per caricare le mod: non una partita
+    // lock to upload the mods: not a game
     expect(testo(const {'action': 'push'}), 'alice carica Avventura dall\'app');
     expect(it.home.eventBadge(EventType.lock, upload: true), 'carica');
-    // Riprendi la propria sessione appesa: non una forzatura
+    // Riprendi one's own hung session: not a forcing
     const resumed = HubEvent(
       seq: 3,
       ts: 0,
@@ -530,12 +531,12 @@ void main() {
     await expectAppGolden(t, 'home', homeState(), size: const Size(1280, 1400));
   });
 
-  testWidgets('home vuota: golden', (t) async {
+  testWidgets('empty home: golden', (t) async {
     final s = testState(setup: (s) => s.debugSet(spaces: const []));
     await expectAppGolden(t, 'home_empty', s);
   });
 
-  testWidgets('home offline, tema chiaro: golden', (t) async {
+  testWidgets('offline home, light theme: golden', (t) async {
     final s = homeState(fullDisk: false);
     s.config.prefs['theme'] = 'light';
     s.debugSet(

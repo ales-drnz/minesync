@@ -13,53 +13,53 @@ import 'src/platform/diagnostics.dart';
 import 'src/platform/single_instance.dart';
 import 'src/state/app_state.dart';
 
-/// Seconda istanza che non riesce a raggiungere la prima (appesa).
+/// Second instance that cannot reach the first one (hung).
 const exitPrimaryUnresponsive = 77;
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   final env = Platform.environment;
-  // il log prima di tutto: anche un errore nell'avvio deve finire in un file
+  // logging first: even a startup error must end up in a file
   final log = startAppLogging(env);
   final boot = Logger('boot');
   boot.info(
-    'MineSync $appVersion (installata ${env['MINESYNC_VERSION'] ?? '-'}) su '
+    'MineSync $appVersion (installed ${env['MINESYNC_VERSION'] ?? '-'}) on '
     '${Platform.operatingSystem} ${Platform.operatingSystemVersion}, pid $pid',
   );
   final dir = configDir(env);
 
-  // Una sola istanza: la seconda chiede alla prima di mostrarsi ed esce.
+  // Single instance: the second one asks the first to show itself and exits.
   final InstanceRole role;
   try {
     role = await SingleInstance.acquire(dir);
   } on Object catch (e, st) {
-    boot.shout('istanza singola non disponibile', e, st);
+    boot.shout('single instance not available', e, st);
     log.close();
     exit(1);
   }
   if (role is SecondaryInstance) {
     if (role.signaled) {
-      boot.info('già in esecuzione: chiesto all\'altra istanza di mostrarsi');
+      boot.info('already running: asked the other instance to show itself');
       log.close();
       exit(exitSecondary);
     }
-    // la prima tiene il lock ma non risponde: resterebbe tutto silenzioso,
-    // almeno il log dice cosa succede
+    // the first holds the lock but does not answer: everything would stay
+    // silent, at least the log says what is happening
     boot.severe(
-      'MineSync è già in esecuzione ma non risponde (pid ${role.otherPid ?? '?'}): '
-      'chiuderla da Gestione attività e riaprire',
+      'MineSync is already running but not responding '
+      '(pid ${role.otherPid ?? '?'}): close it from Task Manager and reopen',
     );
-    stderr.writeln('MineSync è già in esecuzione ma non risponde');
+    stderr.writeln('MineSync is already running but not responding');
     log.close();
     exit(exitPrimaryUnresponsive);
   }
   final primary = role as PrimaryInstance;
   final unclean = log.beginSession(version: appVersion);
-  if (unclean != null) boot.warning('l\'esecuzione precedente non si è chiusa bene: $unclean');
+  if (unclean != null) boot.warning('the previous run did not close cleanly: $unclean');
 
-  // Tra il lock e il primo frame un errore lascerebbe un processo senza
-  // finestra che tiene il lock: ogni avvio dopo diventerebbe una seconda
-  // istanza che non riesce a farsi sentire. Si registra e si esce.
+  // Between the lock and the first frame an error would leave a process with
+  // no window holding the lock: every later start would become a second
+  // instance that cannot make itself heard. It is logged and we exit.
   final DesktopPlatform desktop;
   final AppState state;
   try {
@@ -67,11 +67,11 @@ Future<void> main(List<String> args) async {
     state = AppState(AppDeps(configDir: dir, platform: desktop.services, env: env));
     await desktop.attach(state);
   } on Object catch (e, st) {
-    boot.shout('avvio non riuscito', e, st);
+    boot.shout('startup failed', e, st);
     try {
       await primary.dispose();
     } on Object {
-      // si esce comunque
+      // we exit anyway
     }
     log.close();
     exit(1);
@@ -82,7 +82,8 @@ Future<void> main(List<String> args) async {
     ),
   );
   unawaited(desktop.afterFirstFrame());
-  // con la finestra già su un errore qui si mostra, non chiude l'app
+  // with the window already up, an error here is shown, it does not close the
+  // app
   try {
     await state.start();
   } on Object catch (e, st) {

@@ -1,8 +1,8 @@
-// Controller del modpack contro l'hub vero in-process e un Modrinth finto:
-// riconoscimento dei jar al primo uso, applicazione (tutto scaricato e
-// verificato prima, poi il caricamento normale), download fallito che non
-// tocca la cartella, coda mentre qualcuno gioca, aggiornamenti, cambio di
-// versione, pacchetto per i giocatori e profilo del launcher ufficiale.
+// The modpack controller against the real in-process hub and a fake
+// Modrinth: jar recognition on first use, applying (everything downloaded
+// and verified first, then the normal upload), a failed download that does
+// not touch the folder, queue while someone plays, updates, version change,
+// player pack and official launcher profile.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -67,8 +67,8 @@ FakeModrinth _modrinth() => FakeModrinth()
     ),
   ]);
 
-/// Sonde finte con future veri: SynchronousFuture.catchError non finisce
-/// mai, e il caricamento rilegge la cartella con catchError.
+/// Fake probes with real futures: SynchronousFuture.catchError never
+/// finishes, and the load re-reads the folder with catchError.
 class _AsyncProbe extends FakeLocalProbe {
   const _AsyncProbe({super.scans});
 
@@ -112,7 +112,7 @@ void main() {
         platform: PlatformServices.inert(),
         pollEvery: const Duration(milliseconds: 300),
         retryEvery: const Duration(milliseconds: 200),
-        // la cartella dei mondi nella cartella temporanea, mai in quella vera
+        // the worlds folder inside the temporary folder, never the real one
         env: {'HOME': tmp.path},
         modpack: fakeModpackEnv(transport: transport, tools: tools),
       ),
@@ -158,7 +158,7 @@ void main() {
         ..sort();
 
   test(
-    'primo uso: i jar riconosciuti per SHA-1 diventano mod Modrinth, gli altri voci a mano',
+    'first use: jars recognized by SHA-1 become Modrinth mods, the others manual entries',
     () async {
       put('mods/create-6.0.6.jar', fakeJar('create-6.0.6.jar'));
       put('mods/home.jar', utf8.encode('fatta in casa'));
@@ -177,16 +177,16 @@ void main() {
       expect(create.side, PackSide.both);
       final home = b.byPath('mods/home.jar')!;
       expect(home.source, PackSource.manual);
-      expect(home.side, PackSide.server, reason: 'di default solo server');
+      expect(home.side, PackSide.server, reason: 'server only by default');
       expect(b.byPath('mods/zoom.jar')!.side, PackSide.client);
-      // il file del pack non è ancora scritto: si scrive applicando
+      // the pack file is not written yet: it is written when applying
       expect(File(p.join(folder, packFileName)).existsSync(), isFalse);
       expect(mp.changeCount, 1);
     },
   );
 
   test(
-    'applica: dipendenze aggiunte, mod spenta, pack scritto e nuova generazione sull\'hub',
+    'apply: dependencies added, mod turned off, pack written and new generation on the hub',
     () async {
       put('mods/create-6.0.6.jar', fakeJar('create-6.0.6.jar'));
       put('mods/home.jar', utf8.encode('fatta in casa'));
@@ -219,7 +219,7 @@ void main() {
     },
   );
 
-  test('prima configurazione con un aggiornamento: il jar vecchio se ne va', () async {
+  test('first setup with an update: the old jar goes away', () async {
     put('mods/create-6.0.6.jar', fakeJar('create-6.0.6.jar'));
     put('mods/home.jar', utf8.encode('fatta in casa'));
     final mp = app.modpack(id);
@@ -229,45 +229,45 @@ void main() {
     mp.updateAll();
     final r = await mp.apply();
     expect(r, isA<ApplyDone>(), reason: r is ApplyFailed ? '${r.reason} ${r.error}' : '$r');
-    // due versioni della stessa mod non partono: resta solo la nuova
+    // two versions of the same mod do not start: only the new one stays
     expect(files(), ['minesync-pack.json', 'mods/create-6.0.8.jar', 'mods/home.jar']);
   });
 
-  test('dopo l\'applicazione restano gli aggiornamenti delle mod non toccate', () async {
+  test('after applying, the updates of untouched mods remain', () async {
     put('mods/create-6.0.6.jar', fakeJar('create-6.0.6.jar'));
     put('mods/home.jar', utf8.encode('fatta in casa'));
     final mp = app.modpack(id);
     await mp.load();
     await mp.checkUpdates();
     expect(mp.pendingUpdates.map((u) => u.mod.key), ['mr:$_create']);
-    // si applica solo un'altra modifica: Create resta da aggiornare
+    // only another change is applied: Create is still to be updated
     mp.toggle('path:mods/home.jar');
     expect(await mp.apply(), isA<ApplyDone>());
     expect(mp.pendingUpdates.map((u) => u.mod.key), ['mr:$_create']);
-    // aggiornata: sparisce
+    // updated: it disappears
     mp.updateAll();
     expect(await mp.apply(), isA<ApplyDone>());
     expect(mp.pendingUpdates, isEmpty);
   });
 
-  test('download fallito: la cartella non cambia e niente va sull\'hub', () async {
+  test('failed download: the folder does not change and nothing goes to the hub', () async {
     put('mods/create-6.0.6.jar', fakeJar('create-6.0.6.jar'));
     final mp = app.modpack(id);
     await mp.load();
     final before = files();
     final plan = await mp.planAddition(_way);
     mp.add(plan);
-    // il CDN perde il file di Balm
+    // the CDN loses Balm's file
     mr.cdn.removeWhere((k, _) => k.contains(_balm));
     final r = await mp.apply();
     expect(r, isA<ApplyFailed>().having((f) => f.reason, 'reason', 'download'));
     expect(files(), before);
     expect(Directory(p.join(folder, modpackTmpDir)).existsSync(), isFalse);
     expect((await app.client!.generation(id)).n, 0);
-    expect(mp.dirty, isTrue, reason: 'le modifiche restano pronte');
+    expect(mp.dirty, isTrue, reason: 'the changes stay ready');
   });
 
-  test('mentre qualcuno gioca: applica rifiutato, in coda e applicato quando si libera', () async {
+  test('while someone plays: apply refused, queued and applied when it frees up', () async {
     put('mods/create-6.0.6.jar', fakeJar('create-6.0.6.jar'));
     final mp = app.modpack(id);
     await mp.load();
@@ -291,11 +291,12 @@ void main() {
     expect(notes.shown.map((n) => n.$2), contains(contains('applicazione')));
   });
 
-  test('applicazione mentre gira il pre-scarico: lo aspetta invece di fallire', () async {
+  test('applying while the prefetch runs: it waits for it instead of failing', () async {
     put('mods/create-6.0.6.jar', fakeJar('create-6.0.6.jar'));
     final sp = app.spaceState(id);
     expect(await sp.push(), isNotNull);
-    // un altro parte da lì e carica una versione nuova: questa copia resta indietro
+    // another one starts from there and uploads a new version: this copy stays
+    // behind
     final other = HubClient(Uri.parse('http://127.0.0.1:${hub.port}/'));
     addTearDown(other.close);
     final dir = p.join(tmp.path, 'altro');
@@ -311,14 +312,14 @@ void main() {
     final mp = app.modpack(id);
     await mp.load();
     mp.toggle('mr:$_create');
-    // il pre-scarico partito con lo stesso sblocco, poi l'applicazione
+    // the prefetch started with the same unlock, then the apply
     unawaited(sp.pull(background: true));
     final r = await mp.apply();
     expect(r, isA<ApplyDone>(), reason: r is ApplyFailed ? '${r.reason} ${r.error}' : '$r');
     expect(files(), containsAll(['mods/create-6.0.6.jar.disabled', 'world/level.dat']));
   });
 
-  test('modifiche preparate e coda sopravvivono alla chiusura dell\'app', () async {
+  test('prepared changes and queue survive closing the app', () async {
     put('mods/create-6.0.6.jar', fakeJar('create-6.0.6.jar'));
     final mp = app.modpack(id);
     await mp.load();
@@ -331,7 +332,7 @@ void main() {
       ..queueApply(true);
     final count = mp.changeCount;
     expect(mp.queued, isTrue);
-    // la stessa configurazione riaperta (app chiusa e riaperta)
+    // the same configuration reopened (app closed and reopened)
     final again = AppState(
       AppDeps(
         configDir: '${tmp.path}/config',
@@ -351,12 +352,12 @@ void main() {
     expect(mp2.changeCount, count);
     expect(mp2.queued, isTrue);
     expect(mp2.draft!.byKey('mr:$_create')!.disabled, isTrue);
-    // annullate: il file sparisce e un'altra riapertura parte pulita
+    // discarded: the file disappears and another reopening starts clean
     mp2.discard();
     expect(File(p.join(tmp.path, 'config', 'modpack', '$id.draft.json')).existsSync(), isFalse);
   });
 
-  test('aggiornamenti: «Aggiorna tutte» mette la versione nuova nelle modifiche', () async {
+  test('updates: «Aggiorna tutte» puts the new version in the changes', () async {
     put('mods/create-6.0.6.jar', fakeJar('create-6.0.6.jar'));
     final mp = app.modpack(id);
     await mp.load();
@@ -369,23 +370,26 @@ void main() {
     expect(mp.changes!.updated.single.$2.versionId, 'AV200000');
   });
 
-  test('cambio di versione: le pronte passano alla versione nuova, le bloccate escono', () async {
-    put('mods/create-6.0.6.jar', fakeJar('create-6.0.6.jar'));
-    put('mods/balm-21.0.46.jar', fakeJar('balm-21.0.46.jar'));
-    final mp = app.modpack(id);
-    await mp.load();
-    final r = await mp.checkRetarget('1.21.4', Loader.fabric, '0.16.14');
-    expect(r.ready.map((e) => e.mod.projectId), [_create]);
-    expect(r.blocked.map((e) => e.mod.projectId), [_balm]);
-    mp.retarget(r);
-    final d = mp.draft!;
-    expect(d.mcVersion, '1.21.4');
-    expect(d.byProject(_create)!.versionId, 'AV300000');
-    expect(d.byProject(_balm), isNull);
-    expect(mp.changes!.mcVersion, ('1.21.1', '1.21.4'));
-  });
+  test(
+    'version change: the ready ones move to the new version, the blocked ones drop out',
+    () async {
+      put('mods/create-6.0.6.jar', fakeJar('create-6.0.6.jar'));
+      put('mods/balm-21.0.46.jar', fakeJar('balm-21.0.46.jar'));
+      final mp = app.modpack(id);
+      await mp.load();
+      final r = await mp.checkRetarget('1.21.4', Loader.fabric, '0.16.14');
+      expect(r.ready.map((e) => e.mod.projectId), [_create]);
+      expect(r.blocked.map((e) => e.mod.projectId), [_balm]);
+      mp.retarget(r);
+      final d = mp.draft!;
+      expect(d.mcVersion, '1.21.4');
+      expect(d.byProject(_create)!.versionId, 'AV300000');
+      expect(d.byProject(_balm), isNull);
+      expect(mp.changes!.mcVersion, ('1.21.1', '1.21.4'));
+    },
+  );
 
-  test('Modrinth irraggiungibile: le mod restano, la ricerca dice perché è vuota', () async {
+  test('Modrinth unreachable: the mods stay, the search says why it is empty', () async {
     put('mods/create-6.0.6.jar', fakeJar('create-6.0.6.jar'));
     final mp = app.modpack(id);
     await mp.load();
@@ -401,28 +405,25 @@ void main() {
     expect(mp.results.single.fits, isTrue);
   });
 
-  test(
-    'pacchetto per i giocatori: .mrpack nella cartella Download e generazione ricordata',
-    () async {
-      put('mods/create-6.0.6.jar', fakeJar('create-6.0.6.jar'));
-      final mp = app.modpack(id);
-      await mp.load();
-      mp.toggle('mr:$_create');
-      mp.toggle('mr:$_create');
-      // il pack nuovo si scrive applicando: poi la copia è alla testa
-      await mp.apply();
-      expect(mp.clientReady, isTrue);
-      final out = await mp.exportMrpack();
-      expect(out, p.join(tools.downloadsDir, 'Survival-1.mrpack'));
-      final imp = await readMrpackFile(out!);
-      expect(imp.index.files.single.path, 'mods/create-6.0.6.jar');
-      expect(mp.clientInstall!.n, 1);
-      expect(mp.clientSnapshot, mp.base);
-    },
-  );
+  test('player pack: .mrpack in the Download folder and generation remembered', () async {
+    put('mods/create-6.0.6.jar', fakeJar('create-6.0.6.jar'));
+    final mp = app.modpack(id);
+    await mp.load();
+    mp.toggle('mr:$_create');
+    mp.toggle('mr:$_create');
+    // the new pack is written when applying: then the copy is at the head
+    await mp.apply();
+    expect(mp.clientReady, isTrue);
+    final out = await mp.exportMrpack();
+    expect(out, p.join(tools.downloadsDir, 'Survival-1.mrpack'));
+    final imp = await readMrpackFile(out!);
+    expect(imp.index.files.single.path, 'mods/create-6.0.6.jar');
+    expect(mp.clientInstall!.n, 1);
+    expect(mp.clientSnapshot, mp.base);
+  });
 
   test(
-    'profilo del launcher ufficiale: copia del file, profilo con cartella sua, mod verificate',
+    'official launcher profile: file copy, profile with its own folder, mods verified',
     () async {
       final launcher = Directory(p.join(tmp.path, '.minecraft'))..createSync();
       final profiles = File(p.join(launcher.path, launcherProfilesFile))
@@ -488,7 +489,7 @@ void main() {
       );
       final vj = File(p.join(launcher.path, 'versions', r.versionId, '${r.versionId}.json'));
       expect((jsonDecode(vj.readAsStringSync()) as Map)['id'], r.versionId);
-      // senza launcher non si scrive niente
+      // without a launcher nothing is written
       await expectLater(
         createLauncherProfile(
           launcherDir: p.join(tmp.path, 'nessuno'),
@@ -504,7 +505,7 @@ void main() {
     },
   );
 
-  test('nuovo server da zero: niente sull\'hub prima del primo caricamento, poi #1', () async {
+  test('new server from scratch: nothing on the hub before the first upload, then #1', () async {
     final c = app.newServer
       ..name = 'Avventura'
       ..origin = NsOrigin.scratch
@@ -524,11 +525,15 @@ void main() {
             },
           ],
         });
-    // primo tentativo: il JSON della versione non c'è
+    // first attempt: the version JSON is not there
     final before = (await app.client!.spaces()).length;
     await c.acceptAndCreate();
     expect(c.failed, NsTask.server);
-    expect((await app.client!.spaces()).length, before, reason: 'niente a metà sull\'hub');
+    expect(
+      (await app.client!.spaces()).length,
+      before,
+      reason: 'nothing left half-done on the hub',
+    );
     transport.routes['GET piston-meta.mojang.com/v1/packages/x/1.21.1.json'] = (_) =>
         HttpRes.bytes(200, utf8.encode(jsonEncode(_mcJson)));
     transport.routes['GET piston-data.mojang.com/server.jar'] = (_) =>

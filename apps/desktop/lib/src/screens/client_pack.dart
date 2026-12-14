@@ -1,9 +1,9 @@
-// Pacchetto per i giocatori nella scheda Mod: stato su questo PC (non
-// pronto, vecchio rispetto alla testa del server, pronto), Prism Launcher
-// (import con un clic, o il link per scaricarlo), profilo nel launcher
-// ufficiale, cosa c'è dentro (obbligatorie, facoltative con la scelta per
-// questo PC, solo sul server) e lo stato del server vanilla. MineSync non
-// avvia Minecraft: prepara l'istanza, la avviano Prism o il launcher.
+// Pack for the players in the Mod tab: state on this PC (not ready, outdated
+// compared to the server head, ready), Prism Launcher (one-click import, or
+// the link to download it), profile in the official launcher, what is inside
+// (required, optional with the choice for this PC, server-only) and the state
+// of the vanilla server. MineSync does not launch Minecraft: it prepares the
+// instance, Prism or the launcher starts it.
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -18,7 +18,7 @@ import 'common.dart';
 import 'modpack.dart' show NoFolderAlert;
 import 'modpack_dialogs.dart';
 
-/// Sito ufficiale di Prism Launcher.
+/// Official Prism Launcher website.
 const prismSite = 'https://prismlauncher.org/download/';
 
 enum _CpFilter { all, required, optional, server }
@@ -109,7 +109,7 @@ class _ClientPackViewState extends State<ClientPackView> {
     return MsStack(
       gap: 24,
       children: [
-        // stato su questo PC
+        // state on this PC
         if (!mp.clientReady && mine < head)
           MsAlert(
             title: s.localBehind,
@@ -269,7 +269,7 @@ class _Group extends StatelessWidget {
   );
 }
 
-/// Il pacchetto preparato è più vecchio della testa: cosa cambia.
+/// The prepared pack is older than the head: what changes.
 class _Outdated extends StatelessWidget {
   const _Outdated({required this.mp, required this.where, required this.mine, required this.head});
   final ModpackController mp;
@@ -305,7 +305,7 @@ class _Outdated extends StatelessWidget {
     );
   }
 
-  /// Solo le mod che vanno sul PC dei giocatori.
+  /// Only the mods that go on the players' PC.
   static Pack _clientOnly(Pack p) => p.copyWith(mods: p.mods.where((m) => m.side.onClient));
 }
 

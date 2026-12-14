@@ -1,13 +1,14 @@
-// Aggiornamento silenzioso e firmato dall'hub. Funziona solo quando l'app è
-// avviata dal launcher (che passa MINESYNC_ROOT e MINESYNC_VERSION) e la
-// build incorpora la chiave pubblica di firma:
-//   flutter build <os> --dart-define=MINESYNC_UPDATE_PUBKEY=<base64 di 32 byte>
-// Altrimenti (sviluppo, build senza chiave) non fa niente.
+// Silent, signed update from the hub. It works only when the app is started
+// by the launcher (which passes MINESYNC_ROOT and MINESYNC_VERSION) and the
+// build embeds the public signing key:
+//   flutter build <os> --dart-define=MINESYNC_UPDATE_PUBKEY=<base64 of 32 bytes>
+// Otherwise (development, build without a key) it does nothing.
 //
-// Il manifest si legge da <hub>/dl/update/<platform>/manifest.json con la
-// firma in manifest.json.sig; la firma si verifica prima di scaricare
-// altro. La versione nuova viene estratta accanto alle altre e segnata
-// "pending"; parte al riavvio (exit 75 → il launcher la avvia in prova).
+// The manifest is read from <hub>/dl/update/<platform>/manifest.json with
+// the signature in manifest.json.sig; the signature is verified before
+// downloading anything else. The new version is extracted next to the others
+// and marked "pending"; it starts at the restart (exit 75 → the launcher
+// starts it on trial).
 import 'dart:async';
 import 'dart:io';
 
@@ -17,7 +18,7 @@ import 'package:ms_core/ms_core.dart' show renameRetrying;
 
 import '../platform/platform.dart';
 
-/// Chiave pubblica ed25519 (base64) incorporata in compilazione.
+/// ed25519 public key (base64) embedded at build time.
 const updatePublicKey = String.fromEnvironment('MINESYNC_UPDATE_PUBKEY');
 
 final class HubUpdateService extends ChangeNotifier implements UpdateService {
@@ -33,10 +34,10 @@ final class HubUpdateService extends ChangeNotifier implements UpdateService {
        _exit = exit ?? _exitProcess,
        _log = log ?? ((s) => debugPrint('[update] $s'));
 
-  /// Cartella dell'installazione gestita dal launcher, o null.
+  /// Installation folder managed by the launcher, or null.
   final String? root;
 
-  /// Versione in esecuzione (dal launcher), o null.
+  /// Running version (from the launcher), or null.
   final String? version;
   final String pubKey;
   final String platform;
@@ -45,7 +46,7 @@ final class HubUpdateService extends ChangeNotifier implements UpdateService {
 
   static void _exitProcess(int code) => exit(code);
 
-  /// Se gli aggiornamenti sono possibili per questa esecuzione.
+  /// Whether updates are possible for this run.
   bool get managed =>
       root != null && version != null && pubKey.isNotEmpty && SemVer.tryParse(version!) != null;
 
@@ -61,7 +62,7 @@ final class HubUpdateService extends ChangeNotifier implements UpdateService {
   @override
   double? get progress => _progress;
 
-  /// Ultimo avanzamento notificato, in centesimi (non un notify per pezzo).
+  /// Last progress notified, in hundredths (not one notify per chunk).
   int _lastPct = -1;
 
   @override
@@ -71,30 +72,30 @@ final class HubUpdateService extends ChangeNotifier implements UpdateService {
       final pend = (await Install(root!).readState()).pending;
       if (pend != null && isNewer(pend, version!)) _setReady(pend);
     } on Object catch (e) {
-      _log('stato dell\'installazione non letto: $e');
+      _log('installation state not read: $e');
     }
   }
 
-  /// Ultimo errore (firma, hash, rete), per la diagnostica.
+  /// Last error (signature, hash, network), for diagnostics.
   Object? lastError;
 
   Future<void>? _running;
 
-  /// Chiamato prima di uscire per il riavvio (si toglie l'icona dalla barra
-  /// di sistema, che su Windows altrimenti resta come fantasma).
+  /// Called before exiting for the restart (removes the icon from the
+  /// system tray, which on Windows would otherwise stay as a ghost).
   Future<void> Function()? beforeRestart;
 
   @override
   Future<void> check(Uri hub) {
     if (!managed) return Future.value();
-    // Un controllo alla volta: se ne arriva un altro mentre scarica, aspetta.
+    // One check at a time: if another arrives while downloading, it waits.
     return _running ??= _check(hub).whenComplete(() => _running = null);
   }
 
   Future<void> _check(Uri hub) async {
     final inst = Install(root!);
     try {
-      // Già pronta da un controllo precedente (anche di un'esecuzione prima).
+      // Already ready from a previous check (even from an earlier run).
       final pend = (await inst.readState()).pending;
       if (pend != null && isNewer(pend, version!)) return _setReady(pend);
       final dir = hub.path.endsWith('/') ? hub : hub.replace(path: '${hub.path}/');
@@ -125,9 +126,9 @@ final class HubUpdateService extends ChangeNotifier implements UpdateService {
         _setReady(v);
       }
     } on Object catch (e) {
-      // Silenzioso: nessun aggiornamento è meglio di un errore in faccia.
+      // Silent: no update is better than an error in the user's face.
       lastError = e;
-      _log('controllo non riuscito: $e');
+      _log('check failed: $e');
     } finally {
       if (_downloading != null) {
         _downloading = null;
@@ -140,27 +141,27 @@ final class HubUpdateService extends ChangeNotifier implements UpdateService {
   void _setReady(String v) {
     if (_ready == v) return;
     _ready = v;
-    _log('$v pronta per il riavvio');
+    _log('$v ready for restart');
     notifyListeners();
   }
 
-  /// Esce col codice che chiede al launcher di riavviare nella versione
-  /// nuova. Chi chiama controlla prima che non ci sia una sessione in corso.
+  /// Exits with the code that asks the launcher to restart into the new
+  /// version. The caller first checks that no session is in progress.
   @override
   Future<void> restart() async {
     if (_ready == null) return;
     try {
       await beforeRestart?.call();
     } on Object catch (e) {
-      _log('pulizia prima del riavvio: $e');
+      _log('cleanup before restart: $e');
     }
     _exit(exitRestart);
   }
 }
 
-/// Scrive il marker "partita bene" per il launcher: va chiamato dopo il
-/// primo frame disegnato. Non dipende dall'hub: chi è offline non deve
-/// tornare alla versione di prima.
+/// Writes the "started fine" marker for the launcher: to be called after the
+/// first frame is drawn. It does not depend on the hub: someone offline must
+/// not go back to the previous version.
 Future<void> markHealthy(Map<String, String> env) async {
   final path = env['MINESYNC_HEALTH_FILE'];
   final v = env['MINESYNC_VERSION'];

@@ -1,6 +1,6 @@
-// Testi della procedura «Nuovo server»: origine, nome, versione e tipo di
-// server, modpack, cartella esistente, mod consigliate, EULA, creazione ed
-// errori, e perché Avanti è spento.
+// Texts of the «Nuovo server» wizard: source, name, server version and
+// type, modpack, existing folder, recommended mods, EULA, creation and
+// errors, and why Avanti is disabled.
 import 'package:ms_l10n/ms_l10n.dart';
 
 abstract final class NewServerStrings {
@@ -14,7 +14,7 @@ abstract final class NewServerStrings {
   String get title;
   String get stepsLabel;
 
-  /// «passo 2 di 4», per i lettori di schermo.
+  /// «passo 2 di 4», for screen readers.
   String stepOf(int position, int total);
   String step(String s);
   String get originTitle;
@@ -30,7 +30,7 @@ abstract final class NewServerStrings {
   String get back;
   String get adminOnly;
 
-  /// Perché Avanti è spento.
+  /// Why Avanti is disabled.
   String get needName;
   String get needVersion;
   String needLoader(String loader);
@@ -49,7 +49,7 @@ abstract final class NewServerStrings {
   String get memoryHint;
   String get loader;
 
-  /// Vanilla nella scelta del tipo di server: «Vanilla (senza mod)».
+  /// Vanilla in the server type choice: «Vanilla (senza mod)».
   String get vanillaTitle;
   String loaderText(String loader);
   String recommendedVersion(String v);
@@ -100,7 +100,7 @@ abstract final class NewServerStrings {
   String get none;
   String get accept;
 
-  /// Avanti di una cartella generica, che non ha l'EULA.
+  /// Avanti for a generic folder, which has no EULA.
   String get create;
 
   String creating(String name);

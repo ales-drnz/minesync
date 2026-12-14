@@ -1,9 +1,9 @@
-// Procedura «Nuovo server» (admin): da zero (versione di Minecraft, loader,
-// memoria, Java, mod consigliate), da un modpack (.mrpack sul PC o trovato
-// su Modrinth) o da una cartella esistente. Finché non si accetta l'EULA
-// sull'hub non succede niente; poi tutto si prepara in una cartella
-// temporanea sul PC e solo alla fine si crea il server sull'hub e si fa il
-// primo caricamento. Un passo fallito si riprova da dove si è fermato.
+// "New server" flow (admin): from scratch (Minecraft version, loader, memory,
+// Java, recommended mods), from a modpack (.mrpack on the PC or found on
+// Modrinth) or from an existing folder. Nothing happens until the EULA is
+// accepted on the hub; then everything is prepared in a temporary folder on
+// the PC and only at the end is the server created on the hub and the first
+// upload done. A failed step is retried from where it stopped.
 import 'dart:async';
 import 'dart:io';
 
@@ -18,21 +18,21 @@ import 'package:path/path.dart' as p;
 import 'app_state.dart';
 import 'space_state.dart';
 
-/// Da dove parte il server.
+/// Where the server starts from.
 enum NsOrigin { scratch, modpack, folder }
 
-/// Da dove viene il modpack: il catalogo di Modrinth o un file sul PC.
+/// Where the modpack comes from: the Modrinth catalog or a file on the PC.
 enum NsPackSource { browse, file }
 
-/// Passi della procedura.
+/// Steps of the flow.
 enum NsStep { origin, version, modpack, folder, mods, eula, create }
 
-/// Passi della creazione, ognuno con il suo esito.
+/// Steps of the creation, each with its outcome.
 enum NsTask { server, mods, files, hub, push }
 
 enum NsTaskState { pending, running, done, failed }
 
-/// Una mod consigliata per un server nuovo.
+/// A recommended mod for a new server.
 @immutable
 final class RecommendedMod {
   const RecommendedMod(this.slug, this.name, this.side, this.loaders);
@@ -42,7 +42,7 @@ final class RecommendedMod {
   final Set<Loader> loaders;
 }
 
-/// Mod consigliate (slug di Modrinth), per loader.
+/// Recommended mods (Modrinth slugs), per loader.
 const recommendedMods = [
   RecommendedMod('lithium', 'Lithium', PackSide.both, {
     Loader.fabric,
@@ -70,10 +70,10 @@ const recommendedMods = [
   }),
 ];
 
-/// Fabric API: quasi tutte le mod Fabric la chiedono, si mette sempre.
+/// Fabric API: almost all Fabric mods require it, so it is always added.
 const fabricApiSlug = 'fabric-api';
 
-/// Lunghezza massima del nome di un server (caratteri).
+/// Maximum length of a server name (characters).
 const nsMaxName = 40;
 
 final class NewServerController extends ChangeNotifier {
@@ -84,7 +84,7 @@ final class NewServerController extends ChangeNotifier {
 
   ModpackEnv get env => app.modpackEnv;
 
-  // --- passo 1 -------------------------------------------------------------------
+  // --- step 1 ----------------------------------------------------------------
 
   String name = '';
   NsOrigin origin = NsOrigin.scratch;
@@ -108,25 +108,25 @@ final class NewServerController extends ChangeNotifier {
     return null;
   }
 
-  /// I passi mostrati nell'indicatore in alto: sempre da «Origine» a
-  /// «EULA», fissi per ogni strada (la creazione è l'avanzamento dopo
-  /// «Accetto e creo», non un passo). Quelli che la strada salta restano
-  /// visibili come saltati, vedi [skipped].
+  /// The steps shown in the top indicator: always from "Source" to "EULA",
+  /// fixed for every route (creation is the progress after "Accept and create",
+  /// not a step). Those the route skips stay visible as skipped, see
+  /// [skipped].
   List<NsStep> get steps => switch (origin) {
     NsOrigin.scratch => const [NsStep.origin, NsStep.version, NsStep.mods, NsStep.eula],
     NsOrigin.modpack => const [NsStep.origin, NsStep.modpack, NsStep.eula],
     NsOrigin.folder => const [NsStep.origin, NsStep.folder, NsStep.eula],
   };
 
-  /// Passo che la strada scelta salta: le mod con Vanilla, l'EULA per una
-  /// cartella generica.
+  /// Step that the chosen route skips: mods with Vanilla, the EULA for a
+  /// generic folder.
   bool skipped(NsStep s) => switch (s) {
     NsStep.mods => loader == Loader.vanilla,
     NsStep.eula => origin == NsOrigin.folder && profile != Profile.minecraft,
     _ => false,
   };
 
-  /// Il percorso di Avanti e Indietro: i passi non saltati, poi la creazione.
+  /// The path of Next and Back: the non-skipped steps, then the creation.
   List<NsStep> get _path => [
     for (final s in steps)
       if (!skipped(s)) s,
@@ -140,8 +140,8 @@ final class NewServerController extends ChangeNotifier {
     if (s == NsStep.modpack && packSource == NsPackSource.browse) browser.open();
   }
 
-  /// Il passo dopo; se è la creazione (cartella generica, senza EULA) la
-  /// avvia.
+  /// The next step; if it is the creation (generic folder, no EULA) it
+  /// starts it.
   void next() {
     final l = _path;
     final i = l.indexOf(_step);
@@ -159,7 +159,7 @@ final class NewServerController extends ChangeNotifier {
     if (i > 0 && _step != NsStep.create) go(l[i - 1]);
   }
 
-  // --- da zero ---------------------------------------------------------------------
+  // --- from scratch ----------------------------------------------------------
 
   List<String>? _mcVersions;
   bool releasesOnly = true;
@@ -168,7 +168,7 @@ final class NewServerController extends ChangeNotifier {
   List<(String, bool)>? _loaderVersions;
   String? loaderVersion;
 
-  /// Parte dalla memoria predefinita delle impostazioni.
+  /// Starts from the default memory of the settings.
   late int memoryGb = app.defaultMemoryGb;
   Object? versionError;
 
@@ -234,14 +234,14 @@ final class NewServerController extends ChangeNotifier {
     _notify();
   }
 
-  // --- Java ------------------------------------------------------------------------
+  // --- Java ------------------------------------------------------------------
 
   List<JavaRuntime>? _javas;
   bool _javaLoading = false;
   List<JavaRuntime>? get javas => _javas;
   bool get javaLoading => _javaLoading;
 
-  /// Versione di Minecraft del server da creare.
+  /// Minecraft version of the server to create.
   String? get targetMc => switch (origin) {
     NsOrigin.scratch => mc,
     NsOrigin.modpack => imported?.pack.mcVersion,
@@ -252,7 +252,7 @@ final class NewServerController extends ChangeNotifier {
 
   JavaRuntime? get java => pickJava(_javas ?? const [], javaNeeded);
 
-  /// Java adatto trovato (vero anche se non si sa cosa serve).
+  /// Suitable Java found (true even if what is needed is unknown).
   bool get javaOk {
     final j = java;
     return j != null && (javaNeeded == 0 || j.major == 0 || j.major >= javaNeeded);
@@ -272,7 +272,7 @@ final class NewServerController extends ChangeNotifier {
     }
   }
 
-  // --- mod consigliate ---------------------------------------------------------------
+  // --- recommended mods ------------------------------------------------------
 
   final chosenMods = <String>{};
 
@@ -286,44 +286,44 @@ final class NewServerController extends ChangeNotifier {
     _notify();
   }
 
-  // --- da un modpack -------------------------------------------------------------------
+  // --- from a modpack --------------------------------------------------------
 
-  /// Catalogo dei modpack di Modrinth (si carica aprendo il passo).
+  /// Modrinth modpack catalog (loaded when the step is opened).
   late final PackBrowser browser = PackBrowser(env.modrinth);
 
-  /// Sfoglia Modrinth o «Ho già un file .mrpack».
+  /// Browse Modrinth or "I already have a .mrpack file".
   NsPackSource packSource = NsPackSource.browse;
 
   String mrpackPath = '';
 
-  /// Il `.mrpack` letto così com'è.
+  /// The `.mrpack` read as it is.
   MrpackImport? imported;
 
-  /// Divisione fra server e giocatori di [imported].
+  /// Split between server and players of [imported].
   ServerSplit? split;
 
-  /// Mod di lato sconosciuto che l'admin toglie dal server (chiavi
-  /// [PackMod.key]); di base restano sul server.
+  /// Mods of unknown side that the admin removes from the server ([PackMod.key]
+  /// keys); by default they stay on the server.
   final excludedUnknown = <String>{};
   Object? importError;
   bool importing = false;
 
-  /// Avanzamento del download del `.mrpack`: byte ricevuti e totali (0 se
-  /// non noti), null prima del primo dato. A parte dal resto dello stato:
-  /// aggiorna solo la barra, non tutto il wizard.
+  /// Progress of the `.mrpack` download: bytes received and total (0 if
+  /// unknown), null before the first data. Kept apart from the rest of the
+  /// state: it only updates the bar, not the whole wizard.
   final packProgress = ValueNotifier<(int, int)?>(null);
 
-  /// Il modpack scelto dal catalogo (null se dal file).
+  /// The modpack chosen from the catalog (null if from the file).
   MrSearchHit? packChosen;
 
-  /// La versione scelta del modpack (null se dal file).
+  /// The chosen version of the modpack (null if from the file).
   MrVersion? packVersion;
 
-  /// Il modpack è pubblicato solo per i giocatori (Modrinth: il server non
-  /// è supportato): si costruisce il server togliendo le mod solo client.
+  /// The modpack is published only for players (Modrinth: the server is not
+  /// supported): the server is built by removing the client-only mods.
   bool get packClientOnly => packChosen?.serverSide == MrEnv.unsupported;
 
-  /// L'import da installare sul server (con le mod solo client da parte).
+  /// The import to install on the server (with client-only mods set aside).
   MrpackImport? get serverImport => split?.apply(excluded: excludedUnknown) ?? imported;
 
   void setPackSource(NsPackSource s) {
@@ -332,14 +332,14 @@ final class NewServerController extends ChangeNotifier {
     _notify();
   }
 
-  /// Tiene sul server ([on]) o lascia ai giocatori una mod di lato
-  /// sconosciuto.
+  /// Keeps a mod of unknown side on the server ([on]) or leaves it to the
+  /// players.
   void keepUnknownOnServer(String key, bool on) {
     on ? excludedUnknown.remove(key) : excludedUnknown.add(key);
     _notify();
   }
 
-  /// Torna al catalogo (o al file) per scegliere un altro modpack.
+  /// Goes back to the catalog (or the file) to choose another modpack.
   void changePack() {
     imported = null;
     split = null;
@@ -380,7 +380,7 @@ final class NewServerController extends ChangeNotifier {
     excludedUnknown.clear();
   }
 
-  /// Scarica il `.mrpack` della versione scelta nel catalogo e lo apre.
+  /// Downloads the `.mrpack` of the version chosen in the catalog and opens it.
   Future<void> usePack() async {
     final h = browser.selected, v = browser.version;
     if (h == null || v == null || importing) return;
@@ -428,7 +428,7 @@ final class NewServerController extends ChangeNotifier {
     }
   }
 
-  // --- da una cartella ---------------------------------------------------------------
+  // --- from a folder ---------------------------------------------------------
 
   String folderPath = '';
   ServerLayout? folderLayout;
@@ -440,12 +440,12 @@ final class NewServerController extends ChangeNotifier {
     final path = folderPath.trim();
     if (path.isEmpty) return;
     try {
-      if (!Directory(path).existsSync()) throw FileSystemException('non trovata', path);
+      if (!Directory(path).existsSync()) throw FileSystemException('not found', path);
       final scan = await app.localProbe.scan(path);
       folderLayout = scan.layout;
       folderMods = scan.mods;
       folderError = null;
-      // senza un nome si propone quello della cartella
+      // without a name, the folder's name is proposed
       if (name.trim().isEmpty) {
         name = String.fromCharCodes(p.basename(p.normalize(path)).runes.take(nsMaxName));
       }
@@ -461,7 +461,7 @@ final class NewServerController extends ChangeNotifier {
     _notify();
   }
 
-  // --- creazione ------------------------------------------------------------------
+  // --- creation --------------------------------------------------------------
 
   final tasks = <NsTask, NsTaskState>{};
   NsTask? failed;
@@ -471,7 +471,7 @@ final class NewServerController extends ChangeNotifier {
   int? firstGeneration;
   String? folder;
 
-  /// Avanzamento del download in corso (0..1, null se indeterminato).
+  /// Progress of the download in progress (0..1, null if indeterminate).
   double? progress;
   String? progressLabel;
 
@@ -489,13 +489,13 @@ final class NewServerController extends ChangeNotifier {
   bool get creating => tasks.values.contains(NsTaskState.running);
   bool get done => created != null && tasks[NsTask.push] == NsTaskState.done;
 
-  /// Accetta l'EULA (con il clic dell'utente) e crea il server.
+  /// Accepts the EULA (with the user's click) and creates the server.
   Future<void> acceptAndCreate() async {
     go(NsStep.create);
     await create();
   }
 
-  /// Crea (o riprende dal passo fallito).
+  /// Creates (or resumes from the failed step).
   Future<void> create() async {
     if (creating) return;
     failed = null;
@@ -547,7 +547,7 @@ final class NewServerController extends ChangeNotifier {
       case NsTask.mods:
         final Pack pack;
         if (origin == NsOrigin.modpack) {
-          // le mod solo per i giocatori vanno in client-overrides/
+          // client-only mods go in client-overrides/
           final imp = serverImport!;
           await writeImportFiles(tmp, imp);
           pack = imp.pack;
@@ -594,7 +594,7 @@ final class NewServerController extends ChangeNotifier {
         final dest = app.defaultFolderFor(sp.id);
         if (Directory(tmp).existsSync()) {
           if (Directory(dest).existsSync()) {
-            throw FileSystemException('esiste già', dest);
+            throw FileSystemException('already exists', dest);
           }
           await Directory(p.dirname(dest)).create(recursive: true);
           await retryOnWindowsLock(() => Directory(tmp).rename(dest));
@@ -631,7 +631,7 @@ final class NewServerController extends ChangeNotifier {
     }
   }
 
-  /// Toglie la cartella temporanea se la creazione non è arrivata all'hub.
+  /// Removes the temporary folder if the creation did not reach the hub.
   Future<void> abandon() async {
     final t = _tmp;
     if (t == null || created != null) return;
@@ -641,7 +641,7 @@ final class NewServerController extends ChangeNotifier {
     }
   }
 
-  /// Imposta lo stato senza IO, per i test e le anteprime.
+  /// Sets the state without IO, for tests and previews.
   @visibleForTesting
   void debugSet({
     NsStep? step,

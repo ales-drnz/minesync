@@ -1,5 +1,5 @@
-// Avvio con il sistema: file e comandi giusti per ogni sistema, senza
-// toccare quello vero (HOME temporanea, comando reg finto).
+// Start with the system: the right files and commands for each system,
+// without touching the real one (temporary HOME, fake reg command).
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -10,7 +10,7 @@ void main() {
   setUp(() => home = Directory.systemTemp.createTempSync('ms_autostart'));
   tearDown(() => home.deleteSync(recursive: true));
 
-  test('Linux: voce XDG in ~/.config/autostart, con --autostart', () async {
+  test('Linux: XDG entry in ~/.config/autostart, with --autostart', () async {
     final a = SystemAutostart(
       command: '/opt/Mine Sync/minesync-launcher',
       env: {'HOME': home.path},
@@ -26,7 +26,7 @@ void main() {
     expect(await a.enabled, isFalse);
   });
 
-  test('Linux: XDG_CONFIG_HOME e caratteri speciali nel percorso', () async {
+  test('Linux: XDG_CONFIG_HOME and special characters in the path', () async {
     final a = SystemAutostart(
       command: r'/x/$a"b',
       env: {'HOME': home.path, 'XDG_CONFIG_HOME': '${home.path}/cfg'},
@@ -38,7 +38,7 @@ void main() {
     expect(await a.enabled, isTrue);
   });
 
-  test('macOS: LaunchAgent con RunAtLoad', () async {
+  test('macOS: LaunchAgent with RunAtLoad', () async {
     final a = SystemAutostart(
       command: '/Applications/MineSync.app/Contents/MacOS/MineSync',
       env: {'HOME': home.path},
@@ -55,7 +55,7 @@ void main() {
     expect(f.existsSync(), isFalse);
   });
 
-  test('Windows: valore nella chiave Run di HKCU', () async {
+  test('Windows: value in the HKCU Run key', () async {
     final calls = <List<String>>[];
     var stored = '';
     Future<ProcessResult> reg(String exe, List<String> args) async {
@@ -82,7 +82,7 @@ void main() {
     expect(await a.enabled, isFalse);
   });
 
-  test('comando: il launcher se c\'è, poi l\'AppImage, poi l\'eseguibile', () {
+  test('command: the launcher if present, then the AppImage, then the executable', () {
     expect(launchCommand({'MINESYNC_LAUNCHER': 'L', 'APPIMAGE': 'A'}), 'L');
     expect(launchCommand({'APPIMAGE': 'A'}), 'A');
     expect(launchCommand(const {}), Platform.resolvedExecutable);

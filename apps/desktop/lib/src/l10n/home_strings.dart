@@ -1,5 +1,5 @@
-// Testi della Home: avvisi, server in card, attività, connessione, questo
-// PC, stato vuoto, pre-scarico nella barra laterale e dialogo "Nuovo server".
+// Home texts: notices, server cards, activity, connection, this PC, empty
+// state, prefetch in the sidebar and the "Nuovo server" dialog.
 import 'package:ms_l10n/ms_l10n.dart';
 import 'package:ms_protocol/ms_protocol.dart' show EventType;
 
@@ -242,8 +242,8 @@ final class _It implements HomeStrings {
     final sp = space ?? '?';
     return switch (type) {
       'push' => [(a, true), (' ha salvato ', false), (sp, true), (_sizeOf(data, f), false)],
-      // lock preso solo per caricare (mod applicate, modifiche locali): non
-      // è una partita
+      // lock taken only to upload (applied mods, local changes): it is not
+      // a game
       EventType.lock when data['action'] == 'push' => [
         (a, true),
         (' carica ', false),
@@ -701,7 +701,7 @@ final class _En implements HomeStrings {
 
 int _int(Object? v) => v is int ? v : 0;
 
-/// Ultima parte di un percorso del mondo (`world/region/r.0.0.mca` →
+/// Last part of a world path (`world/region/r.0.0.mca` →
 /// `r.0.0.mca`).
 String _fileName(Object? path) {
   final p = path is String ? path : '?';

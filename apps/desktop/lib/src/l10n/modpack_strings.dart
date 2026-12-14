@@ -1,6 +1,6 @@
-// Testi del modpack: scheda Mod del server (elenco, aggiornamenti, ricerca
-// su Modrinth, cambio di versione o loader, modifiche da applicare), i suoi
-// dialoghi e il pacchetto per i giocatori.
+// Modpack texts: the server's Mods tab (list, updates, Modrinth search,
+// version or loader change, changes to apply), its dialogs and the players'
+// package.
 import 'package:ms_l10n/ms_l10n.dart';
 import 'package:ms_modpack/io.dart' show ModsIncompatible;
 import 'package:ms_modpack/ms_modpack.dart' show PackMod;
@@ -13,7 +13,7 @@ abstract final class ModpackStrings {
     Lang.en => const _En(),
   };
 
-  // --- scheda e intestazione
+  // --- tab and header
   String get tab;
   String get viewLabel;
   String get viewServer;
@@ -42,7 +42,7 @@ abstract final class ModpackStrings {
   String get vanillaTitle;
   String get vanillaText;
 
-  // --- aggiornamenti
+  // --- updates
   String get updates;
   String checkedAgo(String ago);
   String get checkUpdates;
@@ -55,7 +55,7 @@ abstract final class ModpackStrings {
   String get noUpdates;
   String fromTo(String a, String b);
 
-  // --- installate
+  // --- installed
   String get installed;
   String installedCount(int n);
   String get filterLabel;
@@ -83,7 +83,7 @@ abstract final class ModpackStrings {
   String get manualNote;
   String toUpdate(String v);
 
-  // --- dettaglio
+  // --- detail
   String get detail;
   String showAll(int n);
   String get showFewer;
@@ -104,7 +104,7 @@ abstract final class ModpackStrings {
   String get size;
   String get remove;
 
-  // --- ricerca
+  // --- search
   String searchTitle(String loader, String mc);
   String get searchLabel;
   String get searchPlaceholder;
@@ -126,7 +126,7 @@ abstract final class ModpackStrings {
   String get searchDownText;
   String get searchHint;
 
-  // --- modifiche da applicare
+  // --- changes to apply
   String changes(int n);
   String get changesLabel;
   String get appliesNext;
@@ -159,7 +159,7 @@ abstract final class ModpackStrings {
   String pushMessage(int n);
   String get queuedNotice;
 
-  // --- versione e loader
+  // --- version and loader
   String get retargetTitle;
   String get retargetIntro;
   String get minecraft;
@@ -194,7 +194,7 @@ abstract final class ModpackStrings {
   String get cancel;
   String get noLoaderVersions;
 
-  // --- dialoghi
+  // --- dialogs
   String addTitle(String name);
   String addText(String name, int deps, String loader, String mc);
   String get chosen;
@@ -261,7 +261,7 @@ abstract final class ModpackStrings {
   String historyBack(int head);
   String get dependentsTerm;
 
-  // --- pacchetto per i giocatori
+  // --- players' package
   String forPlayersCount(int n);
   String get cpNotReady;
   String get cpNotReadyText;
@@ -1741,7 +1741,7 @@ String _dep(String what) => switch (what) {
   _ => 'Minecraft',
 };
 
-/// «>=0.20.1» diventa «0.20.1 o successivo»; gli altri predicati restano.
+/// «>=0.20.1» becomes «0.20.1 o successivo»; other predicates stay.
 String _req(String predicate, String orLater) {
   final p = predicate.trim();
   return p.startsWith('>=') && !p.contains(' ') ? '${p.substring(2)} $orLater' : p;

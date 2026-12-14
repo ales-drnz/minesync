@@ -1,9 +1,9 @@
-// Profilo MineSync nel launcher ufficiale di Minecraft: una voce in
-// `launcher_profiles.json` con una cartella di gioco tutta sua
-// (`<.minecraft>/minesync/<server>`), la versione del loader in
-// `versions/<id>/<id>.json` (Fabric e Quilt) e le mod lato giocatore copiate
-// in quella cartella. Prima di toccare il file se ne fa una copia accanto.
-// Gli altri profili e le altre chiavi del file restano come sono.
+// MineSync profile in the official Minecraft launcher: an entry in
+// `launcher_profiles.json` with its own game folder
+// (`<.minecraft>/minesync/<server>`), the loader version in
+// `versions/<id>/<id>.json` (Fabric and Quilt) and the player-side mods
+// copied into that folder. Before touching the file, a copy is made next
+// to it. The other profiles and the other keys in the file stay as they are.
 import 'dart:convert';
 import 'dart:io';
 
@@ -11,20 +11,20 @@ import 'package:ms_modpack/io.dart';
 import 'package:ms_modpack/ms_modpack.dart';
 import 'package:path/path.dart' as p;
 
-/// Nome del file dei profili del launcher ufficiale.
+/// Name of the official launcher's profiles file.
 const launcherProfilesFile = 'launcher_profiles.json';
 
-/// File, nella cartella di gioco del profilo, con i file messi da MineSync
-/// (per togliere quelli che il pacchetto nuovo non ha più).
+/// File, in the profile's game folder, listing the files MineSync placed
+/// (so the ones the new pack no longer has can be removed).
 const launcherPlacedFile = '.minesync-files.json';
 
-/// Perché il profilo non si può creare.
+/// Why the profile cannot be created.
 final class LauncherProfileError implements Exception {
   const LauncherProfileError(this.reason, [this.detail]);
 
-  /// `noLauncher` (cartella o file dei profili mancanti), `badProfiles`
-  /// (file illeggibile), `unsupportedLoader` (Forge e NeoForge: serve il loro
-  /// installer), `download` (versione del loader o mod).
+  /// `noLauncher` (folder or profiles file missing), `badProfiles`
+  /// (unreadable file), `unsupportedLoader` (Forge and NeoForge: their
+  /// installer is needed), `download` (loader version or mods).
   final String reason;
   final Object? detail;
 
@@ -32,7 +32,7 @@ final class LauncherProfileError implements Exception {
   String toString() => 'LauncherProfileError($reason${detail == null ? '' : ': $detail'})';
 }
 
-/// Cosa ha scritto [createLauncherProfile].
+/// What [createLauncherProfile] wrote.
 final class LauncherProfileResult {
   const LauncherProfileResult({
     required this.profileKey,
@@ -42,22 +42,22 @@ final class LauncherProfileResult {
     required this.files,
   });
 
-  /// Chiave in `profiles` (`minesync-<server>`).
+  /// Key in `profiles` (`minesync-<server>`).
   final String profileKey;
 
-  /// `lastVersionId` del profilo.
+  /// The profile's `lastVersionId`.
   final String versionId;
   final String gameDir;
 
-  /// Copia del file dei profili fatta prima di cambiarlo.
+  /// Copy of the profiles file made before changing it.
   final String backup;
 
-  /// File messi nella cartella di gioco.
+  /// Files placed in the game folder.
   final int files;
 }
 
-/// Id della versione del launcher per il loader del pack (quello che
-/// scrivono gli installer ufficiali di Fabric e Quilt).
+/// Launcher version id for the pack's loader (the one the official Fabric
+/// and Quilt installers write).
 String launcherVersionId(Pack pack) => switch (pack.loader) {
   Loader.vanilla => pack.mcVersion,
   Loader.fabric => 'fabric-loader-${pack.loaderVersion}-${pack.mcVersion}',
@@ -65,8 +65,8 @@ String launcherVersionId(Pack pack) => switch (pack.loader) {
   _ => throw const LauncherProfileError('unsupportedLoader'),
 };
 
-/// URL del JSON di versione del loader per il launcher (null per vanilla:
-/// il launcher la scarica da sé).
+/// URL of the loader's version JSON for the launcher (null for vanilla: the
+/// launcher downloads it by itself).
 String? launcherVersionJsonUrl(Pack pack) {
   final mc = Uri.encodeComponent(pack.mcVersion);
   final lv = Uri.encodeComponent(pack.loaderVersion ?? '');
@@ -78,11 +78,11 @@ String? launcherVersionJsonUrl(Pack pack) {
   };
 }
 
-/// Crea o aggiorna il profilo `minesync-<spaceId>` nel launcher in
-/// [launcherDir]: copia di sicurezza del file dei profili, JSON del loader,
-/// mod del pacchetto in `<launcherDir>/minesync/<spaceId>`.
-/// [plan] è il pacchetto per i giocatori; [serverRoot] la cartella del server
-/// da cui si copiano gli override.
+/// Creates or updates the `minesync-<spaceId>` profile in the launcher at
+/// [launcherDir]: backup of the profiles file, loader JSON, pack mods in
+/// `<launcherDir>/minesync/<spaceId>`.
+/// [plan] is the players' pack; [serverRoot] is the server folder the
+/// overrides are copied from.
 Future<LauncherProfileResult> createLauncherProfile({
   required String launcherDir,
   required String spaceId,
@@ -99,31 +99,31 @@ Future<LauncherProfileResult> createLauncherProfile({
   final Map<String, Object?> json;
   try {
     final j = jsonDecode(await profiles.readAsString());
-    if (j is! Map<String, Object?>) throw const FormatException('non è un oggetto');
+    if (j is! Map<String, Object?>) throw const FormatException('not an object');
     json = j;
   } on FormatException catch (e) {
     throw LauncherProfileError('badProfiles', e);
   }
 
-  // 1. versione del loader (prima di toccare qualunque file del launcher)
+  // 1. loader version (before touching any launcher file)
   final url = launcherVersionJsonUrl(pack);
   List<int>? versionJson;
   if (url != null) {
     try {
       final v = await dl.fetchJson(url);
-      if (v is! Map<String, Object?>) throw const FormatException('JSON non valido');
+      if (v is! Map<String, Object?>) throw const FormatException('invalid JSON');
       versionJson = utf8.encode(jsonEncode({...v, 'id': versionId}));
     } on Object catch (e) {
       throw LauncherProfileError('download', e);
     }
   }
 
-  // 2. mod nella cartella di gioco, scaricate e verificate in una cartella
-  // temporanea; poi si sostituiscono quelle messe la volta prima
+  // 2. mods in the game folder, downloaded and verified in a temporary
+  // folder; then the ones placed last time are replaced
   final gameDir = p.join(launcherDir, 'minesync', spaceId);
   final tmp = Directory(p.join(gameDir, modpackTmpDir));
   await tmp.create(recursive: true);
-  final ready = <(String, String)>[]; // (temporaneo, relativo)
+  final ready = <(String, String)>[]; // (temporary, relative)
   try {
     for (final (i, f) in plan.index.files.indexed) {
       final dest = p.join(tmp.path, '$i');
@@ -131,7 +131,7 @@ Future<LauncherProfileResult> createLauncherProfile({
       ready.add((dest, f.path));
     }
     for (final (i, e) in plan.overrides.indexed) {
-      // overrides/x e client-overrides/x finiscono in x
+      // overrides/x and client-overrides/x end up in x
       final rel = e.zipPath.substring(e.zipPath.indexOf('/') + 1);
       final dest = p.join(tmp.path, 'o$i');
       await File(insideRoot(serverRoot, e.serverPath)).copy(dest);
@@ -149,7 +149,7 @@ Future<LauncherProfileResult> createLauncherProfile({
         (jsonDecode(placedFile.readAsStringSync()) as List<Object?>).whereType<String>(),
       );
     } on Object {
-      // file rovinato: non si toglie niente
+      // damaged file: nothing is removed
     }
   }
   final placed = {for (final r in ready) r.$2};
@@ -165,7 +165,7 @@ Future<LauncherProfileResult> createLauncherProfile({
   await tmp.delete(recursive: true).catchError((Object _) => tmp);
   await writeFileAtomic(placedFile.path, utf8.encode(jsonEncode(placed.toList()..sort())));
 
-  // 3. JSON della versione del loader
+  // 3. loader version JSON
   if (versionJson != null) {
     await writeFileAtomic(
       p.join(launcherDir, 'versions', versionId, '$versionId.json'),
@@ -173,7 +173,7 @@ Future<LauncherProfileResult> createLauncherProfile({
     );
   }
 
-  // 4. copia di sicurezza e profilo
+  // 4. backup and profile
   final stamp = now.toUtc().toIso8601String().replaceAll(RegExp('[^0-9]'), '').substring(0, 14);
   final backup = '${profiles.path}.minesync-$stamp.bak';
   await profiles.copy(backup);

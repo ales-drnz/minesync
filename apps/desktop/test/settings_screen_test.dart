@@ -1,6 +1,6 @@
-// Impostazioni: golden, preferenze salvate (tema, lingua, dimensione,
-// notifiche), per server (memoria, spegnimento automatico, Java), limite
-// di banda e ricerca.
+// Settings: goldens, saved preferences (theme, language, size,
+// notifications), per server (memory, automatic shutdown, Java), bandwidth
+// limit and search.
 import 'dart:async';
 import 'dart:io';
 
@@ -41,9 +41,9 @@ Future<void> _tap(WidgetTester t, Finder f) async {
   await _settle(t);
 }
 
-/// Lascia finire il salvataggio su disco (I/O vero) e ridisegna.
+/// Lets the save to disk (real I/O) finish and redraws.
 Future<void> _settle(WidgetTester t) async {
-  // ogni passo della scrittura atomica riprende nella zona finta del test
+  // each step of the atomic write resumes in the test's fake zone
   for (var i = 0; i < 12; i++) {
     await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
     await t.pump();
@@ -62,7 +62,7 @@ void main() {
     );
   });
 
-  testWidgets('golden chiaro, abisso', (t) async {
+  testWidgets('light golden, abisso', (t) async {
     await expectAppGolden(
       t,
       'settings_light_abisso',
@@ -72,14 +72,12 @@ void main() {
     );
   });
 
-  testWidgets('una pagina per sezione: nome e sottotitolo in testa, pannello senza titolo', (
-    t,
-  ) async {
+  testWidgets('one page per section: name and subtitle on top, panel without a title', (t) async {
     final s = _state();
     await pumpApp(t, s, size: const Size(1280, 1100));
     expect(msText('Hub'), findsWidgets);
     expect(msText('L\'hub a cui è collegato questo PC.'), findsOneWidget);
-    expect(msText('Impostazioni'), findsNothing, reason: 'niente titolo fisso');
+    expect(msText('Impostazioni'), findsNothing, reason: 'no fixed title');
     expect(find.byWidgetPredicate((w) => w is MsPanel && w.title != null), findsNothing);
     await _tap(t, find.bySemanticsLabel('Rete').first);
     expect(
@@ -93,14 +91,14 @@ void main() {
     expect(msText('Memoria predefinita'), findsOneWidget);
   });
 
-  testWidgets('ogni riga di ogni pagina ha titolo e sottotitolo', (t) async {
+  testWidgets('every row of every page has a title and a subtitle', (t) async {
     final s = _state();
     await pumpApp(t, s, size: const Size(1280, 1400));
     for (final page in ['Hub', 'Server', 'Aspetto', 'Avvio e finestra', 'Notifiche', 'Info']) {
       await t.tap(find.bySemanticsLabel(page).first);
       await t.pump();
-      // la pagina Rete ha solo il gruppo del limite di banda (con la sua
-      // spiegazione sotto il titolo)
+      // the Rete page has only the bandwidth limit group (with its
+      // explanation under the title)
       final rows = find.byType(MsSettingRow);
       for (final e in rows.evaluate()) {
         final r = e.widget as MsSettingRow;
@@ -110,7 +108,7 @@ void main() {
     }
   });
 
-  testWidgets('controlli contro il bordo destro, il testo con tutto lo spazio', (t) async {
+  testWidgets('controls against the right edge, the text with all the space', (t) async {
     final s = _state();
     await pumpApp(t, s, size: const Size(1280, 1100));
     await t.tap(find.bySemanticsLabel('Aspetto').first);
@@ -121,13 +119,13 @@ void main() {
     expect(controls, findsWidgets);
     for (final e in controls.evaluate()) {
       final r = t.getRect(find.byWidget(e.widget));
-      // il bordo interno del pannello (16) più il contorno del controllo
+      // the inner edge of the panel (16) plus the control outline
       expect(panel.right - r.right, lessThan(g.d(24)), reason: '${e.widget}');
       expect(r.left - panel.left, greaterThan(panel.width / 2), reason: '${e.widget}');
     }
   });
 
-  testWidgets('golden: pagina Rete', (t) async {
+  testWidgets('golden: Rete page', (t) async {
     await expectAppGolden(
       t,
       'settings_network',
@@ -141,7 +139,7 @@ void main() {
     );
   });
 
-  testWidgets('tema, stile, dimensione e lingua si salvano subito', (t) async {
+  testWidgets('theme, style, size and language are saved right away', (t) async {
     final s = _state();
     await pumpApp(t, s, size: const Size(1280, 2400));
     await _tap(t, find.bySemanticsLabel('Aspetto').first);
@@ -163,7 +161,7 @@ void main() {
     expect(s.config.lang, isNull);
   });
 
-  testWidgets('notifiche: ogni salvataggio spento di default, si accende', (t) async {
+  testWidgets('notifications: every save off by default, it turns on', (t) async {
     final s = _state();
     await pumpApp(t, s, size: const Size(1280, 2400));
     expect(s.notifyPref('everySave'), isFalse);
@@ -174,7 +172,7 @@ void main() {
     expect(s.notifyPref('everySave'), isTrue);
   });
 
-  testWidgets('limite di banda: velocità fissa', (t) async {
+  testWidgets('bandwidth limit: fixed speed', (t) async {
     final s = _state();
     await pumpApp(t, s, size: const Size(1280, 2400));
     await _tap(t, find.bySemanticsLabel('Rete').first);
@@ -187,7 +185,7 @@ void main() {
     expect(UploadLimit.fromPrefs(s.config.prefs).bytesPerSecond(null), 512 * 1024);
   });
 
-  testWidgets('Server: cartella dei mondi con ~ e memoria predefinita dei server nuovi', (t) async {
+  testWidgets('Server: worlds folder with ~ and default memory of new servers', (t) async {
     final s = _state();
     await pumpApp(t, s, size: const Size(1280, 1100));
     await _tap(t, find.bySemanticsLabel('Server').last);
@@ -197,22 +195,22 @@ void main() {
     );
     await t.enterText(field, '~/Mondi');
     await _settle(t);
-    // il ~ diventa la cartella home, non una cartella chiamata «~»
+    // the ~ becomes the home folder, not a folder called «~»
     expect(s.worldsDir, isNot(startsWith('~')));
     expect(s.worldsDir, endsWith('Mondi'));
     await t.enterText(field, '');
     await _settle(t);
-    expect(s.config.prefs.containsKey('worldsDir'), isFalse, reason: 'vuota: quella predefinita');
+    expect(s.config.prefs.containsKey('worldsDir'), isFalse, reason: 'empty: the default one');
     expect(s.defaultMemoryGb, 6);
-    // la preferenza vale subito; il file si scrive con I/O vero, che nel
-    // tempo finto del test si lascia finire con _settle (un await diretto
-    // non finirebbe mai)
+    // the preference applies right away; the file is written with real I/O,
+    // which in the test's fake time is let finish with _settle (a direct
+    // await would never finish)
     unawaited(s.setPref('defaultMemoryGb', 10));
     await _settle(t);
     expect(s.newServer.memoryGb, 10);
   });
 
-  testWidgets('Rete: «Scarica in anticipo» si spegne e si riaccende', (t) async {
+  testWidgets('Rete: «Scarica in anticipo» turns off and on again', (t) async {
     final s = _state();
     await pumpApp(t, s, size: const Size(1280, 1100));
     await _tap(t, find.bySemanticsLabel('Rete').first);
@@ -222,7 +220,7 @@ void main() {
     expect(s.config.prefs.containsKey('prefetch'), isFalse);
   });
 
-  testWidgets('ricerca: restano solo le impostazioni che corrispondono', (t) async {
+  testWidgets('search: only the matching settings remain', (t) async {
     final s = _state();
     await pumpApp(t, s, size: const Size(1280, 2400));
     await t.enterText(_searchField, 'banda');
@@ -235,7 +233,7 @@ void main() {
   });
 }
 
-/// Il campo di ricerca delle impostazioni.
+/// The settings search field.
 final _searchField = find.descendant(
   of: find.byKey(const ValueKey('settings-search')),
   matching: find.byType(EditableText),

@@ -1,6 +1,6 @@
-// Dialoghi critici dell'app (canvas "AppDialogs"): ogni messaggio dice cosa
-// è successo, cosa è al sicuro e cosa fare. Il pulsante a fuoco all'apertura
-// è quello sicuro; Esc equivale ad Annulla.
+// The app's critical dialogs (canvas "AppDialogs"): each message says what
+// happened, what is safe and what to do. The button focused on opening is the
+// safe one; Esc is the same as Annulla.
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -15,13 +15,13 @@ import '../l10n/l10n.dart';
 import '../platform/platform.dart' show UpdateService;
 import '../state/app_state.dart';
 
-/// Paragrafo del corpo di un dialogo.
+/// Body paragraph of a dialog.
 Widget _p(String text, {MsTextTone tone = MsTextTone.primary, bool small = false}) =>
     small ? MsText.small(text, tone: tone) : MsText(text, tone: tone);
 
-// --- 1 · conflitto ---------------------------------------------------------------
+// --- 1 · conflict ------------------------------------------------------------
 
-/// Dati del conflitto mostrati nel dialogo.
+/// Conflict data shown in the dialog.
 @immutable
 final class ConflictFacts {
   const ConflictFacts({
@@ -51,12 +51,12 @@ final class ConflictFacts {
   final int? base;
   final int head;
 
-  /// Chi ha caricato l'ultima versione dell'hub (e quando), se noto.
+  /// Who uploaded the hub's latest version (and when), if known.
   final String? lastAuthor;
 }
 
-/// Modifiche locali mai arrivate sull'hub, con l'hub andato avanti: tre
-/// scelte. "Le mie come nuova versione" chiede una seconda conferma.
+/// Local changes that never reached the hub, with the hub having moved on:
+/// three choices. "Le mie come nuova versione" asks for a second confirmation.
 class ConflictDialog extends StatefulWidget {
   const ConflictDialog({super.key, required this.facts, required this.onChoice});
 
@@ -145,7 +145,7 @@ class _ConflictDialogState extends State<ConflictDialog> {
   }
 }
 
-/// Mostra il dialogo del conflitto; Esc o Annulla danno [ConflictChoice.cancel].
+/// Shows the conflict dialog; Esc or Annulla give [ConflictChoice.cancel].
 Future<ConflictChoice> showConflictDialog(BuildContext context, ConflictFacts facts) async {
   final r = await showMsDialog<ConflictChoice>(
     context: context,
@@ -154,10 +154,10 @@ Future<ConflictChoice> showConflictDialog(BuildContext context, ConflictFacts fa
   return r ?? ConflictChoice.cancel;
 }
 
-// --- 3-4 · forza e gioca -------------------------------------------------------------
+// --- 3-4 · force and play ----------------------------------------------------
 
-/// Doppia conferma per prendere il lock di un altro (senza scrivere il nome).
-/// Vero solo dopo la seconda conferma.
+/// Double confirmation to take someone else's lock (without typing the name).
+/// True only after the second confirmation.
 Future<bool> showForceDialog(
   BuildContext context, {
   required String server,
@@ -226,10 +226,10 @@ Future<bool> showForceDialog(
   );
 }
 
-// --- 5 · chiusura con sessione attiva ---------------------------------------------
+// --- 5 · close with an active session ----------------------------------------
 
-/// Chiusura dell'app durante una sessione: l'arresto pulito parte da solo
-/// (fino a 60 s) e il dialogo si chiude alla fine.
+/// App close during a session: the clean shutdown starts by itself (up to
+/// 60 s) and the dialog closes at the end.
 class QuitDialog extends StatefulWidget {
   const QuitDialog({
     super.key,
@@ -242,14 +242,14 @@ class QuitDialog extends StatefulWidget {
 
   final SessionController session;
 
-  /// Sessione finita (o tempo scaduto): l'app può chiudersi.
+  /// Session finished (or time ran out): the app can close.
   final VoidCallback onDone;
 
-  /// "Continua in background": la finestra si nasconde, l'arresto prosegue.
+  /// "Continua in background": the window hides, the shutdown goes on.
   final VoidCallback onBackground;
   final Duration max;
 
-  /// Avvia l'arresto all'apertura (falso nelle anteprime).
+  /// Starts the shutdown on opening (false in previews).
   final bool autoStop;
 
   @override
@@ -261,16 +261,17 @@ class _QuitDialogState extends State<QuitDialog> {
   void initState() {
     super.initState();
     if (widget.autoStop) {
-      // in un microtask, fuori dalla build (l'arresto notifica subito lo
-      // stato) ma senza aspettare un fotogramma: con la finestra nascosta
-      // non ne arriverebbero
+      // in a microtask, outside build (the shutdown notifies the state right
+      // away) but without waiting for a frame: with the window hidden none
+      // would arrive
       Future.microtask(() {
         unawaited(
           widget.session.stopAndWait(max: widget.max).then((finished) {
             if (!mounted) return;
-            // tempo scaduto con il caricamento finale ancora in corso: chiudere
-            // ora lascerebbe il lock preso e il mondo non salvato sull'hub, si
-            // continua in background e l'app esce quando la sessione finisce
+            // time ran out with the final upload still running: closing now
+            // would leave the lock taken and the world not saved on the hub, so
+            // we continue in the background and the app exits when the session
+            // ends
             finished ? widget.onDone() : widget.onBackground();
           }),
         );
@@ -286,7 +287,7 @@ class _QuitDialogState extends State<QuitDialog> {
       builder: (context, _) {
         final s = widget.session;
         final c = MsTheme.colorsOf(context);
-        // fasi: avviso (subito), salvataggio (server in arresto), caricamento, rilascio
+        // phases: notice (at once), saving (server stopping), upload, release
         final step = switch (s.phase) {
           SessionPhase.stopping => 1,
           SessionPhase.finalPush => 2,
@@ -359,13 +360,13 @@ class _QuitDialogState extends State<QuitDialog> {
   }
 }
 
-/// Da collegare a `PlatformServices.window.onCloseRequested`: senza
-/// sessione attiva restituisce subito vero; con una sessione mostra
-/// l'arresto in corso (prima mostra la finestra, se era nella barra di
-/// sistema) e restituisce vero quando il mondo è sull'hub. "Continua in
-/// background", o il tempo [max] scaduto con l'arresto ancora in corso,
-/// nasconde la finestra e restituisce falso; l'app si chiude da sola quando
-/// la sessione finisce se [onFinishedInBackground] lo fa.
+/// To be wired to `PlatformServices.window.onCloseRequested`: without an
+/// active session it returns true at once; with a session it shows the
+/// shutdown in progress (first it shows the window, if it was in the system
+/// tray) and returns true when the world is on the hub. "Continua in
+/// background", or the time [max] running out with the shutdown still going,
+/// hides the window and returns false; the app closes by itself when the
+/// session ends if [onFinishedInBackground] does so.
 Future<bool> confirmQuit(
   BuildContext context, {
   Duration max = const Duration(seconds: 60),
@@ -374,9 +375,9 @@ Future<bool> confirmQuit(
   final app = AppStateScope.read(context);
   final s = app.session;
   if (s == null || !s.active) return true;
-  // «Esci» dalla barra di sistema con la finestra nascosta: senza mostrarla
-  // il dialogo non si vede e, con la finestra nascosta, Flutter non disegna
-  // fotogrammi, quindi l'arresto non partirebbe mai
+  // «Esci» from the system tray with the window hidden: without showing it
+  // the dialog is not seen and, with the window hidden, Flutter draws no
+  // frames, so the shutdown would never start
   unawaited(app.deps.platform.window.show());
   final r = await showMsDialog<bool>(
     context: context,
@@ -394,7 +395,7 @@ Future<bool> confirmQuit(
   return r ?? false;
 }
 
-// --- 2 · aggiornamento pronto ---------------------------------------------------------
+// --- 2 · update ready --------------------------------------------------------
 
 class UpdateReadyDialog extends StatelessWidget {
   const UpdateReadyDialog({
@@ -412,7 +413,7 @@ class UpdateReadyDialog extends StatelessWidget {
   final VoidCallback onRestart;
   final VoidCallback onLater;
 
-  /// Pronto, ancora in scaricamento (con [progress]) o scaricamento fallito.
+  /// Ready, still downloading (with [progress]) or download failed.
   final UpdateStage stage;
   final double? progress;
 
@@ -463,13 +464,13 @@ class UpdateReadyDialog extends StatelessWidget {
   }
 }
 
-/// Fase dell'aggiornamento mostrata da [UpdateReadyDialog].
+/// Update stage shown by [UpdateReadyDialog].
 enum UpdateStage { downloading, ready, failed }
 
-/// "Riavvia / Non ora". Mai durante una sessione: con un server acceso
-/// restituisce falso senza mostrare niente (resta il chip nella barra).
-/// Con [updates] il dialogo segue lo scaricamento: si apre appena la
-/// versione nuova è trovata e il riavvio si abilita quando è pronta.
+/// "Riavvia / Non ora". Never during a session: with a server running it
+/// returns false without showing anything (the chip in the bar remains).
+/// With [updates] the dialog follows the download: it opens as soon as the new
+/// version is found and the restart is enabled when it is ready.
 Future<bool> showUpdateReady(
   BuildContext context, {
   required String version,
@@ -504,9 +505,9 @@ Future<bool> showUpdateReady(
   return r ?? false;
 }
 
-// --- 9 · EULA ---------------------------------------------------------------------------
+// --- 9 · EULA ----------------------------------------------------------------
 
-/// Indirizzo dell'EULA di Minecraft.
+/// Address of the Minecraft EULA.
 const minecraftEulaUrl = 'https://aka.ms/MinecraftEULA';
 
 class EulaDialog extends StatelessWidget {
@@ -543,7 +544,7 @@ class EulaDialog extends StatelessWidget {
   }
 }
 
-/// Chiede di accettare l'EULA; vero se accettata (l'app scrive eula=true).
+/// Asks to accept the EULA; true if accepted (the app writes eula=true).
 Future<bool> showEulaDialog(BuildContext context, {required String server}) async {
   final r = await showMsDialog<bool>(
     context: context,
@@ -552,9 +553,9 @@ Future<bool> showEulaDialog(BuildContext context, {required String server}) asyn
   return r ?? false;
 }
 
-// --- errori di avvio (Java mancante…) ------------------------------------------------
+// --- startup errors (missing Java...) ----------------------------------------
 
-/// Cosa fare dopo un errore di avvio.
+/// What to do after a startup error.
 enum StartErrorAction { retry, settings, close }
 
 class StartErrorDialog extends StatelessWidget {
@@ -634,7 +635,7 @@ Future<StartErrorAction> showStartError(
   return r ?? StartErrorAction.close;
 }
 
-// --- 8 · crash con riavvio -------------------------------------------------------------
+// --- 8 · crash with restart --------------------------------------------------
 
 enum CrashAction { console, dontRestart, close }
 
@@ -714,8 +715,8 @@ Future<CrashAction> showCrashDialog(
   required CrashInfo crash,
   ValueListenable<CrashInfo?>? latest,
 }) async {
-  // con [latest] il dialogo mostra sempre l'ultimo crash: un crash nuovo
-  // mentre è aperto lo aggiorna invece di aprirne un altro sopra
+  // with [latest] the dialog always shows the latest crash: a new crash while
+  // it is open updates it instead of opening another one on top
   Widget dialog(BuildContext ctx, CrashInfo c) =>
       CrashDialog(server: server, crash: c, onAction: (a) => Navigator.of(ctx).pop(a));
   final r = await showMsDialog<CrashAction>(
@@ -730,7 +731,7 @@ Future<CrashAction> showCrashDialog(
   return r ?? CrashAction.close;
 }
 
-// --- 10 · sessione terminata -------------------------------------------------------------
+// --- 10 · session ended ------------------------------------------------------
 
 class SessionEndedDialog extends StatelessWidget {
   const SessionEndedDialog({
@@ -780,7 +781,7 @@ class SessionEndedDialog extends StatelessWidget {
   }
 }
 
-/// Esito della sessione; vero se l'utente vuole giocare ancora.
+/// Session outcome; true if the user wants to play again.
 Future<bool> showSessionEnded(BuildContext context, SessionController session) async {
   final r = await showMsDialog<bool>(
     context: context,
@@ -793,11 +794,11 @@ Future<bool> showSessionEnded(BuildContext context, SessionController session) a
   return r ?? false;
 }
 
-// --- 9 · errore imprevisto e chiusura non pulita ------------------------------------
+// --- 9 · unexpected error and unclean close ----------------------------------
 
-/// Errore imprevisto (o chiusura non pulita, con [unclean]): cosa è successo,
-/// il riferimento da citare e «Copia dettagli» con intestazione, errore e
-/// ultime righe del log, da incollare in chat a chi gestisce l'hub.
+/// Unexpected error (or unclean close, with [unclean]): what happened, the
+/// reference to quote and «Copia dettagli» with header, error and last log
+/// lines, to paste in chat to whoever runs the hub.
 class ErrorReportDialog extends StatelessWidget {
   const ErrorReportDialog({
     super.key,
@@ -809,7 +810,7 @@ class ErrorReportDialog extends StatelessWidget {
     this.version,
   });
 
-  /// Testo copiato da «Copia dettagli» (calcolato all'apertura).
+  /// Text copied by «Copia dettagli» (computed on opening).
   final String Function() details;
   final VoidCallback onClose;
   final VoidCallback onOpenLogs;

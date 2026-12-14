@@ -1,6 +1,5 @@
-// Icona nella barra di sistema vera (tray_manager). Clic sinistro: apre la
-// finestra; clic destro: il menu (su Linux, con AppIndicator, ogni clic apre
-// il menu).
+// Real system tray icon (tray_manager). Left click: opens the window; right
+// click: the menu (on Linux, with AppIndicator, every click opens the menu).
 import 'dart:async';
 import 'dart:io';
 
@@ -11,7 +10,7 @@ import 'platform.dart';
 final class DesktopTray with TrayListener implements TrayService {
   DesktopTray._(this._onOpen);
 
-  /// Crea l'icona; lancia se il plugin o la barra di sistema mancano.
+  /// Creates the icon; throws if the plugin or the system tray is missing.
   static Future<DesktopTray> create({required void Function() onOpen}) async {
     final t = DesktopTray._(onOpen);
     await trayManager.setIcon(Platform.isWindows ? 'assets/tray/tray.ico' : 'assets/tray/tray.png');
@@ -24,8 +23,8 @@ final class DesktopTray with TrayListener implements TrayService {
 
   @override
   Future<void> setStatus({required String tooltip, required List<TrayAction> actions}) async {
-    // Si ricostruisce il menu solo se è cambiato (lo stato dell'hub cambia
-    // spesso, il menu di rado).
+    // The menu is rebuilt only if it changed (the hub state changes often,
+    // the menu rarely).
     final key = [tooltip, for (final a in actions) '${a.label}|${a.enabled}'].join('\n');
     if (key == _last) return;
     _last = key;
@@ -39,7 +38,7 @@ final class DesktopTray with TrayListener implements TrayService {
       ],
     );
     await trayManager.setContextMenu(menu);
-    // Su Linux AppIndicator non ha tooltip.
+    // On Linux AppIndicator has no tooltip.
     if (!Platform.isLinux) await trayManager.setToolTip(tooltip);
   }
 

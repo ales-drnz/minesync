@@ -1,5 +1,5 @@
-// Storia di un server: elenco con filtro e ricerca, dettaglio con le
-// differenze, ripristino solo per admin e con conferma.
+// History of a server: list with filter and search, detail with the
+// differences, restore only for admins and with confirmation.
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -67,19 +67,19 @@ AppState historyState({bool admin = true}) => testState(
 void main() {
   setUpAll(loadFonts);
 
-  testWidgets('la versione più nuova è scelta; frecce e clic cambiano versione', (t) async {
+  testWidgets('the newest version is selected; arrows and clicks change version', (t) async {
     await pumpApp(t, historyState());
     expect(msText('Storia di Creativo'), findsOneWidget);
     expect(msText('Differenze con la #56'), findsNothing);
-    // la versione attuale non offre il ripristino
+    // the current version does not offer restore
     expect(msButton('Ripristina #57…'), findsNothing);
     await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await t.pump();
     expect(msButton('Ripristina #56…'), findsOneWidget);
     expect(msText('world/region/r.0.0.mca'), findsOneWidget);
-    // fino a 12 file l'elenco è intero, senza «e altri N file»
+    // up to 12 files the list is complete, without «e altri N file»
     expect(msTextContaining('e altri'), findsNothing);
-    // il filtro dei file è un selettore a segmenti
+    // the file filter is a segmented selector
     final dynamic seg = t.widget(
       find.byWidgetPredicate(
         (w) => w is MsSegmented && w.segments.first.label.startsWith('Aggiunti'),
@@ -90,25 +90,25 @@ void main() {
     expect(msText('world/region/r.1.0.mca'), findsOneWidget);
   });
 
-  test('storia indietro rispetto alla testa: va riletta', () {
+  test('history behind the head: it must be re-read', () {
     final s = historyState();
     final ss = s.spaceState('creativo');
     expect(ss.historyBehind(57), isFalse);
-    // un salvataggio arrivato mentre la pagina era chiusa
+    // a save that arrived while the page was closed
     expect(ss.historyBehind(58), isTrue);
     expect(ss.historyBehind(null), isFalse);
     ss.debugSet(history: const []);
-    expect(ss.historyBehind(58), isFalse, reason: 'vuota: la carica initState');
+    expect(ss.historyBehind(58), isFalse, reason: 'empty: initState loads it');
   });
 
-  testWidgets('ricerca per autore', (t) async {
+  testWidgets('search by author', (t) async {
     await pumpApp(t, historyState());
     await t.enterText(find.byType(EditableText), 'alice');
     await t.pump();
     expect(msButton('Ripristina #54…'), findsOneWidget);
   });
 
-  testWidgets('ripristino: la testa non si ripristina, le altre chiedono conferma', (t) async {
+  testWidgets('restore: the head cannot be restored, the others ask for confirmation', (t) async {
     await pumpApp(t, historyState());
     expect(msButton('Ripristina #57…'), findsNothing);
     await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
@@ -122,17 +122,17 @@ void main() {
     expect(msText('Ripristinare la #56?'), findsNothing);
   });
 
-  testWidgets('chi non è admin non può ripristinare', (t) async {
+  testWidgets('non-admins cannot restore', (t) async {
     await pumpApp(t, historyState(admin: false));
     await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await t.pump();
     expect(msButton('Ripristina #56…'), findsNothing);
   });
 
-  // finestre affiancate o basse: la colonna della Storia è stretta e compare
-  // la barra di scorrimento; filtro e schede non devono uscire dai bordi
+  // side-by-side or short windows: the History column is narrow and the
+  // scrollbar shows up; filter and tabs must not overflow the edges
   for (final size in const [Size(934, 680), Size(1280, 680), Size(934, 1360)]) {
-    testWidgets('storia a ${size.width.toInt()}×${size.height.toInt()}: niente errori di layout', (
+    testWidgets('history at ${size.width.toInt()}×${size.height.toInt()}: no layout errors', (
       t,
     ) async {
       await pumpApp(t, historyState(), size: size);
@@ -142,7 +142,7 @@ void main() {
     });
   }
 
-  testWidgets('storia: golden', (t) async {
+  testWidgets('history: golden', (t) async {
     final s = historyState();
     await pumpApp(t, s);
     await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
@@ -150,7 +150,7 @@ void main() {
     await expectAppGolden(t, 'history', s, size: const Size(1280, 1180));
   });
 
-  testWidgets('conferma di ripristino: golden', (t) async {
+  testWidgets('restore confirmation: golden', (t) async {
     final s = historyState();
     await pumpApp(t, s);
     await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);

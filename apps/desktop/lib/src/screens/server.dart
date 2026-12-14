@@ -1,8 +1,8 @@
-// Panoramica di un server: intestazione con modpack e menu "Altro" (scarica,
-// carica, verifica, apri cartella), il pannello "Gioca" secondo chi tiene il
-// lock (libero, un altro, stale, io), come si entra (pacchetto per i
-// giocatori, indirizzo), cosa c'è su questo PC con le sue impostazioni
-// (cartella, Java, memoria, spegnimento) e il trasferimento in corso.
+// Overview of a server: header with modpack and "More" menu (download,
+// upload, verify, open folder), the "Play" panel depending on who holds the
+// lock (free, someone else, stale, me), how to join (pack for players,
+// address), what is on this PC with its settings (folder, Java, memory,
+// shutdown) and the transfer in progress.
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -19,7 +19,7 @@ import 'dialogs.dart';
 class ServerScreen extends StatefulWidget {
   const ServerScreen({super.key, required this.space});
 
-  /// Id dello spazio.
+  /// Id of the space.
   final String space;
 
   @override
@@ -39,8 +39,8 @@ class _ServerScreenState extends State<ServerScreen> {
     if (old.space != widget.space) _loadAfterFrame();
   }
 
-  /// Le letture notificano subito: mai durante il build (anche le card della
-  /// Home ascoltano lo stesso server).
+  /// Reads notify immediately: never during build (the Home cards also
+  /// listen to the same server).
   void _loadAfterFrame() => WidgetsBinding.instance.addPostFrameCallback((_) {
     if (mounted) _load();
   });
@@ -48,10 +48,10 @@ class _ServerScreenState extends State<ServerScreen> {
   void _load() {
     final app = AppStateScope.read(context);
     final ss = app.spaceState(widget.space)..ensureLoaded();
-    // impostazioni delle sessioni dell'hub (spegnimento automatico)
+    // hub session settings (automatic shutdown)
     unawaited(app.loadDetails(widget.space));
-    // Java si cerca anche prima di collegare una cartella: altrimenti «Sul
-    // tuo PC» resterebbe fermo su «Ricerca di Java…»
+    // Java is also searched before a folder is linked: otherwise "On your
+    // PC" would stay stuck on "Searching for Java..."
     if (app.space(widget.space)?.profile == Profile.minecraft) {
       unawaited(ss.ensureJava());
     }
@@ -90,7 +90,7 @@ class _ServerScreenState extends State<ServerScreen> {
     );
   }
 
-  /// Rilegge la storia quando cambia la testa (dopo un salvataggio).
+  /// Re-reads the history when the head changes (after a save).
   void _maybeLoadHistory(AppState app, SpaceSummary sp, SpaceState ss) {
     final head = sp.head?.n;
     if (head == null || ss.historyLoading || ss.historyError != null) return;
@@ -149,7 +149,7 @@ class _Header extends StatelessWidget {
     final s = context.s.server;
     final g = PixelScope.of(context);
     final l = state.layout;
-    // la copia su questo PC se c'è, altrimenti quello che l'hub sa della HEAD
+    // the copy on this PC if there is one, otherwise what the hub knows of HEAD
     final w = space.world;
     final loader = l?.loader ?? w?.loader?.name;
     final loaderVersion = l?.loader != null ? l?.loaderVersion : w?.loaderVersion;
@@ -158,7 +158,7 @@ class _Header extends StatelessWidget {
     final canSync = state.linked && !state.busy && app.connection == Connection.online;
     return Row(
       children: [
-        // 64 come l'icona del server nell'hub web, a 16 dal testo
+        // 64 like the server icon in the web hub, 16 from the text
         ServerTile(id: space.id, size: 64, iconUrl: serverIconUrl(app, space.id, space.head?.n)),
         SizedBox(width: g.d(16)),
         Expanded(
@@ -167,7 +167,7 @@ class _Header extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               MsText.h2(space.name),
-              // stesso ordine dell'hub web: Minecraft, loader, mod
+              // same order as the web hub: Minecraft, loader, mods
               MsRow(
                 gap: 8,
                 children: [
@@ -218,11 +218,11 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// Pannello in rilievo dello stato del server, compatto come una riga di
-/// impostazione: a sinistra titolo e una riga di testo, a destra
-/// un'informazione breve ([value]), il pulsante secondario e quello
-/// principale, con lo stesso margine sopra, sotto e a destra. Tutti gli
-/// stati hanno la stessa forma: cambiando stato il contenuto sotto non salta.
+/// Raised panel of the server state, compact like a setting row: on the
+/// left a title and a line of text, on the right a short piece of
+/// information ([value]), the secondary button and the main one, with the
+/// same margin above, below and on the right. All states have the same
+/// shape: when the state changes the content below does not jump.
 class _PlayFrame extends StatelessWidget {
   const _PlayFrame({
     required this.label,
@@ -238,7 +238,7 @@ class _PlayFrame extends StatelessWidget {
   final String text;
   final String? value;
 
-  /// [value] in monospazio (un indirizzo).
+  /// [value] in monospace (an address).
   final bool monoValue;
   final Widget? secondary;
   final Widget? primary;
@@ -301,8 +301,8 @@ class _FreePanel extends StatelessWidget {
     final s = strings.server;
     final head = space.head;
     final pending = state.pending;
-    // cosa succede premendo Gioca quando c'è da aspettare, altrimenti
-    // l'ultimo salvataggio
+    // what happens when pressing Play when there is something to wait for,
+    // otherwise the last save
     final value = !state.linked && head != null
         ? s.firstDownload(strings.fmt.size(head.stats.size))
         : pending != null
@@ -338,8 +338,8 @@ class _OtherPanel extends StatelessWidget {
     final l = space.lock!;
     final since = strings.fmt.duration(app.now().difference(app.localTime(l.since)));
     final notify = app.notifyWhenFree(space.id);
-    // l'indirizzo per entrare (fisso con il DNS, altrimenti l'IP di chi
-    // ospita) a destra con «Copia»; forzare (admin) sta nel menu «Altro»
+    // the address to join (fixed with DNS, otherwise the host's IP) on the
+    // right with "Copy"; forcing (admin) is in the "More" menu
     final addrs = joinAddresses(space);
     final address = addrs.fixed ?? addrs.direct;
     return _PlayFrame(
@@ -352,7 +352,7 @@ class _OtherPanel extends StatelessWidget {
           ? null
           : MsButton(
               label: s.copy,
-              // alto quanto l'azione principale accanto
+              // as tall as the main action beside it
               size: MsButtonSize.lg,
               icon: const MsIcon(MsIcons.copy),
               semanticLabel: s.copyAddressLabel(address),
@@ -382,15 +382,15 @@ class _StalePanel extends StatelessWidget {
     final l = space.lock!;
     final now = app.now();
     final beat = app.localTime(l.lastBeat);
-    // la sessione rimasta appesa è la propria (MineSync chiuso mentre si
-    // ospitava): si riprende senza le conferme del forzare un altro
+    // the hung session is one's own (MineSync closed while hosting): resume
+    // without the confirmations for forcing someone else
     if (app.me != null && l.memberId == app.me!.id) {
       return _PlayFrame(
         label: s.staleMineTitle,
         title: MsText.h3(s.staleMineTitle),
         text: s.staleMineText,
         value: s.lastSignal(f.ago(beat, now)),
-        // giallo: riprende una sessione interrotta, non è un Gioca normale
+        // yellow: resumes an interrupted session, not a normal Play
         primary: MsButton(
           label: s.resume,
           variant: MsButtonVariant.warn,
@@ -402,7 +402,7 @@ class _StalePanel extends StatelessWidget {
         ),
       );
     }
-    // cosa è al sicuro e cosa no sta nel pannello «Dove si trova il mondo»
+    // what is safe and what is not is in the "Where the world is" panel
     return _PlayFrame(
       label: s.staleTitle(l.name),
       title: MsText.h3(s.staleTitle(l.name)),
@@ -430,8 +430,8 @@ class _StalePanel extends StatelessWidget {
   }
 }
 
-/// Sotto il pannello di un server che non risponde: cosa c'è sull'hub e cosa
-/// forse solo sul PC di chi ospitava.
+/// Under the panel of a server that does not respond: what is on the hub
+/// and what may be only on the PC of whoever was hosting.
 class _WorldWhere extends StatelessWidget {
   const _WorldWhere({required this.space});
   final SpaceSummary space;
@@ -472,7 +472,7 @@ class _MinePanel extends StatelessWidget {
   }
 }
 
-/// Esito dell'ultima operazione, finché non lo si chiude.
+/// Outcome of the last operation, until it is dismissed.
 class _Outcome extends StatelessWidget {
   const _Outcome({required this.state});
   final SpaceState state;
@@ -555,7 +555,7 @@ class _Outcome extends StatelessWidget {
   }
 }
 
-/// Riga di una versione: numero, titolo, autore e quando, conteggi.
+/// Row of a version: number, title, author and when, counts.
 class GenerationRow extends StatelessWidget {
   const GenerationRow({
     super.key,
@@ -569,7 +569,7 @@ class GenerationRow extends StatelessWidget {
   final GenerationSummary gen;
   final bool isHead;
 
-  /// Quando, già formattato (di default «N min fa»).
+  /// When, already formatted (by default "N min ago").
   final String? when;
   final bool selected;
   final VoidCallback? onTap;
@@ -580,20 +580,20 @@ class GenerationRow extends StatelessWidget {
     final strings = context.s;
     final s = strings.server;
     final st = gen.stats;
-    // il colore del numero dice il tipo: verde salvataggio, blu automatico,
-    // giallo ripristino (il titolo lo dice a parole)
+    // the number's colour tells the type: green save, blue automatic,
+    // yellow restore (the title says it in words)
     final tone = switch (gen.kind) {
       GenerationKind.push => MsLevelTone.accent,
       GenerationKind.autosave => MsLevelTone.info,
       GenerationKind.restore => MsLevelTone.warn,
     };
     return MsListRow(
-      // il titolo va a capo quanto serve invece di ridursi a poche lettere
-      // accanto a «Attuale»
+      // the title wraps as much as needed instead of shrinking to a few
+      // letters beside "Current"
       selected: selected,
       onTap: onTap,
-      // colonna fissa: i numeri restano allineati anche con #10 e oltre;
-      // 72 perché ci stia «#9999» (a 56 «#140» diventava «#1…»)
+      // fixed column: numbers stay aligned even with #10 and beyond;
+      // 72 so that "#9999" fits (at 56 "#140" became "#1...")
       lead: SizedBox(
         width: PixelScope.of(context).d(72),
         child: Align(
@@ -607,8 +607,8 @@ class GenerationRow extends StatelessWidget {
         message: gen.message,
         restoredFrom: gen.restoredFrom,
       ),
-      // chi (nel suo colore), quando, quanto e cosa è cambiato: un'unica
-      // fila di etichette che va a capo, così il nome resta sulla prima riga
+      // who (in their colour), when, how much and what changed: a single
+      // row of labels that wraps, so the name stays on the first line
       metaChild: Wrap(
         spacing: PixelScope.of(context).d(4),
         runSpacing: PixelScope.of(context).d(4),
@@ -627,8 +627,8 @@ class GenerationRow extends StatelessWidget {
   }
 }
 
-/// Questo server su questo PC: copia locale, cartella, Java, memoria e
-/// spegnimento automatico (preferenze di questo PC).
+/// This server on this PC: local copy, folder, Java, memory and automatic
+/// shutdown (preferences of this PC).
 class _PcPanel extends StatelessWidget {
   const _PcPanel({required this.space, required this.state});
   final SpaceSummary space;
@@ -648,8 +648,8 @@ class _PcPanel extends StatelessWidget {
     final pending = ss.pending;
     final java = ss.java;
     final prefs = ServerPrefs.fromPrefs(app.config.prefs, id);
-    // senza una scelta su questo PC vale quella dell'hub per il server
-    // (letta da _load, mai durante il build)
+    // without a choice on this PC the hub's one for the server applies
+    // (read by _load, never during build)
     final hub = app.sessionSettings(id);
     final xmxGb = ((prefs.xmxMiB ?? 6144) / 1024).round().clamp(2, 16);
     final pill = !ss.linked
@@ -672,8 +672,8 @@ class _PcPanel extends StatelessWidget {
       child: MsStack(
         gap: 12,
         children: [
-          // righe come nelle impostazioni: icona, titolo con valore e
-          // spiegazione sotto, controllo a destra
+          // rows like in the settings: icon, title with value and explanation
+          // below, control on the right
           MsSettingList(
             children: [
               MsSettingRow(
@@ -687,7 +687,7 @@ class _PcPanel extends StatelessWidget {
                           ? s.copyBehind(base ?? 0, head)
                           : null)
                     : s.folderLater,
-                // il percorso va a capo invece di finire con i puntini
+                // the path wraps instead of ending with dots
                 value: MsText.mono(app.displayPath(ss.folder ?? ss.suggestedFolder), weight: 500),
                 control: change(s.folder, () => showServerSettingsDialog(context, ss)),
               ),
@@ -704,8 +704,8 @@ class _PcPanel extends StatelessWidget {
                   ),
                   control: change(s.java, () => showJavaDialog(context, ss)),
                 ),
-                // una riga sola: l'interruttore accende la barra accanto (che
-                // resta visibile, spenta, al suo valore)
+                // a single row: the switch turns on the bar beside it
+                // (which stays visible, off, at its value)
                 MsSettingRow(
                   icon: const MsIcon(MsIcons.chart),
                   tone: MsTextTone.warn,

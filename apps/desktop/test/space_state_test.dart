@@ -1,6 +1,6 @@
-// Stato locale dei server contro l'hub vero in-process: collegamento,
-// carica, scarica, verifica, modifiche locali protette, storia, ripristino,
-// sblocco forzato e pre-scarico in background.
+// Local server state against the real in-process hub: linking, upload,
+// download, verification, protected local changes, history, restore, forced
+// unlock and background prefetch.
 import 'dart:async';
 import 'dart:io';
 
@@ -63,60 +63,63 @@ void main() {
     tmp.deleteSync(recursive: true);
   });
 
-  test('cartella proposta sotto ~/MineSync e mostrata con ~', () {
+  test('folder proposed under ~/MineSync and shown with ~', () {
     final ss = app.spaceState(spaceId);
     expect(ss.linked, isFalse);
     expect(ss.suggestedFolder, '${tmp.path}/home-a/MineSync/$spaceId');
     expect(app.displayPath(ss.suggestedFolder), '~/MineSync/$spaceId');
   });
 
-  test('carica, poi un altro carica: la copia locale vede cosa manca e lo scarica', () async {
-    final ss = app.spaceState(spaceId);
-    final folder = '${tmp.path}/world-a';
-    await ss.linkTo(folder);
-    expect(ss.scan.exists, isTrue);
-    expect(ss.baseN, isNull);
-    write(folder, 'world/level.dat', 'uno');
-    write(folder, 'mods/a.jar', 'jar');
-    final pushed = await ss.push(message: 'prima');
-    expect(pushed?.generation?.n, 1);
-    expect(ss.outcome, isA<PushDone>());
-    expect(ss.baseN, 1);
-    expect(ss.scan.mods, 1);
-    // l'evento dal vivo della presa del lock può arrivare dopo il rilascio
-    // (CI lenta): si rilegge lo stato dall'hub prima di controllare
-    await app.refreshSpaces();
-    expect(app.space(spaceId)!.lock, isNull, reason: 'il lock del caricamento è rilasciato');
+  test(
+    'upload, then another uploads: the local copy sees what is missing and downloads it',
+    () async {
+      final ss = app.spaceState(spaceId);
+      final folder = '${tmp.path}/world-a';
+      await ss.linkTo(folder);
+      expect(ss.scan.exists, isTrue);
+      expect(ss.baseN, isNull);
+      write(folder, 'world/level.dat', 'uno');
+      write(folder, 'mods/a.jar', 'jar');
+      final pushed = await ss.push(message: 'prima');
+      expect(pushed?.generation?.n, 1);
+      expect(ss.outcome, isA<PushDone>());
+      expect(ss.baseN, 1);
+      expect(ss.scan.mods, 1);
+      // the live event of taking the lock may arrive after the release (slow
+      // CI): the state is re-read from the hub before checking
+      await app.refreshSpaces();
+      expect(app.space(spaceId)!.lock, isNull, reason: 'the upload lock is released');
 
-    // un secondo PC dello stesso gruppo carica la #2
-    final other = newApp('b');
-    addTearDown(other.dispose);
-    await other.setPref('prefetch', false);
-    await other.connectTo(hubAddr);
-    final os = other.spaceState(spaceId);
-    final folderB = '${tmp.path}/world-b';
-    await os.linkTo(folderB);
-    expect((await os.pull())?.n, 1);
-    write(folderB, 'world/level.dat', 'due!');
-    write(folderB, 'world/new.dat', 'nuovo');
-    expect((await os.push())?.generation?.n, 2);
+      // a second PC of the same group uploads #2
+      final other = newApp('b');
+      addTearDown(other.dispose);
+      await other.setPref('prefetch', false);
+      await other.connectTo(hubAddr);
+      final os = other.spaceState(spaceId);
+      final folderB = '${tmp.path}/world-b';
+      await os.linkTo(folderB);
+      expect((await os.pull())?.n, 1);
+      write(folderB, 'world/level.dat', 'due!');
+      write(folderB, 'world/new.dat', 'nuovo');
+      expect((await os.push())?.generation?.n, 2);
 
-    await app.refreshSpaces();
-    await ss.refresh();
-    expect(ss.pending, isNotNull);
-    expect(ss.pending!.from, 1);
-    expect(ss.pending!.to, 2);
-    expect(ss.pending!.files, 2);
-    expect(ss.upToDate, isFalse);
+      await app.refreshSpaces();
+      await ss.refresh();
+      expect(ss.pending, isNotNull);
+      expect(ss.pending!.from, 1);
+      expect(ss.pending!.to, 2);
+      expect(ss.pending!.files, 2);
+      expect(ss.upToDate, isFalse);
 
-    final r = await ss.pull();
-    expect(r?.n, 2);
-    expect(ss.baseN, 2);
-    expect(ss.pending, isNull);
-    expect(File('$folder/world/level.dat').readAsStringSync(), 'due!');
-  });
+      final r = await ss.pull();
+      expect(r?.n, 2);
+      expect(ss.baseN, 2);
+      expect(ss.pending, isNull);
+      expect(File('$folder/world/level.dat').readAsStringSync(), 'due!');
+    },
+  );
 
-  test('scaricare non sovrascrive modifiche mai caricate', () async {
+  test('downloading does not overwrite changes never uploaded', () async {
     final ss = app.spaceState(spaceId);
     final folder = '${tmp.path}/world-a';
     await ss.linkTo(folder);
@@ -142,13 +145,13 @@ void main() {
     expect((o.error as SyncException).diverged, isTrue);
     expect(File('$folder/world/level.dat').readAsStringSync(), 'mio');
 
-    // scegliendo di scartarle, finiscono in un backup
+    // choosing to discard them, they end up in a backup
     final r = await ss.pull(discardLocal: true);
     expect(r?.backup, isNotNull);
     expect(File('$folder/world/level.dat').readAsStringSync(), 'altro');
   });
 
-  test('verifica: tutto a posto, poi un file cambiato', () async {
+  test('verification: all fine, then a changed file', () async {
     final ss = app.spaceState(spaceId);
     final folder = '${tmp.path}/world-a';
     await ss.linkTo(folder);
@@ -162,7 +165,7 @@ void main() {
     expect(bad!.diff.changed, ['world/level.dat']);
   });
 
-  test('avanzamento con fase e byte durante il caricamento', () async {
+  test('progress with phase and bytes during the upload', () async {
     final ss = app.spaceState(spaceId);
     final folder = '${tmp.path}/world-a';
     await ss.linkTo(folder);
@@ -181,7 +184,7 @@ void main() {
     expect(ss.busy, isFalse);
   });
 
-  test('storia, differenze e ripristino', () async {
+  test('history, differences and restore', () async {
     final ss = app.spaceState(spaceId);
     final folder = '${tmp.path}/world-a';
     await ss.linkTo(folder);
@@ -206,12 +209,12 @@ void main() {
     expect(g.n, 3);
     expect(g.kind, GenerationKind.restore);
     expect(g.restoredFrom, 1);
-    expect(ss.history, isEmpty, reason: 'la storia si rilegge dopo un ripristino');
+    expect(ss.history, isEmpty, reason: 'the history is re-read after a restore');
     await ss.loadHistory();
     expect(ss.history.first.n, 3);
   });
 
-  test('sblocco forzato di un lock tenuto da un altro', () async {
+  test('forced unlock of a lock held by another', () async {
     final other = HubClient(Uri.parse('http://$hubAddr/'));
     addTearDown(other.close);
     await other.acquireLock(spaceId, const LockInfo(action: 'play'));
@@ -221,7 +224,7 @@ void main() {
     expect(app.space(spaceId)!.lock, isNull);
   });
 
-  test('pre-scarico: le novità di un server collegato arrivano da sole', () async {
+  test('prefetch: the news of a linked server arrive by themselves', () async {
     final ss = app.spaceState(spaceId);
     await ss.linkTo('${tmp.path}/world-a');
     await app.setPref('prefetch', null);
@@ -241,7 +244,7 @@ void main() {
     expect(app.prefetching, isNull);
   });
 
-  test('a fine download la barra sparisce subito, prima della nuova scansione', () async {
+  test('at the end of the download the bar disappears at once, before the new scan', () async {
     final ss = app.spaceState(spaceId);
     await ss.linkTo('${tmp.path}/world-a');
     final other = newApp('b');
@@ -254,7 +257,7 @@ void main() {
     await os.push();
     await until(() => ss.summary?.headN == 1);
 
-    // la scansione della cartella dopo il download dura (migliaia di file)
+    // the folder scan after the download takes a while (thousands of files)
     final gate = Completer<void>();
     app.localProbe = _SlowProbe(gate.future);
     var idleBeforeScan = false;
@@ -270,7 +273,7 @@ void main() {
     expect((await pulled)?.n, 1);
   });
 
-  test('avvisami quando si libera: notifica sul desktop una volta sola', () async {
+  test('notify me when it frees up: desktop notification only once', () async {
     final notes = app.deps.platform.notifications as InertNotifications;
     final other = HubClient(Uri.parse('http://$hubAddr/'));
     addTearDown(other.close);
@@ -283,7 +286,7 @@ void main() {
   });
 }
 
-/// Sonda con una scansione della cartella che aspetta [gate].
+/// Probe with a folder scan that waits for [gate].
 class _SlowProbe extends LocalProbe {
   _SlowProbe(this.gate);
   final Future<void> gate;

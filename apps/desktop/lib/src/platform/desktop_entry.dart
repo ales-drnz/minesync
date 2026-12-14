@@ -1,20 +1,20 @@
-// Voce dell'app nel menu e nella barra delle applicazioni di Linux.
+// The app's entry in the Linux menu and taskbar.
 //
-// Su KDE e GNOME (soprattutto con Wayland) la barra delle applicazioni prende
-// nome e icona dal file .desktop installato con lo stesso id della finestra
-// (APPLICATION_ID del runner GTK). L'AppImage lo contiene ma il sistema non
-// lo vede: all'avvio dal launcher o dall'AppImage si scrivono nella cartella
-// dell'utente la voce e l'icona, solo se cambiate.
+// On KDE and GNOME (especially with Wayland) the taskbar takes name and icon
+// from the .desktop file installed with the same id as the window
+// (APPLICATION_ID of the GTK runner). The AppImage contains it but the system
+// does not see it: when started from the launcher or the AppImage, the entry
+// and the icon are written to the user's folder, only if changed.
 import 'dart:io';
 
 import 'package:flutter/services.dart' show rootBundle;
 
-/// Id della finestra GTK (linux/CMakeLists.txt, APPLICATION_ID).
+/// Id of the GTK window (linux/CMakeLists.txt, APPLICATION_ID).
 const linuxAppId = 'io.github.alesdrnz.minesync_desktop';
 
-/// Installa voce e icona per l'utente. Non fa nulla fuori da Linux o quando
-/// l'app non parte dal launcher o dall'AppImage (es. `flutter run`), per non
-/// puntare la voce a un eseguibile di sviluppo.
+/// Installs the entry and icon for the user. Does nothing outside Linux or
+/// when the app does not start from the launcher or the AppImage (e.g.
+/// `flutter run`), so the entry never points to a development executable.
 Future<void> installLinuxDesktopEntry(Map<String, String> env, {void Function(String)? log}) async {
   if (!Platform.isLinux) return;
   final command = env['MINESYNC_LAUNCHER'] ?? env['APPIMAGE'];
@@ -38,11 +38,11 @@ Future<void> installLinuxDesktopEntry(Map<String, String> env, {void Function(St
       tmp.renameSync(entry.path);
     }
   } on Object catch (e) {
-    log?.call('voce del menu non installata: $e');
+    log?.call('menu entry not installed: $e');
   }
 }
 
-/// Contenuto della voce .desktop che avvia [command].
+/// Content of the .desktop entry that starts [command].
 String desktopEntry(String command) =>
     '''
 [Desktop Entry]
@@ -60,7 +60,7 @@ Keywords=minecraft;server;sync;world;
 StartupWMClass=$linuxAppId
 ''';
 
-/// Exec delle voci .desktop: dentro le virgolette vanno protetti " ` $ \.
+/// Exec of .desktop entries: inside the quotes, " ` $ \ must be escaped.
 String _escape(String s) => s.replaceAllMapped(RegExp(r'["`$\\]'), (m) => '\\${m[0]}');
 
 bool _same(List<int> a, List<int> b) {

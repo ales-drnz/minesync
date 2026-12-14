@@ -1,7 +1,7 @@
-// Modrinth, siti dei loader e strumenti del PC finti per i test del modpack:
-// un trasporto HTTP in memoria con risposte nella forma dell'API v2 di
-// Modrinth (dati inventati), un esecutore di processi che non esegue niente
-// e strumenti che ricordano cosa è stato chiesto. Mai la rete vera.
+// Fake Modrinth, loader sites and PC tools for the modpack tests: an
+// in-memory HTTP transport with responses in the shape of the Modrinth v2 API
+// (made-up data), a process runner that executes nothing and tools that
+// remember what was asked. Never the real network.
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -13,20 +13,20 @@ import 'package:ms_modpack/ms_modpack.dart';
 String sha1Of(List<int> b) => crypto.sha1.convert(b).toString();
 String sha512Of(List<int> b) => crypto.sha512.convert(b).toString();
 
-/// Byte finti e riconoscibili di un jar.
+/// Fake, recognizable bytes of a jar.
 Uint8List fakeJar(String name) => Uint8List.fromList(utf8.encode('jar:$name'));
 
 typedef Handler = HttpRes Function(HttpReq req);
 
-/// Trasporto finto: il primo gestore il cui `METODO host/percorso` combacia
-/// (anche con `*` finale); le altre richieste sono 404.
+/// Fake transport: the first handler whose `METHOD host/path` matches (also
+/// with a trailing `*`); other requests get a 404.
 final class FakeTransport implements HttpTransport {
   FakeTransport([Map<String, Handler>? routes]) : routes = {...?routes};
 
   final Map<String, Handler> routes;
   final requests = <HttpReq>[];
 
-  /// Fa rispondere ogni richiesta con un errore di rete.
+  /// Makes every request answer with a network error.
   bool offline = false;
 
   @override
@@ -47,7 +47,7 @@ final class FakeTransport implements HttpTransport {
 HttpRes jsonRes(Object? body, {int status = 200}) =>
     HttpRes.bytes(status, utf8.encode(jsonEncode(body)));
 
-/// Un file di versione di Modrinth.
+/// A Modrinth version file.
 Map<String, Object?> fileJson(String project, String version, String filename) {
   final b = fakeJar(filename);
   return {
@@ -60,7 +60,7 @@ Map<String, Object?> fileJson(String project, String version, String filename) {
   };
 }
 
-/// Una versione di Modrinth.
+/// A Modrinth version.
 Map<String, Object?> versionJson({
   required String id,
   required String project,
@@ -96,7 +96,7 @@ Map<String, Object?> dep(String project) => {
   'dependency_type': 'required',
 };
 
-/// Un progetto di Modrinth.
+/// A Modrinth project.
 Map<String, Object?> projectJson(
   String id, {
   String? title,
@@ -121,7 +121,7 @@ Map<String, Object?> projectJson(
   'loaders': ['fabric'],
 };
 
-/// Un risultato di ricerca di Modrinth.
+/// A Modrinth search result.
 Map<String, Object?> hitJson(
   String id, {
   String? title,
@@ -146,8 +146,8 @@ Map<String, Object?> hitJson(
   'license': 'MIT',
 };
 
-/// Un Modrinth finto con progetti e versioni: versioni per progetto,
-/// riconoscimento per SHA-1, download dei file dal CDN.
+/// A fake Modrinth with projects and versions: versions per project,
+/// SHA-1 lookup, file downloads from the CDN.
 final class FakeModrinth {
   FakeModrinth();
 
@@ -155,7 +155,8 @@ final class FakeModrinth {
   final versions = <String, List<Map<String, Object?>>>{};
   final hits = <Map<String, Object?>>[];
 
-  /// Byte dei file sul CDN per URL (i file di [versionJson] sono già lì).
+  /// File bytes on the CDN by URL (the files of [versionJson] are already
+  /// there).
   final cdn = <String, List<int>>{};
 
   void addProject(Map<String, Object?> p, List<Map<String, Object?>> vs) {
@@ -215,7 +216,7 @@ final class FakeModrinth {
   };
 }
 
-/// Strumenti del PC finti: ricordano cosa è stato chiesto.
+/// Fake PC tools: they remember what was asked.
 final class FakeTools implements ClientTools {
   FakeTools({this.prismPath, this.launcher, this.downloadsDir = '/tmp/downloads'});
 
@@ -241,7 +242,7 @@ final class FakeTools implements ClientTools {
   Future<void> openUrl(String url) async => opened.add(url);
 }
 
-/// Esecutore finto degli installer: non esegue niente.
+/// Fake installer runner: executes nothing.
 final class FakeRunner implements ProcessRunner {
   final runs = <List<String>>[];
 
@@ -257,7 +258,7 @@ final class FakeRunner implements ProcessRunner {
   }
 }
 
-/// L'ambiente del modpack dei test.
+/// The modpack environment for the tests.
 ModpackEnv fakeModpackEnv({FakeTransport? transport, FakeTools? tools}) => ModpackEnv(
   transport: transport ?? FakeTransport(),
   tools: tools ?? FakeTools(),

@@ -1,5 +1,5 @@
-// Supporto ai test delle schermate: l'app con dati pre-caricati (nessuna
-// rete), caratteri del design system e golden ai dpr del design.
+// Support for the screen tests: the app with preloaded data (no network),
+// design system fonts and goldens at the design dprs.
 import 'dart:io';
 
 import 'package:flutter/rendering.dart';
@@ -15,7 +15,7 @@ import 'package:ms_ui/ms_ui.dart';
 import 'modpack_fakes.dart';
 import 'space_fakes.dart';
 
-/// Carica i caratteri di ms_ui nel motore di test.
+/// Loads the ms_ui fonts into the test engine.
 Future<void> loadFonts() async {
   Future<void> fam(String name, List<String> files) async {
     final l = FontLoader('packages/ms_ui/$name');
@@ -32,7 +32,7 @@ Future<void> loadFonts() async {
   await fam('JetBrainsMono', ['JetBrainsMono-wght.ttf']);
 }
 
-/// Dati di esempio: hub, giocatori e server con nomi generici.
+/// Sample data: hub, players and servers with generic names.
 const sampleMe = Me(id: 'a1a1a1a1a1', name: 'alice', admin: true);
 
 HubInfo sampleHub({bool admin = true}) => HubInfo(
@@ -97,8 +97,8 @@ List<SpaceSummary> sampleSpaces() => [
   ),
 ];
 
-/// Crea lo stato dell'app senza rete, in una cartella di configurazione
-/// temporanea, e lo popola con [setup].
+/// Creates the app state without network, in a temporary configuration
+/// folder, and populates it with [setup].
 AppState testState({
   void Function(AppState)? setup,
   Map<String, Object?> prefs = const {},
@@ -126,7 +126,7 @@ AppState testState({
   return s;
 }
 
-/// Monta l'app a [dpr] su una finestra logica di [size].
+/// Mounts the app at [dpr] on a logical window of [size].
 Future<void> pumpApp(
   WidgetTester t,
   AppState state, {
@@ -151,7 +151,7 @@ Future<void> pumpApp(
   await t.pump();
 }
 
-/// Golden dell'intera finestra a dpr 1.0 e 1.5 (alla risoluzione fisica).
+/// Golden of the whole window at dpr 1.0 and 1.5 (at physical resolution).
 Future<void> expectAppGolden(
   WidgetTester t,
   String name,
@@ -162,7 +162,7 @@ Future<void> expectAppGolden(
 }) async {
   for (final dpr in dprs) {
     await pumpApp(t, state, dpr: dpr, size: size);
-    // es. aprire un dialogo (resta aperto tra un dpr e l'altro)
+    // e.g. open a dialog (it stays open between one dpr and the next)
     await prepare?.call(t);
     final ro = t.renderObject<RenderRepaintBoundary>(find.byKey(const Key('app')));
     final img = (await t.runAsync(() => ro.toImage(pixelRatio: dpr)))!;

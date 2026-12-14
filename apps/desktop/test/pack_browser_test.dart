@@ -1,8 +1,8 @@
-// Catalogo dei modpack nella procedura «Nuovo server»: elenco subito
-// all'apertura, pagine, ricerca con la pausa, filtri che ricominciano
-// l'elenco, dettagli con le versioni, modpack solo per i giocatori diviso fra
-// server e giocatori, errore con «Riprova», golden. Modrinth è finto (risposte
-// nella forma dell'API v2 scritte a mano), mai la rete vera.
+// Modpack catalog in the «Nuovo server» wizard: list right at opening,
+// pages, search with a pause, filters that restart the list, details with
+// the versions, players-only modpack split between server and players, error
+// with «Riprova», goldens. Modrinth is fake (responses in the shape of the v2
+// API written by hand), never the real network.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -20,7 +20,7 @@ import 'support/finders.dart';
 import 'support/modpack_fakes.dart';
 import 'support/space_fakes.dart';
 
-// --- un Modrinth finto con tanti modpack ------------------------------------------------
+// --- a fake Modrinth with many modpacks ------------------------------------------------
 
 const _names = [
   'Pixel Quest',
@@ -56,8 +56,9 @@ Map<String, Object?> packHit(int i, {bool clientOnly = false}) => {
   'date_modified': '2026-10-01T12:00:00Z',
 };
 
-/// Un `.mrpack` di prova: due mod per tutti, una solo client (env), una
-/// senza env che Modrinth sa solo client, una senza env sconosciuta.
+/// A test `.mrpack`: two mods for everyone, one client-only (env), one
+/// without env that Modrinth knows as client-only, one without env that is
+/// unknown.
 Uint8List samplePack() {
   MrpackFile file(String name, {MrpackEnv? env, String project = 'modxxxxx'}) {
     final b = fakeJar(name);
@@ -213,7 +214,7 @@ final class PackModrinth {
   });
 }
 
-/// Lo stato dell'app con l'ambiente del modpack su [m].
+/// The app state with the modpack environment on [m].
 AppState packApp(PackModrinth m, {void Function(AppState)? setup}) {
   final worlds = Directory.systemTemp.createTempSync('ms_pack_worlds');
   addTearDown(() => worlds.deleteSync(recursive: true));
@@ -230,13 +231,13 @@ AppState packApp(PackModrinth m, {void Function(AppState)? setup}) {
   );
 }
 
-/// Testo disegnato a pixel (etichette dei segmenti).
+/// Text drawn in pixels (segment labels).
 Finder pixelText(String t) =>
     find.byWidgetPredicate((w) => w is PixelText && w.text == t, description: 'pixel "$t"');
 
 Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 10));
 
-// --- dati per i golden (senza rete) ------------------------------------------------------
+// --- data for the goldens (no network) ------------------------------------------------------
 
 List<MrSearchHit> sampleHits([int n = 8]) => [
   for (var i = 0; i < n; i++) MrSearchHit.fromJson(packHit(i)),
@@ -246,7 +247,7 @@ void main() {
   setUpAll(loadFonts);
 
   group('controller', () {
-    test('apertura: i più scaricati senza cercare, poi le pagine dopo', () async {
+    test('opening: the most downloaded without searching, then the following pages', () async {
       final m = PackModrinth();
       final s = packApp(m);
       final c = s.newServer..go(NsStep.modpack);
@@ -268,11 +269,11 @@ void main() {
       expect(b.hasMore, isFalse);
       expect(m.searches.map((q) => q['offset']), ['0', '20', '40']);
       expect(b.hits.map((h) => h.projectId).toSet(), hasLength(45));
-      await b.loadMore(); // niente altro da caricare
+      await b.loadMore(); // nothing more to load
       expect(m.searches, hasLength(3));
     });
 
-    test('ricerca con la pausa: un solo invio dopo l\'ultimo tasto', () async {
+    test('search with a pause: a single send after the last key', () async {
       final m = PackModrinth();
       final b = packApp(m).newServer.browser..open();
       await settle();
@@ -281,18 +282,18 @@ void main() {
         ..setQuery('sk')
         ..setQuery('sky');
       await Future<void>.delayed(const Duration(milliseconds: 100));
-      expect(m.searches, hasLength(1)); // ancora in pausa
+      expect(m.searches, hasLength(1)); // still paused
       await Future<void>.delayed(const Duration(milliseconds: 300));
       expect(m.searches, hasLength(2));
       expect(m.searches.last['query'], 'sky');
       expect(b.hits.single.title, 'Sky Islands');
-      // con il testo la rilevanza è un ordine vero
+      // with the text, relevance is a real ordering
       b.setSort(PackSort.relevance);
       await settle();
       expect(m.searches.last['index'], 'relevance');
     });
 
-    test('un filtro nuovo ricomincia l\'elenco dalla prima pagina', () async {
+    test('a new filter restarts the list from the first page', () async {
       final m = PackModrinth();
       final b = packApp(m).newServer.browser..open();
       await settle();
@@ -321,7 +322,7 @@ void main() {
       expect(m.searches.last['index'], 'updated');
     });
 
-    test('scelta: dettagli e versioni, proposta l\'ultima release; beta a richiesta', () async {
+    test('choice: details and versions, the latest release is proposed; beta on request', () async {
       final m = PackModrinth();
       final b = packApp(m).newServer.browser..open();
       await settle();
@@ -336,12 +337,12 @@ void main() {
         ..chooseVersion(b.versions!.first)
         ..setShowBeta(false);
       expect(b.version!.versionNumber, '1.8.0');
-      // con un filtro Quilt la proposta è la release compatibile
+      // with a Quilt filter the proposal is the compatible release
       b.loader = Loader.quilt;
       expect(b.defaultVersion(b.versions!)!.versionNumber, '1.7.2');
     });
 
-    test('modpack solo per i giocatori: server costruito togliendo le mod solo client', () async {
+    test('players-only modpack: server built by removing the client-only mods', () async {
       final m = PackModrinth();
       final c = packApp(m).newServer..go(NsStep.modpack);
       final b = c.browser;
@@ -364,7 +365,7 @@ void main() {
       expect(imp.pack.byPath('mods/pokeworld.jar')!.side, PackSide.both);
       expect(c.targetMc, '1.21.1');
       expect(c.packVersion!.versionNumber, '1.8.0');
-      // il .mrpack scaricato non resta in giro
+      // the downloaded .mrpack does not stay around
       expect(
         Directory(c.app.worldsDir).listSync().where((e) => e.path.endsWith('.mrpack')),
         isEmpty,
@@ -373,7 +374,7 @@ void main() {
       expect((c.imported, c.split), (null, null));
     });
 
-    test('Modrinth non risponde: errore e poi «Riprova»', () async {
+    test('Modrinth does not answer: error and then «Riprova»', () async {
       final m = PackModrinth()..offline = true;
       final b = packApp(m).newServer.browser..open();
       await settle();
@@ -385,7 +386,7 @@ void main() {
     });
   });
 
-  test('icone: una richiesta per URL, cache in memoria e su disco, errori ricordati', () async {
+  test('icons: one request per URL, cache in memory and on disk, errors remembered', () async {
     final png = utf8.encode('icon-bytes');
     var calls = 0;
     final t = FakeTransport({
@@ -403,11 +404,11 @@ void main() {
     expect(calls, 1);
     expect(t.requests.single.headers['User-Agent'], 'test');
     expect(icons.peek(url), isNotNull);
-    // un'altra istanza la trova su disco
+    // another instance finds it on disk
     final again = IconCache(t, userAgent: 'test', dir: dir.path);
     expect(utf8.decode((await again.load(url))!), 'icon-bytes');
     expect(calls, 1);
-    // 404 e indirizzi non https: disegno di riserva, senza riprovare
+    // 404 and non-https addresses: fallback drawing, without retrying
     expect(await icons.load('https://cdn.modrinth.com/data/missing/icon.png'), isNull);
     expect(icons.failed('https://cdn.modrinth.com/data/missing/icon.png'), isTrue);
     expect(await icons.load('http://example.org/icon.png'), isNull);
@@ -422,8 +423,8 @@ void main() {
     expect(compareMc('1.21', '1.21.0'), 0);
   });
 
-  group('schermata', () {
-    testWidgets('«Da un modpack»: l\'elenco c\'è subito, senza cercare', (t) async {
+  group('screen', () {
+    testWidgets('«Da un modpack»: the list is there right away, without searching', (t) async {
       final m = PackModrinth();
       final s = packApp(m);
       s.newServer.go(NsStep.modpack);
@@ -439,7 +440,7 @@ void main() {
       );
     });
 
-    testWidgets('la ricerca parte da sola dopo la pausa', (t) async {
+    testWidgets('the search starts by itself after the pause', (t) async {
       final m = PackModrinth();
       final s = packApp(m);
       s.newServer.go(NsStep.modpack);
@@ -454,7 +455,7 @@ void main() {
       expect(msText('1 modpack'), findsOneWidget);
     });
 
-    testWidgets('scelta di un modpack: dettagli, versione, link nel browser', (t) async {
+    testWidgets('choosing a modpack: details, version, link in the browser', (t) async {
       final m = PackModrinth();
       final s = packApp(m);
       s.newServer.go(NsStep.modpack);
@@ -473,7 +474,9 @@ void main() {
       expect((s.modpackEnv.tools as FakeTools).opened, ['https://example.org/community']);
     });
 
-    testWidgets('riepilogo: le mod senza indicazioni si tolgono dal server con un clic', (t) async {
+    testWidgets('summary: mods with no indication are removed from the server with one click', (
+      t,
+    ) async {
       final m = PackModrinth();
       final s = packApp(m);
       final c = s.newServer..go(NsStep.modpack);
@@ -504,7 +507,7 @@ void main() {
       expect(msText('2 sul server, 3 solo per i giocatori'), findsOneWidget);
     });
 
-    testWidgets('file .mrpack: l\'altra strada nello stesso passo', (t) async {
+    testWidgets('.mrpack file: the other way in the same step', (t) async {
       final s = packApp(PackModrinth());
       s.newServer.go(NsStep.modpack);
       await pumpApp(t, s);
@@ -573,13 +576,13 @@ void main() {
       );
     }
 
-    testWidgets('catalogo', (t) async {
+    testWidgets('catalog', (t) async {
       await expectAppGolden(t, 'new_server_packs', goldenState());
     });
-    testWidgets('dettagli con le versioni', (t) async {
+    testWidgets('details with the versions', (t) async {
       await expectAppGolden(t, 'new_server_pack_details', goldenState(selected: true));
     });
-    testWidgets('modpack solo per i giocatori: riepilogo', (t) async {
+    testWidgets('players-only modpack: summary', (t) async {
       await expectAppGolden(
         t,
         'new_server_pack_split',
@@ -593,10 +596,10 @@ void main() {
         },
       );
     });
-    testWidgets('Modrinth non risponde', (t) async {
+    testWidgets('Modrinth does not answer', (t) async {
       await expectAppGolden(t, 'new_server_packs_error', goldenState(error: true));
     });
-    testWidgets('finestra stretta: dettagli al posto dell\'elenco', (t) async {
+    testWidgets('narrow window: details in place of the list', (t) async {
       await expectAppGolden(
         t,
         'new_server_pack_narrow',

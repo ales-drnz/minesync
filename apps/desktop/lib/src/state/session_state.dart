@@ -1,9 +1,9 @@
-// Sessione di gioco nell'app: avvolge la Session di ms_session (lock, pull,
-// server sotto il guard, salvataggi automatici, caricamento finale) e ne
-// tiene lo stato per le schermate: fase, console, giocatori, salvataggi,
-// avvisi gravi, conflitto con le modifiche locali e domande all'utente
-// (EULA). Il motore non è duplicato qui: si sceglie solo come avviare il
-// server, come nel comando `minesync play` della CLI.
+// Game session in the app: wraps the Session from ms_session (lock, pull,
+// server under the guard, automatic saves, final upload) and keeps its
+// state for the screens: phase, console, players, saves, serious alerts,
+// conflict with local changes and questions to the user (EULA). The engine
+// is not duplicated here: the only choice made is how to start the server,
+// as in the CLI's `minesync play` command.
 import 'dart:async';
 import 'dart:collection';
 import 'dart:io';
@@ -16,37 +16,37 @@ import 'package:ms_session/ms_session.dart';
 
 export 'package:ms_session/ms_session.dart' show SaveRequest, SessionConfig;
 
-/// Versione del client, scritta nel lock.
+/// Client version, written in the lock.
 const String appVersion = '0.1.7';
 
-/// Avvia il processo del server per un comando già costruito.
+/// Starts the server process for an already built command.
 typedef ProcessStarter = Future<ServerProcess> Function(LaunchCommand cmd);
 
-/// Cerca i runtime Java utilizzabili per la cartella del server.
+/// Looks for the usable Java runtimes for the server folder.
 typedef JavaFinder = Future<List<JavaRuntime>> Function(String serverRoot);
 
-/// Come si avvia il server e cosa si legge dal sistema, sostituibili nei
-/// test (server finto, Java finto, indirizzi fissi).
+/// How the server is started and what is read from the system, replaceable
+/// in tests (fake server, fake Java, fixed addresses).
 final class SessionEnv {
   const SessionEnv({this.start, this.findJava, this.addresses, this.config, this.pool});
 
-  /// Avvio del processo; di default il guard ([guardCommand]).
+  /// Process start; by default the guard ([guardCommand]).
   final ProcessStarter? start;
 
-  /// Ricerca di Java; di default [findJavaRuntimes].
+  /// Java lookup; by default [findJavaRuntimes].
   final JavaFinder? findJava;
 
-  /// Indirizzi IPv4 di questo PC per gli amici; di default le interfacce di
-  /// rete.
+  /// IPv4 addresses of this PC for friends; by default the network
+  /// interfaces.
   final Future<List<String>> Function()? addresses;
 
-  /// Tempi della sessione (default: quelli del prodotto).
+  /// Session timings (default: the product's).
   final SessionConfig? config;
   final HashPool? pool;
 }
 
-/// Comando del guard: MINESYNC_GUARD, oppure minesync-guard[.exe] accanto
-/// all'eseguibile dell'app. Null se non si trova.
+/// Guard command: MINESYNC_GUARD, or minesync-guard[.exe] next to the app's
+/// executable. Null if it is not found.
 List<String>? guardCommand(Map<String, String> env) {
   final fromEnv = env['MINESYNC_GUARD'];
   if (fromEnv != null && fromEnv.isNotEmpty) return [fromEnv];
@@ -56,40 +56,41 @@ List<String>? guardCommand(Map<String, String> env) {
   return sibling.existsSync() ? [sibling.path] : null;
 }
 
-// --- errori di avvio ---------------------------------------------------------
+// --- start errors ---------------------------------------------------------
 
-/// Non si è potuta avviare la sessione per un motivo dell'app (non del sync).
+/// The session could not be started for an app reason (not a sync one).
 sealed class SessionStartError implements Exception {
   const SessionStartError();
 }
 
-/// Manca Java della versione richiesta.
+/// The required Java version is missing.
 final class JavaMissing extends SessionStartError {
   const JavaMissing(this.required);
   final int required;
 }
 
-/// Non si trova come avviare il server (né script né jar).
+/// No way to start the server was found (neither script nor jar).
 final class NoLaunchFound extends SessionStartError {
   const NoLaunchFound();
 }
 
-/// L'utente non ha accettato l'EULA di Minecraft.
+/// The user did not accept the Minecraft EULA.
 final class EulaDeclined extends SessionStartError {
   const EulaDeclined();
 }
 
-/// Il guard non è installato accanto all'app.
+/// The guard is not installed next to the app.
 final class GuardMissing extends SessionStartError {
   const GuardMissing();
 }
 
-// --- preferenze ---------------------------------------------------------------
+// --- preferences -------------------------------------------------------------
 
-/// Modo del limite di banda dei salvataggi in background.
+/// Bandwidth limit mode for background saves.
 enum UploadLimitMode { auto, percent, fixed, none }
 
-/// Limite di banda dalle preferenze ('uploadLimit': {mode, percent, kib}).
+/// Bandwidth limit from the preferences ('uploadLimit': {mode, percent,
+/// kib}).
 final class UploadLimit {
   const UploadLimit({this.mode = UploadLimitMode.auto, this.percent = 50, this.kib = 2048});
 
@@ -107,7 +108,7 @@ final class UploadLimit {
   final int percent;
   final int kib;
 
-  /// Quota della velocità misurata usata in automatico.
+  /// Share of the measured speed used in automatic mode.
   static const autoShare = 70;
 
   Map<String, Object?> toJson() => {'mode': mode.name, 'percent': percent, 'kib': kib};
@@ -115,8 +116,8 @@ final class UploadLimit {
   UploadLimit copyWith({UploadLimitMode? mode, int? percent, int? kib}) =>
       UploadLimit(mode: mode ?? this.mode, percent: percent ?? this.percent, kib: kib ?? this.kib);
 
-  /// Byte al secondo per il motore; 0 = nessun limite (anche quando la
-  /// velocità non è ancora stata misurata).
+  /// Bytes per second for the engine; 0 = no limit (also when the speed has
+  /// not been measured yet).
   int bytesPerSecond(int? measured) => switch (mode) {
     UploadLimitMode.none => 0,
     UploadLimitMode.fixed => kib * 1024,
@@ -125,10 +126,10 @@ final class UploadLimit {
   };
 }
 
-/// Chiave della velocità di caricamento misurata (byte/s).
+/// Key of the measured upload speed (bytes/s).
 const String measuredUploadPref = 'measuredUploadBps';
 
-/// Preferenze locali di un server (`server.<id>.<chiave>`).
+/// Local preferences of a server (`server.<id>.<key>`).
 final class ServerPrefs {
   const ServerPrefs({this.xmxMiB, this.javaPath, this.autostop});
 
@@ -140,47 +141,48 @@ final class ServerPrefs {
 
   static String key(String space, String name) => 'server.$space.$name';
 
-  /// -Xmx in MiB; null = quella dello script.
+  /// -Xmx in MiB; null = the script's one.
   final int? xmxMiB;
 
-  /// Java scelto a mano; null = automatico.
+  /// Java chosen by hand; null = automatic.
   final String? javaPath;
 
-  /// Spegnimento automatico quando il server resta vuoto, scelto su questo
-  /// PC; null = come dice l'hub (Admin › Sessioni, o la regola del server).
+  /// Automatic shutdown when the server stays empty, chosen on this PC;
+  /// null = as the hub says (Admin › Sessions, or the server's rule).
   final bool? autostop;
 }
 
-// --- stato esposto --------------------------------------------------------------
+// --- exposed state -----------------------------------------------------------
 
-/// Fase della sessione per l'interfaccia.
+/// Session phase for the interface.
 enum SessionPhase {
-  /// Lock, modifiche in sospeso, pull.
+  /// Lock, pending changes, pull.
   syncing,
 
-  /// Modifiche locali divergenti: serve una scelta ([SessionController.conflict]).
+  /// Diverging local changes: a choice is needed
+  /// ([SessionController.conflict]).
   conflict,
   starting,
   running,
   saving,
   stopping,
 
-  /// Caricamento finale sull'hub.
+  /// Final upload to the hub.
   finalPush,
   ended,
   failed,
 
-  /// Annullata prima di partire (conflitto annullato).
+  /// Cancelled before starting (conflict cancelled).
   cancelled,
 }
 
-/// Tipo di riga della console, come la colora l'interfaccia.
+/// Console line kind, as the interface colours it.
 enum ConsoleKind { info, dim, warn, err, join, ok, cmd }
 
-/// Messaggi di MineSync nella console, tradotti dalla schermata.
+/// MineSync messages in the console, translated by the screen.
 enum ConsoleNote { starting, ready, autosaved, uploaded, crashed, stopping, recovered }
 
-/// Una riga della console: del server ([text]) o di MineSync ([note]).
+/// A console line: from the server ([text]) or from MineSync ([note]).
 @immutable
 final class ConsoleEntry {
   const ConsoleEntry({
@@ -195,7 +197,7 @@ final class ConsoleEntry {
   final DateTime at;
   final ConsoleKind kind;
 
-  /// Colonna del livello: INFO, WARN, ERR, JOIN, CMD, MS.
+  /// Level column: INFO, WARN, ERR, JOIN, CMD, MS.
   final String level;
   final String text;
   final ConsoleNote? note;
@@ -210,7 +212,7 @@ final _lineRe = RegExp(
 final _lagRe = RegExp(r"Can't keep up!.*Running (\d+)ms");
 final _joinRe = RegExp(r'^\.?\w+ (joined|left) the game$');
 
-/// Riga del server → riga della console (livello e colore dal log).
+/// Server line → console line (level and colour from the log).
 ConsoleEntry classifyLine(ServerLine l) {
   final m = _lineRe.firstMatch(l.text);
   if (m == null) {
@@ -232,7 +234,7 @@ ConsoleEntry classifyLine(ServerLine l) {
   return ConsoleEntry(at: l.at, kind: kind, level: level, text: body);
 }
 
-/// Salvataggio arrivato sull'hub.
+/// Save that reached the hub.
 @immutable
 final class SavedInfo {
   const SavedInfo(this.n, this.at);
@@ -240,10 +242,10 @@ final class SavedInfo {
   final DateTime at;
 }
 
-/// Caricamento in corso (byte).
+/// Upload in progress (bytes).
 @immutable
-/// Avanzamento di un trasferimento con l'hub: il caricamento dei
-/// salvataggi o il download degli aggiornamenti prima dell'avvio.
+/// Progress of a transfer with the hub: the upload of saves or the download
+/// of updates before starting.
 final class UploadInfo {
   const UploadInfo({
     required this.done,
@@ -256,17 +258,17 @@ final class UploadInfo {
   final int total;
   final int bytesPerSecond;
 
-  /// File completati e da scrivere (solo per il download).
+  /// Files completed and to be written (download only).
   final int files;
   final int totalFiles;
   double get fraction => total == 0 ? 0 : (done / total).clamp(0, 1);
 
-  /// Secondi che mancano, null se non si sa.
+  /// Seconds remaining, null if unknown.
   int? get secondsLeft =>
       bytesPerSecond <= 0 ? null : ((total - done) / bytesPerSecond).ceil().clamp(0, 1 << 30);
 }
 
-/// Come è partito il server (pannello "Server").
+/// How the server was started ("Server" panel).
 @immutable
 final class LaunchInfo {
   const LaunchInfo({
@@ -283,7 +285,7 @@ final class LaunchInfo {
   final int? maxPlayers;
 }
 
-/// Il server si è chiuso da solo.
+/// The server shut down by itself.
 @immutable
 final class CrashInfo {
   const CrashInfo({
@@ -299,21 +301,21 @@ final class CrashInfo {
   final int? exitCode;
   final bool restarting;
 
-  /// Tentativo di riavvio in corso (1-based).
+  /// Restart attempt in progress (1-based).
   final int attempt;
   final int maxAttempts;
 
-  /// Ultime righe d'errore della console.
+  /// Last error lines of the console.
   final List<String> lastErrors;
 
-  /// Versione salvata sull'hub subito dopo il crash, se nota.
+  /// Version saved on the hub right after the crash, if known.
   final int? savedN;
 
-  /// Sembra memoria finita.
+  /// Looks like it ran out of memory.
   bool get outOfMemory => lastErrors.any((l) => l.contains('OutOfMemoryError'));
 }
 
-/// Avviso che non ferma la sessione (codici di [SessionWarning]).
+/// Notice that does not stop the session (codes of [SessionWarning]).
 @immutable
 final class SessionNoticeEntry {
   const SessionNoticeEntry(this.at, this.code, {this.paths = const [], this.n});
@@ -323,20 +325,20 @@ final class SessionNoticeEntry {
   final int? n;
 }
 
-/// Domanda all'utente durante l'avvio.
+/// Question to the user during startup.
 enum SessionPrompt { eula }
 
-/// Scelta davanti alle modifiche locali divergenti.
+/// Choice when facing diverging local changes.
 enum ConflictChoice {
-  /// Versione dell'hub, con copia di sicurezza dei file toccati.
+  /// The hub's version, with a backup copy of the touched files.
   useHub,
 
-  /// Le mie come nuova versione per tutti (l'hub la tiene nella storia).
+  /// Mine as the new version for everyone (the hub keeps it in history).
   keepMine,
   cancel,
 }
 
-/// Fatto da segnalare (notifiche del desktop, toast, dialoghi).
+/// Event to report (desktop notifications, toasts, dialogs).
 sealed class SessionSignal {
   const SessionSignal();
 }
@@ -351,7 +353,7 @@ final class SignalCrashed extends SessionSignal {
   final CrashInfo crash;
 }
 
-/// Avviso grave: `lockLost`, `spaceGone`, `hubDiskFull`.
+/// Serious alert: `lockLost`, `spaceGone`, `hubDiskFull`.
 final class SignalAlert extends SessionSignal {
   const SignalAlert(this.kind);
   final String kind;
@@ -361,7 +363,7 @@ final class SignalHubLost extends SessionSignal {
   const SignalHubLost();
 }
 
-/// L'hub è tornato e ha ricevuto [n].
+/// The hub is back and received [n].
 final class SignalHubBack extends SessionSignal {
   const SignalHubBack(this.n);
   final int n;
@@ -372,9 +374,9 @@ final class SignalEnded extends SessionSignal {
   final bool ok;
 }
 
-// --- controller -------------------------------------------------------------------
+// --- controller --------------------------------------------------------------
 
-/// Sessione di gioco su un server, per l'interfaccia.
+/// Game session on a server, for the interface.
 final class SessionController extends ChangeNotifier {
   SessionController({
     required this.client,
@@ -394,25 +396,25 @@ final class SessionController extends ChangeNotifier {
   final HubClient client;
   final String space;
 
-  /// Nome del server mostrato.
+  /// Displayed server name.
   final String name;
   final String folder;
   final SessionEnv env;
   final Map<String, String> processEnv;
 
-  /// Nome di chi ospita (per l'elenco dei giocatori).
+  /// Name of the host (for the player list).
   final String? me;
   final DateTime Function() _now;
   ServerPrefs _prefs;
 
-  /// Ora corrente (sostituibile nei test e nelle anteprime).
+  /// Current time (replaceable in tests and previews).
   DateTime now() => _now();
 
-  /// Limite di banda dei salvataggi in background (byte/s, 0 = nessuno).
+  /// Bandwidth limit for background saves (bytes/s, 0 = none).
   int uploadLimit;
 
-  /// Parametri della sessione: quelli dell'hub per questo server appena la
-  /// sessione li ha letti, prima i default (o quelli dei test).
+  /// Session parameters: the hub's for this server as soon as the session
+  /// has read them, the defaults before that (or the tests' ones).
   SessionConfig get config => _session?.config ?? env.config ?? const SessionConfig();
 
   Session? _session;
@@ -423,7 +425,7 @@ final class SessionController extends ChangeNotifier {
   SessionPhase _phase = SessionPhase.syncing;
   SessionPhase get phase => _phase;
 
-  /// La sessione è viva (c'è o ci sarà un server su questo PC).
+  /// The session is alive (there is or will be a server on this PC).
   bool get active => switch (_phase) {
     SessionPhase.syncing ||
     SessionPhase.starting ||
@@ -434,24 +436,24 @@ final class SessionController extends ChangeNotifier {
     _ => false,
   };
 
-  /// Errore che ha impedito la sessione o l'ha chiusa.
+  /// Error that prevented the session or ended it.
   Object? _error;
   Object? get error => _error;
 
   SyncException? _conflict;
 
-  /// Modifiche locali divergenti (fase [SessionPhase.conflict]).
+  /// Diverging local changes ([SessionPhase.conflict] phase).
   SyncException? get conflict => _conflict;
 
   SessionPrompt? _prompt;
   Completer<bool>? _promptAnswer;
 
-  /// Domanda in attesa di risposta ([answerPrompt]).
+  /// Question awaiting an answer ([answerPrompt]).
   SessionPrompt? get prompt => _prompt;
 
   DateTime? _startedAt;
 
-  /// Quando si è premuto Gioca.
+  /// When 'Gioca' was pressed.
   DateTime? get startedAt => _startedAt;
   DateTime? _runningSince;
   DateTime? get runningSince => _runningSince;
@@ -460,41 +462,41 @@ final class SessionController extends ChangeNotifier {
 
   final _players = <String, DateTime>{};
 
-  /// Giocatori online con l'ora di ingresso.
+  /// Online players with their join time.
   Map<String, DateTime> get players => UnmodifiableMapView(_players);
   final _seen = <String>{};
 
-  /// Chi è entrato almeno una volta.
+  /// Who joined at least once.
   Set<String> get seenPlayers => Set.unmodifiable(_seen);
 
   final List<ConsoleEntry> _console = [];
 
-  /// Righe della console, dalla più vecchia (lista che cresce).
+  /// Console lines, oldest first (a growing list).
   List<ConsoleEntry> get console => _console;
   final _history = <String>[];
 
-  /// Comandi inviati, dal più vecchio.
+  /// Commands sent, oldest first.
   List<String> get commandHistory => List.unmodifiable(_history);
 
   SavedInfo? _saved;
   SavedInfo? get lastSaved => _saved;
   int _savedCount = 0;
 
-  /// Salvataggi arrivati sull'hub in questa sessione.
+  /// Saves that reached the hub in this session.
   int get savedCount => _savedCount;
 
   UploadInfo? _upload;
   UploadInfo? get upload => _upload;
   DateTime? _uploadStart;
 
-  /// Download degli aggiornamenti dall'hub prima dell'avvio (fase
-  /// «Aggiornamento»); null quando non scarica niente.
+  /// Download of updates from the hub before starting (the
+  /// «Aggiornamento» phase); null when nothing is being downloaded.
   UploadInfo? _download;
   UploadInfo? get download => _download;
   DateTime? _downloadStart;
   int? _measured;
 
-  /// Velocità di caricamento misurata senza limite (byte/s).
+  /// Upload speed measured without a limit (bytes/s).
   int? get measuredUploadBps => _measured;
 
   LaunchInfo? _launch;
@@ -502,65 +504,65 @@ final class SessionController extends ChangeNotifier {
 
   List<String> _addresses = const [];
 
-  /// Indirizzi IPv4 di questo PC.
+  /// IPv4 addresses of this PC.
   List<String> get addresses => _addresses;
 
   CrashInfo? _crash;
 
-  /// Ultimo crash (resta finché non si riavvia con successo).
+  /// Last crash (stays until a restart succeeds).
   CrashInfo? get crash => _crash;
   int _crashes = 0;
 
   final _alerts = <String>{};
 
-  /// Avvisi gravi: `lockLost`, `spaceGone`, `hubDiskFull`.
+  /// Serious alerts: `lockLost`, `spaceGone`, `hubDiskFull`.
   Set<String> get alerts => Set.unmodifiable(_alerts);
   DateTime? _alertAt;
   DateTime? get alertAt => _alertAt;
 
   bool _hubLost = false;
 
-  /// L'hub non risponde ai caricamenti: il gioco continua in locale.
+  /// The hub does not answer uploads: the game goes on locally.
   bool get hubUnreachable => _hubLost;
 
   int? _lagMs;
   DateTime? _lagAt;
 
-  /// Dopo l'avvio, per quanto il ritardo del server non si segnala.
+  /// After startup, how long server lag is not reported.
   static const lagGrace = Duration(minutes: 2);
 
-  /// Ritardo del server se segnalato negli ultimi 2 minuti.
+  /// Server lag if reported in the last 2 minutes.
   int? get lagMs =>
       _lagAt != null && _now().difference(_lagAt!) < const Duration(minutes: 2) ? _lagMs : null;
 
   final _notices = <SessionNoticeEntry>[];
 
-  /// Avvisi recenti, il più nuovo per primo.
+  /// Recent notices, newest first.
   List<SessionNoticeEntry> get notices => _notices.reversed.toList();
 
-  /// Il caricamento finale non è riuscito: l'ultimo salvataggio è solo su
-  /// questo PC (verrà caricato alla prossima sessione).
+  /// The final upload failed: the last save is only on this PC (it will be
+  /// uploaded in the next session).
   bool get finalUploadFailed => _notices.any((n) => n.code == 'finalPushFailed');
 
   final _signals = StreamController<SessionSignal>.broadcast();
 
-  /// Fatti da segnalare all'utente.
+  /// Events to report to the user.
   Stream<SessionSignal> get signals => _signals.stream;
 
   Completer<void> _done = Completer<void>();
 
-  /// Completa quando la sessione è finita (anche con errore o conflitto).
+  /// Completes when the session is over (even with an error or conflict).
   Future<void> get done => _done.future;
 
-  /// Scelta locale sullo spegnimento automatico (preferenza del server su
-  /// questo PC, o l'interruttore della sessione); null = quella dell'hub.
+  /// Local choice about automatic shutdown (the server's preference on this
+  /// PC, or the session's switch); null = the hub's.
   bool? _autostopOverride;
 
-  /// Spegnimento automatico in uso: la scelta locale se c'è, altrimenti
-  /// quella dell'hub per questo server.
+  /// Automatic shutdown in use: the local choice if there is one, otherwise
+  /// the hub's for this server.
   bool get autostop => _autostopOverride ?? config.autostop;
 
-  /// Cambia lo spegnimento automatico per questa sessione soltanto.
+  /// Changes automatic shutdown for this session only.
   set autostop(bool v) {
     _autostopOverride = v;
     _session?.autostop = v;
@@ -569,7 +571,7 @@ final class SessionController extends ChangeNotifier {
 
   ServerPrefs get prefs => _prefs;
 
-  /// Ora del prossimo salvataggio automatico, se si sta giocando.
+  /// Time of the next automatic save, if a game is running.
   DateTime? get nextSaveAt {
     final since = _runningSince;
     if (since == null || !(phase == SessionPhase.running || phase == SessionPhase.saving)) {
@@ -583,16 +585,16 @@ final class SessionController extends ChangeNotifier {
     return since.add(every * k);
   }
 
-  // --- avvio --------------------------------------------------------------------
+  // --- start -----------------------------------------------------------------
 
-  /// Avvia la sessione. Con [force] prende il lock anche se un altro lo
-  /// tiene (doppia conferma nell'interfaccia): solo se è ancora [expect],
-  /// il titolare mostrato nella conferma.
+  /// Starts the session. With [force] it takes the lock even if someone else
+  /// holds it (double confirmation in the interface): only if the holder is
+  /// still [expect], the one shown in the confirmation.
   Future<void> start({bool force = false, LockHolder? expect}) async {
     _startedAt ??= _now();
     if (force) {
-      // si libera il lock senza prenderlo: prenderlo per gioco e rilasciarlo
-      // lascerebbe nella Storia una partita di 0 s
+      // the lock is released without taking it: taking it for a game and
+      // releasing it would leave a 0 s game in the History
       try {
         await client.forceReleaseLock(space, expect: expect);
       } on Object catch (e) {
@@ -611,7 +613,7 @@ final class SessionController extends ChangeNotifier {
       _session?.address = _addresses.firstOrNull;
       _notify();
     } on Object {
-      // senza indirizzi si mostra solo la porta
+      // without addresses only the port is shown
     }
   }
 
@@ -642,7 +644,7 @@ final class SessionController extends ChangeNotifier {
       launch: _launchServer,
       parse: minecraftParse,
       config: config,
-      // salvataggio automatico, spegnimento e riavvii come li vuole l'hub
+      // automatic saves, shutdown and restarts as the hub wants them
       followHub: true,
       clientVersion: appVersion,
       address: _addresses.firstOrNull,
@@ -676,8 +678,8 @@ final class SessionController extends ChangeNotifier {
     if (!_done.isCompleted) _done.complete();
   }
 
-  /// Avvio del server come `minesync play`: rilevamento, EULA (chiesta
-  /// all'utente), porta, Java, comando e guard.
+  /// Server start as in `minesync play`: detection, EULA (asked of the
+  /// user), port, Java, command and guard.
   Future<ServerProcess> _launchServer() async {
     final layout = detectServer(folder);
     if (layout.launch == null) throw const NoLaunchFound();
@@ -724,7 +726,7 @@ final class SessionController extends ChangeNotifier {
     return c.future;
   }
 
-  /// Risponde alla domanda in attesa ([prompt]).
+  /// Answers the pending question ([prompt]).
   void answerPrompt(bool yes) {
     final c = _promptAnswer;
     _prompt = null;
@@ -733,7 +735,7 @@ final class SessionController extends ChangeNotifier {
     _notify();
   }
 
-  /// Scelta davanti alle modifiche locali divergenti.
+  /// Choice when facing diverging local changes.
   Future<void> resolveConflict(ConflictChoice choice) async {
     if (_phase != SessionPhase.conflict) return;
     switch (choice) {
@@ -758,9 +760,9 @@ final class SessionController extends ChangeNotifier {
     }
   }
 
-  /// Le modifiche locali diventano una nuova versione sopra la testa
-  /// dell'hub: la base locale passa alla testa (i file restano quelli di
-  /// questo PC) e si carica. La testa precedente resta nella storia.
+  /// The local changes become a new version on top of the hub's head: the
+  /// local base moves to the head (the files stay this PC's) and the result
+  /// is uploaded. The previous head stays in the history.
   Future<void> _keepMine() async {
     final lock = await client.acquireLock(space, _lockInfo('push'));
     try {
@@ -779,24 +781,24 @@ final class SessionController extends ChangeNotifier {
       try {
         await client.releaseLock(space, lock.token);
       } on Object {
-        // scade da solo
+        // it expires by itself
       }
     }
   }
 
-  // --- comandi --------------------------------------------------------------------
+  // --- commands --------------------------------------------------------------
 
-  /// Salvataggio chiesto dall'utente.
+  /// Save requested by the user.
   SaveRequest saveNow() => _session?.saveNow() ?? SaveRequest.notRunning;
 
-  /// Arresto pulito (salva, carica, libera il server).
+  /// Clean stop (saves, uploads, frees the server).
   Future<void> stop() async {
     _addNote(ConsoleNote.stopping, const []);
     await _session?.stop();
   }
 
-  /// Arresto pulito e attesa della fine, al massimo [max]. Vero se la
-  /// sessione è finita in tempo.
+  /// Clean stop and wait for the end, at most [max]. True if the session
+  /// finished in time.
   Future<bool> stopAndWait({Duration max = const Duration(seconds: 60)}) async {
     if (!active) return true;
     unawaited(stop());
@@ -808,7 +810,7 @@ final class SessionController extends ChangeNotifier {
     }
   }
 
-  /// Comando per il server; `stop` è l'arresto pulito.
+  /// Command for the server; `stop` is the clean stop.
   Future<void> send(String command) async {
     final c = command.trim();
     if (c.isEmpty) return;
@@ -820,21 +822,21 @@ final class SessionController extends ChangeNotifier {
     await _session?.send(c);
   }
 
-  /// Preferenze del server cambiate durante la sessione (valgono dal
-  /// prossimo avvio, tranne lo spegnimento automatico).
+  /// Server preferences changed during the session (they apply from the
+  /// next start, except automatic shutdown).
   void updatePrefs(ServerPrefs p) {
     _prefs = p;
     final a = p.autostop;
     if (a != null) autostop = a;
   }
 
-  /// Nuovo limite di banda (vale dal prossimo caricamento).
+  /// New bandwidth limit (applies from the next upload).
   void setUploadLimit(int bytesPerSecond) {
     uploadLimit = bytesPerSecond;
     _engine?.uploadLimit = bytesPerSecond;
   }
 
-  // --- eventi ---------------------------------------------------------------------
+  // --- events ----------------------------------------------------------------
 
   void _onEvent(SessionEvent e) {
     switch (e) {
@@ -844,8 +846,8 @@ final class SessionController extends ChangeNotifier {
         final entry = classifyLine(line);
         _console.add(entry);
         final lag = _lagRe.firstMatch(line.text);
-        // nei primi minuti un server con molte mod carica il mondo e resta
-        // indietro: è normale, non è un problema da segnalare
+        // in the first minutes a server with many mods loads the world and
+        // falls behind: that is normal, not a problem to report
         final since = _runningSince;
         final settled =
             since != null && phase == SessionPhase.running && _now().difference(since) >= lagGrace;
@@ -930,7 +932,7 @@ final class SessionController extends ChangeNotifier {
       case SessionState.finalPush:
         _setPhase(SessionPhase.finalPush);
       case SessionState.ended || SessionState.failed:
-        // la fase finale si decide quando run() restituisce
+        // the final phase is decided when run() returns
         break;
     }
   }
@@ -954,7 +956,7 @@ final class SessionController extends ChangeNotifier {
       final secs = now.difference(_uploadStart!).inMilliseconds / 1000;
       final bps = secs <= 0 ? 0 : (p.done / secs).round();
       _upload = UploadInfo(done: p.done, total: p.total, bytesPerSecond: bps);
-      // misura utile solo senza limite e su un caricamento non minuscolo
+      // the measurement is useful only without a limit and on a non-tiny upload
       if (uploadLimit == 0 && p.done >= 1 << 20 && secs >= 1) _measured = bps;
       _notify();
     } else if (p.phase == 'commit' || p.phase == 'scan') {
@@ -984,7 +986,7 @@ final class SessionController extends ChangeNotifier {
     if (_phase == p) return;
     _phase = p;
     if (p == SessionPhase.running) _crash = null;
-    // il download degli aggiornamenti vale solo per la fase «Aggiornamento»
+    // the update download only applies to the «Aggiornamento» phase
     if (p != SessionPhase.syncing) {
       _download = null;
       _downloadStart = null;
@@ -1000,11 +1002,11 @@ final class SessionController extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
-  /// Per i test: un avanzamento come lo manda il motore di sincronizzazione.
+  /// For tests: a progress update as the sync engine sends it.
   @visibleForTesting
   void debugProgress(SyncProgress p) => _onProgress(p);
 
-  /// Per le anteprime e i test delle schermate: imposta lo stato a mano.
+  /// For previews and screen tests: sets the state by hand.
   @visibleForTesting
   void debugSet({
     SessionPhase? phase,
@@ -1076,9 +1078,10 @@ final class SessionController extends ChangeNotifier {
   }
 }
 
-/// Le righe da mostrare nel dialogo di crash: le ultime righe d'errore senza
-/// doppioni e le spiegazioni di Fabric sulle mod incompatibili («- Mod 'X'
-/// requires …»), che il server non scrive come errori; al più 5, in ordine.
+/// The lines to show in the crash dialog: the last error lines without
+/// duplicates and Fabric's explanations about incompatible mods («- Mod 'X'
+/// requires …»), which the server does not write as errors; at most 5, in
+/// order.
 List<String> crashLines(Iterable<ConsoleEntry> console) {
   final why = RegExp(r"^\s*- Mod '");
   final out = <String>[];

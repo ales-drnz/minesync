@@ -1,4 +1,4 @@
-// Testi del primo avvio: benvenuto, connessione all'hub, errori, pronto.
+// First-run texts: welcome, connecting to the hub, errors, ready.
 import 'package:ms_l10n/ms_l10n.dart';
 
 import 'format_strings.dart';

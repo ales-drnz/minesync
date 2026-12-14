@@ -1,7 +1,7 @@
-// Stato centrale dell'app: configurazione, connessione all'hub (con eventi
-// live e riconnessione), server dell'hub, attività, schermata corrente,
-// preferenze di tema e lingua. Le schermate lo leggono e chiamano i suoi
-// metodi; nessuna schermata parla con l'hub per conto suo.
+// Central app state: configuration, hub connection (with live events and
+// reconnection), hub servers, activity, current screen, theme and language
+// preferences. The screens read it and call its methods; no screen talks to
+// the hub on its own.
 import 'dart:async';
 import 'dart:collection';
 import 'dart:io';
@@ -27,10 +27,10 @@ export 'modpack_state.dart';
 export 'new_server_state.dart';
 export 'session_state.dart';
 
-/// Stato della connessione all'hub.
+/// State of the hub connection.
 enum Connection { none, connecting, online, offline }
 
-/// Schermate dell'app.
+/// App screens.
 sealed class AppRoute {
   const AppRoute();
 }
@@ -70,7 +70,7 @@ final class HistoryRoute extends AppRoute {
   int get hashCode => space.hashCode;
 }
 
-/// Scheda Mod di un server: [client] apre il pacchetto per i giocatori.
+/// A server's Mod tab: [client] opens the players' pack.
 final class ModpackRoute extends AppRoute {
   const ModpackRoute(this.space, {this.client = false});
   final String space;
@@ -82,7 +82,7 @@ final class ModpackRoute extends AppRoute {
   int get hashCode => Object.hash(space, client);
 }
 
-/// Procedura «Nuovo server» (admin).
+/// The «Nuovo server» (new server) flow (admin).
 final class NewServerRoute extends AppRoute {
   const NewServerRoute();
 }
@@ -91,7 +91,7 @@ final class SettingsRoute extends AppRoute {
   const SettingsRoute();
 }
 
-/// Dipendenze dell'app, sostituibili nei test.
+/// App dependencies, replaceable in tests.
 final class AppDeps {
   AppDeps({
     required this.configDir,
@@ -108,18 +108,18 @@ final class AppDeps {
   final PlatformServices platform;
   final HubClient Function(Uri hub) makeClient;
 
-  /// Ogni quanto si misura la latenza e si rilegge lo stato dell'hub.
+  /// How often latency is measured and the hub state is re-read.
   final Duration pollEvery;
 
-  /// Attesa tra un tentativo di riconnessione e l'altro.
+  /// Wait between one reconnection attempt and the next.
   final Duration retryEvery;
   final Map<String, String> env;
 
-  /// Come si avviano i server delle sessioni (server finto nei test).
+  /// How the session servers are started (fake server in tests).
   final SessionEnv session;
 
-  /// Modrinth, download e strumenti del modpack (finti nei test); null =
-  /// quelli veri.
+  /// Modrinth, downloads and modpack tools (fake in tests); null = the real
+  /// ones.
   final ModpackEnv? modpack;
 }
 
@@ -147,7 +147,7 @@ final class AppState extends ChangeNotifier {
   DateTime? _offlineSince;
   DateTime? get offlineSince => _offlineSince;
 
-  /// Ultimo errore di connessione (per i messaggi).
+  /// Last connection error (for messages).
   Object? _lastError;
   Object? get lastError => _lastError;
 
@@ -157,25 +157,25 @@ final class AppState extends ChangeNotifier {
 
   final _events = ListQueue<HubEvent>();
 
-  /// Eventi più vecchi caricati a richiesta ("Tutta l'attività"), dal più
-  /// recente; tutti più vecchi di quelli in [_events].
+  /// Older events loaded on request ("Tutta l'attività"), newest first; all
+  /// older than the ones in [_events].
   final _older = <HubEvent>[];
   bool _olderEnd = false;
   bool _olderLoading = false;
   Object? _olderError;
 
-  /// Attività dell'hub, la più nuova per prima: quella recente e le pagine
-  /// più vecchie caricate con [loadOlderEvents].
+  /// Hub activity, newest first: the recent one and the older pages loaded
+  /// with [loadOlderEvents].
   List<HubEvent> get events => [..._events.toList().reversed, ..._older];
   int _lastSeq = 0;
 
-  /// Non ci sono eventi più vecchi sull'hub.
+  /// There are no older events on the hub.
   bool get olderEventsEnd => _olderEnd;
   bool get olderEventsLoading => _olderLoading;
   Object? get olderEventsError => _olderError;
 
-  /// Carica la pagina di eventi precedente al più vecchio già noto
-  /// (`GET /events?before=`): l'hub li legge anche dal disco.
+  /// Loads the page of events before the oldest one already known
+  /// (`GET /events?before=`): the hub also reads them from disk.
   Future<void> loadOlderEvents({int page = 50}) async {
     final c = _client;
     if (c == null || _olderLoading || _olderEnd) return;
@@ -203,7 +203,7 @@ final class AppState extends ChangeNotifier {
     }
   }
 
-  /// "Prima di tutto": un seq più grande di qualunque evento.
+  /// "Before everything": a seq larger than any event.
   static const _maxSeq = 9007199254740991;
 
   AppRoute _route = const HomeRoute();
@@ -212,15 +212,15 @@ final class AppState extends ChangeNotifier {
   Timer? _poll;
   Timer? _retry;
 
-  // riassunto del mondo ancora in calcolo sull'hub (dopo un salvataggio o un
-  // ripristino): l'elenco si rilegge tra poco, al più [_worldTries] volte
+  // world summary still being computed on the hub (after a save or a
+  // restore): the list is re-read shortly, at most [_worldTries] times
   Timer? _worldPoll;
   var _worldTries = 0;
   static const _worldTriesMax = 30;
   StreamSubscription<HubEvent>? _sse;
   bool _disposed = false;
 
-  // --- preferenze ---------------------------------------------------------------
+  // --- preferences -----------------------------------------------------------
 
   MsThemeData get theme => MsThemeData(
     palette: config.prefs['palette'] == 'abisso' ? MsPalette.abisso : MsPalette.prato,
@@ -244,23 +244,23 @@ final class AppState extends ChangeNotifier {
     await _save();
   }
 
-  /// Lingua dell'app; null = come il sistema.
+  /// App language; null = same as the system.
   Future<void> setLang(Lang? l) async {
     config.lang = l?.name;
     await _save();
   }
 
-  // --- dialogo di aggiornamento ---------------------------------------------
+  // --- update dialog ---------------------------------------------
 
   int _updatePromptSeq = 0;
   bool _updatePromptExplicit = false;
 
-  /// Richieste di mostrare il dialogo di aggiornamento: una all'avvio, dopo
-  /// il primo controllo, e una a ogni «Controlla ora» nelle impostazioni.
+  /// Requests to show the update dialog: one at startup, after the first
+  /// check, and one for every «Controlla ora» in the settings.
   int get updatePromptSeq => _updatePromptSeq;
 
-  /// L'ultima richiesta viene da «Controlla ora»: il dialogo si mostra anche
-  /// per una versione rimandata.
+  /// The last request comes from «Controlla ora»: the dialog is shown even
+  /// for a postponed version.
   bool get updatePromptExplicit => _updatePromptExplicit;
 
   void requestUpdatePrompt({required bool explicit}) {
@@ -269,29 +269,30 @@ final class AppState extends ChangeNotifier {
     _notify();
   }
 
-  /// Versione per cui si è scelto «Più tardi»: all'avvio il dialogo non
-  /// torna finché non esce una versione ancora più nuova.
+  /// Version for which «Più tardi» was chosen: at startup the dialog does
+  /// not come back until an even newer version is out.
   String? get updateLater => config.prefs['updateLater'] as String?;
 
-  /// Il dialogo per [version]: sempre se chiesto a mano, all'avvio solo per
-  /// una versione non rimandata.
+  /// The dialog for [version]: always when asked for by hand, at startup
+  /// only for a version that was not postponed.
   bool shouldPromptUpdate(String version, {required bool explicit}) =>
       explicit || updateLater != version;
 
-  /// Imposta una preferenza locale qualunque e la salva.
+  /// Sets any local preference and saves it.
   Future<void> setPref(String key, Object? value) async {
     if (value == null) {
       config.prefs.remove(key);
     } else {
       config.prefs[key] = value;
     }
-    // l'interfaccia cambia subito (es. «Avviso attivo»), il file si scrive dopo
+    // the interface changes at once (e.g. «Avviso attivo»), the file is
+    // written afterwards
     _notify();
     await _save();
   }
 
-  /// Preferenza [name] del server [space] su questo PC (`java`, `xmx`,
-  /// `autostop`), che vale subito anche per la sessione in corso.
+  /// Preference [name] of server [space] on this PC (`java`, `xmx`,
+  /// `autostop`), which also applies at once to the running session.
   Future<void> setServerPref(String space, String name, Object? value) async {
     final key = ServerPrefs.key(space, name);
     if (value == null) {
@@ -301,7 +302,7 @@ final class AppState extends ChangeNotifier {
     }
     final s = session;
     if (s != null && s.space == space) s.updatePrefs(ServerPrefs.fromPrefs(config.prefs, space));
-    // l'interfaccia cambia subito, il file si scrive dopo
+    // the interface changes at once, the file is written afterwards
     _notify();
     await _save();
   }
@@ -311,7 +312,7 @@ final class AppState extends ChangeNotifier {
     _notify();
   }
 
-  // --- navigazione --------------------------------------------------------------
+  // --- navigation ------------------------------------------------------------
 
   void go(AppRoute r) {
     if (_route == r) return;
@@ -319,9 +320,10 @@ final class AppState extends ChangeNotifier {
     _notify();
   }
 
-  // --- avvio e connessione ------------------------------------------------------
+  // --- startup and connection ------------------------------------------------
 
-  /// Avvia: senza hub configurato porta al primo avvio, altrimenti si collega.
+  /// Starts: with no hub configured it goes to first run, otherwise it
+  /// connects.
   Future<void> start() async {
     if (config.hub == null) {
       _route = const FirstRunRoute();
@@ -331,8 +333,9 @@ final class AppState extends ChangeNotifier {
     await _connect(Uri.parse(config.hub!));
   }
 
-  /// Collega l'app a un nuovo hub (primo avvio o "cambia hub"). Lancia se
-  /// l'hub non risponde o non riconosce l'utente: niente viene salvato.
+  /// Connects the app to a new hub (first run or "change hub"). Throws if
+  /// the hub does not respond or does not recognise the user: nothing is
+  /// saved.
   Future<HubInfo> connectTo(String address) async {
     var a = address.trim();
     if (!a.contains('://')) a = 'http://$a';
@@ -372,7 +375,7 @@ final class AppState extends ChangeNotifier {
     _client = c;
   }
 
-  /// Nuovo tentativo subito (pulsante "Riprova").
+  /// Retry right away ("Riprova" button).
   Future<void> retry() async {
     _retry?.cancel();
     await _refreshHub();
@@ -420,7 +423,7 @@ final class AppState extends ChangeNotifier {
     _poll = Timer(deps.pollEvery, _refreshHub);
   }
 
-  /// Rilegge l'elenco dei server.
+  /// Re-reads the server list.
   Future<void> refreshSpaces() async {
     final c = _client;
     if (c == null) return;
@@ -428,7 +431,7 @@ final class AppState extends ChangeNotifier {
       _spaces = await c.spaces();
       _afterSpacesRefresh();
       if (_events.isEmpty) {
-        // le più recenti; le altre si sfogliano con loadOlderEvents
+        // the most recent ones; the others are browsed with loadOlderEvents
         final p = await c.eventsBefore(_maxSeq, limit: 100);
         p.events.reversed.forEach(_addEvent);
         _olderEnd = !p.more;
@@ -458,7 +461,7 @@ final class AppState extends ChangeNotifier {
             _notify();
           },
           onDone: () {
-            // lo stream si è chiuso (hub riavviato, rete): ci si ricollega
+            // the stream closed (hub restarted, network): reconnect
             _sse = null;
             if (!_disposed && _connection == Connection.online) _listen();
           },
@@ -477,7 +480,7 @@ final class AppState extends ChangeNotifier {
     _events.add(e);
     while (_events.length > 200) {
       final out = _events.removeFirst();
-      // con pagine vecchie già caricate non si lasciano buchi in mezzo
+      // with older pages already loaded, no gaps are left in the middle
       if (_older.isNotEmpty) {
         _older.insert(0, out);
       } else {
@@ -486,9 +489,9 @@ final class AppState extends ChangeNotifier {
     }
   }
 
-  // --- collegamenti locali ------------------------------------------------------
+  // --- local links ------------------------------------------------------
 
-  /// Cartella locale di un server, o null se non è collegato.
+  /// Local folder of a server, or null if it is not linked.
   String? folderOf(String space) => config.links[space];
 
   Future<void> link(String space, String folder) async {
@@ -501,37 +504,38 @@ final class AppState extends ChangeNotifier {
     await _save();
   }
 
-  // === server su questo PC, primo avvio, azioni admin ============================
-  // Sezione delle schermate Home, Server, Storia e Primo avvio: stato locale
-  // dei server, pre-scarico in background, "avvisami quando si libera".
+  // === servers on this PC, first run, admin actions ==========================
+  // Section for the Home, Server, History and First run screens: local state
+  // of the servers, background prefetch, "notify me when it frees up".
 
-  /// Letture del PC (sostituibili nei test).
+  /// PC readings (replaceable in tests).
   LocalProbe localProbe = const LocalProbe();
 
-  /// Orologio e fuso delle schermate (fissi nei test e nelle anteprime).
+  /// Clock and time zone of the screens (fixed in tests and previews).
   DateTime Function() now = DateTime.now;
   DateTime Function(int ms) localTime = DateTime.fromMillisecondsSinceEpoch;
 
   final _spaceStates = <String, SpaceState>{};
 
-  /// Stato locale del server [id] (creato alla prima richiesta).
+  /// Local state of server [id] (created on first request).
   SpaceState spaceState(String id) => _spaceStates.putIfAbsent(id, () => SpaceState(this, id));
 
-  /// Modrinth, download e strumenti del modpack.
+  /// Modrinth, downloads and modpack tools.
   late final ModpackEnv modpackEnv = deps.modpack ?? ModpackEnv.io(deps.configDir, env: deps.env);
 
   final _modpacks = <String, ModpackController>{};
 
-  /// Modpack del server [id] su questo PC.
+  /// Modpack of server [id] on this PC.
   ModpackController modpack(String id) =>
       _modpacks.putIfAbsent(id, () => ModpackController(this, id));
 
   NewServerController? _newServer;
 
-  /// La procedura «Nuovo server» in corso (resta viva se si cambia schermata).
+  /// The «Nuovo server» flow in progress (stays alive when the screen
+  /// changes).
   NewServerController get newServer => _newServer ??= NewServerController(this);
 
-  /// Chiude la procedura: la prossima riparte da capo.
+  /// Closes the flow: the next one starts from scratch.
   void resetNewServer() {
     _newServer?.dispose();
     _newServer = null;
@@ -544,16 +548,16 @@ final class AppState extends ChangeNotifier {
       Platform.environment['USERPROFILE'] ??
       '.';
 
-  /// Cartella in cui stanno i mondi (scelta al primo avvio).
+  /// Folder where the worlds live (chosen at first run).
   String get worldsDir =>
       config.prefs['worldsDir'] as String? ?? '$_home${Platform.pathSeparator}MineSync';
 
-  /// Cartella proposta per il server [id].
+  /// Proposed folder for server [id].
   String defaultFolderFor(String id) => '$worldsDir${Platform.pathSeparator}$id';
 
-  /// [path] con la cartella utente abbreviata in `~`.
-  /// Il contrario di [displayPath]: `~` all'inizio torna la cartella home
-  /// (Dart non la espande: si creerebbe una cartella chiamata «~»).
+  /// [path] with the user folder abbreviated to `~`.
+  /// The opposite of [displayPath]: a leading `~` becomes the home folder
+  /// again (Dart does not expand it: a folder named «~» would be created).
   String expandPath(String path) {
     final p = path.trim();
     if (p == '~') return _home;
@@ -561,8 +565,8 @@ final class AppState extends ChangeNotifier {
     return p;
   }
 
-  /// Cambia la cartella dei mondi; vuota torna quella predefinita. Vale per i
-  /// server nuovi: quelli collegati restano dove sono.
+  /// Changes the worlds folder; empty goes back to the default. It applies
+  /// to new servers: linked ones stay where they are.
   Future<void> setWorldsDir(String text) async {
     final p = expandPath(text);
     await setPref('worldsDir', p.isEmpty ? null : p);
@@ -578,13 +582,13 @@ final class AppState extends ChangeNotifier {
   DiskSpace? _worldsDisk;
   bool _pcProbed = false;
 
-  /// Runtime Java trovati sul PC (null finché la ricerca non è finita).
+  /// Java runtimes found on the PC (null until the search is done).
   List<JavaRuntime>? get javas => _javas;
 
-  /// Spazio del disco dei mondi.
+  /// Space of the worlds disk.
   DiskSpace? get worldsDisk => _worldsDisk;
 
-  /// Legge Java e spazio libero del PC, una volta (o di nuovo con [force]).
+  /// Reads Java and free space of the PC, once (or again with [force]).
   Future<void> probePc({bool force = false}) async {
     if (_pcProbed && !force) return;
     _pcProbed = true;
@@ -598,8 +602,8 @@ final class AppState extends ChangeNotifier {
     _notify();
   }
 
-  /// Prova [address] senza salvare niente: chi sono per l'hub e quali server
-  /// ci sono. Lancia come [connectTo].
+  /// Tries [address] without saving anything: who I am for the hub and which
+  /// servers there are. Throws like [connectTo].
   Future<(HubInfo, List<SpaceSummary>)> probeHub(String address) async {
     final o = debugProbeHub;
     if (o != null) return o(address);
@@ -613,11 +617,11 @@ final class AppState extends ChangeNotifier {
     }
   }
 
-  /// Sostituisce [probeHub] nei test delle schermate (niente rete).
+  /// Replaces [probeHub] in screen tests (no network).
   @visibleForTesting
   Future<(HubInfo, List<SpaceSummary>)> Function(String address)? debugProbeHub;
 
-  /// Indirizzo dell'hub normalizzato (schema e porta predefiniti).
+  /// Normalised hub address (default scheme and port).
   static Uri hubUri(String address) {
     var a = address.trim();
     if (!a.contains('://')) a = 'http://$a';
@@ -626,16 +630,16 @@ final class AppState extends ChangeNotifier {
     return uri;
   }
 
-  /// Crea un server (solo admin).
+  /// Creates a server (admin only).
   Future<SpaceSummary> createSpace(String name, Profile profile) async {
     final s = await _client!.createSpace(name, profile);
     await refreshSpaces();
     return s;
   }
 
-  /// Libera il server [id] togliendo il lock a chi lo tiene: chiunque se è
-  /// stale, solo un admin se è vivo. Il server resta libero per chi preme
-  /// Gioca.
+  /// Frees server [id] by taking the lock from its holder: anyone if it is
+  /// stale, only an admin if it is alive. The server stays free for whoever
+  /// presses Gioca.
   Future<void> forceUnlock(String id, {LockHolder? expect}) async {
     try {
       await _client!.forceReleaseLock(id, expect: expect);
@@ -644,8 +648,8 @@ final class AppState extends ChangeNotifier {
     }
   }
 
-  /// Riporta il server [id] alla versione [n] creando una nuova versione
-  /// (solo admin).
+  /// Brings server [id] back to version [n] by creating a new version
+  /// (admin only).
   Future<GenerationSummary> restore(String id, int n) async {
     final g = await _client!.restore(id, n);
     await refreshSpaces();
@@ -653,21 +657,21 @@ final class AppState extends ChangeNotifier {
     return g;
   }
 
-  // --- impostazioni dell'hub per server, prova della porta, pulizia ----------
+  // --- hub settings per server, port check, cleanup ----------
 
   final _details = <String, SpaceDetails>{};
   final _detailsLoading = <String>{};
 
-  /// Dettaglio del server [id] letto dall'hub (impostazioni effettive delle
-  /// sessioni e protezioni), se già caricato con [loadDetails].
+  /// Detail of server [id] read from the hub (effective session settings and
+  /// protections), if already loaded with [loadDetails].
   SpaceDetails? details(String id) => _details[id];
 
-  /// Impostazioni delle sessioni che l'hub vuole per [id] (i default di
-  /// fabbrica finché non si sa).
+  /// Session settings the hub wants for [id] (the factory defaults until
+  /// they are known).
   SessionSettings sessionSettings(String id) =>
       _details[id]?.settings?.sessions ?? const SessionSettings();
 
-  /// Legge il dettaglio di [id] dall'hub (una volta; [force] per rileggere).
+  /// Reads the detail of [id] from the hub (once; [force] to re-read).
   Future<void> loadDetails(String id, {bool force = false}) async {
     final c = _client;
     if (c == null || _detailsLoading.contains(id) || (_details.containsKey(id) && !force)) return;
@@ -676,43 +680,43 @@ final class AppState extends ChangeNotifier {
       _details[id] = await c.space(id);
       _notify();
     } on Object {
-      // si riprova alla prossima richiesta
+      // it is retried on the next request
     } finally {
       _detailsLoading.remove(id);
     }
   }
 
-  /// Il client, o [HubUnreachable] se l'app non è collegata a un hub.
+  /// The client, or [HubUnreachable] if the app is not connected to a hub.
   HubClient get _need => _client ?? (throw const HubUnreachable('not connected'));
 
-  /// Rifà la prova della porta di chi ospita [id]. Lancia [ApiError] con
-  /// `not_locked`, `feature_off` o `rate_limited` (tra due prove servono
-  /// 10 s); il risultato arriva poi con l'evento `port`.
+  /// Repeats the port check of the host of [id]. Throws [ApiError] with
+  /// `not_locked`, `feature_off` or `rate_limited` (10 s are needed between
+  /// two checks); the result then arrives with the `port` event.
   Future<PortCheck> retryPortCheck(String id) async {
     final r = await _need.portCheck(id);
     unawaited(refreshSpaces());
     return r;
   }
 
-  /// Anteprima della pulizia manuale dell'hub (admin): tiene le ultime
-  /// [keep] versioni di ogni server.
+  /// Preview of the hub's manual cleanup (admin): keeps the last [keep]
+  /// versions of each server.
   Future<GcPreview> gcPreview(int keep) => _need.gcPreview(keep: keep);
 
-  /// Pulizia manuale adesso (admin); poi si rilegge lo spazio dell'hub.
+  /// Manual cleanup now (admin); then the hub's space is re-read.
   Future<GcReport> runGc(int keep) async {
     final r = await _need.gc(keep: keep);
     unawaited(_refreshHub());
     return r;
   }
 
-  /// Notifica sul desktop quando il server [id] si libera.
+  /// Desktop notification when server [id] frees up.
   bool notifyWhenFree(String id) => config.prefs['notifyFree.$id'] == true;
 
   Future<void> setNotifyWhenFree(String id, bool on) => setPref('notifyFree.$id', on ? true : null);
 
   bool _updateDismissed = false;
 
-  /// L'avviso di aggiornamento pronto è stato rimandato.
+  /// The "update ready" notice was postponed.
   bool get updateDismissed => _updateDismissed;
 
   void dismissUpdate() {
@@ -721,7 +725,7 @@ final class AppState extends ChangeNotifier {
   }
 
   void _onLiveEvent(HubEvent e) {
-    // impostazioni cambiate dall'Admin: si rileggono i dettagli già noti
+    // settings changed by the Admin: the already known details are re-read
     if (e.type == EventType.settings) {
       for (final k in _details.keys.toList()) {
         unawaited(loadDetails(k, force: true));
@@ -735,13 +739,13 @@ final class AppState extends ChangeNotifier {
     final name = space(id)?.name ?? id;
     final t = AppStrings(lang).session;
     final ns = deps.platform.notifications;
-    // il server atteso si è liberato (avviso chiesto su quel server)
+    // the awaited server freed up (notice requested for that server)
     if ((e.type == EventType.unlock || e.type == EventType.force) && notifyWhenFree(id)) {
       if (shouldNotify('serverFree')) unawaited(ns.show(title: name, body: t.notifyFree));
       unawaited(setNotifyWhenFree(id, false));
     }
-    // un amico ha avviato un server (non quando lo avvia questo PC: una
-    // sessione già finita, ancora sullo schermo, non conta)
+    // a friend started a server (not when this PC starts it: an already
+    // finished session, still on screen, does not count)
     if (e.type == EventType.lock &&
         (e.data['action'] ?? 'play') == 'play' &&
         shouldNotify('friendOpens') &&
@@ -756,7 +760,7 @@ final class AppState extends ChangeNotifier {
     }
   }
 
-  /// Pre-scarico: il server che si sta scaricando in background, o null.
+  /// Prefetch: the server being downloaded in the background, or null.
   String? get prefetching {
     for (final s in _spaceStates.values) {
       if (s.transfer?.background ?? false) return s.id;
@@ -764,12 +768,12 @@ final class AppState extends ChangeNotifier {
     return null;
   }
 
-  /// Teste già tentate dal pre-scarico (per non riprovare in loop).
+  /// Heads already tried by the prefetch (to avoid retrying in a loop).
   final _prefetchTried = <String, int>{};
   bool _prefetchRunning = false;
 
-  /// Dopo ogni rilettura dei server: pre-scarica le novità dei server
-  /// collegati, uno alla volta, se nessuno di loro è in uso su questo PC.
+  /// After every re-read of the servers: prefetches the news of the linked
+  /// servers, one at a time, if none of them is in use on this PC.
   void _afterSpacesRefresh() {
     _worldPoll?.cancel();
     if (_spaces.any((s) => s.worldPending) && _worldTries < _worldTriesMax && !_disposed) {
@@ -806,20 +810,20 @@ final class AppState extends ChangeNotifier {
     }
   }
 
-  // --- sessione di gioco (vedi session_state.dart) ------------------------------
+  // --- game session (see session_state.dart) ------------------------------
 
   SessionController? _session;
   StreamSubscription<SessionSignal>? _sessionSignals;
 
-  /// La sessione di gioco di questo PC (al massimo una). Resta anche dopo la
-  /// fine, per l'esito, finché non la si chiude con [closeSession].
+  /// This PC's game session (at most one). It stays even after the end, for
+  /// the outcome, until it is closed with [closeSession].
   SessionController? get session => _session;
 
-  /// Vero se su questo PC gira (o sta partendo) un server.
+  /// True if a server is running (or starting) on this PC.
   bool get hosting => _session?.active ?? false;
 
-  /// Avvia una sessione su [space] (già collegato a una cartella) e porta
-  /// alla schermata della sessione. Con [force] prende il lock di un altro.
+  /// Starts a session on [space] (already linked to a folder) and goes to
+  /// the session screen. With [force] it takes someone else's lock.
   Future<SessionController> play(String space, {bool force = false, LockHolder? expect}) async {
     final c = _client;
     final folder = folderOf(space);
@@ -849,7 +853,7 @@ final class AppState extends ChangeNotifier {
     return s;
   }
 
-  /// Dimentica la sessione finita (o annullata).
+  /// Forgets the finished (or cancelled) session.
   void closeSession() {
     final s = _session;
     if (s == null || s.active) return;
@@ -861,25 +865,26 @@ final class AppState extends ChangeNotifier {
     _notify();
   }
 
-  /// Preferenza di notifica (chiave `notify.<nome>`), con i default del design.
+  /// Notification preference (key `notify.<name>`), with the design's
+  /// defaults.
   bool notifyPref(String name) => config.prefs['notify.$name'] as bool? ?? name != 'everySave';
 
-  /// «Non disturbare in gioco»: mentre questo PC ospita passano solo i
-  /// problemi della sessione.
+  /// «Non disturbare in gioco» (do not disturb while playing): while this PC
+  /// hosts, only the session's problems get through.
   bool get quietInGame => config.prefs['notify.quietInGame'] == true;
 
-  /// La notifica [name] va mostrata adesso: la preferenza è accesa e non la
-  /// ferma «Non disturbare in gioco».
+  /// Notification [name] should be shown now: the preference is on and
+  /// «Non disturbare in gioco» does not stop it.
   bool shouldNotify(String name) =>
       notifyPref(name) && !(quietInGame && hosting && name != 'sessionProblems');
 
-  /// Memoria con cui partono i server nuovi (GB).
+  /// Memory new servers start with (GB).
   int get defaultMemoryGb => (config.prefs['defaultMemoryGb'] as num?)?.toInt() ?? 6;
 
   String? _updateNotified;
 
-  /// Notifica «aggiornamento pronto», una volta per versione. Non per quello
-  /// trovato dal controllo dell'avvio: lì c'è già il dialogo al centro.
+  /// «Aggiornamento pronto» notification, once per version. Not for the one
+  /// found by the startup check: the dialog in the centre is already there.
   void _onUpdateReady() {
     final v = deps.platform.updates.ready;
     if (v == null || v == _updateNotified) return;
@@ -915,9 +920,9 @@ final class AppState extends ChangeNotifier {
     }
   }
 
-  // --- test ---------------------------------------------------------------------
+  // --- tests -----------------------------------------------------------------
 
-  /// Imposta lo stato senza rete, per i test e le anteprime delle schermate.
+  /// Sets the state without a network, for tests and screen previews.
   @visibleForTesting
   void debugSet({
     Connection? connection,
@@ -949,18 +954,18 @@ final class AppState extends ChangeNotifier {
     _notify();
   }
 
-  // --- notifiche ----------------------------------------------------------------
+  // --- notifications ---------------------------------------------------------
 
   void _notify() {
     if (!_disposed) notifyListeners();
   }
 
-  /// Per i test: un client verso un hub finto, senza connessione né eventi
-  /// live.
+  /// For tests: a client towards a fake hub, with no connection or live
+  /// events.
   @visibleForTesting
   void debugSetClient(HubClient? c) => _client = c;
 
-  /// Per i test delle schermate: una sessione preparata a mano.
+  /// For screen tests: a hand-prepared session.
   @visibleForTesting
   void debugSetSession(SessionController? s) {
     _session = s;
@@ -992,7 +997,7 @@ final class AppState extends ChangeNotifier {
   }
 }
 
-/// Fornisce lo stato ai widget.
+/// Provides the state to the widgets.
 class AppStateScope extends InheritedNotifier<AppState> {
   const AppStateScope({super.key, required AppState state, required super.child})
     : super(notifier: state);
@@ -1000,7 +1005,7 @@ class AppStateScope extends InheritedNotifier<AppState> {
   static AppState of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<AppStateScope>()!.notifier!;
 
-  /// Lo stato senza dipendere dai suoi cambiamenti (per i callback).
+  /// The state without depending on its changes (for callbacks).
   static AppState read(BuildContext context) =>
       context.getInheritedWidgetOfExactType<AppStateScope>()!.notifier!;
 }

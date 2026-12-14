@@ -1,8 +1,8 @@
-// Servizi del modpack sostituibili nei test: trasporto HTTP verso Modrinth
-// e i siti dei loader, cache delle risposte, esecuzione degli installer, e
-// gli strumenti del PC per il pacchetto dei giocatori (Prism Launcher,
-// launcher ufficiale, cartella Download, apertura dei link). Nei test tutto
-// è finto: mai la rete vera, mai processi veri.
+// Modpack services that tests can replace: HTTP transport to Modrinth and
+// the loader sites, response cache, installer execution, and the PC tools
+// for the players' pack (Prism Launcher, official launcher, Downloads
+// folder, opening links). In tests everything is fake: never the real
+// network, never real processes.
 import 'dart:io';
 
 import 'package:ms_modpack/io.dart';
@@ -11,32 +11,32 @@ import 'package:path/path.dart' as p;
 
 import 'pack_browser.dart';
 
-/// Versione dell'app nello User-Agent di Modrinth.
+/// App version in the Modrinth User-Agent.
 const modpackAppVersion = '0.1.0';
 
-/// Strumenti del PC per il pacchetto dei giocatori.
+/// PC tools for the players' pack.
 abstract interface class ClientTools {
-  /// Eseguibile di Prism Launcher, o null se non c'è.
+  /// Prism Launcher executable, or null if there is none.
   Future<String?> prism();
 
-  /// Apre [mrpack] nella finestra di importazione di Prism.
+  /// Opens [mrpack] in Prism's import window.
   Future<void> openInPrism(String exe, String mrpack);
 
-  /// Cartella del launcher ufficiale (`.minecraft`) se esiste, o null.
+  /// Official launcher folder (`.minecraft`) if it exists, or null.
   String? officialLauncher();
 
-  /// Cartella dove finiscono i file esportati (Download dell'utente).
+  /// Folder where exported files end up (the user's Downloads).
   String downloads();
 
-  /// Apre [url] nel browser del sistema.
+  /// Opens [url] in the system browser.
   Future<void> openUrl(String url);
 }
 
-/// Strumenti veri: cercano nei percorsi abituali di ogni sistema.
+/// Real tools: they look in the usual paths of each system.
 final class IoClientTools implements ClientTools {
   const IoClientTools({this.env = const {}});
 
-  /// Variabili d'ambiente (quelle del processo se vuote).
+  /// Environment variables (the process's own if empty).
   final Map<String, String> env;
 
   Map<String, String> get _env => env.isEmpty ? Platform.environment : env;
@@ -67,7 +67,7 @@ final class IoClientTools implements ClientTools {
 
   @override
   Future<void> openInPrism(String exe, String mrpack) async {
-    // `--import` apre il dialogo di importazione di Prism con il file
+    // `--import` opens Prism's import dialog with the file
     await Process.start(exe, ['--import', mrpack], mode: ProcessStartMode.detached);
   }
 
@@ -100,7 +100,7 @@ final class IoClientTools implements ClientTools {
   }
 }
 
-/// Le dipendenze del modpack.
+/// The modpack dependencies.
 final class ModpackEnv {
   ModpackEnv({
     required this.transport,
@@ -122,13 +122,13 @@ final class ModpackEnv {
        downloader =
            downloader ?? Downloader(transport, userAgent: modrinthUserAgent(modpackAppVersion));
 
-  /// I servizi veri: HTTP di dart:io e cache su disco in [configDir].
+  /// The real services: dart:io HTTP and a disk cache in [configDir].
   factory ModpackEnv.io(String configDir, {Map<String, String> env = const {}}) => ModpackEnv(
     transport: IoHttpTransport(),
     cache: FileResponseCache(p.join(configDir, 'cache', 'modrinth')),
     tools: IoClientTools(env: env),
     iconDir: p.join(configDir, 'cache', 'icons'),
-    // i file grandi (modpack, mod, server) si scaricano fuori dal thread della UI
+    // large files (modpack, mods, server) download off the UI thread
     downloader: Downloader.isolated(userAgent: modrinthUserAgent(modpackAppVersion)),
     scanMods: scanModFilesIsolated,
   );
@@ -137,17 +137,17 @@ final class ModpackEnv {
   final ModrinthClient modrinth;
   final Downloader downloader;
 
-  /// I jar delle mod di una cartella, con gli hash ([scanModFiles]).
+  /// The mod jars of a folder, with their hashes ([scanModFiles]).
   final Future<List<LocalFile>> Function(String root) scanMods;
   final ClientTools tools;
 
-  /// Icone dei progetti di Modrinth (memoria e disco).
+  /// Modrinth project icons (memory and disk).
   final IconCache icons;
 
-  /// Esecutore degli installer dei loader (null = processi veri).
+  /// Runner for the loader installers (null = real processes).
   final ProcessRunner? runner;
 
-  /// Ogni quanto si riprova Modrinth quando non risponde.
+  /// How often Modrinth is retried when it does not respond.
   final Duration retryEvery;
 
   ServerInstaller installer() => ServerInstaller(downloader, runner: runner);

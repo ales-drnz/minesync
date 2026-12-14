@@ -1,6 +1,6 @@
-// Finestra principale vera (window_manager): senza cornice del sistema, con
-// la barra del titolo disegnata dall'app, dimensione minima, posizione e
-// dimensione ricordate nelle preferenze, chiusura intercettata.
+// Real main window (window_manager): without the system frame, with the
+// title bar drawn by the app, minimum size, position and size remembered in
+// the preferences, close intercepted.
 import 'dart:async';
 import 'dart:io';
 
@@ -9,16 +9,16 @@ import 'package:window_manager/window_manager.dart';
 
 import 'platform.dart';
 
-/// Dimensione minima della finestra all'avvio (scala 1); poi la aggiorna
-/// [DesktopWindow.setMinimumSize] secondo la dimensione dell'interfaccia.
+/// Minimum window size at startup (scale 1); then
+/// [DesktopWindow.setMinimumSize] updates it to match the interface size.
 const minWindowSize = minWindowDesignSize;
 
-/// Dimensione al primo avvio.
+/// Size at first start.
 const defaultWindowSize = Size(1280, 800);
 
-/// Rettangolo salvato nelle preferenze, se ancora sensato: deve stare almeno
-/// in parte (una fascia della barra del titolo) dentro uno degli schermi
-/// attuali, altrimenti (monitor staccato) si ricomincia dal centro.
+/// Rectangle saved in the preferences, if still sensible: it must lie at
+/// least partly (a strip of the title bar) inside one of the current
+/// screens, otherwise (monitor unplugged) it starts again from the center.
 Rect? restorableBounds(Object? saved, List<Rect> screens) {
   if (saved is! Map) return null;
   double? n(String k) => switch (saved[k]) {
@@ -33,7 +33,7 @@ Rect? restorableBounds(Object? saved, List<Rect> screens) {
     w < minWindowSize.width ? minWindowSize.width : w,
     h < minWindowSize.height ? minWindowSize.height : h,
   );
-  if (screens.isEmpty) return r; // schermi sconosciuti: ci si fida
+  if (screens.isEmpty) return r; // unknown screens: trust it
   final grip = Rect.fromLTWH(r.left, r.top, r.width, 40);
   final visible = screens.any((s) {
     final i = s.intersect(grip);
@@ -42,7 +42,7 @@ Rect? restorableBounds(Object? saved, List<Rect> screens) {
   return visible ? r : null;
 }
 
-/// Preferenza da salvare per [bounds].
+/// Preference to save for [bounds].
 Map<String, Object?> boundsPref(Rect bounds, {required bool maximized}) => {
   'x': bounds.left.round(),
   'y': bounds.top.round(),
@@ -54,7 +54,7 @@ Map<String, Object?> boundsPref(Rect bounds, {required bool maximized}) => {
 final class DesktopWindow with WindowListener implements WindowService {
   DesktopWindow._();
 
-  /// Inizializza il plugin; lancia se non è disponibile.
+  /// Initializes the plugin; throws if it is not available.
   static Future<DesktopWindow> create() async {
     await windowManager.ensureInitialized();
     final w = DesktopWindow._();
@@ -68,16 +68,16 @@ final class DesktopWindow with WindowListener implements WindowService {
   Timer? _saveTimer;
   Rect? _normal;
 
-  /// Se c'è un'icona nella barra di sistema da cui riaprire la finestra:
-  /// senza, "nascondi" riduce a icona (altrimenti l'app sparirebbe).
+  /// Whether there is a system tray icon to reopen the window from:
+  /// without one, "hide" minimizes (otherwise the app would vanish).
   bool Function() trayAvailable = () => false;
 
-  /// Chiamato quando la chiusura è confermata, prima di distruggere la
-  /// finestra (si chiudono l'icona e il lock dell'istanza).
+  /// Called when the close is confirmed, before destroying the window
+  /// (the icon and the instance lock are closed).
   Future<void> Function()? beforeQuit;
 
-  /// Dimensione, posizione e stato salvati; mostra la finestra a meno che
-  /// [hidden] (avvio con il sistema: resta nella barra di sistema).
+  /// Saved size, position and state; shows the window unless [hidden]
+  /// (start with the system: it stays in the system tray).
   Future<void> setup({
     required Object? saved,
     required List<Rect> screens,
@@ -146,12 +146,12 @@ final class DesktopWindow with WindowListener implements WindowService {
   @override
   set onCloseRequested(Future<bool> Function()? handler) => _onClose = handler;
 
-  /// Chiusura chiesta dal sistema (Alt+F4, Cmd+Q, menu del dock) o da "Esci"
-  /// nella barra di sistema: se il gestore dice di no (sessione in corso e
-  /// l'utente annulla) non succede niente.
+  /// Close requested by the system (Alt+F4, Cmd+Q, dock menu) or by "Esci"
+  /// in the system tray: if the handler says no (session in progress and
+  /// the user cancels) nothing happens.
   ///
-  /// Una sola uscita alla volta: «Esci» nella barra di sistema e Alt+F4
-  /// insieme aprirebbero due dialoghi e libererebbero l'istanza due volte.
+  /// One exit at a time: «Esci» in the system tray and Alt+F4 together
+  /// would open two dialogs and release the instance twice.
   Future<void> requestQuit() async {
     if (_quitting) return;
     _quitting = true;
@@ -175,15 +175,15 @@ final class DesktopWindow with WindowListener implements WindowService {
     try {
       await beforeQuit?.call();
     } on Object catch (e, st) {
-      // la finestra si chiude comunque: un errore nella pulizia non deve
-      // lasciare vivo un processo senza finestra
+      // the window closes anyway: an error in the cleanup must not leave a
+      // process alive without a window
       onQuitError?.call(e, st);
     }
     await windowManager.setPreventClose(false);
     await windowManager.destroy();
   }
 
-  /// Errore nella pulizia prima dell'uscita (va nel log).
+  /// Error in the cleanup before exit (goes to the log).
   void Function(Object error, StackTrace stack)? onQuitError;
 
   @override
@@ -193,7 +193,7 @@ final class DesktopWindow with WindowListener implements WindowService {
   void onWindowResized() => _scheduleSave();
   @override
   void onWindowMoved() => _scheduleSave();
-  // Su Linux arrivano solo gli eventi "durante".
+  // On Linux only the "during" events arrive.
   @override
   void onWindowResize() => _scheduleSave();
   @override
@@ -215,19 +215,19 @@ final class DesktopWindow with WindowListener implements WindowService {
     try {
       if (await windowManager.isMinimized()) return;
       final max = await windowManager.isMaximized();
-      // Da massimizzata si salva il rettangolo di prima, così togliendo la
-      // massimizzazione al prossimo avvio si torna lì.
+      // When maximized, the previous rectangle is saved, so that after
+      // unmaximizing, the next start goes back to it.
       if (!max) _normal = await windowManager.getBounds();
       final r = _normal ?? await windowManager.getBounds();
       save(boundsPref(r, maximized: max));
     } on Object {
-      // finestra già distrutta
+      // window already destroyed
     }
   }
 }
 
-/// Su Linux, senza cornice del sistema, i bordi per ridimensionare li
-/// disegna l'app; altrove restano quelli nativi.
+/// On Linux, without the system frame, the app draws the resize borders;
+/// elsewhere the native ones stay.
 Widget resizableFrame(Widget child) {
   if (!Platform.isLinux) return child;
   return Directionality(

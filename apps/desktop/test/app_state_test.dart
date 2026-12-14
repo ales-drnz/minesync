@@ -1,5 +1,5 @@
-// Stato dell'app contro l'hub vero in-process: primo avvio, connessione,
-// eventi live, caduta e ritorno dell'hub.
+// The app state against the real in-process hub: first run, connection,
+// live events, the hub going down and coming back.
 import 'dart:async';
 import 'dart:io';
 
@@ -59,7 +59,7 @@ void main() {
     tmp.deleteSync(recursive: true);
   });
 
-  test('senza hub: primo avvio; collegamento salvato solo se l\'hub risponde', () async {
+  test('without hub: first run; link saved only if the hub answers', () async {
     await app.start();
     expect(app.route, isA<FirstRunRoute>());
     await expectLater(app.connectTo('127.0.0.1:1'), throwsA(isA<HubUnreachable>()));
@@ -71,7 +71,7 @@ void main() {
     expect(AppConfig.load('${tmp.path}/config').hub, 'http://127.0.0.1:$port');
   });
 
-  test('eventi live: un server creato altrove compare da solo', () async {
+  test('live events: a server created elsewhere shows up by itself', () async {
     await app.connectTo('127.0.0.1:$port');
     expect(app.spaces, isEmpty);
     final other = HubClient(Uri.parse('http://127.0.0.1:$port/'));
@@ -82,12 +82,12 @@ void main() {
     expect(app.events.first.type, 'space.create');
   });
 
-  test('hub che cade e torna: offline e poi di nuovo online da solo', () async {
+  test('hub that goes down and comes back: offline, then online again by itself', () async {
     await app.connectTo('127.0.0.1:$port');
     await hub.close();
     await until(() => app.connection == Connection.offline);
     expect(app.offlineSince, isNotNull);
-    // stessa porta: il socket in ascolto può metterci un attimo a liberarsi
+    // same port: the listening socket may take a moment to be released
     for (var i = 0; ; i++) {
       try {
         await bootHub();
@@ -101,7 +101,7 @@ void main() {
     expect(app.latencyMs, isNotNull);
   });
 
-  test('preferenze di tema e lingua salvate', () async {
+  test('theme and language preferences saved', () async {
     await app.setTheme(app.theme.copyWith(reducedMotion: true, sizeStep: 1));
     final again = AppState(
       AppDeps(configDir: '${tmp.path}/config', platform: PlatformServices.inert()),
@@ -111,7 +111,7 @@ void main() {
     expect(again.theme.sizeStep, 1);
   });
 
-  test('tutta l\'attività: pagine più vecchie lette dall\'hub', () async {
+  test('all the activity: older pages read from the hub', () async {
     final other = HubClient(Uri.parse('http://127.0.0.1:$port/'));
     addTearDown(other.close);
     for (final n in ['Survival', 'Creativo', 'Avventura', 'Mondo 4', 'Mondo 5']) {
@@ -120,7 +120,7 @@ void main() {
     await app.connectTo('127.0.0.1:$port');
     expect(app.events, hasLength(5));
     expect(app.olderEventsEnd, isTrue);
-    // come se in memoria ci fossero solo le ultime due
+    // as if only the last two were in memory
     final recent = app.events.take(2).toList().reversed.toList();
     app.debugSet(events: recent, olderEnd: false);
     await app.loadOlderEvents(page: 2);
@@ -129,14 +129,14 @@ void main() {
     await app.loadOlderEvents(page: 2);
     expect([for (final e in app.events) e.seq], [5, 4, 3, 2, 1]);
     expect(app.olderEventsEnd, isTrue);
-    // un evento nuovo va in cima, le pagine vecchie restano
+    // a new event goes on top, the old pages stay
     await other.createSpace('Nuovo', Profile.minecraft);
     await until(() => app.events.length == 6);
     expect(app.events.first.type, EventType.spaceCreate);
     expect(app.events.last.seq, 1);
   });
 
-  test('prova della porta senza nessuno che ospita: rifiuto dell\'hub', () async {
+  test('port check with nobody hosting: hub refusal', () async {
     await app.connectTo('127.0.0.1:$port');
     final sp = await app.createSpace('Survival', Profile.minecraft);
     await expectLater(
@@ -145,7 +145,7 @@ void main() {
     );
   });
 
-  test('pulizia manuale: anteprima e pulizia (admin), impostazioni del server', () async {
+  test('manual cleanup: preview and cleanup (admin), server settings', () async {
     await app.connectTo('127.0.0.1:$port');
     final sp = await app.createSpace('Survival', Profile.minecraft);
     final p = await app.gcPreview(20);
@@ -155,7 +155,7 @@ void main() {
     final r = await app.runGc(20);
     expect(r.generations, 0);
     await until(() => app.events.any((e) => e.type == EventType.gc));
-    // impostazioni effettive del server (default di fabbrica)
+    // effective server settings (factory defaults)
     expect(app.details(sp.id), isNull);
     await app.loadDetails(sp.id);
     expect(app.sessionSettings(sp.id).autosaveMinutes, 5);

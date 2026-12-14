@@ -1,13 +1,13 @@
-// Contenuto dell'icona nella barra di sistema, ricavato dallo stato
-// dell'app: suggerimento con lo stato dell'hub, "Apri MineSync", lo stato di
-// ogni server (solo lettura), "Esci".
+// Content of the system tray icon, derived from the app state: tooltip with
+// the hub state, "Apri MineSync", the state of each server (read-only),
+// "Esci".
 import 'package:flutter/foundation.dart';
 
 import '../l10n/l10n.dart';
 import '../state/app_state.dart';
 import 'platform.dart';
 
-/// Suggerimento e azioni per lo stato attuale.
+/// Tooltip and actions for the current state.
 (String, List<TrayAction>) trayContent(
   AppState app, {
   required void Function() onOpen,
@@ -48,7 +48,7 @@ import 'platform.dart';
 
 void _none() {}
 
-/// Tiene aggiornata l'icona finché vive.
+/// Keeps the icon up to date as long as it lives.
 final class TrayStatus {
   TrayStatus(this.app, this.tray, {required this.onOpen, required this.onQuit}) {
     app.addListener(_update);

@@ -1,7 +1,6 @@
-// Home: avvisi (offline, disco dell'hub, aggiornamento), i server in card
-// con lo stato del lock e l'attività dal vivo. "Nuovo server" sta nella barra
-// laterale. Senza server: stato vuoto con "Crea il primo server" per gli
-// admin.
+// Home: notices (offline, hub disk, update), the servers as cards with the
+// lock state and the live activity. "Nuovo server" is in the sidebar. With no
+// servers: empty state with "Crea il primo server" for admins.
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -14,7 +13,7 @@ import '../state/space_state.dart';
 import 'common.dart';
 import 'dialogs.dart';
 
-/// Righe di attività mostrate senza "Tutta l'attività".
+/// Activity rows shown without "Tutta l'attività".
 const _feedShort = 6;
 
 class HomeScreen extends StatefulWidget {
@@ -57,14 +56,15 @@ class _HomeScreenState extends State<HomeScreen> {
       child: ScreenBody(
         children: [
           ...alerts,
-          // il titolo sta con il suo contenuto (12), più vicino di quanto
-          // stiano fra loro i contenitori della pagina (16)
+          // the title sits with its content (12), closer than the page
+          // containers are to each other (16)
           MsStack(
             gap: 12,
             children: [
               MsText.h2(s.question),
-              // server a sinistra e attività a destra quando c'è spazio: il
-              // registro ha righe corte, a tutta larghezza lascerebbe metà vuota
+              // servers on the left and activity on the right when there is
+              // room: the log has short rows, at full width it would leave half
+              // empty
               Columns(
                 minWidth: 460,
                 equal: false,
@@ -89,8 +89,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-/// Il disco dell'hub è quasi pieno: meno del 5% o meno di due volte la
-/// soglia sotto cui l'hub rifiuta i salvataggi.
+/// The hub's disk is almost full: less than 5% or less than twice the
+/// threshold below which the hub refuses saves.
 bool _hubNearlyFull(DiskInfo? d) =>
     d != null && d.total > 0 && (d.free < d.total ~/ 20 || d.free < d.minFree * 2);
 
@@ -129,7 +129,7 @@ class _HubFullAlert extends StatelessWidget {
       tone: MsAlertTone.err,
       title: s.home.hubFullTitle(s.fmt.size(d.free), s.fmt.size(d.total)),
       text: s.home.hubFullText,
-      // la pulizia la fa solo un admin; gli altri leggono solo il testo
+      // only an admin does the cleanup; the others just read the text
       actions: [
         if (app.me?.admin ?? false)
           MsButton(
@@ -166,7 +166,7 @@ class _UpdateAlert extends StatelessWidget {
           label: s.restartNow,
           variant: MsButtonVariant.primary,
           size: MsButtonSize.sm,
-          // mai mentre si ospita un server: resta il chip nella barra
+          // never while hosting a server: the chip in the bar remains
           onPressed: app.hosting ? null : updates.restart,
         ),
       ],
@@ -174,7 +174,7 @@ class _UpdateAlert extends StatelessWidget {
   }
 }
 
-/// Card di un server: lock, chi gioca, indirizzo o pre-scarico, azioni.
+/// A server's card: lock, who is playing, address or prefetch, actions.
 class _ServerCard extends StatefulWidget {
   const _ServerCard({super.key, required this.space});
   final SpaceSummary space;
@@ -210,7 +210,7 @@ class _ServerCardState extends State<_ServerCard> {
     final view = lockViewOf(sp, app.me);
     final l = sp.lock;
     final layout = ss.layout;
-    // la copia su questo PC se c'è, altrimenti quello che l'hub sa della HEAD
+    // the copy on this PC if there is one, otherwise what the hub knows of HEAD
     final loader = layout?.loader ?? sp.world?.loader?.name;
     final mc = layout?.mcVersion ?? sp.world?.mcVersion;
     final kind = sp.profile == Profile.generic
@@ -220,14 +220,14 @@ class _ServerCardState extends State<_ServerCard> {
             if (mc != null) sv.minecraft(mc) else 'Minecraft',
           ];
     final last = sp.lastSession;
-    // alto come il pulsante accanto (Gioca, Copia indirizzo…)
+    // as tall as the button beside it (Gioca, Copia indirizzo...)
     final details = MsButton(
       label: sv.details,
       variant: MsButtonVariant.ghost,
       trailing: const MsIcon(MsIcons.chev),
       onPressed: () => app.go(ServerRoute(sp.id)),
     );
-    // in gioco: giocatori e durata come etichette; altrimenti una frase
+    // in play: players and duration as labels; otherwise a sentence
     final List<String> meta = switch (view) {
       LockView.play || LockView.mine => [
         s.playingOnline(l!.info.players.length),
@@ -250,14 +250,15 @@ class _ServerCardState extends State<_ServerCard> {
     return MsCard(
       kind: MsCardKind.static,
       semanticLabel: sp.name,
-      // i pulsanti in fondo: in una riga di card alte uguali stanno allineati
+      // the buttons at the bottom: in a row of equal-height cards they align
       child: MsFillColumn(
         gap: 12,
         fill: MsFill.pushLast,
         children: [
           Row(
             children: [
-              // alta quanto nome ed etichette accanto (28 + 4 + 20), a 16 dal testo
+              // as tall as the name and labels beside it (28 + 4 + 20), 16 from
+              // the text
               ServerTile(id: sp.id, size: 52, iconUrl: serverIconUrl(app, sp.id, sp.head?.n)),
               SizedBox(width: PixelScope.of(context).d(16)),
               Expanded(
@@ -287,7 +288,7 @@ class _ServerCardState extends State<_ServerCard> {
               gap: 8,
               children: [
                 if (l!.info.players.isNotEmpty) MsAvatarStack(names: l.info.players),
-                // solo l'indirizzo: come si entra in Minecraft lo sanno tutti
+                // just the address: everyone knows how to join in Minecraft
                 if (address != null)
                   MsCode(address)
                 else
@@ -328,8 +329,8 @@ class _ServerCardState extends State<_ServerCard> {
                   ),
                 details,
               ],
-              // la propria sessione rimasta appesa: si riprende da qui, come
-              // nella pagina del server
+              // one's own session left hanging: it is resumed from here, as on
+              // the server page
               LockView.stale when l!.memberId == app.me?.id => [
                 MsButton(
                   label: sv.resume,
@@ -349,7 +350,7 @@ class _ServerCardState extends State<_ServerCard> {
                 ),
                 details,
               ],
-              // la sessione si apre solo se gira davvero in questa finestra
+              // the session opens only if it really runs in this window
               LockView.mine => [
                 if (here)
                   MsButton(
@@ -384,7 +385,7 @@ class _ActivityPanelState extends State<_ActivityPanel> {
     final strings = context.s;
     final s = strings.home;
     final now = app.now();
-    // lo sblocco dopo un caricamento lo dice già la riga «salvato»
+    // the unlock after an upload is already told by the «salvato» row
     final events = [
       for (final e in app.events)
         if (!(e.type == EventType.unlock && e.isUpload)) e,
@@ -397,15 +398,15 @@ class _ActivityPanelState extends State<_ActivityPanel> {
       size: MsButtonSize.sm,
       onPressed: () {
         setState(() => _all = !_all);
-        // poche righe in memoria: si chiede subito la pagina precedente
+        // few rows in memory: the previous page is requested right away
         if (_all && more && events.length < 2 * _feedShort) {
           unawaited(app.loadOlderEvents());
         }
       },
     );
     final canToggle = events.length > _feedShort || more;
-    // «Tutta l'attività» nella testa del pannello; il piede solo per l'elenco
-    // completo (pagine più vecchie)
+    // «Tutta l'attività» in the panel head; the footer only for the full list
+    // (older pages)
     return MsPanel(
       title: s.activity,
       padding: MsPanelPadding.none,
@@ -423,7 +424,7 @@ class _ActivityPanelState extends State<_ActivityPanel> {
             onPressed: app.olderEventsLoading ? null : () => unawaited(app.loadOlderEvents()),
           ),
       ],
-      // righe a filo del pannello: il loro margine (16) è quello della testa
+      // rows flush with the panel: their margin (16) is the head's
       child: shown.isEmpty
           ? Padding(
               padding: EdgeInsets.all(PixelScope.of(context).d(16)),
@@ -446,7 +447,8 @@ class _ActivityPanelState extends State<_ActivityPanel> {
                             maxLines: 1,
                           ),
                         ),
-                        // colonna di larghezza fissa: il testo parte sempre dallo stesso punto
+                        // fixed-width column: the text always starts at the same
+                        // point
                         SizedBox(
                           width: PixelScope.of(context).d(116),
                           child: MsBadge(
@@ -481,7 +483,7 @@ class _EmptyHome extends StatelessWidget {
     final app = AppStateScope.of(context);
     final s = context.s.home;
     final admin = app.me?.admin ?? false;
-    // i margini li dà MsEmptyState
+    // the margins are given by MsEmptyState
     return MsPanel(
       child: MsStack(
         gap: 16,

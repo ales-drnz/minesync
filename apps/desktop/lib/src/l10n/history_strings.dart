@@ -1,5 +1,5 @@
-// Testi della storia di un server: elenco delle versioni, dettaglio con le
-// differenze e ripristino.
+// Texts of a server's history: version list, detail with the differences,
+// and restore.
 import 'package:ms_l10n/ms_l10n.dart';
 
 import 'format_strings.dart';

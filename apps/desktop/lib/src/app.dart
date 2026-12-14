@@ -1,5 +1,5 @@
-// L'app: tema e lingua dalle preferenze, testi, notifiche a comparsa e la
-// cornice con la schermata corrente.
+// The app: theme and language from the preferences, texts, toast
+// notifications and the frame with the current screen.
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -26,13 +26,13 @@ class MinesyncApp extends StatefulWidget {
   final AppState state;
   final PlatformServices platform;
 
-  /// Ambiente del processo (intestazione di «Copia dettagli»).
+  /// Process environment (header of «Copia dettagli»).
   final Map<String, String> env;
 
-  /// L'esecuzione precedente non si è chiusa bene: lo si dice all'avvio.
+  /// The previous run did not close cleanly: this is reported at startup.
   final UncleanExit? uncleanExit;
 
-  /// Aspetto della barra del titolo (test e anteprime).
+  /// Title bar appearance (tests and previews).
   final MsTitlebarOs? os;
 
   @override
@@ -48,19 +48,19 @@ class _MinesyncAppState extends State<MinesyncApp> {
   @override
   void initState() {
     super.initState();
-    // errori imprevisti: un dialogo con il riferimento e «Copia dettagli»
+    // unexpected errors: a dialog with the reference and «Copia dettagli»
     _errors = AppErrors.instance.stream.listen((e) => unawaited(_showError(error: e)));
     final unclean = widget.uncleanExit;
     if (unclean != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_showError(unclean: unclean)));
     }
-    // chiusura dal sistema o da "Esci" nella barra di sistema: con una
-    // sessione in corso prima si ferma il server e si salva sull'hub
+    // close from the system or from "Esci" in the system tray: with a session
+    // running, the server is stopped first and the world saved to the hub
     widget.platform.window.onCloseRequested = () async {
       final ctx = _navigator.currentContext;
       if (ctx == null) return true;
-      // finita in background si esce dalla stessa strada (icona, istanza,
-      // posizione della finestra), non con exit()
+      // when it finishes in the background we exit the same way (icon,
+      // instance, window position), not with exit()
       return confirmQuit(
         ctx,
         onFinishedInBackground: () => unawaited(widget.platform.window.quitNow()),
@@ -68,7 +68,7 @@ class _MinesyncAppState extends State<MinesyncApp> {
     };
   }
 
-  /// Un dialogo alla volta; mentre è aperto gli altri errori vanno solo nel log.
+  /// One dialog at a time; while it is open other errors go only to the log.
   Future<void> _showError({ReportedError? error, UncleanExit? unclean}) async {
     final ctx = _navigator.currentContext;
     if (ctx == null || _errorOpen) return;
@@ -149,7 +149,7 @@ class _MinesyncAppState extends State<MinesyncApp> {
   );
 }
 
-/// Accesso al controller delle notifiche a comparsa.
+/// Access to the toast notifications controller.
 class ToastScope extends InheritedWidget {
   const ToastScope({super.key, required this.controller, required super.child});
   final MsToastController controller;

@@ -1,42 +1,42 @@
-// Integrazione con il sistema operativo, dietro interfacce: finestra,
-// icona nella barra di sistema, notifiche, avvio con il sistema, istanza
-// singola, aggiornamento. Le implementazioni vere stanno in platform/ e si
-// scelgono in main.dart; i test usano quelle finte qui sotto.
+// Integration with the operating system, behind interfaces: window, system
+// tray icon, notifications, start with the system, single instance, update.
+// The real implementations live in platform/ and are chosen in main.dart;
+// tests use the fake ones below.
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show Size;
 
-/// Dimensione minima della finestra in px di design: sotto non servono
-/// layout di ripiego. In px logici si moltiplica per la scala dell'interfaccia.
+/// Minimum window size in design px: below it no fallback layouts are
+/// needed. In logical px, multiply by the interface scale.
 const minWindowDesignSize = Size(1024, 700);
 
-/// La finestra principale (barra del titolo disegnata dall'app).
+/// The main window (title bar drawn by the app).
 abstract interface class WindowService {
   Future<void> minimize();
   Future<void> toggleMaximize();
   Future<bool> get isMaximized;
 
-  /// Nasconde la finestra (resta l'icona nella barra di sistema).
+  /// Hides the window (the system tray icon stays).
   Future<void> hide();
   Future<void> show();
 
-  /// Avvia lo spostamento della finestra trascinando la barra del titolo.
+  /// Starts moving the window by dragging the title bar.
   Future<void> startDragging();
 
-  /// Dimensione minima della finestra, in px logici: segue la dimensione
-  /// dell'interfaccia scelta nelle impostazioni.
+  /// Minimum window size, in logical px: follows the interface size chosen
+  /// in the settings.
   Future<void> setMinimumSize(Size size);
 
-  /// Chiamato quando l'utente chiude la finestra; se restituisce false la
-  /// chiusura è annullata (es. sessione in corso: si chiede prima).
+  /// Called when the user closes the window; if it returns false the close
+  /// is cancelled (e.g. session in progress: it asks first).
   set onCloseRequested(Future<bool> Function()? handler);
 
-  /// Esce senza chiedere (la sessione è già finita in background): salva la
-  /// posizione, libera icona e istanza come la chiusura normale.
+  /// Exits without asking (the session already ended in the background):
+  /// saves the position, releases icon and instance like a normal close.
   Future<void> quitNow();
 }
 
-/// Icona nella barra di sistema. Nel menu un'azione con etichetta vuota è un
-/// separatore.
+/// System tray icon. In the menu, an action with an empty label is a
+/// separator.
 abstract interface class TrayService {
   Future<void> setStatus({required String tooltip, required List<TrayAction> actions});
   Future<void> dispose();
@@ -49,41 +49,41 @@ final class TrayAction {
   final bool enabled;
 }
 
-/// Notifiche del desktop.
+/// Desktop notifications.
 abstract interface class NotificationService {
   Future<void> show({required String title, required String body});
 }
 
-/// Avvio con il sistema.
+/// Start with the system.
 abstract interface class AutostartService {
   Future<bool> get enabled;
   Future<void> setEnabled(bool on);
 }
 
-/// Aggiornamento dell'app. Avvisa i listener quando [ready] cambia (per il
-/// chip "Riavvia per vX" nella barra del titolo).
+/// App update. Notifies the listeners when [ready] changes (for the
+/// "Riavvia per vX" chip in the title bar).
 abstract interface class UpdateService implements Listenable {
-  /// Versione pronta per il riavvio, o null.
+  /// Version ready for the restart, or null.
   String? get ready;
 
-  /// Versione nuova trovata sull'hub e in scaricamento, o null.
+  /// New version found on the hub and being downloaded, or null.
   String? get downloading;
 
-  /// Avanzamento di [downloading], da 0 a 1 (null se non si sa ancora).
+  /// Progress of [downloading], from 0 to 1 (null if not known yet).
   double? get progress;
 
-  /// Versione già scaricata in un'esecuzione precedente: la legge dal
-  /// disco senza l'hub, così il dialogo all'avvio può comparire subito.
+  /// Version already downloaded in a previous run: reads it from disk
+  /// without the hub, so the startup dialog can show up at once.
   Future<void> loadStaged();
 
-  /// Controlla e scarica in background un aggiornamento dall'hub.
+  /// Checks for and downloads an update from the hub in the background.
   Future<void> check(Uri hub);
 
-  /// Riavvia nella versione nuova (mai durante una sessione).
+  /// Restarts into the new version (never during a session).
   Future<void> restart();
 }
 
-/// L'insieme dei servizi di piattaforma.
+/// The set of platform services.
 final class PlatformServices {
   const PlatformServices({
     required this.window,
@@ -93,7 +93,7 @@ final class PlatformServices {
     required this.updates,
   });
 
-  /// Implementazioni che non fanno niente (test, piattaforme non gestite).
+  /// Implementations that do nothing (tests, unsupported platforms).
   factory PlatformServices.inert() => PlatformServices(
     window: _InertWindow(),
     tray: _InertTray(),
@@ -138,7 +138,7 @@ final class _InertTray implements TrayService {
   Future<void> dispose() async {}
 }
 
-/// Notifiche finte: le ricorda (per i test).
+/// Fake notifications: remembers them (for tests).
 final class InertNotifications implements NotificationService {
   final shown = <(String, String)>[];
   @override

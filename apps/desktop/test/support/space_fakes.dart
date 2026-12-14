@@ -1,12 +1,12 @@
-// Sonde finte del PC e orologio fisso per i test delle schermate dei
-// server: niente file system, niente Java vero, ore in UTC.
+// Fake PC probes and a fixed clock for the server screen tests: no file
+// system, no real Java, times in UTC.
 import 'package:flutter/foundation.dart';
 import 'package:minesync_desktop/src/state/app_state.dart';
 import 'package:minesync_desktop/src/state/space_state.dart';
 import 'package:ms_core/ms_core.dart';
 import 'package:ms_minecraft/ms_minecraft.dart';
 
-/// Istante "adesso" dei dati di esempio.
+/// The "now" instant of the sample data.
 final sampleNow = DateTime.utc(2026, 11, 22, 18, 4);
 
 const sampleJavas = [
@@ -14,14 +14,14 @@ const sampleJavas = [
   JavaRuntime(path: '/usr/lib/jvm/java-17/bin/java', major: 17, version: '17.0.13', bits: 64),
 ];
 
-/// Sonde che rispondono subito con dati fissi.
+/// Probes that answer right away with fixed data.
 class FakeLocalProbe extends LocalProbe {
   const FakeLocalProbe({this.free = 212 << 30, this.javas = sampleJavas, this.scans = const {}});
 
   final int free;
   final List<JavaRuntime> javas;
 
-  /// Cartella → contenuto; le altre risultano assenti.
+  /// Folder → content; the others are reported as absent.
   final Map<String, LocalScan> scans;
 
   @override
@@ -38,7 +38,7 @@ class FakeLocalProbe extends LocalProbe {
   Future<void> openFolder(String folder) => SynchronousFuture(null);
 }
 
-/// Rende deterministici orologio e sonde di [s].
+/// Makes the clock and probes of [s] deterministic.
 void useFakes(AppState s, {LocalProbe probe = const FakeLocalProbe()}) {
   s
     ..localProbe = probe

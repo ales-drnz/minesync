@@ -1,5 +1,5 @@
-// Testi della cornice dell'app: barra del titolo, barra laterale, stato
-// della connessione, notifiche generali.
+// Texts of the app frame: title bar, sidebar, connection state, general
+// notifications.
 import 'package:ms_l10n/ms_l10n.dart';
 
 abstract final class ShellStrings {

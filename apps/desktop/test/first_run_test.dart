@@ -1,5 +1,5 @@
-// Primo avvio: benvenuto, indirizzo non valido, hub che non risponde o non
-// riconosce il PC, hub che risponde (niente salvato prima di "Inizia").
+// First run: welcome, invalid address, hub that does not answer or does not
+// recognize the PC, hub that answers (nothing saved before "Inizia").
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minesync_desktop/src/state/app_state.dart';
@@ -16,7 +16,7 @@ AppState firstRunState() => testState(
 void main() {
   setUpAll(loadFonts);
 
-  testWidgets('indirizzo non valido', (t) async {
+  testWidgets('invalid address', (t) async {
     await pumpApp(t, firstRunState());
     expect(msText('Benvenuto'), findsOneWidget);
     await t.tap(msButton('Connetti'));
@@ -24,7 +24,7 @@ void main() {
     expect(msTextContaining('Indirizzo non valido'), findsOneWidget);
   });
 
-  testWidgets('hub che non risponde: errore con cosa fare, niente salvato', (t) async {
+  testWidgets('hub that does not answer: error with what to do, nothing saved', (t) async {
     final s = firstRunState()
       ..debugProbeHub = (_) async => throw const HubUnreachable('connessione rifiutata');
     await pumpApp(t, s);
@@ -39,7 +39,7 @@ void main() {
     expect(msText('Benvenuto'), findsOneWidget);
   });
 
-  testWidgets('l\'hub non riconosce il PC: non sei nella rete ZeroTier', (t) async {
+  testWidgets('the hub does not recognize the PC: you are not in the ZeroTier network', (t) async {
     final s = firstRunState()
       ..debugProbeHub = (_) async =>
           throw const ApiError(ErrorCode.unauthenticated, 'unknown address');
@@ -50,7 +50,7 @@ void main() {
     expect(msText('PC non presente nella rete ZeroTier'), findsOneWidget);
   });
 
-  testWidgets('connesso: ciao, server che aspettano, niente salvato prima di Inizia', (t) async {
+  testWidgets('connected: hello, waiting servers, nothing saved before Inizia', (t) async {
     final s = firstRunState()..debugProbeHub = (_) async => (sampleHub(), sampleSpaces());
     await pumpApp(t, s);
     await t.enterText(find.byType(EditableText), '192.0.2.10:8084');
@@ -62,11 +62,11 @@ void main() {
     expect(s.config.hub, isNull);
   });
 
-  testWidgets('primo avvio: golden', (t) async {
+  testWidgets('first run: golden', (t) async {
     await expectAppGolden(t, 'first_run', firstRunState());
   });
 
-  testWidgets('primo avvio, errore: golden', (t) async {
+  testWidgets('first run, error: golden', (t) async {
     final s = firstRunState()
       ..debugProbeHub = (_) async =>
           throw const ApiError(ErrorCode.unauthenticated, 'unknown address');
@@ -77,7 +77,7 @@ void main() {
     await expectAppGolden(t, 'first_run_error', s, dprs: [1.0]);
   });
 
-  testWidgets('primo avvio, connesso: golden', (t) async {
+  testWidgets('first run, connected: golden', (t) async {
     final s = firstRunState()..debugProbeHub = (_) async => (sampleHub(), sampleSpaces());
     await pumpApp(t, s);
     await t.enterText(find.byType(EditableText), '192.0.2.10:8084');

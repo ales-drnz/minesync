@@ -1,7 +1,8 @@
-// Sessione di gioco (canvas "AppSession"): stato e fasi, salvataggi
-// sull'hub, come entrano gli amici, giocatori, server, console con filtri,
-// ricerca e comandi, avvisi recenti e avvisi gravi. Apre da sola i dialoghi
-// che la sessione chiede (EULA, conflitto, crash, esito, errori di avvio).
+// Game session (canvas "AppSession"): state and phases, saves on the
+// hub, how friends join, players, server, console with filters, search
+// and commands, recent notices and serious notices. Opens by itself the
+// dialogs the session asks for (EULA, conflict, crash, outcome, start
+// errors).
 import 'dart:async';
 
 import 'package:flutter/services.dart';
@@ -19,14 +20,14 @@ import 'server.dart';
 class SessionScreen extends StatefulWidget {
   const SessionScreen({super.key, required this.space});
 
-  /// Id dello spazio.
+  /// Id of the space.
   final String space;
 
   @override
   State<SessionScreen> createState() => _SessionScreenState();
 }
 
-/// Filtro della console per livello.
+/// Console filter by level.
 enum _Filter { all, warn, err }
 
 class _SessionScreenState extends State<SessionScreen> {
@@ -36,7 +37,7 @@ class _SessionScreenState extends State<SessionScreen> {
   bool _promptOpen = false;
   bool _conflictOpen = false;
 
-  /// Ultimo crash per il dialogo aperto (uno solo, che si aggiorna).
+  /// Last crash for the open dialog (only one, which updates).
   final _crash = ValueNotifier<CrashInfo?>(null);
   bool _crashOpen = false;
   Object? _errorShown;
@@ -51,7 +52,7 @@ class _SessionScreenState extends State<SessionScreen> {
   @override
   void initState() {
     super.initState();
-    // tempi relativi ("3 min fa", conto alla rovescia)
+    // relative times ("3 min ago", countdown)
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted && (_bound?.active ?? false)) setState(() {});
     });
@@ -93,7 +94,7 @@ class _SessionScreenState extends State<SessionScreen> {
     super.dispose();
   }
 
-  // --- dialoghi chiesti dalla sessione ----------------------------------------------
+  // --- dialogs asked for by the session ---------------------------------------------
 
   void _onSession() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -134,8 +135,9 @@ class _SessionScreenState extends State<SessionScreen> {
         !identical(e, _errorShown)) {
       _errorShown = e;
       final app = AppStateScope.read(context);
-      // un altro ha premuto Gioca un attimo prima: non è un errore, si torna
-      // al server con chi gioca, il suo indirizzo e «Avvisa quando è libero»
+      // someone else pressed Play a moment earlier: not an error, we go
+      // back to the server with who is playing, its address and "Notify me
+      // when free"
       if (e is ApiError && e.code == ErrorCode.locked) {
         final l = e.details['lock'];
         final who = (l is Map<String, Object?> ? l['name'] as String? : null) ?? '?';
@@ -151,7 +153,7 @@ class _SessionScreenState extends State<SessionScreen> {
         case StartErrorAction.retry:
           await _playAgain(app);
         case StartErrorAction.settings:
-          // le impostazioni del server (Java, memoria) sono nella sua pagina
+          // the server's settings (Java, memory) are on its page
           app.closeSession();
           app.go(ServerRoute(widget.space));
         case StartErrorAction.close:
@@ -167,7 +169,7 @@ class _SessionScreenState extends State<SessionScreen> {
     switch (sig) {
       case SignalCrashed(:final crash):
         _crash.value = crash;
-        // già aperto: mostra da solo il crash nuovo, niente dialoghi impilati
+        // already open: shows the new crash by itself, no stacked dialogs
         if (_crashOpen) return;
         _crashOpen = true;
         final a = await showCrashDialog(context, server: s.name, crash: crash, latest: _crash);
@@ -199,7 +201,7 @@ class _SessionScreenState extends State<SessionScreen> {
 
   static DateTime _ts(int ms) => DateTime.fromMillisecondsSinceEpoch(ms);
 
-  // --- comandi ------------------------------------------------------------------------
+  // --- commands -----------------------------------------------------------------------
 
   KeyEventResult _onCommandKey(FocusNode node, KeyEvent e) {
     final s = _bound;
@@ -229,13 +231,13 @@ class _SessionScreenState extends State<SessionScreen> {
     if (s == null || text.trim().isEmpty) return;
     _command.clear();
     _historyAt = null;
-    // il campo resta pronto per il comando successivo (Invio toglierebbe il
-    // focus e i tasti dopo andrebbero persi)
+    // the field stays ready for the next command (Enter would drop the
+    // focus and the following keys would be lost)
     _commandFocus.requestFocus();
     try {
       await s.send(text);
     } on StateError {
-      // server non avviato: il comando resta nella cronologia
+      // server not started: the command stays in the history
     }
   }
 
@@ -244,21 +246,21 @@ class _SessionScreenState extends State<SessionScreen> {
     ToastScope.of(context).show(MsToastData(title: context.s.session.copied, tone: MsToastTone.ok));
   }
 
-  // --- costruzione ------------------------------------------------------------------
+  // --- build ------------------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
     final app = AppStateScope.of(context);
     final s = _bound;
     final g = PixelScope.of(context);
-    // la stessa barra delle altre schede del server (anche Mod)
+    // the same bar as the other server tabs (Mods too)
     final tabs = ServerTabs(space: widget.space, current: ServerTab.overview);
     if (s == null) {
-      // la sessione è stata chiusa: torna la panoramica
+      // the session was closed: back to the overview
       return ServerScreen(space: widget.space);
     }
-    // schede alla stessa distanza dal contenuto delle altre pagine del
-    // server (ScreenBody): passando da una all'altra non si spostano
+    // tabs at the same distance from the content as the other pages of the
+    // server (ScreenBody): switching from one to another they do not move
     final head = <Widget>[
       MsStack(
         gap: 16,
@@ -281,7 +283,7 @@ class _SessionScreenState extends State<SessionScreen> {
         _NoticesPanel(session: s),
       ],
     );
-    // stessi margini di ScreenBody
+    // same margins as ScreenBody
     final pad = EdgeInsets.all(g.d(24));
     return CallbackShortcuts(
       bindings: {
@@ -293,7 +295,8 @@ class _SessionScreenState extends State<SessionScreen> {
           builder: (context, box) {
             final width = box.maxWidth - pad.horizontal;
             final tall = box.maxHeight >= g.d(720);
-            // finestra stretta o bassa: tutto in colonna e scorre insieme
+            // narrow or short window: everything in one column, scrolling
+            // together
             if (width < g.d(860) || !tall) {
               return SingleChildScrollView(
                 padding: pad,
@@ -307,8 +310,8 @@ class _SessionScreenState extends State<SessionScreen> {
                 ),
               );
             }
-            // come un pannello di controllo: intestazione fissa, colonna
-            // laterale che scorre da sola, console fino al fondo
+            // like a control panel: fixed header, side column that scrolls
+            // on its own, console down to the bottom
             return Padding(
               padding: pad,
               child: Column(
@@ -498,8 +501,8 @@ class _SessionScreenState extends State<SessionScreen> {
               ),
             ],
           ),
-          // a tutta larghezza: in una colonna della tabella «30 min senza
-          // giocatori» andava a capo con lo spazio accanto vuoto
+          // full width: in a table column "30 min without players" wrapped
+          // with empty space beside it
           cell(t.autostopTerm, s.autostop ? t.autostopValue(after) : t.autostopOff),
           if (uploading)
             MsStack(
@@ -530,12 +533,12 @@ class _SessionScreenState extends State<SessionScreen> {
       ),
     );
 
-    // indirizzo fisso dell'hub (DNS) se c'è, poi l'IP diretto visto
-    // dall'hub; senza hub le interfacce di questo PC
+    // the hub's fixed address (DNS) if there is one, then the direct IP seen
+    // by the hub; without a hub, this PC's interfaces
     final sp = app.space(s.space);
     final mine = sp?.lock != null && sp!.lock!.memberId == app.me?.id ? sp.lock : null;
-    // il lock di un altro (sessione finita, server forzato) non dice niente
-    // su questo PC
+    // another's lock (session ended, server forced) says nothing about this
+    // PC
     final ip = [
       mine?.ip,
       ...s.addresses,
@@ -553,13 +556,13 @@ class _SessionScreenState extends State<SessionScreen> {
           : MsStack(
               gap: 12,
               children: [
-                // l'indirizzo nel riquadro, «Copia» accanto e alto uguale;
-                // l'indirizzo non si spezza a metà: se non c'è spazio il
-                // pulsante va sotto
+                // the address in the box, "Copy" beside it and equal height;
+                // the address does not break in half: if there is no room the
+                // button goes below
                 MsRow(
                   gap: 8,
                   children: [
-                    // 44 px come il pulsante quadrato accanto
+                    // 44 px like the square button beside it
                     MsSlot(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
                       child: MsText.mono(main, weight: 700),
@@ -715,7 +718,7 @@ class _SessionScreenState extends State<SessionScreen> {
             ),
           ),
           if (q.isNotEmpty) MsText.small(t.results(matches), tabular: true),
-          // pulsante quadrato alto quanto il campo di ricerca accanto
+          // square button as tall as the search field beside it
           MsButton.icon(
             icon: const MsIcon(MsIcons.copy),
             semanticLabel: t.copyLog,
@@ -739,7 +742,7 @@ class _SessionScreenState extends State<SessionScreen> {
               onSubmitted: (_) => _send(),
             ),
           ),
-          // alto quanto il campo del comando accanto
+          // as tall as the command field beside it
           MsButton(
             label: t.send,
             variant: MsButtonVariant.primary,
@@ -759,9 +762,9 @@ class _SessionScreenState extends State<SessionScreen> {
   }
 }
 
-// --- pannello di stato ------------------------------------------------------------------
+// --- status panel -----------------------------------------------------------------------
 
-/// Come appare la sessione: pillola, titolo, sottotitolo, fase corrente.
+/// How the session looks: pill, title, subtitle, current phase.
 enum _Look {
   syncing,
   conflict,
@@ -861,7 +864,7 @@ class _StatusPanel extends StatelessWidget {
     final buttons = MsRow(
       children: [
         if (live) ...[
-          // Ctrl+S resta come scorciatoia, senza suggerimento a vista
+          // Ctrl+S stays as a shortcut, without a visible hint
           MsTooltip(
             message: t.saveNowTip,
             child: MsButton(
@@ -899,8 +902,8 @@ class _StatusPanel extends StatelessWidget {
               children: [
                 MsRow(
                   children: [
-                    // in gioco si mostra come il lock nel resto dell'app (blu,
-                    // «play»); gli altri stati restano pillole piene
+                    // while playing it shows like the lock in the rest of the
+                    // app (blue, "play"); the other states stay solid pills
                     Semantics(
                       liveRegion: true,
                       child: look == _Look.playing
@@ -916,8 +919,8 @@ class _StatusPanel extends StatelessWidget {
                 ),
                 MsText(head, kind: MsTextKind.h2),
                 if (sub.isNotEmpty) MsText(sub, tone: MsTextTone.secondary),
-                // download degli aggiornamenti: come il caricamento, con
-                // byte, velocità, tempo che manca e file
+                // download of updates: like the upload, with bytes, speed, time
+                // remaining and file
                 if (look == _Look.syncing && s.download != null)
                   _DownloadProgress(info: s.download!),
               ],
@@ -930,7 +933,8 @@ class _StatusPanel extends StatelessWidget {
   }
 }
 
-/// Testo a sinistra e pulsanti a destra; sotto, se lo spazio non basta.
+/// Text on the left and buttons on the right; below, if there is not enough
+/// room.
 class _HeadRow extends StatelessWidget {
   const _HeadRow({required this.text, required this.buttons});
   final Widget text;
@@ -957,8 +961,8 @@ class _HeadRow extends StatelessWidget {
   }
 }
 
-/// Le sei fasi della sessione, con lo stesso indicatore dei passi del
-/// wizard: fatte con la spunta, quella in corso piena, le future attenuate.
+/// The six phases of the session, with the same step indicator as the
+/// wizard: done with a tick, the current one filled, future ones dimmed.
 class _Steps extends StatelessWidget {
   const _Steps({required this.current});
 
@@ -978,7 +982,7 @@ class _Steps extends StatelessWidget {
   }
 }
 
-// --- avvisi recenti ---------------------------------------------------------------------
+// --- recent notices ---------------------------------------------------------------------
 
 class _NoticesPanel extends StatelessWidget {
   const _NoticesPanel({required this.session});
@@ -989,7 +993,7 @@ class _NoticesPanel extends StatelessWidget {
     final t = context.s.session;
     final c = MsTheme.colorsOf(context);
     final list = session.notices.take(6).toList();
-    // senza note il pannello non serve (le righe WARN sono nella console)
+    // without notes the panel is not needed (WARN rows are in the console)
     if (list.isEmpty) return const SizedBox.shrink();
     return MsPanel(
       title: t.panelNotices,
@@ -1021,9 +1025,9 @@ class _NoticesPanel extends StatelessWidget {
   static bool _info(String code) => code == 'keptMine' || code == 'autostop';
 }
 
-/// Avviso per un "Riprova" della porta rifiutato: i rifiuti previsti
-/// dell'hub (troppo presto, nessun lock, prova spenta) sono avvisi gentili,
-/// il resto è un errore.
+/// Notice for a refused port "Retry": the hub's expected refusals
+/// (too soon, no lock, test off) are gentle notices, the rest is an
+/// error.
 (String, MsToastTone) portRetryNotice(AppStrings s, Object e) {
   final t = s.session;
   if (e is ApiError) {
@@ -1041,8 +1045,8 @@ class _NoticesPanel extends StatelessWidget {
   return (errorText(s, e), MsToastTone.err);
 }
 
-/// Esito della prova della porta fatta dall'hub verso questo PC, con
-/// "Riprova". Si aggiorna da solo con l'evento `port`.
+/// Outcome of the port test the hub ran towards this PC, with
+/// "Retry". Updates by itself with the `port` event.
 class _PortCheckRow extends StatefulWidget {
   const _PortCheckRow({required this.space, required this.check});
   final String space;
@@ -1087,14 +1091,14 @@ class _PortCheckRowState extends State<_PortCheckRow> {
         MsStatusTone.err,
         at == null ? null : t.portChecked(t.ago(app.now().difference(app.localTime(at)))),
       ),
-      // prova in corso: informazione, come nell'hub web
+      // test in progress: information, as on the web hub
       PortState.pending => (MsStatusTone.info, t.portPendingMeta(port)),
       PortState.off => (MsStatusTone.neutral, t.portOffMeta),
     };
     return MsStack(
       gap: 8,
       children: [
-        // pillola e pulsante compatti (24): la riga è alta come il testo
+        // compact pill and button (24): the row is as tall as the text
         MsCompact(
           child: MsRow(
             children: [
@@ -1109,7 +1113,7 @@ class _PortCheckRowState extends State<_PortCheckRow> {
                     variant: MsButtonVariant.ghost,
                     icon: const MsIcon(MsIcons.refresh),
                     loading: _busy,
-                    // durante la prova l'hub riprova già da solo
+                    // during the test the hub already retries by itself
                     onPressed: _busy || c.state == PortState.pending ? null : _retry,
                   ),
                 ),
@@ -1123,7 +1127,7 @@ class _PortCheckRowState extends State<_PortCheckRow> {
   }
 }
 
-/// Barra del download degli aggiornamenti nella fase «Aggiornamento».
+/// Download bar of the updates, in the "Update" phase.
 class _DownloadProgress extends StatelessWidget {
   const _DownloadProgress({required this.info});
   final UploadInfo info;

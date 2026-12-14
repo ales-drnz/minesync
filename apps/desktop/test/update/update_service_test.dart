@@ -1,6 +1,6 @@
-// Servizio di aggiornamento dell'app contro un hub finto locale: firma,
-// versioni più vecchie, versioni già fallite, percorso buono fino al
-// riavvio, marker di avvio.
+// The app update service against a local fake hub: signature, older
+// versions, versions that already failed, the good path up to the restart,
+// start marker.
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -10,7 +10,7 @@ import 'package:path/path.dart' as p;
 
 const plat = 'test-x64';
 
-/// Hub finto: serve [root] sotto /dl/ e ricorda le richieste.
+/// Fake hub: serves [root] under /dl/ and remembers the requests.
 Future<(HttpServer, List<String>)> serve(String root) async {
   final s = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
   final log = <String>[];
@@ -80,14 +80,14 @@ void main() {
 
   bool archiveRequested() => requests.any((r) => r.endsWith('.tar.gz'));
 
-  test('percorso buono: scarica, verifica, pronta, riavvio con 75', () async {
+  test('good path: downloads, verifies, ready, restart with 75', () async {
     await publish('0.2.0');
     final u = service();
     final seen = <(String?, String?)>[];
     u.addListener(() => seen.add((u.downloading, u.ready)));
     await u.check(hub);
     expect(u.ready, '0.2.0');
-    // trovata (il dialogo può aprirsi subito), scaricata, poi pronta
+    // found (the dialog can open right away), downloaded, then ready
     expect(seen.first, ('0.2.0', null));
     expect(seen, contains(('0.2.0', '0.2.0')));
     expect(seen.last, (null, '0.2.0'));
@@ -105,7 +105,7 @@ void main() {
     expect(exits, [75]);
   });
 
-  test('firma sbagliata: niente download, niente stato', () async {
+  test('wrong signature: no download, no state', () async {
     final (evil, _) = await generateKeyPair();
     await publish('0.2.0', key: evil);
     final u = service();
@@ -118,7 +118,7 @@ void main() {
     expect(exits, isEmpty);
   });
 
-  test('versione più vecchia o uguale: rifiutata senza scaricare', () async {
+  test('older or equal version: rejected without downloading', () async {
     for (final v in ['0.0.9', '0.1.0']) {
       await publish(v);
       final u = service();
@@ -128,7 +128,7 @@ void main() {
     }
   });
 
-  test('versione già fallita (bad): ignorata', () async {
+  test('version that already failed (bad): ignored', () async {
     await Install(root).writeState(InstallState(current: '0.1.0', bad: ['0.2.0']));
     await publish('0.2.0');
     final u = service();
@@ -137,7 +137,7 @@ void main() {
     expect(archiveRequested(), isFalse);
   });
 
-  test('pending già pronta da prima: nessuna richiesta all\'hub', () async {
+  test('pending already ready from before: no request to the hub', () async {
     await Install(root).writeState(InstallState(current: '0.1.0', pending: '0.3.0'));
     final u = service();
     await u.check(hub);
@@ -145,7 +145,7 @@ void main() {
     expect(requests, isEmpty);
   });
 
-  test('senza launcher o senza chiave incorporata non fa niente', () async {
+  test('without a launcher or an embedded key it does nothing', () async {
     await publish('0.2.0');
     for (final u in [service(env: const {}), service(key: '')]) {
       expect(u.managed, isFalse);
@@ -155,14 +155,14 @@ void main() {
     expect(requests, isEmpty);
   });
 
-  test('hub con un percorso: il manifest si cerca sotto /dl/', () async {
+  test('hub with a path: the manifest is looked up under /dl/', () async {
     await publish('0.2.0');
     final u = service();
     await u.check(hub.replace(path: '/'));
     expect(u.ready, '0.2.0');
   });
 
-  test('marker di avvio: scritto con la versione, solo se il launcher lo chiede', () async {
+  test('start marker: written with the version, only if the launcher asks', () async {
     final f = p.join(tmp.path, 'run', 'healthy-0.1.0');
     await markHealthy({'MINESYNC_HEALTH_FILE': f, 'MINESYNC_VERSION': '0.1.0'});
     expect(File(f).readAsStringSync(), '0.1.0');

@@ -1,6 +1,6 @@
-// Servizi di piattaforma veri per il desktop, con ripiego: se un plugin non
-// c'è o fallisce (sistema senza barra di sistema, libreria mancante, test)
-// quel servizio diventa quello inerte e l'app parte lo stesso.
+// Real platform services for the desktop, with a fallback: if a plugin is
+// missing or fails (system without a tray, missing library, tests) that
+// service becomes the inert one and the app starts anyway.
 import 'dart:async';
 import 'dart:io';
 
@@ -19,7 +19,7 @@ import 'platform.dart';
 import 'single_instance.dart';
 import 'tray_status.dart';
 
-/// Primo controllo degli aggiornamenti dopo l'avvio, poi a intervalli.
+/// First update check after startup, then at intervals.
 const updateEvery = Duration(hours: 6);
 
 final class DesktopPlatform {
@@ -34,8 +34,8 @@ final class DesktopPlatform {
     required void Function(String) log,
   }) : _log = log;
 
-  /// Crea i servizi. [window], [tray] e [notifications] costruiscono quelli
-  /// veri (sostituibili nei test); se lanciano si usa quello inerte.
+  /// Creates the services. [window], [tray] and [notifications] build the
+  /// real ones (replaceable in tests); if they throw, the inert one is used.
   static Future<DesktopPlatform> create({
     required Map<String, String> env,
     List<String> args = const [],
@@ -54,7 +54,7 @@ final class DesktopPlatform {
         return await make();
       } on Object catch (e) {
         unavailable.add(name);
-        say('$name non disponibile, ripiego: $e');
+        say('$name unavailable, falling back: $e');
         return null;
       }
     }
@@ -76,7 +76,7 @@ final class DesktopPlatform {
       autostart: SystemAutostart(command: launchCommand(env), env: env),
       updates: HubUpdateService(env: env, log: (s) => say('update: $s')),
     );
-    // voce del menu e icona nella barra delle applicazioni (Linux)
+    // menu entry and icon in the taskbar (Linux)
     unawaited(installLinuxDesktopEntry(env, log: say));
     return DesktopPlatform._(
       services: services,
@@ -92,39 +92,39 @@ final class DesktopPlatform {
 
   final PlatformServices services;
 
-  /// Finestra vera, o null se window_manager non c'è.
+  /// Real window, or null if window_manager is missing.
   final DesktopWindow? window;
 
-  /// Icona vera, o null se la barra di sistema non c'è.
+  /// Real icon, or null if the system tray is missing.
   final TrayService? tray;
   final PrimaryInstance? instance;
   final Map<String, String> env;
 
-  /// Avviata dal sistema all'accesso: resta nella barra di sistema.
+  /// Started by the system at login: stays in the system tray.
   final bool autostarted;
 
-  /// Servizi ripiegati su quelli inerti.
+  /// Services that fell back to the inert ones.
   final List<String> unavailable;
   final void Function(String) _log;
 
   TrayStatus? _trayStatus;
   StreamSubscription<void>? _showSub;
   Timer? _updateTimer;
-  // il primo controllo degli aggiornamenti aspetta l'hub: si toglie da
-  // [AppState] appena parte (o alla chiusura)
+  // the first update check waits for the hub: it is removed from
+  // [AppState] as soon as it runs (or on shutdown)
   (AppState, VoidCallback)? _startupListener;
   (UpdateService, VoidCallback)? _foundListener;
 
-  /// Collega i servizi allo stato: finestra con le dimensioni salvate,
-  /// contenuto dell'icona, richieste "mostrati" dalle altre istanze,
-  /// controllo periodico degli aggiornamenti. Da chiamare prima di runApp.
+  /// Connects the services to the state: window with the saved size, icon
+  /// content, "show yourself" requests from other instances, periodic
+  /// update check. To be called before runApp.
   Future<void> attach(AppState state) async {
     final w = window;
     if (w != null) {
       w
         ..trayAvailable = (() => tray != null)
         ..beforeQuit = dispose
-        ..onQuitError = (e, st) => Logger('platform').severe('pulizia prima dell\'uscita', e, st);
+        ..onQuitError = (e, st) => Logger('platform').severe('cleanup before exit', e, st);
       try {
         await w.setup(
           saved: state.config.prefs['window'],
@@ -133,7 +133,7 @@ final class DesktopPlatform {
           title: 'MineSync',
         );
       } on Object catch (e) {
-        _log('impostazione della finestra non riuscita: $e');
+        _log('window setup failed: $e');
       }
     }
     _trayStatus = TrayStatus(
@@ -153,9 +153,9 @@ final class DesktopPlatform {
         }
       }
 
-      // all'avvio si controlla appena c'è l'hub, poi ogni [updateEvery]; il
-      // primo controllo chiede il dialogo al centro (se la versione non è
-      // stata rimandata)
+      // at startup it checks as soon as the hub is there, then every
+      // [updateEvery]; the first check asks for the centered dialog (if the
+      // version was not postponed)
       void startup() {
         final hub = state.config.hub;
         if (hub == null || state.connection != Connection.online) return;
@@ -170,15 +170,15 @@ final class DesktopPlatform {
 
       _startupListener = (state, startup);
       state.addListener(startup);
-      // già scaricata in un'esecuzione precedente: il dialogo compare subito,
-      // senza aspettare l'hub
+      // already downloaded in a previous run: the dialog shows up at once,
+      // without waiting for the hub
       unawaited(
         updates.loadStaged().then((_) {
           if (updates.ready != null) state.requestUpdatePrompt(explicit: false);
         }),
       );
-      // versione nuova appena trovata sull'hub: il dialogo si apre durante
-      // lo scaricamento (con l'avanzamento) invece che alla fine
+      // new version just found on the hub: the dialog opens during the
+      // download (with progress) instead of at the end
       String? announced;
       void found() {
         final v = updates.downloading;
@@ -194,23 +194,23 @@ final class DesktopPlatform {
     }
   }
 
-  /// Dopo il primo frame: marker "partita bene" per il launcher e, se
-  /// avviata dal sistema, finestra nella barra di sistema. Durante la prova
-  /// di una versione nuova la finestra resta visibile.
+  /// After the first frame: "started fine" marker for the launcher and, if
+  /// started by the system, window in the system tray. While a new version
+  /// is on trial the window stays visible.
   Future<void> afterFirstFrame() async {
     await WidgetsBinding.instance.endOfFrame;
     try {
       await markHealthy(env);
     } on Object catch (e) {
-      _log('marker di avvio non scritto: $e');
+      _log('startup marker not written: $e');
     }
     if (autostarted && tray != null && env['MINESYNC_TRIAL'] != '1') {
       await services.window.hide();
     }
   }
 
-  /// Esce chiedendo prima conferma (stesso percorso della chiusura dal
-  /// sistema); senza finestra vera esce e basta.
+  /// Exits after asking for confirmation (same path as closing from the
+  /// system); without a real window it just exits.
   Future<void> quit() async {
     final w = window;
     if (w != null) return w.requestQuit();
@@ -229,11 +229,11 @@ final class DesktopPlatform {
     try {
       await tray?.dispose();
     } on Object {
-      // icona già sparita
+      // icon already gone
     }
     await instance?.dispose();
-    Logger('platform').info('uscita');
-    // uscita pulita: il prossimo avvio non segnala una chiusura inattesa
+    Logger('platform').info('exit');
+    // clean exit: the next start does not report an unexpected shutdown
     LogSystem.current?.close();
   }
 

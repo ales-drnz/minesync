@@ -1,8 +1,8 @@
-// Impostazioni (canvas "AppSettings"): preferenze dell'app su questo PC
-// (lingua, tema, stile, dimensione, animazioni, avvio con il sistema, area
-// di notifica, notifiche), limite di banda e informazioni. Le preferenze di
-// un server (cartella, Java, memoria, spegnimento) sono nella sua pagina.
-// Le modifiche si salvano da sole.
+// Settings (canvas "AppSettings"): app preferences on this PC (language,
+// theme, style, size, animations, start with the system, notification
+// area, notifications), bandwidth limit and information. A server's
+// preferences (folder, Java, memory, shutdown) are on its page.
+// Changes save by themselves.
 import 'dart:async';
 import 'dart:io';
 
@@ -26,18 +26,18 @@ class SettingsScreen extends StatefulWidget {
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-/// Una riga delle impostazioni: etichetta, spiegazione e controllo. Le
-/// parole servono alla ricerca.
+/// One settings row: label, explanation and control. The words are used
+/// by the search.
 final class _Item {
   const _Item(this.label, this.control, {required this.hint, this.line = MsLine.toggle});
   final String label;
 
-  /// Sottotitolo: ogni riga ne ha uno.
+  /// Subtitle: every row has one.
   final String? hint;
   final Widget control;
 
-  /// [MsLine.text] per i gruppi (caselle, scelte con descrizione): vanno
-  /// sotto l'etichetta a tutta larghezza; gli altri controlli stanno a destra.
+  /// [MsLine.text] for groups (checkboxes, choices with description): they
+  /// go below the label at full width; other controls sit on the right.
   final MsLine line;
 
   bool get group => line == MsLine.text;
@@ -50,7 +50,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final _search = TextEditingController();
   final _searchFocus = FocusNode(debugLabel: 'settings search');
 
-  /// La sezione mostrata: una pagina per sezione.
+  /// The section shown: one page per section.
   int _section = 0;
   bool? _autostart;
   late final _kib = TextEditingController();
@@ -80,7 +80,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     super.dispose();
   }
 
-  /// Apre la pagina della sezione [i] dall'inizio.
+  /// Opens the page of section [i] from the start.
   void _go(int i) {
     setState(() => _section = i);
     if (_scroll.hasClients) _scroll.jumpTo(0);
@@ -98,9 +98,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final t = context.s.settings;
     final g = PixelScope.of(context);
     final q = _search.text.trim().toLowerCase();
-    // le voci generali divise per argomento: hub, aspetto, avvio, notifiche
+    // general entries split by topic: hub, look, startup, notifications
     final gen = _general(context, app);
-    // nome, sottotitolo (in testa alla pagina), icona e righe
+    // name, subtitle (at the top of the page), icon and rows
     final sections = [
       (t.sectionHub, t.subHub, MsIcons.server, gen.sublist(0, 1)),
       (t.sectionServers, t.subServers, MsIcons.folder, _servers(context, app)),
@@ -110,15 +110,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
       (t.network, t.subNetwork, MsIcons.signal, _network(context, app)),
       (t.info, t.subInfo, MsIcons.info, _info(context, app)),
     ];
-    // una pagina per sezione; cercando si vedono le voci di tutte
+    // one page per section; when searching, entries from all are seen
     final visible = <Widget>[];
     for (var i = 0; i < sections.length; i++) {
       if (q.isEmpty && i != _section) continue;
       final (title, _, _, items) = sections[i];
       final shown = items.where((it) => it.matches(q)).toList();
       if (shown.isEmpty) continue;
-      // il nome della sezione sta in testa alla pagina; cercando, le voci di
-      // più sezioni insieme tengono il loro titolo
+      // the section name is at the top of the page; when searching, entries
+      // from several sections together keep their title
       visible.add(MsPanel(title: q.isEmpty ? null : title, child: _rows(shown)));
     }
 
@@ -130,9 +130,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       semanticLabel: t.searchLabel,
       onChanged: (_) => setState(() {}),
     );
-    // barra laterale propria, più chiara di quella dell'app: la ricerca in
-    // cima e le sezioni con l'icona, la selezionata piena come nella barra
-    // principale
+    // own sidebar, lighter than the app's: search at the top and sections
+    // with an icon, the selected one filled like in the main
+    // sidebar
     final nav = MsSidebar(
       raised: true,
       width: 240,
@@ -160,14 +160,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyF, control: true): _searchFocus.requestFocus,
       },
-      // larga come le altre pagine: in una finestra grande i controlli non
-      // finiscono lontani dalle loro etichette
+      // as wide as the other pages: in a large window controls do not end up
+      // far from their labels
       child: LayoutBuilder(
         builder: (context, box) {
           final panels = visible.isEmpty
               ? MsText(t.noMatch, tone: MsTextTone.secondary)
               : MsStack(gap: 16, children: visible);
-          // in testa il nome e il sottotitolo della sezione scelta
+          // at the top the name and subtitle of the chosen section
           final (name, sub, _, _) = sections[_section];
           final title = MsStack(
             gap: 4,
@@ -179,8 +179,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ],
           );
-          // con l'interfaccia ingrandita in una finestra stretta l'indice
-          // sparisce e scorre tutto insieme
+          // with the interface enlarged in a narrow window the index
+          // disappears and everything scrolls together
           if (box.maxWidth < g.d(820) + g.d(64)) {
             return SingleChildScrollView(
               controller: _scroll,
@@ -190,7 +190,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 children: [
                   title,
                   search,
-                  // senza l'indice laterale le sezioni si scelgono qui
+                  // without the side index sections are chosen here
                   if (q.isEmpty)
                     MsSegmented<int>(
                       semanticLabel: t.sectionsLabel,
@@ -207,8 +207,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             );
           }
-          // la barra delle sezioni a tutta altezza a sinistra; titolo,
-          // spiegazione e pannello della sezione nell'area che scorre
+          // the sections bar at full height on the left; title, explanation and
+          // section panel in the scrolling area
           return Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -227,7 +227,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  /// Righe separate da un filo, senza margine verso i bordi del pannello.
+  /// Rows separated by a thin line, with no margin to the panel edges.
   Widget _rows(List<_Item> items) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
@@ -238,10 +238,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ],
   );
 
-  /// Riga di impostazione come nelle impostazioni di sistema: etichetta e
-  /// spiegazione a sinistra con tutto lo spazio, il controllo contro il
-  /// bordo destro. I gruppi (caselle, scelte con descrizione) vanno sotto
-  /// l'etichetta a tutta larghezza invece di stringere il testo.
+  /// Setting row like in the system settings: label and explanation on the
+  /// left with all the space, the control against the right edge. Groups
+  /// (checkboxes, choices with description) go below the label at full width
+  /// instead of squeezing the text.
   Widget _row(_Item it, {required bool first, required bool last}) {
     if (!it.group) {
       return MsSettingRow(
@@ -321,7 +321,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ];
   }
 
-  // --- generali -----------------------------------------------------------------------
+  // --- general ------------------------------------------------------------------------
 
   List<_Item> _general(BuildContext context, AppState app) {
     final t = context.s.settings;
@@ -340,8 +340,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return [
       _Item(
         t.hubConnection,
-        // l'indirizzo sta nel testo: a destra solo il pulsante, alto come gli
-        // altri controlli
+        // the address is in the text: on the right only the button, as tall as
+        // the other controls
         hint: me != null
             ? t.hubHint(hubAddress, me.name, me.admin)
             : hubAddress != null
@@ -453,7 +453,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           onChanged: (v) => app.setPref('notify.quietInGame', v ? true : null),
         ),
       ),
-      // le notifiche come caselle, ciascuna con la sua spiegazione sotto
+      // notifications as checkboxes, each with its explanation below
       _Item(
         t.notifications,
         hint: t.notificationsHint,
@@ -475,7 +475,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ];
   }
 
-  // --- rete ---------------------------------------------------------------------------------
+  // --- network ------------------------------------------------------------------------------
 
   List<_Item> _network(BuildContext context, AppState app) {
     final t = context.s.settings;
@@ -490,7 +490,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         MsSwitch(
           value: app.config.prefs['prefetch'] != false,
           semanticLabel: t.prefetch,
-          // acceso è il predefinito: si salva solo lo spento
+          // on is the default: only off is saved
           onChanged: (v) => app.setPref('prefetch', v ? null : false),
         ),
       ),
@@ -526,8 +526,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ],
         ),
       ),
-      // i controlli del modo stanno fuori dalle righe del gruppo: dentro una
-      // riga di MsRadioGroup non ricevono il fuoco
+      // the mode controls sit outside the group rows: inside an MsRadioGroup
+      // row they do not receive focus
       if (l.mode == UploadLimitMode.percent)
         _Item(
           t.bwPercent,
@@ -590,7 +590,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final ready = up.ready;
     final os = Platform.operatingSystem;
     final env = app.deps.env;
-    // dati dell'app nell'intestazione di «Copia» e del pacchetto
+    // app data in the header of "Copy" and of the package
     final extra = {
       'hub': '${app.config.hub ?? '-'} (${app.hub?.version ?? '?'})',
       'connessione': app.connection.name,
@@ -603,8 +603,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _Item(
         'MineSync $appVersion',
         hint: t.platform(os),
-        // il logo sta già nella barra del titolo: qui solo l'aggiornamento
-        // pronto, se c'è
+        // the logo is already in the title bar: here only the ready update, if
+        // any
         ready == null
             ? const SizedBox.shrink()
             : MsRow(
@@ -630,8 +630,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             MsButton(
               label: t.checkNow,
               size: MsButtonSize.sm,
-              // cercato a mano: se c'è una versione il dialogo si apre anche se
-              // era stata rimandata
+              // searched by hand: if there is a version the dialog opens
+              // even if it had been postponed
               onPressed: app.config.hub == null
                   ? null
                   : () async {

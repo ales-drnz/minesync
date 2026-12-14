@@ -1,12 +1,11 @@
-// Stato del modpack di un server su questo PC: il pack della copia locale
-// (minesync-pack.json, o riconosciuto dai jar al primo uso), le modifiche
-// preparate e non ancora applicate, aggiornamenti, ricerca su Modrinth,
-// cambio di versione o loader con il controllo di compatibilità, e
-// l'applicazione: tutto scaricato e verificato prima di toccare la cartella,
-// poi il caricamento normale sull'hub (nuova generazione, si torna indietro
-// dalla Storia). Rifiutata mentre qualcuno gioca: si può mettere in coda.
-// Anche il pacchetto per i giocatori (facoltative scelte su questo PC,
-// .mrpack, Prism, profilo del launcher ufficiale).
+// Modpack state of a server on this PC: the pack of the local copy
+// (minesync-pack.json, or recognized from the jars on first use), prepared
+// changes not yet applied, updates, Modrinth search, version or loader change
+// with the compatibility check, and the application: everything downloaded
+// and verified before touching the folder, then the normal upload to the hub
+// (new generation, going back is done from History). Refused while someone is
+// playing: it can be queued. Also the package for players (optional mods
+// chosen on this PC, .mrpack, Prism, official launcher profile).
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -24,27 +23,27 @@ import 'app_state.dart';
 import 'launcher_profile.dart';
 import 'space_state.dart';
 
-/// A che punto è la lettura del pack.
+/// Where the pack reading stands.
 enum PackPhase {
-  /// Non ancora letto.
+  /// Not read yet.
   idle,
   loading,
 
-  /// Il server non ha una cartella su questo PC.
+  /// The server has no folder on this PC.
   noFolder,
 
-  /// Nessun pack e versione di Minecraft o loader non riconoscibili.
+  /// No pack and Minecraft version or loader not recognizable.
   noVersion,
 
-  /// Riconoscimento dei jar su Modrinth in corso.
+  /// Recognizing the jars on Modrinth in progress.
   recognizing,
   ready,
 
-  /// Lettura fallita ([ModpackController.loadError]).
+  /// Reading failed ([ModpackController.loadError]).
   error,
 }
 
-/// Un risultato della ricerca su Modrinth.
+/// A Modrinth search result.
 @immutable
 final class SearchHitView {
   const SearchHitView(
@@ -56,15 +55,15 @@ final class SearchHitView {
 
   final MrSearchHit hit;
 
-  /// Gira sulla versione di Minecraft e sul loader del server.
+  /// Runs on the server's Minecraft version and loader.
   final bool fits;
 
-  /// Loader per cui esiste (per spiegare perché non va).
+  /// Loaders it exists for (to explain why it does not fit).
   final List<String> loaders;
   final bool installed;
 }
 
-/// Esito dell'applicazione delle modifiche.
+/// Outcome of applying the changes.
 sealed class ApplyState {
   const ApplyState();
 }
@@ -73,7 +72,7 @@ final class ApplyIdle extends ApplyState {
   const ApplyIdle();
 }
 
-/// In attesa che il server si liberi.
+/// Waiting for the server to become free.
 final class ApplyQueued extends ApplyState {
   const ApplyQueued(this.holder);
   final String holder;
@@ -87,14 +86,14 @@ final class Applying extends ApplyState {
   final int done;
   final int total;
 
-  /// Mod in download.
+  /// Mods being downloaded.
   final String? current;
 }
 
 final class ApplyDone extends ApplyState {
   const ApplyDone(this.n, this.changes);
 
-  /// Generazione creata (null se non c'era niente da caricare).
+  /// Generation created (null if there was nothing to upload).
   final int? n;
   final int changes;
 }
@@ -107,22 +106,22 @@ final class ApplyFailed extends ApplyState {
   final String reason;
   final Object? error;
 
-  /// Mod che non si possono installare (`unavailable`).
+  /// Mods that cannot be installed (`unavailable`).
   final List<PackMod> mods;
 }
 
-/// Dove è pronto il pacchetto per i giocatori su questo PC.
+/// Where the players' package is ready on this PC.
 @immutable
 final class ClientInstall {
   const ClientInstall({required this.target, required this.n, this.path});
 
-  /// `prism`, `launcher` o `file`.
+  /// `prism`, `launcher` or `file`.
   final String target;
 
-  /// Generazione da cui è stato preparato.
+  /// Generation it was prepared from.
   final int n;
 
-  /// File esportato o cartella di gioco.
+  /// Exported file or game folder.
   final String? path;
 
   Map<String, Object?> toJson() => {'target': target, 'n': n, 'path': ?path};
@@ -150,7 +149,7 @@ final class ModpackController extends ChangeNotifier {
 
   bool _disposed = false;
 
-  // --- pack ---------------------------------------------------------------------
+  // --- pack ------------------------------------------------------------------
 
   PackPhase _phase = PackPhase.idle;
   PackPhase get phase => _phase;
@@ -160,27 +159,27 @@ final class ModpackController extends ChangeNotifier {
   Pack? _base;
   Pack? _draft;
 
-  /// Il pack com'è nella copia locale (o come è stato riconosciuto).
+  /// The pack as it is in the local copy (or as it was recognized).
   Pack? get base => _base;
 
-  /// Il pack con le modifiche preparate.
+  /// The pack with the prepared changes.
   Pack? get draft => _draft;
 
-  /// Il file minesync-pack.json non c'è ancora: si scrive applicando.
+  /// The minesync-pack.json file does not exist yet: it is written on apply.
   bool _baseIsNew = false;
   bool get packIsNew => _baseIsNew;
 
-  /// Prima configurazione delle mod: il pacchetto non c'è ancora sull'hub e
-  /// le mod sì. Conta come una modifica e si mostra sempre nell'elenco.
+  /// First mod configuration: the package does not exist yet on the hub and
+  /// the mods do. Counts as a change and is always shown in the list.
   bool get firstSetup => _baseIsNew && (_draft?.mods.isNotEmpty ?? false);
 
-  /// Le modifiche preparate (vuote se non ce ne sono).
+  /// The prepared changes (empty if there are none).
   PackDiff? get changes {
     final b = _base, d = _draft;
     return b == null || d == null ? null : PackDiff(b, d);
   }
 
-  /// Quante modifiche (una per mod, più versione/loader).
+  /// How many changes (one per mod, plus version/loader).
   int get changeCount {
     final c = changes;
     if (c == null) return 0;
@@ -196,7 +195,8 @@ final class ModpackController extends ChangeNotifier {
 
   bool get dirty => changeCount > 0;
 
-  /// Legge il pack della copia locale; senza file lo ricostruisce dai jar.
+  /// Reads the pack of the local copy; without a file it rebuilds it from the
+  /// jars.
   Future<void> load({bool force = false}) async {
     if (!force && (_phase == PackPhase.loading || _phase == PackPhase.recognizing)) return;
     if (!force && _phase == PackPhase.ready) return;
@@ -224,9 +224,9 @@ final class ModpackController extends ChangeNotifier {
     }
   }
 
-  /// Primo uso: i jar della cartella diventano il pack. Quelli che Modrinth
-  /// riconosce per SHA-1 diventano mod Modrinth; gli altri voci a mano, lato
-  /// server di default (client se stanno in client-overrides/mods/).
+  /// First use: the folder's jars become the pack. Those Modrinth recognizes
+  /// by SHA-1 become Modrinth mods; the others manual entries, server side by
+  /// default (client if they are in client-overrides/mods/).
   Future<void> _recognize(String r) async {
     final l = space.layout;
     final mc = l?.mcVersion;
@@ -234,7 +234,7 @@ final class ModpackController extends ChangeNotifier {
     final files = await env.scanMods(r);
     if (mc == null || loader == null || (loader != Loader.vanilla && l?.loaderVersion == null)) {
       if (files.isEmpty && mc != null) {
-        // vanilla senza mod: niente da riconoscere
+        // vanilla without mods: nothing to recognize
         _base = _draft = Pack(name: summary?.name, mcVersion: mc, loader: Loader.vanilla);
         _baseIsNew = true;
         _set(PackPhase.ready);
@@ -274,7 +274,7 @@ final class ModpackController extends ChangeNotifier {
         }
         final pr = projects[v.projectId];
         final (side, optional) = pr?.side ?? (PackSide.both, false);
-        // un jar in client-overrides/ resta solo client
+        // a jar in client-overrides/ stays client-only
         final s = base.side == PackSide.client ? PackSide.client : side;
         mods.add(
           base.copyWith(
@@ -291,8 +291,8 @@ final class ModpackController extends ChangeNotifier {
         );
       }
     }
-    // le librerie che Modrinth dà solo client ma che una mod del server
-    // richiede restano sul server
+    // libraries that Modrinth marks client-only but that a server mod
+    // requires stay on the server
     final pack = withServerDependencies(
       Pack(
         name: summary?.name,
@@ -318,7 +318,7 @@ final class ModpackController extends ChangeNotifier {
     }
   }
 
-  // --- modifiche --------------------------------------------------------------------
+  // --- changes ---------------------------------------------------------------
 
   void _edit(Pack Function(Pack d) f) {
     final d = _draft;
@@ -329,23 +329,23 @@ final class ModpackController extends ChangeNotifier {
     _notify();
   }
 
-  // --- modifiche preparate su disco ----------------------------------------------
+  // --- changes prepared on disk ----------------------------------------------
 
-  /// Modifiche preparate e coda «Applica quando … chiude», con la base su cui
-  /// sono fatte: non si perdono chiudendo l'app mentre un altro gioca.
+  /// Prepared changes and the "Apply when ... closes" queue, with the base
+  /// they are made on: not lost by closing the app while someone else plays.
   String get _draftPath => p.join(app.deps.configDir, 'modpack', '$id.draft.json');
 
   void _saveDraft() {
     final b = _base, d = _draft;
     final f = File(_draftPath);
     try {
-      // niente da ricordare: bozza uguale alla base e nessuna coda
+      // nothing to remember: draft equal to the base and no queue
       if (b == null || d == null || (d == b && !_queued)) {
         if (f.existsSync()) f.deleteSync();
         return;
       }
       f.parent.createSync(recursive: true);
-      // sincrono: è piccolo, e l'app può chiudersi subito dopo
+      // synchronous: it is small, and the app may close right after
       final tmp = File('$_draftPath.tmp')
         ..writeAsStringSync(
           jsonEncode({
@@ -358,13 +358,13 @@ final class ModpackController extends ChangeNotifier {
         );
       tmp.renameSync(_draftPath);
     } on Object {
-      // senza disco le modifiche restano solo in memoria, come prima
+      // without a disk the changes stay only in memory, as before
     }
   }
 
-  /// Rimette le modifiche salvate se sono fatte sulla stessa base; se nel
-  /// frattempo le mod sono cambiate (un altro le ha applicate) non valgono
-  /// più e il file si toglie.
+  /// Restores the saved changes if they are made on the same base; if the
+  /// mods changed in the meantime (someone else applied them) they are no
+  /// longer valid and the file is removed.
   void _restoreDraft() {
     final f = File(_draftPath);
     if (!f.existsSync()) return;
@@ -379,22 +379,22 @@ final class ModpackController extends ChangeNotifier {
       _queued = j['queued'] == true && dirty;
       if (_queued) _apply = ApplyQueued(holder ?? '');
     } on Object {
-      // file rovinato: si riparte dalla base
+      // corrupted file: start over from the base
       try {
         f.deleteSync();
       } on FileSystemException {
-        // già andato
+        // already gone
       }
     }
   }
 
-  /// Accende o spegne una mod.
+  /// Turns a mod on or off.
   void toggle(String key) => _edit((d) {
     final m = d.byKey(key);
     return m == null ? d : d.withMods([m.copyWith(disabled: !m.disabled)]);
   });
 
-  /// Cambia il lato di una mod (le aggiunte a mano soprattutto).
+  /// Changes the side of a mod (mostly for manual additions).
   void setSide(String key, PackSide side) => _edit((d) {
     final m = d.byKey(key);
     return m == null ? d : d.withMods([m.copyWith(side: side)]);
@@ -410,7 +410,7 @@ final class ModpackController extends ChangeNotifier {
     return m == null ? d : d.withMods([m.copyWith(pinned: pinned)]);
   });
 
-  /// Chi se ne va togliendo [key] (dipendenti e dipendenze rimaste orfane).
+  /// Who goes away by removing [key] (dependents and orphaned dependencies).
   RemovePlan? planRemoval(String key) {
     final d = _draft;
     return d == null || d.byKey(key) == null ? null : planRemove(d, key);
@@ -418,7 +418,7 @@ final class ModpackController extends ChangeNotifier {
 
   void remove(RemovePlan plan) => _edit((d) => plan.apply(d));
 
-  /// Annulla tutte le modifiche preparate.
+  /// Cancels all the prepared changes.
   void discard() {
     _draft = _base;
     _queued = false;
@@ -427,16 +427,16 @@ final class ModpackController extends ChangeNotifier {
     _notify();
   }
 
-  /// Come era la mod prima delle modifiche (null se è nuova).
+  /// How the mod was before the changes (null if it is new).
   PackMod? before(String key) => _base?.byKey(key);
 
-  // --- Modrinth: disponibilità --------------------------------------------------------
+  // --- Modrinth: availability ------------------------------------------------
 
   bool _modrinthDown = false;
   DateTime? _lastAttempt;
   Timer? _retry;
 
-  /// Modrinth non ha risposto all'ultima richiesta.
+  /// Modrinth did not respond to the last request.
   bool get modrinthDown => _modrinthDown;
   DateTime? get lastAttempt => _lastAttempt;
 
@@ -454,7 +454,7 @@ final class ModpackController extends ChangeNotifier {
     if (!_disposed) _retry = Timer(env.retryEvery, () => unawaited(retryModrinth()));
   }
 
-  /// Riprova adesso: aggiornamenti, ricerca e, se serve, il riconoscimento.
+  /// Retries now: updates, search and, if needed, the recognition.
   Future<void> retryModrinth() async {
     _retry?.cancel();
     _retry = null;
@@ -466,24 +466,24 @@ final class ModpackController extends ChangeNotifier {
     if (_query.isNotEmpty) await search(_query);
   }
 
-  // --- aggiornamenti --------------------------------------------------------------------
+  // --- updates ---------------------------------------------------------------
 
   List<UpdateCheck> _updates = const [];
   DateTime? _updatesAt;
   bool _updatesLoading = false;
 
-  /// Controlli delle mod Modrinth (vuoti finché non si controlla).
+  /// Checks of the Modrinth mods (empty until checked).
   List<UpdateCheck> get updates => _updates;
   DateTime? get updatesAt => _updatesAt;
   bool get updatesLoading => _updatesLoading;
 
-  /// Aggiornamenti disponibili o bloccati (quelli da mostrare).
+  /// Updates available or blocked (those to show).
   List<UpdateCheck> get pendingUpdates => [
     for (final u in _updates)
       if (u.status == UpdateStatus.available || u.status == UpdateStatus.blocked) u,
   ];
 
-  /// L'aggiornamento di [key] è già nelle modifiche.
+  /// The update of [key] is already in the changes.
   bool updateQueued(String key) {
     final b = _base?.byKey(key), d = _draft?.byKey(key);
     return b != null && d != null && b.versionId != d.versionId;
@@ -516,17 +516,17 @@ final class ModpackController extends ChangeNotifier {
     }
   }
 
-  /// Mette nelle modifiche l'aggiornamento di [key].
+  /// Puts the update of [key] in the changes.
   void update(String key) {
     final u = _updates.where((u) => u.mod.key == key).firstOrNull;
     if (u == null || u.status != UpdateStatus.available) return;
     _edit((d) => applyUpdates(d, [u], includePinned: true));
   }
 
-  /// "Aggiorna tutte": salta le bloccate e quelle fissate.
+  /// "Update all": skips the blocked and the pinned ones.
   void updateAll() => _edit((d) => applyUpdates(d, pendingUpdates));
 
-  // --- ricerca --------------------------------------------------------------------
+  // --- search ----------------------------------------------------------------
 
   String _query = '';
   bool _onlyCompatible = true;
@@ -555,8 +555,8 @@ final class ModpackController extends ChangeNotifier {
     if (_query.isNotEmpty) unawaited(search(_query));
   }
 
-  /// Cerca su Modrinth. Con «solo compatibili» filtra Modrinth per versione e
-  /// loader; altrimenti mostra tutto e dice perché una mod non va.
+  /// Searches Modrinth. With "compatible only" it filters Modrinth by version
+  /// and loader; otherwise it shows everything and says why a mod does not fit.
   Future<void> search(String q) async {
     final d = _draft;
     _query = q.trim();
@@ -612,7 +612,7 @@ final class ModpackController extends ChangeNotifier {
 
   static const _mrLoaders = {'fabric', 'quilt', 'forge', 'neoforge'};
 
-  /// Il piano per aggiungere [projectId] (con le dipendenze).
+  /// The plan to add [projectId] (with dependencies).
   Future<AddPlan> planAddition(String projectId, {String? versionId}) async {
     final d = _draft!;
     try {
@@ -625,8 +625,8 @@ final class ModpackController extends ChangeNotifier {
     }
   }
 
-  /// Le versioni di [projectId] che girano sul server (per «Scegli un'altra
-  /// versione…»), dalla più nuova.
+  /// The versions of [projectId] that run on the server (for "Choose another
+  /// version..."), newest first.
   Future<List<MrVersion>> versionsFor(String projectId) async {
     final d = _draft!;
     final all = await env.modrinth.versions(
@@ -637,7 +637,7 @@ final class ModpackController extends ChangeNotifier {
     return all..sort(newestFirst);
   }
 
-  /// Mette la mod e le dipendenze nelle modifiche.
+  /// Puts the mod and its dependencies in the changes.
   void add(AddPlan plan) {
     if (!plan.ok) return;
     _edit(plan.apply);
@@ -650,7 +650,7 @@ final class ModpackController extends ChangeNotifier {
     _notify();
   }
 
-  /// Aggiunge un jar scelto a mano (resta così com'è, mai aggiornato).
+  /// Adds a hand-picked jar (stays as it is, never updated).
   Future<PackMod?> addJar(String path, {PackSide side = PackSide.server}) async {
     final d = _draft, r = root;
     if (d == null || r == null) return null;
@@ -658,22 +658,22 @@ final class ModpackController extends ChangeNotifier {
     final rel = side == PackSide.client ? '$clientOverridesDir/mods/$name' : 'mods/$name';
     final dest = insideRoot(r, rel);
     final f = File(path);
-    if (!f.existsSync()) throw FileSystemException('non trovato', path);
+    if (!f.existsSync()) throw FileSystemException('not found', path);
     final hashed = await hashFile(path, relPath: rel);
     final m = manualEntry(hashed, side: side);
     if (p.normalize(f.absolute.path) != p.normalize(File(dest).absolute.path)) {
       await Directory(p.dirname(dest)).create(recursive: true);
       await f.copy(dest);
     }
-    // il file è già al suo posto: per il pack nuovo non c'è niente da
-    // scaricare, ma il pack di partenza non lo conosce
+    // the file is already in place: for the new pack there is nothing to
+    // download, but the starting pack does not know it
     _edit((d) => d.withMods([m]));
     return m;
   }
 
-  // --- versione e loader --------------------------------------------------------------
+  // --- version and loader ----------------------------------------------------
 
-  /// Controlla ogni mod per [mcVersion] e [loader] prima di cambiarli.
+  /// Checks every mod for [mcVersion] and [loader] before changing them.
   Future<CompatReport> checkRetarget(String mcVersion, Loader loader, String? loaderVersion) async {
     final d = _draft!;
     final target = PackTarget(mcVersion, loader);
@@ -693,27 +693,27 @@ final class ModpackController extends ChangeNotifier {
     }
   }
 
-  /// Mette il cambio nelle modifiche: le pronte portate alla versione nuova,
-  /// le bloccate tolte.
+  /// Puts the change in the changes: the ready ones brought to the new
+  /// version, the blocked ones removed.
   void retarget(CompatReport report, {bool keepManual = true}) {
     _edit((_) => report.apply(keepManual: keepManual));
     unawaitedClearWatch();
   }
 
-  /// Versioni del loader per [mcVersion] (stabili prima).
+  /// Loader versions for [mcVersion] (stable first).
   Future<List<(String, bool)>> loaderVersions(Loader loader, String mcVersion) =>
       env.installer().loaderVersions(loader, mcVersion);
 
-  /// Versioni di Minecraft (solo release se [releasesOnly]).
+  /// Minecraft versions (releases only if [releasesOnly]).
   Future<List<String>> minecraftVersions({bool releasesOnly = true}) async => [
     for (final v in await env.installer().mojangVersions())
       if (!releasesOnly || v.type == 'release') v.id,
   ];
 
-  /// "Avvisami quando sono pronte": ricontrolla a ogni apertura.
+  /// "Notify me when they are ready": rechecks at every opening.
   String? get watch => app.config.prefs['modpack.watch.$id'] as String?;
 
-  /// Il controllo salvato ora non ha più mod bloccate.
+  /// The saved check now has no blocked mods.
   bool _watchReady = false;
   bool get watchReady => _watchReady;
 
@@ -742,20 +742,20 @@ final class ModpackController extends ChangeNotifier {
         );
       }
     } on Object {
-      // si riprova alla prossima apertura
+      // retried at the next opening
     }
   }
 
-  // --- applicazione ----------------------------------------------------------------------
+  // --- application -----------------------------------------------------------
 
   ApplyState _apply = const ApplyIdle();
   ApplyState get applyState => _apply;
   bool _queued = false;
 
-  /// Le modifiche aspettano che il server si liberi.
+  /// The changes are waiting for the server to become free.
   bool get queued => _queued;
 
-  /// Chi tiene il server, se qualcuno ci gioca (lock vivo, anche il mio).
+  /// Who holds the server, if someone is playing (live lock, mine too).
   String? get holder {
     final l = summary?.lock;
     return l == null || l.stale ? null : l.name;
@@ -764,7 +764,7 @@ final class ModpackController extends ChangeNotifier {
   bool get locked => holder != null;
   bool get applying => _apply is Applying;
 
-  /// Applica quando il server si libera (avvisando prima).
+  /// Applies when the server becomes free (warning first).
   void queueApply(bool on) {
     _queued = on && dirty;
     _apply = _queued ? ApplyQueued(holder ?? '') : const ApplyIdle();
@@ -788,9 +788,9 @@ final class ModpackController extends ChangeNotifier {
     _notify();
   }
 
-  /// Applica le modifiche: copia locale alla testa, server nuovo se cambia
-  /// versione o loader, mod scaricate e verificate (se qualcosa fallisce la
-  /// cartella non cambia), pack scritto, caricamento sull'hub.
+  /// Applies the changes: local copy to the head, new server if version or
+  /// loader change, mods downloaded and verified (if anything fails the folder
+  /// does not change), pack written, upload to the hub.
   Future<ApplyState> apply() async {
     final r = root, d = _draft, b = _base;
     if (r == null || d == null || b == null || applying) return _apply;
@@ -798,7 +798,7 @@ final class ModpackController extends ChangeNotifier {
     final count = changeCount;
     final diff = PackDiff(b, d);
 
-    // 0. il pack sul disco è cambiato da quando è stato letto (es. pre-scarico)
+    // 0. the pack on disk changed since it was read (e.g. prefetch)
     if (!_baseIsNew) {
       final now = await readPackFile(r);
       if (now != null && now != b) {
@@ -809,8 +809,8 @@ final class ModpackController extends ChangeNotifier {
       }
     }
 
-    // 1. la copia locale deve essere alla testa, o il caricamento fallisce;
-    // un pre-scarico partito con lo stesso sblocco si lascia finire
+    // 1. the local copy must be at the head, or the upload fails; a prefetch
+    // started with the same unlock is left to finish
     await space.whenIdle();
     if (!space.upToDate && (summary?.headN ?? 0) > 0) {
       _set2(const Applying('pull'));
@@ -818,7 +818,7 @@ final class ModpackController extends ChangeNotifier {
       if (pulled == null) return _done(ApplyFailed('pull', _outcomeError()));
       final now = await readPackFile(r);
       if (now != null && now != b) {
-        // qualcun altro ha cambiato le mod: si rifà il conto sulla nuova base
+        // someone else changed the mods: recompute on the new base
         _base = now;
         _draft = now;
         _saveDraft();
@@ -826,7 +826,7 @@ final class ModpackController extends ChangeNotifier {
       }
     }
 
-    // 2. server nuovo se cambiano versione o loader
+    // 2. new server if version or loader change
     if (diff.mcVersion != null || diff.loader != null) {
       final need = requiredJava(d.mcVersion);
       await space.ensureJava();
@@ -850,12 +850,12 @@ final class ModpackController extends ChangeNotifier {
       }
     }
 
-    // 3. mod: tutto scaricato e verificato prima di toccare la cartella
+    // 3. mods: everything downloaded and verified before touching the folder
     try {
       final files = await env.scanMods(r);
-      // anche alla prima configurazione la base è il pack riconosciuto dai
-      // jar sul disco (con i loro SHA-1): un aggiornamento toglie il jar
-      // vecchio, o resterebbero due versioni della stessa mod
+      // even on first configuration the base is the pack recognized from the
+      // jars on disk (with their SHA-1): an update removes the old jar, or two
+      // versions of the same mod would remain
       final plan = planInstall(from: b, to: d, files: files);
       if (plan.unavailable.isNotEmpty) {
         return _done(ApplyFailed('unavailable', null, plan.unavailable));
@@ -884,17 +884,17 @@ final class ModpackController extends ChangeNotifier {
     _base = d;
     _baseIsNew = false;
 
-    // 4. caricamento normale (nuova generazione)
+    // 4. normal upload (new generation)
     _set2(const Applying('push'));
     await space.whenIdle();
     final pushed = await space.push(message: AppStrings(app.lang).modpack.pushMessage(count));
     if (pushed == null) return _done(ApplyFailed('push', _outcomeError()));
-    // restano gli aggiornamenti delle mod che l'applicazione non ha toccato
+    // the updates of the mods that the application did not touch remain
     _updates = [
       for (final u in _updates)
         if (d.byKey(u.mod.key)?.versionId == u.mod.versionId) u,
     ];
-    // la testa nuova subito, senza aspettare l'evento dell'hub
+    // the new head immediately, without waiting for the hub event
     await app.refreshSpaces().catchError((Object _) {});
     _saveDraft();
     return _done(ApplyDone(pushed.generation?.n, count));
@@ -916,19 +916,19 @@ final class ModpackController extends ChangeNotifier {
     _notify();
   }
 
-  /// Chiude l'esito mostrato.
+  /// Closes the shown outcome.
   void clearApply() {
     if (_apply is ApplyDone || _apply is ApplyFailed) _apply = const ApplyIdle();
     _notify();
   }
 
-  // --- pacchetto per i giocatori ---------------------------------------------------------
+  // --- players' package ------------------------------------------------------
 
-  /// Facoltative scelte su questo PC (chiavi delle mod).
+  /// Optional mods chosen on this PC (mod keys).
   Set<String> get chosenOptional {
     final v = app.config.prefs['modpack.optional.$id'];
     if (v is List) return {...v.whereType<String>()};
-    // di default: tutte le facoltative
+    // by default: all the optional ones
     return {
       for (final m in _base?.mods ?? const <PackMod>[])
         if (m.optional) m.key,
@@ -942,11 +942,11 @@ final class ModpackController extends ChangeNotifier {
     _notify();
   }
 
-  /// Dove è stato preparato il pacchetto l'ultima volta.
+  /// Where the package was prepared last time.
   ClientInstall? get clientInstall =>
       ClientInstall.fromJson(app.config.prefs['modpack.client.$id']);
 
-  /// Il pack com'era quando è stato preparato (per dire cosa è cambiato).
+  /// The pack as it was when prepared (to tell what changed).
   Pack? get clientSnapshot {
     try {
       final f = File(_snapshotPath);
@@ -961,11 +961,11 @@ final class ModpackController extends ChangeNotifier {
   bool? _prismChecked;
   String? _prism;
 
-  /// Prism Launcher su questo PC (null finché non si è cercato).
+  /// Prism Launcher on this PC (null until searched).
   bool? get prismFound => _prismChecked;
   String? get prismPath => _prism;
 
-  /// Cartella del launcher ufficiale, se c'è.
+  /// Folder of the official launcher, if present.
   String? get launcherDir => env.tools.officialLauncher();
 
   Future<void> findPrism() async {
@@ -978,24 +978,24 @@ final class ModpackController extends ChangeNotifier {
   Object? _clientError;
   String? _exported;
 
-  /// Operazione in corso sul pacchetto: `export`, `prism`, `launcher`.
+  /// Operation in progress on the package: `export`, `prism`, `launcher`.
   String? get clientBusy => _clientBusy;
   Object? get clientError => _clientError;
 
-  /// Ultimo file esportato.
+  /// Last exported file.
   String? get exported => _exported;
 
-  /// Nome del file `.mrpack` per la generazione [n].
+  /// Name of the `.mrpack` file for generation [n].
   String mrpackName(int n) {
     final name = (_base?.name ?? summary?.name ?? id).replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
     return '$name-$n.mrpack';
   }
 
-  /// La copia locale è alla testa: si può preparare il pacchetto da lei.
+  /// The local copy is at the head: the package can be prepared from it.
   bool get clientReady => space.upToDate && _base != null && !_baseIsNew;
 
-  /// Esporta il `.mrpack` (con le facoltative scelte qui) nella cartella
-  /// Download. Restituisce il percorso.
+  /// Exports the `.mrpack` (with the optional mods chosen here) to the
+  /// Downloads folder. Returns the path.
   Future<String?> exportMrpack({String target = 'file'}) async {
     final r = root, b = _base;
     final n = space.baseN ?? 0;
@@ -1030,7 +1030,7 @@ final class ModpackController extends ChangeNotifier {
     }
   }
 
-  /// Crea (o aggiorna) il profilo nel launcher ufficiale.
+  /// Creates (or updates) the profile in the official launcher.
   Future<LauncherProfileResult?> createProfile() async {
     final r = root, b = _base, dir = launcherDir;
     final n = space.baseN ?? 0;
@@ -1076,9 +1076,9 @@ final class ModpackController extends ChangeNotifier {
 
   Future<void> openUrl(String url) => env.tools.openUrl(url);
 
-  // --- test ---------------------------------------------------------------------------
+  // --- tests -----------------------------------------------------------------
 
-  /// Imposta lo stato senza IO, per i test e le anteprime.
+  /// Sets the state without IO, for tests and previews.
   @visibleForTesting
   void debugSet({
     PackPhase? phase,
@@ -1121,16 +1121,16 @@ final class ModpackController extends ChangeNotifier {
     _notify();
   }
 
-  // --- icone delle mod -----------------------------------------------------------
+  // --- mod icons -------------------------------------------------------------
 
   final _icons = <String, String?>{};
   bool _iconsLoading = false;
 
-  /// URL dell'icona del progetto Modrinth [projectId], se già letta.
+  /// Icon URL of the Modrinth project [projectId], if already read.
   String? iconUrlOf(String? projectId) => projectId == null ? null : _icons[projectId];
 
-  /// Legge da Modrinth le icone delle mod che non ha ancora (a blocchi di
-  /// 100, una volta per progetto; le risposte restano nella cache su disco).
+  /// Reads from Modrinth the icons of the mods it does not have yet (in
+  /// blocks of 100, once per project; responses stay in the disk cache).
   Future<void> loadIcons() async {
     final d = _draft ?? _base;
     if (_iconsLoading || d == null) return;
@@ -1151,7 +1151,7 @@ final class ModpackController extends ChangeNotifier {
         }
       }
     } on Object {
-      // senza Modrinth restano i segnaposto
+      // without Modrinth the placeholders remain
     } finally {
       _iconsLoading = false;
       _notify();

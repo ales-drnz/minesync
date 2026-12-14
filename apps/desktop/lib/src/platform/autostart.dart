@@ -1,18 +1,18 @@
-// Avvio con il sistema (opt-in), senza plugin:
+// Start with the system (opt-in), without plugins:
 //   Linux:   ~/.config/autostart/minesync.desktop (XDG Autostart)
-//   macOS:   ~/Library/LaunchAgents/<id>.plist con RunAtLoad
-//   Windows: valore "MineSync" in HKCU\Software\Microsoft\Windows\CurrentVersion\Run
-// Il comando è il launcher (MINESYNC_LAUNCHER, passato da lui), non la
-// cartella della versione, che cambia a ogni aggiornamento. L'app avviata
-// così riceve --autostart e resta nella barra di sistema.
+//   macOS:   ~/Library/LaunchAgents/<id>.plist with RunAtLoad
+//   Windows: "MineSync" value in HKCU\Software\Microsoft\Windows\CurrentVersion\Run
+// The command is the launcher (MINESYNC_LAUNCHER, passed by the launcher
+// itself), not the version folder, which changes on every update. An app
+// started this way gets --autostart and stays in the system tray.
 import 'dart:io';
 
 import 'platform.dart';
 
-/// Argomento con cui il sistema avvia l'app all'accesso.
+/// Argument the system uses to start the app at login.
 const autostartArg = '--autostart';
 
-/// Esegue un comando (sostituibile nei test).
+/// Runs a command (replaceable in tests).
 typedef CommandRunner = Future<ProcessResult> Function(String exe, List<String> args);
 
 Future<ProcessResult> _run(String exe, List<String> args) => Process.run(exe, args);
@@ -25,8 +25,8 @@ HostOs get hostOs => Platform.isWindows
     ? HostOs.macos
     : HostOs.linux;
 
-/// Comando da registrare: il launcher se c'è (l'AppImage stessa se si gira
-/// da lì), altrimenti l'eseguibile in esecuzione.
+/// Command to register: the launcher if there is one (the AppImage itself
+/// when running from it), otherwise the running executable.
 String launchCommand(Map<String, String> env) =>
     env['MINESYNC_LAUNCHER'] ?? env['APPIMAGE'] ?? Platform.resolvedExecutable;
 
@@ -44,7 +44,7 @@ final class SystemAutostart implements AutostartService {
   final HostOs os;
   final CommandRunner run;
 
-  /// Etichetta del LaunchAgent su macOS.
+  /// Label of the LaunchAgent on macOS.
   final String label;
 
   static const _runKey = r'HKCU\Software\Microsoft\Windows\CurrentVersion\Run';
@@ -52,7 +52,7 @@ final class SystemAutostart implements AutostartService {
 
   String get _home => env['HOME'] ?? env['USERPROFILE'] ?? '.';
 
-  /// File che registra l'avvio (Linux e macOS).
+  /// File that registers the start (Linux and macOS).
   String get entryPath => switch (os) {
     HostOs.linux => () {
       final xdg = env['XDG_CONFIG_HOME'];
@@ -82,7 +82,7 @@ final class SystemAutostart implements AutostartService {
           ? ['add', _runKey, '/v', _valueName, '/t', 'REG_SZ', '/d', _windowsValue, '/f']
           : ['delete', _runKey, '/v', _valueName, '/f'];
       final r = await run('reg', args);
-      // "delete" di un valore che non c'è esce con 1: va bene lo stesso
+      // "delete" of a value that does not exist exits with 1: that is fine
       if (r.exitCode != 0 && on) throw ProcessException('reg', args, '${r.stderr}', r.exitCode);
       return;
     }
@@ -127,7 +127,7 @@ X-GNOME-Autostart-enabled=true
 </plist>
 ''';
 
-  /// Exec delle voci .desktop: dentro le virgolette vanno protetti " ` $ \.
+  /// Exec of .desktop entries: inside the quotes, " ` $ \ must be escaped.
   String _escape(String s) =>
       os == HostOs.linux ? s.replaceAllMapped(RegExp(r'["`$\\]'), (m) => '\\${m[0]}') : _xml(s);
 

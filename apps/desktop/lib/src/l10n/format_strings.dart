@@ -1,8 +1,8 @@
-// Formati comuni alle schermate: dimensioni, velocità, durate, date
-// relative. Separati dai testi delle aree perché li usano tutte.
+// Formats shared by the screens: sizes, speeds, durations, relative dates.
+// Kept apart from the area texts because all of them use them.
 import 'package:ms_l10n/ms_l10n.dart';
 
-/// Testo con parti in grassetto: (testo, grassetto).
+/// Text with bold parts: (text, bold).
 typedef Rich = List<(String, bool)>;
 
 abstract final class FormatStrings {
@@ -13,10 +13,10 @@ abstract final class FormatStrings {
     Lang.en => const _En(),
   };
 
-  /// Separatore decimale.
+  /// Decimal separator.
   String get _dec;
 
-  /// Dimensione leggibile: 4 KB, 38 MB, 3,4 GB.
+  /// Readable size: 4 KB, 38 MB, 3,4 GB.
   String size(int bytes) {
     const units = ['B', 'KB', 'MB', 'GB', 'TB'];
     var v = bytes.toDouble();
@@ -30,13 +30,13 @@ abstract final class FormatStrings {
     return '${t.replaceAll('.', _dec)} ${units[i]}';
   }
 
-  /// Velocità: 3,1 MB/s.
+  /// Speed: 3,1 MB/s.
   String speed(double bytesPerSecond) => '${size(bytesPerSecond.round())}/s';
 
-  /// Percentuale intera.
+  /// Whole percentage.
   String percent(double fraction) => '${(fraction * 100).floor()}%';
 
-  /// Durata breve: 40 s, 4 min, 1 h 12 min.
+  /// Short duration: 40 s, 4 min, 1 h 12 min.
   String duration(Duration d) {
     if (d.inSeconds < 60) return '${d.inSeconds.clamp(0, 59)} s';
     if (d.inMinutes < 60) return '${d.inMinutes} min';
@@ -44,40 +44,40 @@ abstract final class FormatStrings {
     return m == 0 ? '${d.inHours} h' : '${d.inHours} h ${m.toString().padLeft(2, '0')} min';
   }
 
-  /// Ora del giorno: 18:42.
+  /// Time of day: 18:42.
   String clock(DateTime t) =>
       '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
-  /// Ora del giorno con il giorno se non è oggi, da mettere dopo «alle» o
+  /// Time of day with the day if it is not today, to put after «alle» or
   /// «dalle»: "18:42", "18:42 di ieri", "18:42 di lunedì", "18:42 del 3 nov".
   String clockOn(DateTime t, DateTime now) {
     final d = _days(t, now);
     return d == 0 ? clock(t) : '${clock(t)} ${_onDay(t, d)}';
   }
 
-  /// Il giorno di [t] ([days] giorni fa, mai 0) in coda a un'ora.
+  /// The day of [t] ([days] days ago, never 0) to append to a time.
   String _onDay(DateTime t, int days);
 
-  /// Vero se [t] è un giorno diverso da quello di [now].
+  /// True if [t] is a different day from that of [now].
   bool otherDay(DateTime t, DateTime now) => _days(t, now) != 0;
 
-  /// Quanto tempo fa, breve: "12 min fa", "ieri 21:40", "lun 22:15", "3 nov".
+  /// How long ago, short: "12 min fa", "ieri 21:40", "lun 22:15", "3 nov".
   String ago(DateTime t, DateTime now);
 
-  /// Quando, per le liste: "oggi 18:37", "ieri 23:10", "lun 22:15", "3 nov 18:02".
+  /// When, for lists: "oggi 18:37", "ieri 23:10", "lun 22:15", "3 nov 18:02".
   String when(DateTime t, DateTime now);
 
-  /// Quando, in una frase: "oggi alle 18:37", "ieri alle 23:10".
+  /// When, in a sentence: "oggi alle 18:37", "ieri alle 23:10".
   String whenLong(DateTime t, DateTime now);
 
-  /// Ora per il registro attività: l'ora se è di oggi, altrimenti il giorno.
+  /// Time for the activity log: the time if it is today, otherwise the day.
   String eventTime(DateTime t, DateTime now) {
     final days = _days(t, now);
     if (days == 0) return clock(t);
     return _day(t, now);
   }
 
-  /// Giorno breve: "ieri", "lun", "3 nov".
+  /// Short day: "ieri", "lun", "3 nov".
   String _day(DateTime t, DateTime now);
 
   static int _days(DateTime t, DateTime now) =>

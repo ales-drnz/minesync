@@ -1,6 +1,5 @@
-// Dettaglio di un server: pannello Gioca per stato del lock, sul PC (copia
-// locale, Java), trasferimento ed esiti, azioni, doppia conferma per
-// forzare.
+// Server detail: Gioca panel by lock state, on this PC (local copy, Java),
+// transfer and outcomes, actions, double confirmation to force.
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show RichText;
@@ -52,8 +51,8 @@ List<GenerationSummary> _history() {
   ];
 }
 
-/// Server "Creativo" collegato e indietro di due versioni, Java vecchio
-/// scelto per questo server.
+/// "Creativo" server, linked and two versions behind, old Java chosen for
+/// this server.
 AppState serverState({
   String route = 'creativo',
   String folder = _folder,
@@ -102,20 +101,20 @@ const _download = Transfer(
 void main() {
   setUpAll(loadFonts);
 
-  testWidgets('libero: Gioca apre la sessione nella pagina del server', (t) async {
+  testWidgets('free: Gioca opens the session in the server page', (t) async {
     final s = serverState();
     await pumpApp(t, s);
     expect(msText('Nessuno sta giocando'), findsOneWidget);
-    // sotto Gioca, solo quando c'è da aspettare
+    // under Gioca, only when there is something to wait for
     expect(msText('2 file da scaricare'), findsWidgets);
-    // niente scheda "Sessione": la sessione prende il posto della panoramica
+    // no "Sessione" tab: the session takes the place of the overview
     expect(msText('Sessione'), findsNothing);
     await t.tap(msButton('Gioca'));
     await t.pump(const Duration(seconds: 1));
     expect(s.route, const ServerRoute('creativo'));
   });
 
-  testWidgets('sul PC: copia indietro, Java troppo vecchio con quello giusto a portata', (t) async {
+  testWidgets('on this PC: copy behind, Java too old with the right one at hand', (t) async {
     final s = serverState();
     await pumpApp(t, s);
     expect(msText('2 aggiornamenti da scaricare'), findsOneWidget);
@@ -129,29 +128,29 @@ void main() {
     expect(msText('Java 17 è troppo vecchio per questo modpack'), findsNothing);
   });
 
-  testWidgets('sul PC: un percorso lungo va a capo invece di finire con i puntini', (t) async {
+  testWidgets('on this PC: a long path wraps instead of ending with an ellipsis', (t) async {
     const long =
         '/tmp/mondi/server-condivisi-con-alice-bob-carol-e-dave/survival-stagione-tre/'
         'copia-locale-di-questo-pc/mondo';
     await pumpApp(t, serverState(folder: long), size: const Size(1000, 1400));
     final text = msText(long);
     expect(text, findsOneWidget);
-    // nessun limite di righe: il testo intero, su più righe
+    // no line limit: the whole text, on several lines
     expect(t.widget<MsText>(text).maxLines, isNull);
     final para = t.renderObject<RenderParagraph>(
       find.descendant(of: text, matching: find.byType(RichText)),
     );
     expect(para.didExceedMaxLines, isFalse);
     expect(para.size.height, greaterThan(24 * 1.5));
-    // e resta tutto nella riga: «Cambia» accanto, dentro il pannello
+    // and it all stays in the row: «Cambia» beside it, inside the panel
     expect(t.getRect(text).right, lessThan(t.getRect(msButton('Cambia').first).left));
   });
 
-  testWidgets('sul PC: memoria e spegnimento automatico di questo server', (t) async {
+  testWidgets('on this PC: memory and automatic shutdown of this server', (t) async {
     final s = serverState();
     await pumpApp(t, s);
-    // la barra c'è sempre, spenta finché l'interruttore è spento: il
-    // pannello non cambia altezza
+    // the bar is always there, off while the switch is off: the panel
+    // does not change height
     MsSlider slider() => t.widget<MsSlider>(find.byType(MsSlider));
     expect(slider().onChanged, isNull);
     Finder sw(String label) =>
@@ -168,10 +167,10 @@ void main() {
     expect(ServerPrefs.fromPrefs(s.config.prefs, 'creativo').autostop, isFalse);
   });
 
-  testWidgets('«Altro»: scarica, carica, verifica e cartella in un menu', (t) async {
+  testWidgets('«Altro»: download, upload, verify and folder in a menu', (t) async {
     final s = serverState();
     await pumpApp(t, s);
-    // niente più pannelli che ripetono la Storia o i dati dell'hub
+    // no more panels repeating the History or the hub data
     expect(msText('Storia recente'), findsNothing);
     await t.tap(msButton('Altro'));
     await t.pump();
@@ -188,7 +187,7 @@ void main() {
     expect(find.bySemanticsLabel('Verifica integrità'), findsNothing);
   });
 
-  testWidgets('trasferimento: fase, file, byte, velocità e tempo che manca', (t) async {
+  testWidgets('transfer: phase, file, bytes, speed and time remaining', (t) async {
     await pumpApp(t, serverState(transfer: _download));
     expect(msText('Scaricamento degli aggiornamenti (41 di 58 file)'), findsOneWidget);
     expect(msText('63%'), findsOneWidget);
@@ -196,7 +195,7 @@ void main() {
     expect(msText('mancano circa 2 s'), findsOneWidget);
   });
 
-  testWidgets('modifiche locali: si propone di caricarle', (t) async {
+  testWidgets('local changes: it offers to upload them', (t) async {
     final s = serverState(
       outcome: const OpFailed(
         SpaceOp.pull,
@@ -211,7 +210,7 @@ void main() {
     expect(s.spaceState('creativo').outcome, isNull);
   });
 
-  testWidgets('errore dell\'hub tradotto', (t) async {
+  testWidgets('hub error translated', (t) async {
     await pumpApp(
       t,
       serverState(outcome: const OpFailed(SpaceOp.push, SyncException(SyncErrorKind.hubDiskFull))),
@@ -220,20 +219,20 @@ void main() {
     expect(msText('Spazio esaurito sull\'hub: avvisa l\'amministratore'), findsOneWidget);
   });
 
-  testWidgets('un altro gioca: indirizzo da copiare, avvisami, forza solo per admin', (t) async {
+  testWidgets('another is playing: address to copy, notify me, force only for admins', (t) async {
     final s = serverState(route: 'survival');
     await pumpApp(t, s);
     expect(msText('bob sta giocando'), findsWidgets);
-    // indirizzo fisso dell'hub con «Copia», nel pannello in alto
+    // fixed hub address with «Copia», in the top panel
     expect(msText('zerotier.survival.internal'), findsOneWidget);
     expect(msButton('Copia'), findsOneWidget);
-    // forzare (admin) sta nel menu «Altro»
+    // forcing (admin) is in the «Altro» menu
     await t.tap(msButton('Altro'));
     await t.pump();
     expect(find.bySemanticsLabel('Forza e gioca (admin)'), findsOneWidget);
     await t.sendKeyEvent(LogicalKeyboardKey.escape);
     await t.pump();
-    // al posto del Gioca spento: «Avvisa quando è libero»
+    // in place of the disabled Gioca: «Avvisa quando è libero»
     await t.tap(msButton('Avvisa quando è libero'));
     await t.pump();
     expect(s.notifyWhenFree('survival'), isTrue);
@@ -246,9 +245,9 @@ void main() {
     expect(find.bySemanticsLabel('Forza e gioca (admin)'), findsNothing);
   });
 
-  testWidgets('la propria sessione rimasta appesa: «Riprendi», senza conferme', (t) async {
+  testWidgets('one\'s own hung session: «Riprendi», without confirmations', (t) async {
     final s = serverState(route: 'avventura');
-    // il lock che non risponde è di questo utente
+    // the lock that does not answer belongs to this user
     s.debugSet(
       spaces: [
         for (final sp in homeSpaces())
@@ -277,7 +276,7 @@ void main() {
     expect(msButton('Forza e gioca'), findsNothing);
   });
 
-  testWidgets('stale: ore di oggi senza giorno, di un altro giorno con il giorno', (t) async {
+  testWidgets('stale: times of today without the day, of another day with the day', (t) async {
     final s = serverState(route: 'avventura');
     await pumpApp(t, s);
     expect(
@@ -287,7 +286,7 @@ void main() {
       findsOneWidget,
     );
     expect(msText('tutto fino alle 17:30, salvato da bob'), findsOneWidget);
-    // salvataggio e ultimo segnale di ieri: l'ora sola sarebbe ambigua
+    // save and last signal from yesterday: the time alone would be ambiguous
     final yesterday = DateTime.utc(2026, 11, 21, 12).millisecondsSinceEpoch;
     s.debugSet(
       spaces: [
@@ -311,7 +310,7 @@ void main() {
     );
     expect(msText('tutto fino alle 12:00 di ieri, salvato da bob'), findsOneWidget);
     expect(msText('gli ultimi minuti di gioco dopo le 12:00 di ieri'), findsOneWidget);
-    // anche nelle due conferme per forzare
+    // also in the two confirmations to force
     await t.tap(msButton('Forza e gioca'));
     await t.pump(const Duration(seconds: 1));
     expect(msText('tutto fino all\'ultimo salvataggio, delle 12:00 di ieri'), findsOneWidget);
@@ -324,10 +323,10 @@ void main() {
     }
   });
 
-  test('ora con il giorno: oggi, ieri, settimana, più indietro', () {
+  test('time with the day: today, yesterday, week, further back', () {
     final it = FormatStrings.of(Lang.it);
     final en = FormatStrings.of(Lang.en);
-    final now = DateTime(2026, 11, 22, 18); // domenica
+    final now = DateTime(2026, 11, 22, 18); // Sunday
     expect(it.clockOn(DateTime(2026, 11, 22, 9, 5), now), '09:05');
     expect(it.clockOn(DateTime(2026, 11, 21, 23, 10), now), '23:10 di ieri');
     expect(it.clockOn(DateTime(2026, 11, 17, 8), now), '08:00 di martedì');
@@ -340,7 +339,7 @@ void main() {
     expect(en.clockOn(DateTime(2026, 11, 3, 8), now), '08:00 on 3 Nov');
   });
 
-  testWidgets('stale: doppia conferma prima di forzare', (t) async {
+  testWidgets('stale: double confirmation before forcing', (t) async {
     final s = serverState(route: 'avventura');
     await pumpApp(t, s);
     expect(msText('L\'app di carol non risponde'), findsWidgets);
@@ -358,20 +357,20 @@ void main() {
     expect(s.route, const ServerRoute('avventura'));
   });
 
-  testWidgets('non collegato: si propone la cartella sotto ~/MineSync', (t) async {
+  testWidgets('not linked: the folder under ~/MineSync is proposed', (t) async {
     final s = serverState(route: 'survival');
     await pumpApp(t, s);
-    // la cartella proposta, usata dal primo Gioca; si cambia da «Cambia…»
+    // the proposed folder, used by the first Gioca; changed from «Cambia…»
     expect(msText('~/MineSync/survival'), findsOneWidget);
     expect(msText('Il server viene scaricato qui al primo avvio.'), findsOneWidget);
   });
 
-  testWidgets('server sparito dall\'hub', (t) async {
+  testWidgets('server gone from the hub', (t) async {
     await pumpApp(t, serverState(route: 'nessuno'));
     expect(msText('Questo server è stato eliminato dall\'hub'), findsOneWidget);
   });
 
-  testWidgets('server libero con trasferimento: golden', (t) async {
+  testWidgets('free server with transfer: golden', (t) async {
     await expectAppGolden(
       t,
       'server_free',
@@ -380,7 +379,7 @@ void main() {
     );
   });
 
-  testWidgets('server in gioco: golden', (t) async {
+  testWidgets('server in game: golden', (t) async {
     await expectAppGolden(
       t,
       'server_playing',
@@ -389,7 +388,7 @@ void main() {
     );
   });
 
-  testWidgets('server stale: golden', (t) async {
+  testWidgets('stale server: golden', (t) async {
     await expectAppGolden(
       t,
       'server_stale',
@@ -398,7 +397,9 @@ void main() {
     );
   });
 
-  testWidgets('forza e gioca dal menu «Altro» con il mouse: si apre la prima conferma', (t) async {
+  testWidgets('force and play from the «Altro» menu with the mouse: the first confirmation opens', (
+    t,
+  ) async {
     final s = serverState(route: 'survival');
     await pumpApp(t, s);
     await t.tap(msButton('Altro'));
@@ -409,12 +410,12 @@ void main() {
     expect(msButton('Continua…'), findsOneWidget);
   });
 
-  testWidgets('forza e gioca, seconda conferma: golden', (t) async {
+  testWidgets('force and play, second confirmation: golden', (t) async {
     final s = serverState(route: 'survival');
     await pumpApp(t, s);
     await t.tap(msButton('Altro'));
     await t.pump();
-    // ultima voce del menu «Altro», da tastiera
+    // last item of the «Altro» menu, by keyboard
     await t.sendKeyEvent(LogicalKeyboardKey.end);
     await t.pump();
     await t.sendKeyEvent(LogicalKeyboardKey.enter);

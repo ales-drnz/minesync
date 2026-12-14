@@ -1,10 +1,9 @@
-// Catalogo dei modpack di Modrinth nella procedura «Nuovo server», sul
-// modello della scheda Modrinth di Prism Launcher: elenco subito all'apertura
-// (i più scaricati), ricerca mentre si scrive (con una pausa di 300 ms),
-// ordinamento, filtri per loader e versione di Minecraft, pagine con offset
-// («Carica altri» o scorrimento), dettagli del modpack scelto con le sue
-// versioni. Le icone passano dal trasporto del modpack (mai la rete vera nei
-// test) e restano in cache in memoria e, se c'è, su disco.
+// Modrinth modpack catalog in the "New server" flow, modeled on the Modrinth
+// tab of Prism Launcher: list right at opening (most downloaded), search while
+// typing (with a 300 ms pause), sorting, filters by loader and Minecraft
+// version, pages with offset ("Load more" or scrolling), details of the chosen
+// modpack with its versions. Icons go through the modpack transport (never the
+// real network in tests) and stay cached in memory and, if available, on disk.
 import 'dart:async';
 import 'dart:io';
 
@@ -12,7 +11,7 @@ import 'package:flutter/foundation.dart';
 import 'package:ms_modpack/ms_modpack.dart';
 import 'package:path/path.dart' as p;
 
-/// Ordinamento del catalogo.
+/// Catalog sorting.
 enum PackSort {
   downloads(MrSearchIndex.downloads),
   relevance(MrSearchIndex.relevance),
@@ -23,10 +22,10 @@ enum PackSort {
   final MrSearchIndex mr;
 }
 
-/// Loader che si possono filtrare (quelli dei server MineSync).
+/// Loaders that can be filtered (those of MineSync servers).
 const packLoaders = [Loader.fabric, Loader.quilt, Loader.neoforge, Loader.forge];
 
-/// Il loader di un risultato, dalle sue categorie.
+/// The loader of a result, from its categories.
 Loader? hitLoader(MrSearchHit h) {
   for (final l in packLoaders) {
     if (h.categories.contains(mrLoader(l))) return l;
@@ -34,14 +33,14 @@ Loader? hitLoader(MrSearchHit h) {
   return null;
 }
 
-/// Tutti i loader di un risultato.
+/// All the loaders of a result.
 List<Loader> hitLoaders(MrSearchHit h) => [
   for (final l in packLoaders)
     if (h.categories.contains(mrLoader(l))) l,
 ];
 
-/// Confronto tra versioni di Minecraft (`1.21.1` > `1.20.6`, `26.1` >
-/// `1.21.11`); i pezzi non numerici contano zero.
+/// Comparison between Minecraft versions (`1.21.1` > `1.20.6`, `26.1` >
+/// `1.21.11`); non-numeric pieces count as zero.
 int compareMc(String a, String b) {
   final x = a.split(RegExp('[.-]')), y = b.split(RegExp('[.-]'));
   for (var i = 0; i < x.length || i < y.length; i++) {
@@ -52,7 +51,7 @@ int compareMc(String a, String b) {
   return 0;
 }
 
-/// L'ultima versione di Minecraft fra [versions] (null se vuota).
+/// The latest Minecraft version among [versions] (null if empty).
 String? latestMc(Iterable<String> versions) {
   String? best;
   for (final v in versions) {
@@ -61,16 +60,16 @@ String? latestMc(Iterable<String> versions) {
   return best;
 }
 
-/// Icone dei progetti: memoria (LRU) e, con [dir], disco. Una sola
-/// richiesta per URL anche se più righe la chiedono insieme. Solo https,
-/// al più [maxBytes].
+/// Project icons: memory (LRU) and, with [dir], disk. A single request per
+/// URL even if several rows ask for it together. Only https, at most
+/// [maxBytes].
 final class IconCache {
   IconCache(this.transport, {required this.userAgent, this.dir, this.maxEntries = 300});
 
   final HttpTransport transport;
   final String userAgent;
 
-  /// Cartella della cache su disco (null: solo memoria).
+  /// Disk cache folder (null: memory only).
   final String? dir;
   final int maxEntries;
   static const maxBytes = 1 << 20;
@@ -79,13 +78,13 @@ final class IconCache {
   final _failed = <String>{};
   final _pending = <String, Future<Uint8List?>>{};
 
-  /// L'icona già in memoria, se c'è.
+  /// The icon already in memory, if any.
   Uint8List? peek(String url) => _mem[url];
 
-  /// Vero se l'icona non si è potuta avere (si mostra il disegno di riserva).
+  /// True if the icon could not be obtained (the fallback drawing is shown).
   bool failed(String url) => _failed.contains(url);
 
-  /// Segna l'icona come non leggibile (immagine rotta).
+  /// Marks the icon as unreadable (broken image).
   void markFailed(String url) {
     _failed.add(url);
     _mem.remove(url);
@@ -95,14 +94,14 @@ final class IconCache {
     final hit = _mem[url];
     if (hit != null) return SynchronousFuture(hit);
     if (_failed.contains(url)) return SynchronousFuture(null);
-    // il callback non deve restituire il future stesso (aspetterebbe sé stesso)
+    // the callback must not return the future itself (it would wait on itself)
     return _pending[url] ??= _fetch(url).whenComplete(() {
       _pending.remove(url);
     });
   }
 
-  /// Nome del file: FNV-1a a 64 bit dell'URL (stabile fra un avvio e
-  /// l'altro).
+  /// File name: 64-bit FNV-1a of the URL (stable from one launch to the
+  /// next).
   String _file(String url) {
     var h = BigInt.parse('cbf29ce484222325', radix: 16);
     final prime = BigInt.parse('100000001b3', radix: 16);
@@ -140,7 +139,7 @@ final class IconCache {
           await Directory(dir!).create(recursive: true);
           await File(_file(url)).writeAsBytes(b, flush: true);
         } on FileSystemException {
-          // la cache su disco è un di più
+          // the disk cache is a bonus
         }
       }
       return _put(url, b);
@@ -160,7 +159,7 @@ final class IconCache {
   }
 }
 
-/// Il catalogo con i dettagli del modpack scelto.
+/// The catalog with the details of the chosen modpack.
 final class PackBrowser extends ChangeNotifier {
   PackBrowser(
     this.modrinth, {
@@ -170,41 +169,41 @@ final class PackBrowser extends ChangeNotifier {
 
   final ModrinthClient modrinth;
 
-  /// Pausa dopo l'ultimo tasto prima di cercare.
+  /// Pause after the last keystroke before searching.
   final Duration debounce;
   final int pageSize;
   bool _disposed = false;
 
-  // --- elenco -------------------------------------------------------------------
+  // --- list ------------------------------------------------------------------
 
   String query = '';
   PackSort sort = PackSort.downloads;
   Loader? loader;
   String? mcVersion;
 
-  /// Versioni di Minecraft per il filtro (solo release, dalla più nuova).
+  /// Minecraft versions for the filter (releases only, newest first).
   List<String>? mcVersions;
 
   bool started = false;
   List<MrSearchHit> hits = const [];
   int total = 0;
 
-  /// Prima pagina in caricamento (scheletri al posto delle righe).
+  /// First page loading (skeletons in place of the rows).
   bool loading = false;
   bool loadingMore = false;
 
-  /// Errore della prima pagina (Modrinth non risponde): stato d'errore con
-  /// «Riprova».
+  /// Error of the first page (Modrinth does not respond): error state with
+  /// "Retry".
   Object? error;
 
-  /// Errore di una pagina successiva: le righe restano, «Riprova» in fondo.
+  /// Error of a later page: the rows stay, "Retry" at the bottom.
   Object? moreError;
   int _gen = 0;
   Timer? _timer;
 
   bool get hasMore => hits.length < total;
 
-  /// Prima apertura: carica i più scaricati e le versioni del gioco.
+  /// First opening: loads the most downloaded and the game versions.
   void open() {
     if (started) return;
     started = true;
@@ -225,7 +224,7 @@ final class PackBrowser extends ChangeNotifier {
     _notify();
   }
 
-  /// Il testo della ricerca: si cerca dopo [debounce] dall'ultimo tasto.
+  /// The search text: searches [debounce] after the last keystroke.
   void setQuery(String q) {
     if (q.trim() == query) return;
     query = q.trim();
@@ -233,7 +232,7 @@ final class PackBrowser extends ChangeNotifier {
     _timer = Timer(debounce, () => unawaited(reload()));
   }
 
-  /// Cerca subito (Invio nel campo).
+  /// Searches immediately (Enter in the field).
   void searchNow(String q) {
     _timer?.cancel();
     query = q.trim();
@@ -258,7 +257,7 @@ final class PackBrowser extends ChangeNotifier {
     unawaited(reload());
   }
 
-  /// Ricomincia dalla prima pagina con la ricerca e i filtri attuali.
+  /// Restarts from the first page with the current search and filters.
   Future<void> reload() async {
     _timer?.cancel();
     final gen = ++_gen;
@@ -282,7 +281,7 @@ final class PackBrowser extends ChangeNotifier {
     _notify();
   }
 
-  /// La pagina dopo.
+  /// The next page.
   Future<void> loadMore() async {
     if (loading || loadingMore || !hasMore || error != null) return;
     final gen = _gen;
@@ -298,7 +297,7 @@ final class PackBrowser extends ChangeNotifier {
         for (final h in r.hits)
           if (!seen.contains(h.projectId)) h,
       ];
-      // pagina vuota: niente altro (anche se il totale diceva di più)
+      // empty page: nothing more (even if the total said there was more)
       total = r.hits.isEmpty ? hits.length : r.total;
     } on Object catch (e) {
       if (gen != _gen) return;
@@ -313,13 +312,13 @@ final class PackBrowser extends ChangeNotifier {
     projectType: 'modpack',
     loader: loader,
     gameVersion: mcVersion,
-    // la rilevanza senza testo è un ordine a caso: meglio i più scaricati
+    // relevance without text is a random order: better the most downloaded
     index: query.isEmpty && sort == PackSort.relevance ? MrSearchIndex.downloads : sort.mr,
     offset: offset,
     limit: pageSize,
   );
 
-  // --- dettagli --------------------------------------------------------------------
+  // --- details ---------------------------------------------------------------
 
   MrSearchHit? selected;
   MrProject? project;
@@ -327,20 +326,20 @@ final class PackBrowser extends ChangeNotifier {
   List<MrVersion>? versions;
   Object? versionsError;
 
-  /// Mostra anche le beta (e le alpha) nell'elenco delle versioni.
+  /// Also shows betas (and alphas) in the version list.
   bool showBeta = false;
   MrVersion? version;
   int _selGen = 0;
 
   bool get detailsLoading => selected != null && (project == null || versions == null);
 
-  /// Le versioni da mostrare, dalla più nuova.
+  /// The versions to show, newest first.
   List<MrVersion> get visibleVersions => [
     for (final v in versions ?? const <MrVersion>[])
       if (showBeta || v.versionType == MrVersionType.release || v.id == version?.id) v,
   ];
 
-  /// Compatibile con i filtri attivi (loader e versione del gioco).
+  /// Compatible with the active filters (loader and game version).
   bool fitsFilters(MrVersion v) =>
       (loader == null || v.loaders.contains(mrLoader(loader!))) &&
       (mcVersion == null || v.gameVersions.contains(mcVersion));
@@ -387,15 +386,15 @@ final class PackBrowser extends ChangeNotifier {
     if (gen == _selGen) _notify();
   }
 
-  /// La versione proposta: l'ultima release compatibile con i filtri, poi
-  /// l'ultima release, poi l'ultima in assoluto ([vs] dalla più nuova).
+  /// The proposed version: the latest release compatible with the filters,
+  /// then the latest release, then the latest overall ([vs] newest first).
   MrVersion? defaultVersion(List<MrVersion> vs) =>
       vs.where((v) => v.versionType == MrVersionType.release && fitsFilters(v)).firstOrNull ??
       vs.where((v) => v.versionType == MrVersionType.release).firstOrNull ??
       vs.where(fitsFilters).firstOrNull ??
       vs.firstOrNull;
 
-  /// Riprova i dettagli del modpack scelto.
+  /// Retries the details of the chosen modpack.
   Future<void> retryDetails() async {
     final h = selected;
     if (h == null) return;
@@ -428,7 +427,7 @@ final class PackBrowser extends ChangeNotifier {
     _notify();
   }
 
-  /// Imposta lo stato senza rete, per i test e le anteprime.
+  /// Sets the state without network, for tests and previews.
   @visibleForTesting
   void debugSet({
     List<MrSearchHit>? hits,

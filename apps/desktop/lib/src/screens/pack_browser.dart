@@ -1,10 +1,10 @@
-// Catalogo dei modpack nel passo «Da un modpack» della procedura Nuovo
-// server, con le idee della scheda Modrinth di Prism Launcher (elenco subito,
-// ricerca mentre si scrive, filtri, dettagli accanto) ma con i componenti
-// pixel di MineSync: righe con icona, autore, descrizione, download, loader
-// e versione; dettagli con descrizione in testo semplice, link aperti nel
-// browser del sistema, scelta della versione e «Usa questo modpack»; poi il
-// riepilogo con la divisione fra server e giocatori.
+// Modpack catalog in the «Da un modpack» step of the Nuovo server flow, with
+// the ideas of Prism Launcher's Modrinth tab (list right away, search as you
+// type, filters, details alongside) but with MineSync's pixel components:
+// rows with icon, author, description, downloads, loader and version; details
+// with a plain-text description, links opened in the system browser, version
+// choice and «Usa questo modpack»; then the summary with the split between
+// server and players.
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -17,24 +17,24 @@ import '../state/app_state.dart';
 import 'common.dart' show Columns, textureFor;
 import 'modpack_dialogs.dart' show loaderLabel;
 
-/// Sopra questa larghezza (px logici) elenco e dettagli stanno affiancati.
+/// Above this width (logical px) list and details sit side by side.
 const double packSplitWidth = 820;
 
-/// Altezza dell'area del catalogo: quasi tutta la finestra, mai troppo bassa.
+/// Height of the catalog area: almost the whole window, never too short.
 double _browserHeight(BuildContext context) =>
     (MediaQuery.sizeOf(context).height - 400).clamp(440.0, 1100.0);
 
-// --- icona -----------------------------------------------------------------------------
+// --- icon --------------------------------------------------------------------
 
-/// Icona di un progetto Modrinth in uno slot incassato; senza icona (o se
-/// non si legge) una texture pixel scelta dallo slug.
+/// Icon of a Modrinth project in a recessed slot; without an icon (or if it
+/// cannot be read) a pixel texture chosen from the slug.
 class PackIcon extends StatefulWidget {
   const PackIcon({super.key, required this.url, required this.seed, this.size = 48});
 
   final String? url;
   final String seed;
 
-  /// Lato esterno in px di design.
+  /// Outer side in design px.
   final double size;
 
   @override
@@ -99,9 +99,9 @@ class _PackIconState extends State<PackIcon> {
   }
 }
 
-// --- catalogo ----------------------------------------------------------------------------
+// --- catalog -----------------------------------------------------------------
 
-/// Ricerca, filtri, elenco e dettagli.
+/// Search, filters, list and details.
 class PackBrowserView extends StatefulWidget {
   const PackBrowserView({super.key, required this.c});
   final NewServerController c;
@@ -123,7 +123,7 @@ class _PackBrowserViewState extends State<PackBrowserView> {
     _scroll.addListener(_maybeMore);
   }
 
-  /// Scorrimento vicino al fondo: la pagina dopo.
+  /// Scrolling near the bottom: the next page.
   void _maybeMore() {
     if (!_scroll.hasClients) return;
     if (_scroll.position.extentAfter < 400 && b.hasMore && !b.loadingMore && b.moreError == null) {
@@ -156,7 +156,7 @@ class _PackBrowserViewState extends State<PackBrowserView> {
           final wide = box.maxWidth >= packSplitWidth;
           final h = _browserHeight(context);
           final list = _list(context);
-          // errore o elenco vuoto: tutta la larghezza, i dettagli non servono
+          // error or empty list: full width, details are not needed
           final full = b.error != null || (!b.loading && b.hits.isEmpty);
           final Widget area;
           if (full) {
@@ -322,7 +322,7 @@ class _PackBrowserViewState extends State<PackBrowserView> {
             container: true,
             child: ListView.builder(
               controller: _scroll,
-              // spazio per il lato estruso e il contorno di fuoco delle card
+              // room for the extruded side and the focus outline of the cards
               padding: EdgeInsets.fromLTRB(g.d(4), g.d(4), g.d(8), g.d(8)),
               itemCount: n,
               itemBuilder: (context, i) {
@@ -368,8 +368,8 @@ class _PackBrowserViewState extends State<PackBrowserView> {
   }
 }
 
-/// Una riga del catalogo: icona, titolo, autore, descrizione breve,
-/// download, loader e ultima versione di Minecraft.
+/// A catalog row: icon, title, author, short description, downloads, loader
+/// and latest Minecraft version.
 class PackRow extends StatelessWidget {
   const PackRow({super.key, required this.hit, this.selected = false, this.onTap});
 
@@ -423,8 +423,8 @@ class PackRow extends StatelessWidget {
   }
 }
 
-/// Riga dei dati di un modpack: download, loader, ultima versione di
-/// Minecraft e «solo giocatori».
+/// Row of a modpack's data: downloads, loader, latest Minecraft version and
+/// «solo giocatori».
 Widget packMeta(BuildContext context, MrSearchHit hit) {
   final s = context.s.packBrowser;
   final mc = latestMc(hit.gameVersions);
@@ -468,7 +468,7 @@ class _RowSkeleton extends StatelessWidget {
   }
 }
 
-// --- dettagli ------------------------------------------------------------------------------
+// --- details -----------------------------------------------------------------
 
 class _Details extends StatelessWidget {
   const _Details({required this.c, required this.narrow});
@@ -484,7 +484,7 @@ class _Details extends StatelessWidget {
     final g = PixelScope.of(context);
     final Widget body;
     if (h == null) {
-      // vuoto compatto in alto, non un'illustrazione a metà altezza
+      // compact empty state at the top, not an illustration at half height
       body = Align(
         alignment: Alignment.topLeft,
         child: Row(
@@ -680,7 +680,7 @@ class _Details extends StatelessWidget {
   }
 }
 
-/// La descrizione lunga in testo semplice.
+/// The long description in plain text.
 class _Description extends StatelessWidget {
   const _Description({required this.text});
   final PlainText text;
@@ -706,14 +706,14 @@ class _Description extends StatelessWidget {
   }
 }
 
-// --- riepilogo -------------------------------------------------------------------------------
+// --- summary -----------------------------------------------------------------
 
-/// Il modpack scelto, le sue basi e la divisione fra server e giocatori.
+/// The chosen modpack, its bases and the split between server and players.
 class PackSummary extends StatefulWidget {
   const PackSummary({super.key, required this.c, this.initiallyOpen = false});
   final NewServerController c;
 
-  /// Elenco delle mod già aperto (per le anteprime).
+  /// Mod list already open (for previews).
   final bool initiallyOpen;
 
   @override
@@ -832,8 +832,8 @@ class _PackSummaryState extends State<PackSummary> {
   }
 }
 
-// la descrizione di un modpack può essere lunga: si legge una volta sola,
-// non a ogni ricostruzione del wizard
+// a modpack's description can be long: it is parsed once, not on every
+// rebuild of the wizard
 String? _plainKey;
 PlainText? _plainValue;
 

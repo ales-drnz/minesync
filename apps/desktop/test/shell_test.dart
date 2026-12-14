@@ -1,4 +1,4 @@
-// Cornice dell'app: barra laterale, navigazione, stato della connessione.
+// App frame: sidebar, navigation, connection status.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minesync_desktop/src/screens/screens.dart';
 import 'package:minesync_desktop/src/state/app_state.dart';
@@ -9,7 +9,7 @@ import 'support/app_harness.dart';
 void main() {
   setUpAll(loadFonts);
 
-  testWidgets('la barra laterale elenca i server e porta alle loro schermate', (t) async {
+  testWidgets('the sidebar lists the servers and leads to their screens', (t) async {
     final s = testState();
     await pumpApp(t, s);
     expect(find.bySemanticsLabel(RegExp('^Survival')), findsWidgets);
@@ -22,21 +22,21 @@ void main() {
     expect(find.byType(SettingsScreen), findsOneWidget);
   });
 
-  testWidgets('primo avvio: niente barra laterale', (t) async {
+  testWidgets('first run: no sidebar', (t) async {
     final s = testState(setup: (s) => s.debugSet(route: const FirstRunRoute()));
     await pumpApp(t, s);
     expect(find.byType(FirstRunScreen), findsOneWidget);
     expect(find.byType(MsSidebar), findsNothing);
   });
 
-  testWidgets('lingua inglese dalle preferenze', (t) async {
+  testWidgets('English language from the preferences', (t) async {
     final s = testState();
     s.config.lang = 'en';
     await pumpApp(t, s);
     expect(find.bySemanticsLabel('Settings'), findsWidgets);
   });
 
-  testWidgets('cornice: golden', (t) async {
+  testWidgets('frame: golden', (t) async {
     await expectAppGolden(t, 'shell', testState());
   });
 }

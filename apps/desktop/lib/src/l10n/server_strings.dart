@@ -1,12 +1,11 @@
-// Testi del dettaglio di un server: stato del lock, Gioca, sull'hub, sul PC,
-// trasferimento, azioni, dialoghi Java, impostazioni e "forza e gioca".
-// Etichette del lock, schede e titoli delle versioni valgono anche per Home
-// e Storia.
+// Texts of a server's detail: lock state, Gioca, on the hub, on the PC,
+// transfer, actions, Java dialogs, settings and "force and play".
+// Lock labels, tabs and version titles also apply to Home and History.
 import 'package:ms_l10n/ms_l10n.dart';
 
 import 'format_strings.dart';
 
-/// Operazione di sincronizzazione (per i titoli degli esiti).
+/// Sync operation (for the outcome titles).
 enum SyncOpName { pull, push, verify }
 
 abstract final class ServerStrings {
@@ -15,7 +14,7 @@ abstract final class ServerStrings {
     Lang.en => const _En(),
   };
 
-  // --- comuni ---
+  // --- common ---
   String get lockFree;
   String get lockPlay;
   String get lockStale;
@@ -36,7 +35,7 @@ abstract final class ServerStrings {
   String mods(int n);
   String gen(int n);
 
-  /// Titolo di una versione.
+  /// Title of a version.
   String genTitle({
     required String kind,
     required String author,
@@ -65,7 +64,7 @@ abstract final class ServerStrings {
   String get staleMineText;
   String get resume;
 
-  /// [ago] null: il segnale è di un altro giorno, [time] lo dice già.
+  /// [ago] null: the signal is from another day, [time] already says so.
   String staleText(String time, String? ago);
   String get safeOnHub;
   String safeValue(int n, String who, String time);
@@ -76,7 +75,7 @@ abstract final class ServerStrings {
   String wait(String who);
   String get willNotify;
 
-  // --- sull'hub ---
+  // --- on the hub ---
   String get onHub;
   String get noVersions;
   String get lastSave;
@@ -85,7 +84,7 @@ abstract final class ServerStrings {
   String get online;
   String players(int n);
 
-  // --- sul PC ---
+  // --- on the PC ---
   String get onPc;
   String toDownload(int files);
   String get upToDate;
@@ -101,7 +100,7 @@ abstract final class ServerStrings {
   String javaNoneText(int need);
   String useJava(int major);
 
-  // --- trasferimento ---
+  // --- transfer ---
   String get transfer;
   String get inBackground;
   String transferTitle(String phase, SyncOpName op, int? target);
@@ -110,7 +109,7 @@ abstract final class ServerStrings {
   String eta(String d);
   String transferLabel(String name);
 
-  // --- esiti ---
+  // --- outcomes ---
   String pulledTitle(int n);
   String pulledText(int written, int deleted);
   String backupText(String dir);
@@ -128,7 +127,7 @@ abstract final class ServerStrings {
   String get downloadAnyway;
   String get unreachable;
 
-  // --- altre azioni ---
+  // --- other actions ---
   String get more;
   String get change;
   String get folderLater;
@@ -142,7 +141,7 @@ abstract final class ServerStrings {
   String get openFolder;
   String get settings;
 
-  // --- dialogo Java ---
+  // --- Java dialog ---
   String javaTitle(String name);
   String javaNeeds(int n);
   String get javaSearching;
@@ -152,13 +151,13 @@ abstract final class ServerStrings {
   String get javaRescan;
   String get javaRecommended;
 
-  // --- dialogo impostazioni ---
+  // --- settings dialog ---
   String settingsTitle(String name);
   String get folderLabel;
   String get folderHint;
   String get save;
 
-  // --- forza e gioca ---
+  // --- force and play ---
   String get forceStepAdmin;
   String get forceStep;
   String forceTitle(String name);

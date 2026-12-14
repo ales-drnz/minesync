@@ -1,8 +1,8 @@
-// Dialoghi del modpack: dipendenze di una mod da installare, aggiornamento
-// o mod non installabile (con il perché), cambio di loader, mod CurseForge
-// da scaricare a mano, applica mentre qualcuno gioca, conferma di
-// «Applica e carica» e rimozione con le dipendenti. Stesse regole degli
-// altri dialoghi: cosa succede, cosa è al sicuro, cosa fare.
+// Modpack dialogs: dependencies of a mod to install, update or mod that
+// cannot be installed (with the reason), loader change, CurseForge mods to
+// download by hand, apply while someone is playing, "Apply and upload"
+// confirmation and removal with dependents. Same rules as the other
+// dialogs: what happens, what is safe, what to do.
 import 'dart:async';
 import 'dart:io';
 
@@ -14,16 +14,16 @@ import 'package:ms_ui/ms_ui.dart';
 import '../l10n/l10n.dart';
 import '../state/app_state.dart';
 
-/// Nome da mostrare di una mod.
+/// Name of a mod to show.
 String modName(PackMod m) => m.name ?? m.file;
 
-/// Versione da mostrare di una mod.
+/// Version of a mod to show.
 String modVersion(PackMod m) => m.versionNumber ?? m.file;
 
-/// Segnale del lato di una mod nelle righe. «Server e giocatori» è il caso
-/// normale e non ha segnale; solo le eccezioni hanno un'icona neutra con il
-/// significato nel tooltip. Sempre larga 24 px, così i controlli a destra
-/// restano in colonna.
+/// Signal of a mod's side in the rows. "Server and players" is the normal
+/// case and has no signal; only the exceptions have a neutral icon with the
+/// meaning in the tooltip. Always 24 px wide, so the controls on the right
+/// stay in a column.
 Widget sideMarker(BuildContext context, PackSide side) {
   final s = context.s.modpack;
   final g = PixelScope.of(context);
@@ -37,18 +37,18 @@ Widget sideMarker(BuildContext context, PackSide side) {
   );
 }
 
-/// Segmenti del selettore «Dove serve», con le icone dei lati, nell'ordine
-/// server · server e giocatori · giocatori.
+/// Segments of the "Where needed" selector, with the side icons, in the
+/// order server · server and players · players.
 List<MsSegment<PackSide>> sideSegments(ModpackStrings s) => [
   MsSegment(value: PackSide.server, label: s.sideServer, icon: const MsIcon(MsIcons.server)),
   MsSegment(value: PackSide.both, label: s.sideBoth, icon: const MsIcon(MsIcons.sideBoth)),
   MsSegment(value: PackSide.client, label: s.sideClient, icon: const MsIcon(MsIcons.user)),
 ];
 
-/// Nome di un loader.
+/// Name of a loader.
 String loaderLabel(BuildContext context, Loader l) => context.s.server.loaderName(l.name);
 
-/// Motivo di un blocco in parole.
+/// Reason for a block in words.
 String blockerText(ModpackStrings s, Blocker b, String Function(String id) name) => s.blockReason(
   b.reason.name,
   other: b.otherProjectId == null ? null : name(b.otherProjectId!),
@@ -58,7 +58,7 @@ String blockerText(ModpackStrings s, Blocker b, String Function(String id) name)
 Widget _p(String text, {MsTextTone tone = MsTextTone.primary, bool small = false}) =>
     small ? MsText.small(text, tone: tone) : MsText(text, tone: tone);
 
-/// Riga di un elenco nei dialoghi: nome, nota, chip a destra.
+/// Row of a list in dialogs: name, note, chip on the right.
 class _ModLine extends StatelessWidget {
   const _ModLine({required this.title, required this.meta, this.trail});
   final String title;
@@ -69,10 +69,10 @@ class _ModLine extends StatelessWidget {
   Widget build(BuildContext context) => MsListRow(title: title, meta: meta, trail: trail);
 }
 
-// --- 1 · dipendenze -------------------------------------------------------------
+// --- 1 · dependencies -----------------------------------------------------------
 
-/// «Installare X?»: la mod scelta, le dipendenze da aggiungere e quelle che
-/// ci sono già. Vero se l'utente conferma.
+/// "Install X?": the chosen mod, the dependencies to add and those that
+/// are already there. True if the user confirms.
 Future<bool> showAddDialog(
   BuildContext context,
   AddPlan plan, {
@@ -174,9 +174,9 @@ class AddDialog extends StatelessWidget {
   }
 }
 
-// --- 2 · aggiornamento incompatibile ------------------------------------------------
+// --- 2 · incompatible update --------------------------------------------------------
 
-/// Esito del dialogo dell'aggiornamento bloccato.
+/// Outcome of the blocked-update dialog.
 enum BlockedUpdateChoice { stay, hide }
 
 Future<BlockedUpdateChoice> showBlockedUpdateDialog(
@@ -235,10 +235,10 @@ class BlockedUpdateDialog extends StatelessWidget {
   }
 }
 
-// --- 3 · cambio di loader ---------------------------------------------------------
+// --- 3 · loader change ------------------------------------------------------------
 
-/// «Passare X a NeoForge?»: quante restano, quante se ne vanno, come si
-/// torna indietro. Vero se l'utente conferma.
+/// "Switch X to NeoForge?": how many stay, how many go away, how to go
+/// back. True if the user confirms.
 Future<bool> showLoaderChangeDialog(
   BuildContext context,
   CompatReport report, {
@@ -310,9 +310,9 @@ class LoaderChangeDialog extends StatelessWidget {
 
 // --- 4 · CurseForge -----------------------------------------------------------------
 
-/// «X va scaricata a mano»: link alla pagina e percorso del file scaricato,
-/// verificato con l'impronta del pack e messo al suo posto in [root].
-/// Vero se il file è stato messo.
+/// "X must be downloaded by hand": link to the page and path of the
+/// downloaded file, verified with the pack's fingerprint and put in its
+/// place in [root]. True if the file was put there.
 Future<bool> showCurseForgeDialog(
   BuildContext context,
   PackMod mod, {
@@ -414,10 +414,10 @@ class _CurseForgeDialogState extends State<CurseForgeDialog> {
   }
 }
 
-// --- 5 · applica mentre qualcuno gioca -------------------------------------------------
+// --- 5 · apply while someone is playing ------------------------------------------------
 
-/// Rifiuto con l'opzione di applicare quando il server si libera. Vero se
-/// l'utente mette le modifiche in coda.
+/// Refusal with the option to apply when the server frees up. True if
+/// the user queues the changes.
 Future<bool> showLockedApplyDialog(
   BuildContext context, {
   required String holder,
@@ -503,13 +503,13 @@ class _LockedApplyDialogState extends State<LockedApplyDialog> {
   }
 }
 
-// --- 6 · applica e carica ---------------------------------------------------------------
+// --- 6 · apply and upload ---------------------------------------------------------------
 
-/// Righe del riepilogo delle modifiche (anche nella barra in basso).
+/// Rows of the changes summary (also in the bottom bar).
 List<String> changeLines(BuildContext context, PackDiff d, {bool packIsNew = false}) {
   final s = context.s.modpack;
-  // il file interno del pacchetto non si mostra: al suo posto la prima
-  // configurazione delle mod, che conta come una modifica (come in
+  // the pack's internal file is not shown: in its place the first mod
+  // configuration, which counts as a change (as in
   // ModpackState.changeCount)
   return [
     if (packIsNew) s.lineFirstSetup,
@@ -608,7 +608,7 @@ class ApplyConfirmDialog extends StatelessWidget {
   }
 }
 
-// --- 7 · rimozione ------------------------------------------------------------------------
+// --- 7 · removal --------------------------------------------------------------------------
 
 Future<bool> showRemoveDialog(BuildContext context, RemovePlan plan) async =>
     await showMsDialog<bool>(

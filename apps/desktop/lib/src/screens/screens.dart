@@ -1,4 +1,4 @@
-// Indice delle schermate e scelta della schermata per la rotta corrente.
+// Index of the screens and choice of the screen for the current route.
 import 'package:flutter/widgets.dart';
 
 import '../state/app_state.dart';
@@ -22,7 +22,7 @@ export 'server.dart';
 export 'session.dart';
 export 'settings.dart';
 
-/// La schermata del contenuto per [r] (il primo avvio occupa tutta la finestra).
+/// The content screen for [r] (first run takes up the whole window).
 Widget screenFor(AppRoute r) => switch (r) {
   FirstRunRoute() => const FirstRunScreen(),
   HomeRoute() => const HomeScreen(),
@@ -33,8 +33,8 @@ Widget screenFor(AppRoute r) => switch (r) {
   SettingsRoute() => const SettingsScreen(),
 };
 
-/// La pagina di un server: la sessione quando la si ospita da questo PC,
-/// altrimenti la panoramica (niente scheda "Sessione" vuota).
+/// A server's page: the session when it is hosted from this PC, otherwise the
+/// overview (no empty "Sessione" tab).
 class ServerOrSession extends StatelessWidget {
   const ServerOrSession({super.key, required this.space});
   final String space;

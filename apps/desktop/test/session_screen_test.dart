@@ -1,5 +1,5 @@
-// Schermata della sessione: stati principali (golden), console con filtri,
-// ricerca e cronologia dei comandi, avvisi gravi, nessuna sessione.
+// Session screen: main states (goldens), console with filters, search and
+// command history, serious warnings, no session.
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,8 +28,8 @@ AppState sessionAppState(
   },
 );
 
-/// Survival ospitato da questo PC (alice), con il nome DNS dell'hub, l'IP
-/// visto dall'hub e la prova della porta.
+/// Survival hosted by this PC (alice), with the hub's DNS name, the IP seen
+/// by the hub and the port check.
 List<SpaceSummary> hostedSpaces(PortCheck port) {
   final spaces = sampleSpaces();
   final sp = spaces.first;
@@ -66,7 +66,7 @@ Finder _pill(String label) =>
 void main() {
   setUpAll(loadFonts);
 
-  testWidgets('schede del server nello stesso punto in sessione e in panoramica', (t) async {
+  testWidgets('server tabs in the same place in session and in overview', (t) async {
     final a = sessionAppState(sampleSession(), port: reachablePort);
     await pumpApp(t, a, size: const Size(1280, 1500));
     final inSession = t.getRect(find.byType(ServerTabs));
@@ -76,44 +76,47 @@ void main() {
     expect(t.getRect(find.byType(ServerTabs)), inSession);
   });
 
-  testWidgets('Gioca quasi insieme: chi arriva dopo torna al server, senza errore', (t) async {
-    final s = SessionController(
-      client: HubClient(Uri.parse('http://192.0.2.1:8084/')),
-      space: 'survival',
-      name: 'Survival',
-      folder: '/home/alice/MineSync/survival',
-      me: 'alice',
-      clock: () => sampleNow,
-    );
-    addTearDown(() {
-      s.client.close(force: true);
-      s.dispose();
-    });
-    s.debugSet(
-      phase: SessionPhase.failed,
-      error: const ApiError(
-        ErrorCode.locked,
-        'space survival is locked by bob',
-        details: {
-          'lock': {'name': 'bob'},
-        },
-      ),
-    );
-    final a = sessionAppState(s);
-    await pumpApp(t, a, size: const Size(1280, 1500));
-    await t.pump(const Duration(milliseconds: 400));
-    expect(msText('Impossibile avviare Survival'), findsNothing);
-    expect(msText('Nessuna modifica'), findsNothing);
-    expect(a.route, const ServerRoute('survival'));
-    expect(a.session, isNull);
-    expect(
-      find.textContaining('bob ha avviato il server un attimo prima', findRichText: true),
-      findsOneWidget,
-    );
-    await t.pump(const Duration(seconds: 10));
-  });
+  testWidgets(
+    'Gioca almost together: whoever arrives later goes back to the server, without error',
+    (t) async {
+      final s = SessionController(
+        client: HubClient(Uri.parse('http://192.0.2.1:8084/')),
+        space: 'survival',
+        name: 'Survival',
+        folder: '/home/alice/MineSync/survival',
+        me: 'alice',
+        clock: () => sampleNow,
+      );
+      addTearDown(() {
+        s.client.close(force: true);
+        s.dispose();
+      });
+      s.debugSet(
+        phase: SessionPhase.failed,
+        error: const ApiError(
+          ErrorCode.locked,
+          'space survival is locked by bob',
+          details: {
+            'lock': {'name': 'bob'},
+          },
+        ),
+      );
+      final a = sessionAppState(s);
+      await pumpApp(t, a, size: const Size(1280, 1500));
+      await t.pump(const Duration(milliseconds: 400));
+      expect(msText('Impossibile avviare Survival'), findsNothing);
+      expect(msText('Nessuna modifica'), findsNothing);
+      expect(a.route, const ServerRoute('survival'));
+      expect(a.session, isNull);
+      expect(
+        find.textContaining('bob ha avviato il server un attimo prima', findRichText: true),
+        findsOneWidget,
+      );
+      await t.pump(const Duration(seconds: 10));
+    },
+  );
 
-  testWidgets('in gioco: golden', (t) async {
+  testWidgets('in game: golden', (t) async {
     await expectAppGolden(
       t,
       'session_running',
@@ -122,7 +125,7 @@ void main() {
     );
   });
 
-  testWidgets('caricamento sull\'hub: golden chiaro', (t) async {
+  testWidgets('upload to the hub: light golden', (t) async {
     final s = sampleSession(
       setup: (s) => s.debugSet(
         upload: const UploadInfo(done: 17 << 20, total: 38 << 20, bytesPerSecond: 2400 << 10),
@@ -138,7 +141,7 @@ void main() {
     );
   });
 
-  testWidgets('download degli aggiornamenti: percentuale, byte, velocità, file, golden', (t) async {
+  testWidgets('download of updates: percentage, bytes, speed, files, golden', (t) async {
     final s = sampleSession(
       phase: SessionPhase.syncing,
       setup: (s) => s.debugSet(
@@ -163,11 +166,11 @@ void main() {
       findsOneWidget,
     );
     expect(msTextContaining('file 2140 di 7911'), findsOneWidget);
-    // 6 GB a 900 KiB/s: in ore e minuti, non in secondi
+    // 6 GB at 900 KiB/s: in hours and minutes, not in seconds
     expect(msText(RegExp(r'^circa \d+ h \d+ min$')), findsOneWidget);
   });
 
-  test('il download si segue dal motore e sparisce fuori da «Aggiornamento»', () {
+  test('the download is followed from the engine and disappears outside «Aggiornamento»', () {
     final s = sampleSession(phase: SessionPhase.syncing);
     s.debugProgress(
       const SyncProgress('download', done: 10 << 20, total: 40 << 20, files: 3, totalFiles: 9),
@@ -176,10 +179,10 @@ void main() {
     expect((s.download?.files, s.download?.totalFiles), (3, 9));
     s.debugSet(phase: SessionPhase.starting);
     s.debugProgress(const SyncProgress('scan'));
-    expect(s.download, isNull, reason: 'fuori dalla fase di aggiornamento');
+    expect(s.download, isNull, reason: 'outside the update phase');
   });
 
-  testWidgets('lock perso: server fermato, golden', (t) async {
+  testWidgets('lock lost: server stopped, golden', (t) async {
     final s = sampleSession(
       phase: SessionPhase.ended,
       setup: (s) => s.debugSet(alerts: {'lockLost'}, alertAt: at(18, 44)),
@@ -187,7 +190,7 @@ void main() {
     await expectAppGolden(t, 'session_lock_lost', sessionAppState(s), size: const Size(1280, 1500));
   });
 
-  testWidgets('arresto in corso e hub irraggiungibile: golden', (t) async {
+  testWidgets('stop in progress and hub unreachable: golden', (t) async {
     final s = sampleSession(
       phase: SessionPhase.stopping,
       setup: (s) => s.debugSet(hubUnreachable: true, alerts: {'hubDiskFull'}),
@@ -195,13 +198,13 @@ void main() {
     await expectAppGolden(t, 'session_stopping', sessionAppState(s), size: const Size(1280, 1500));
   });
 
-  testWidgets('nessuna sessione su questo server', (t) async {
-    // senza sessione torna la panoramica del server
+  testWidgets('no session on this server', (t) async {
+    // without a session the server overview comes back
     await pumpApp(t, sessionAppState(null));
     expect(find.byType(ServerScreen), findsOneWidget);
   });
 
-  testWidgets('console: filtri per livello e ricerca', (t) async {
+  testWidgets('console: filters by level and search', (t) async {
     final s = sampleSession();
     await pumpApp(t, sessionAppState(s), size: const Size(1280, 1500));
     expect(find.text('bob joined the game'), findsOneWidget);
@@ -218,7 +221,7 @@ void main() {
     expect(lines.where((l) => l.match), hasLength(3));
   });
 
-  testWidgets('console: invio comando e cronologia con le frecce', (t) async {
+  testWidgets('console: sending a command and history with the arrows', (t) async {
     final s = sampleSession();
     await pumpApp(t, sessionAppState(s), size: const Size(1280, 1500));
     final input = find.bySemanticsLabel('Comando per il server');
@@ -227,7 +230,7 @@ void main() {
     await t.pump();
     expect(s.commandHistory, ['say ciao']);
     expect(s.console.last.text, '> say ciao');
-    // dopo Invio il campo resta attivo: il comando seguente si scrive subito
+    // after Enter the field stays active: the next command is typed right away
     final editable = find
         .descendant(of: find.byType(MsConsole), matching: find.byType(EditableText))
         .last;
@@ -249,9 +252,7 @@ void main() {
     expect(field.controller.text, 'say ciao');
   });
 
-  testWidgets('B-DNS-01 come entrano gli amici: indirizzo fisso, IP diretto, porta provata', (
-    t,
-  ) async {
+  testWidgets('B-DNS-01 how friends join: fixed address, direct IP, port checked', (t) async {
     await pumpApp(
       t,
       sessionAppState(sampleSession(), port: reachablePort),
@@ -264,7 +265,7 @@ void main() {
     expect(msButton('Riprova'), findsOneWidget);
   });
 
-  testWidgets('porta chiusa: spiegazione; in prova: niente Riprova', (t) async {
+  testWidgets('port closed: explanation; being checked: no Riprova', (t) async {
     final a = sessionAppState(
       sampleSession(),
       port: PortCheck(
@@ -283,13 +284,13 @@ void main() {
     expect(retry.onPressed, isNull);
   });
 
-  testWidgets('senza DNS e senza sessione dell\'hub: le interfacce di questo PC', (t) async {
+  testWidgets('without DNS and without a hub session: the interfaces of this PC', (t) async {
     await pumpApp(t, sessionAppState(sampleSession()), size: const Size(1280, 1500));
     expect(find.text('192.0.2.10:25565'), findsOneWidget);
     expect(_pill('Porta raggiungibile'), findsNothing);
   });
 
-  test('Riprova rifiutato dall\'hub (409/429): avvisi gentili, il resto è un errore', () {
+  test('Riprova refused by the hub (409/429): gentle notices, the rest is an error', () {
     final s = AppStrings(Lang.it);
     (String, MsToastTone) of(ErrorCode c) => portRetryNotice(s, ApiError(c, ''));
     expect(of(ErrorCode.rateLimited), (
@@ -305,7 +306,7 @@ void main() {
     expect(portRetryNotice(s, const HubUnreachable('x')).$2, MsToastTone.err);
   });
 
-  testWidgets('in inglese', (t) async {
+  testWidgets('in English', (t) async {
     final a = sessionAppState(sampleSession());
     a.config.lang = 'en';
     await pumpApp(t, a, size: const Size(1280, 1500));
