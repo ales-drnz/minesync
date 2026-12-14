@@ -1,22 +1,22 @@
-// Tar minimale (ustar + record PAX per nomi lunghi), scritto qui invece di
-// usare package:archive per due motivi: estrazione in streaming con hash per
-// file mentre si scrive, e controllo totale su cosa accettiamo (solo file
-// regolari, cartelle e symlink; niente hardlink, device, fifo).
+// Minimal tar (ustar + PAX records for long names), written here instead of
+// using package:archive for two reasons: streaming extraction with a
+// per-file hash computed while writing, and full control over what we accept
+// (only regular files, folders and symlinks; no hardlinks, devices, fifos).
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-/// Voce da scrivere nell'archivio.
+/// Entry to write into the archive.
 class TarEntryIn {
   final String path;
   final int mode;
-  final Uint8List? data; // null per symlink
+  final Uint8List? data; // null for symlink
   final String? linkTarget;
   TarEntryIn.file(this.path, this.data, {this.mode = 420}) : linkTarget = null;
   TarEntryIn.link(this.path, this.linkTarget) : data = null, mode = 511;
 }
 
-/// Costruisce l'archivio tar in memoria (lo usa solo il tool di firma).
+/// Builds the tar archive in memory (used only by the signing tool).
 Uint8List buildTar(List<TarEntryIn> entries) {
   final out = BytesBuilder(copy: false);
   for (final e in entries) {
@@ -24,7 +24,7 @@ Uint8List buildTar(List<TarEntryIn> entries) {
     final nameBytes = utf8.encode(e.path);
     final linkBytes = utf8.encode(e.linkTarget ?? '');
     if (nameBytes.length > 99 || linkBytes.length > 99) {
-      // Header PAX con path/linkpath completi; il nome ustar è troncato.
+      // PAX header with full path/linkpath; the ustar name is truncated.
       final recs = BytesBuilder();
       recs.add(_paxRecord('path', e.path));
       if (isLink) recs.add(_paxRecord('linkpath', e.linkTarget!));
@@ -40,7 +40,7 @@ Uint8List buildTar(List<TarEntryIn> entries) {
       out.add(Uint8List(_pad(size)));
     }
   }
-  out.add(Uint8List(1024)); // due blocchi a zero = fine archivio
+  out.add(Uint8List(1024)); // two zero blocks = end of archive
   return out.takeBytes();
 }
 
@@ -52,7 +52,7 @@ String _trunc(String s) {
 Uint8List _paxRecord(String k, String v) {
   final payload = utf8.encode(' $k=$v\n');
   var len = payload.length;
-  // La lunghezza include le proprie cifre.
+  // The length includes its own digits.
   while ('$len'.length + payload.length != len) {
     len = '$len'.length + payload.length;
   }
@@ -74,7 +74,7 @@ Uint8List _header(String name, int mode, int size, String type, String link) {
   put(108, 8, oct(0, 8));
   put(116, 8, oct(0, 8));
   put(124, 12, oct(size, 12));
-  put(136, 12, oct(0, 12)); // mtime 0: archivi riproducibili
+  put(136, 12, oct(0, 12)); // mtime 0: reproducible archives
   put(156, 1, type);
   put(157, 100, link);
   put(257, 6, 'ustar\x00');
@@ -87,10 +87,10 @@ Uint8List _header(String name, int mode, int size, String type, String link) {
   return h;
 }
 
-/// Tipo di voce letta.
+/// Kind of entry read.
 enum TarType { file, dir, symlink }
 
-/// Header di una voce letta; il contenuto si consuma con [TarReader.readData].
+/// Header of an entry read; the content is consumed with [TarReader.readData].
 class TarHeader {
   final String path;
   final TarType type;
@@ -104,15 +104,15 @@ class TarFormatException implements Exception {
   final String msg;
   TarFormatException(this.msg);
   @override
-  String toString() => 'tar non valido: $msg';
+  String toString() => 'invalid tar: $msg';
 }
 
-/// Lettore tar in streaming sopra uno Stream di byte (già decompresso).
+/// Streaming tar reader over a byte Stream (already decompressed).
 class TarReader {
   final StreamIterator<List<int>> _it;
   Uint8List _buf = Uint8List(0);
   int _pos = 0;
-  int _pendingData = 0; // byte (dati + padding) della voce corrente non ancora letti
+  int _pendingData = 0; // bytes (data + padding) of the current entry not yet read
 
   TarReader(Stream<List<int>> input) : _it = StreamIterator(input);
 
@@ -124,13 +124,13 @@ class TarReader {
     return true;
   }
 
-  /// Legge esattamente [n] byte.
+  /// Reads exactly [n] bytes.
   Future<Uint8List> _read(int n) async {
     final out = Uint8List(n);
     var off = 0;
     while (off < n) {
       if (_pos >= _buf.length && !await _fill()) {
-        throw TarFormatException('archivio troncato');
+        throw TarFormatException('truncated archive');
       }
       final k = (n - off) < (_buf.length - _pos) ? (n - off) : (_buf.length - _pos);
       out.setRange(off, off + k, _buf, _pos);
@@ -140,12 +140,13 @@ class TarReader {
     return out;
   }
 
-  /// Passa al contenuto della voce corrente a pezzi, chiamando [onChunk].
+  /// Goes through the content of the current entry in chunks, calling
+  /// [onChunk].
   Future<void> readData(TarHeader h, FutureOr<void> Function(Uint8List) onChunk) async {
     var left = h.size;
     while (left > 0) {
       if (_pos >= _buf.length && !await _fill()) {
-        throw TarFormatException('archivio troncato');
+        throw TarFormatException('truncated archive');
       }
       final k = left < (_buf.length - _pos) ? left : (_buf.length - _pos);
       await onChunk(Uint8List.sublistView(_buf, _pos, _pos + k));
@@ -156,7 +157,7 @@ class TarReader {
     _pendingData = 0;
   }
 
-  /// Prossima voce, o null a fine archivio. Salta i dati non letti.
+  /// Next entry, or null at the end of the archive. Skips unread data.
   Future<TarHeader?> next() async {
     if (_pendingData > 0) {
       await _read(_pendingData);
@@ -170,9 +171,9 @@ class TarReader {
       _checksum(h);
       final type = String.fromCharCode(h[156] == 0 ? 0x30 : h[156]);
       final size = _octal(h, 124, 12);
-      if (size < 0 || size > (1 << 40)) throw TarFormatException('dimensione assurda');
+      if (size < 0 || size > (1 << 40)) throw TarFormatException('absurd size');
       if (type == 'x' || type == 'g' || type == 'L') {
-        if (size > 1 << 20) throw TarFormatException('header esteso troppo grande');
+        if (size > 1 << 20) throw TarFormatException('extended header too large');
         final body = await _read(size);
         await _read(_pad(size));
         if (type == 'x') pax = _parsePax(body);
@@ -197,7 +198,7 @@ class TarReader {
         case '2':
           t = TarType.symlink;
         default:
-          throw TarFormatException('tipo di voce non ammesso: "$type" ($name)');
+          throw TarFormatException('entry type not allowed: "$type" ($name)');
       }
       final hdr = TarHeader(
         name,
@@ -219,7 +220,7 @@ class TarReader {
     for (var i = 0; i < 512; i++) {
       sum += (i >= 148 && i < 156) ? 0x20 : h[i];
     }
-    if (sum != want) throw TarFormatException('checksum header errato');
+    if (sum != want) throw TarFormatException('wrong header checksum');
   }
 
   static String _str(Uint8List h, int off, int len) {
@@ -234,7 +235,7 @@ class TarReader {
     final s = _str(h, off, len).trim();
     if (s.isEmpty) return 0;
     final v = int.tryParse(s, radix: 8);
-    if (v == null) throw TarFormatException('campo ottale non valido');
+    if (v == null) throw TarFormatException('invalid octal field');
     return v;
   }
 
@@ -245,7 +246,7 @@ class TarReader {
       final sp = body.indexOf(0x20, i);
       if (sp < 0) break;
       final len = int.tryParse(ascii.decode(body.sublist(i, sp)));
-      if (len == null || len <= 0 || i + len > body.length) throw TarFormatException('record PAX');
+      if (len == null || len <= 0 || i + len > body.length) throw TarFormatException('PAX record');
       final rec = utf8.decode(body.sublist(sp + 1, i + len - 1));
       final eq = rec.indexOf('=');
       if (eq > 0) out[rec.substring(0, eq)] = rec.substring(eq + 1);

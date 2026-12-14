@@ -1,40 +1,41 @@
-// Protocollo tra l'app e il guard: una riga JSON per messaggio, in UTF-8, sui
-// pipe standard del guard. Il campo "t" dice il tipo.
+// Protocol between the app and the guard: one JSON line per message, in
+// UTF-8, on the guard's standard pipes. The "t" field gives the type.
 //
-// App → guard (stdin del guard):
-//   {"t":"cmd","l":"say ciao","id":7,"ttl":5000}
-//       riga per la console del server. "id" (facoltativo) chiede un esito
-//       ack/nack; "ttl" (ms, facoltativo) scarta il comando se non è ancora
-//       partito dopo tanto tempo dalla ricezione.
-//   {"t":"stop"}   arresto pulito: "stop" sulla console e chiusura dello stdin
-//                  del server; kill dopo la grazia di silenzio della console
-//                  (--grace, riparte a ogni riga) o dopo il tetto (--grace-max)
-//   {"t":"kill"}   kill immediato dell'albero
-//   Una riga che non è JSON va alla console così com'è.
+// App → guard (guard's stdin):
+//   {"t":"cmd","l":"say hello","id":7,"ttl":5000}
+//       line for the server console. "id" (optional) asks for an ack/nack
+//       outcome; "ttl" (ms, optional) drops the command if it has not been
+//       sent that long after it was received.
+//   {"t":"stop"}   clean stop: "stop" on the console and the server's stdin
+//                  closed; kill after the console's grace of silence
+//                  (--grace, restarts at every line) or after the cap
+//                  (--grace-max)
+//   {"t":"kill"}   immediate kill of the tree
+//   A line that is not JSON goes to the console as it is.
 //
-// Guard → app (stdout del guard):
-//   {"t":"started","pid":N,"guard":N,"contain":{...}}  server avviato
-//   {"t":"o","l":"...","ts":MS}   riga dello stdout del server (ts: ms epoch)
-//   {"t":"e","l":"...","ts":MS}   riga dello stderr del server
-//   {"t":"ack","id":N}            comando scritto nello stdin del server
+// Guard → app (guard's stdout):
+//   {"t":"started","pid":N,"guard":N,"contain":{...}}  server started
+//   {"t":"o","l":"...","ts":MS}   line from the server's stdout (ts: epoch ms)
+//   {"t":"e","l":"...","ts":MS}   line from the server's stderr
+//   {"t":"ack","id":N}            command written to the server's stdin
 //   {"t":"nack","id":N,"why":"timeout"|"closed"|"full"}
 //   {"t":"state","s":"stopping","trigger":"..."}
-//   {"t":"diag","m":"..."}        diagnostica in chiaro
+//   {"t":"diag","m":"..."}        plain-text diagnostics
 //   {"t":"exit","code":N|null,"reason":"...","trigger":"..."|null,"forced":bool}
-//       ultimo messaggio: il server e tutto il suo albero sono finiti.
+//       last message: the server and its whole tree are gone.
 //       reason: exited | stopped | killed | start-failed | parent-dead-at-start
 //
-// Trigger dell'arresto: app, app-kill, stdin-eof, stdin-error, parent-dead,
+// Stop triggers: app, app-kill, stdin-eof, stdin-error, parent-dead,
 // pdeathsig, sigterm.
 
-/// Tipi dei messaggi app → guard.
+/// Message types app → guard.
 abstract final class AppMsg {
   static const cmd = 'cmd';
   static const stop = 'stop';
   static const kill = 'kill';
 }
 
-/// Tipi dei messaggi guard → app.
+/// Message types guard → app.
 abstract final class GuardMsg {
   static const started = 'started';
   static const out = 'o';
@@ -46,25 +47,25 @@ abstract final class GuardMsg {
   static const exit = 'exit';
 }
 
-/// Valori di "reason" nel messaggio exit.
+/// Values of "reason" in the exit message.
 abstract final class ExitReason {
-  /// Il server è uscito da solo (crash, o "stop" scritto come comando).
+  /// The server exited on its own (crash, or "stop" written as a command).
   static const exited = 'exited';
 
-  /// Arresto chiesto e server uscito entro la grazia.
+  /// Stop requested and the server exited within the grace.
   static const stopped = 'stopped';
 
-  /// Albero ucciso: kill esplicito o grazia scaduta.
+  /// Tree killed: explicit kill or grace expired.
   static const killed = 'killed';
 
-  /// Il guard non è riuscito ad avviare il server.
+  /// The guard could not start the server.
   static const startFailed = 'start-failed';
 
-  /// L'app era già morta quando il guard è partito: niente avviato.
+  /// The app was already dead when the guard started: nothing started.
   static const parentDeadAtStart = 'parent-dead-at-start';
 }
 
-/// Exit code del processo guard.
+/// Exit code of the guard process.
 abstract final class GuardExitCode {
   static const ok = 0;
   static const startFailed = 2;

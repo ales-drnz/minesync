@@ -1,24 +1,24 @@
-// Dove stanno le cose, per sistema operativo.
+// Where things live, per operating system.
 //
-// Windows: installazione per utente in %LOCALAPPDATA%\MineSync (niente admin):
-//   MineSync.exe (launcher, a cui punta il collegamento del menu Start) e
-//   versions\<v>\ accanto. Radice = cartella del launcher.
-// Linux, cartella portabile: minesync-launcher + versions/<v>/ accanto.
-//   Radice = cartella del launcher.
-// Linux, AppImage: l'AppImage (sola lettura) contiene il launcher e una
-//   versione di partenza in $APPDIR/bootstrap; le versioni scaricate vanno in
-//   $XDG_DATA_HOME/MineSync (di solito ~/.local/share/MineSync).
-// macOS: MineSync.app è il launcher (piccolo, firmato) con la versione di
-//   partenza in Contents/Resources/bootstrap; le versioni vanno in
+// Windows: per-user install in %LOCALAPPDATA%\MineSync (no admin):
+//   MineSync.exe (launcher, which the Start menu shortcut points to) and
+//   versions\<v>\ next to it. Root = launcher folder.
+// Linux, portable folder: minesync-launcher + versions/<v>/ next to it.
+//   Root = launcher folder.
+// Linux, AppImage: the AppImage (read-only) contains the launcher and a
+//   starting version in $APPDIR/bootstrap; downloaded versions go in
+//   $XDG_DATA_HOME/MineSync (usually ~/.local/share/MineSync).
+// macOS: MineSync.app is the launcher (small, signed) with the starting
+//   version in Contents/Resources/bootstrap; versions go in
 //   ~/Library/Application Support/MineSync/versions/<v>/MineSync.app.
 //
-// Nei casi "sola lettura" (AppImage, .app) il launcher non si aggiorna da
-// solo: cambia solo installando un pacchetto nuovo.
+// In the "read-only" cases (AppImage, .app) the launcher does not update
+// itself: it changes only by installing a new package.
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
-/// Disposizione dell'installazione vista dal launcher.
+/// Layout of the installation as seen by the launcher.
 final class LauncherLayout {
   const LauncherLayout({
     required this.root,
@@ -27,8 +27,8 @@ final class LauncherLayout {
     this.selfUpdate = true,
   });
 
-  /// Calcola la disposizione per il launcher in [selfPath]. Variabili per i
-  /// test: MINESYNC_ROOT_OVERRIDE, MINESYNC_BOOTSTRAP_OVERRIDE.
+  /// Computes the layout for the launcher at [selfPath]. Variables for
+  /// tests: MINESYNC_ROOT_OVERRIDE, MINESYNC_BOOTSTRAP_OVERRIDE.
   factory LauncherLayout.detect(
     Map<String, String> env,
     String selfPath, {
@@ -81,17 +81,17 @@ final class LauncherLayout {
     return LauncherLayout(root: dir, selfPath: selfPath, bootstrapDir: p.join(dir, 'bootstrap'));
   }
 
-  /// Radice dell'installazione (state.json, versions/, run/).
+  /// Root of the installation (state.json, versions/, run/).
   final String root;
 
-  /// Il launcher in esecuzione.
+  /// The running launcher.
   final String selfPath;
 
-  /// Versione di partenza inclusa nel pacchetto (cartella con
-  /// .manifest.json), o null. Se più nuova della corrente viene installata.
+  /// Starting version included in the package (folder with .manifest.json),
+  /// or null. If newer than the current one it is installed.
   final String? bootstrapDir;
 
-  /// Se il launcher può sostituire sé stesso con quello di una versione nuova.
+  /// Whether the launcher can replace itself with that of a new version.
   final bool selfUpdate;
 
   static String? _macAppBundle(String self) {

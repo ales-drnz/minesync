@@ -1,20 +1,20 @@
-// Launcher: l'unico eseguibile che l'utente avvia. Sceglie la versione,
-// la avvia, ne sorveglia il primo avvio e fa rollback se non conferma.
+// Launcher: the only executable the user starts. Picks the version, starts
+// it, watches its first start and rolls back if it does not confirm.
 //
-// Regole:
-//  - se c'è una "pending", la prova: prima di avviarla incrementa e PERSISTE
-//    pendingAttempts (così conta anche un crash del launcher o un blackout);
-//  - la pending è promossa a current quando scrive run/healthy-<v> col proprio
-//    numero di versione (l'app lo fa dopo il primo frame disegnato);
-//  - se esce prima del marker si riprova fino a maxTrialAttempts; se non
-//    scrive il marker entro il timeout (60 s) la si uccide: in entrambi i casi
-//    rollback = la si mette in "bad" e si avvia current;
-//  - exit code 75 dall'app = "riavviami" (ha preparato un aggiornamento);
-//  - dopo una promozione: pulizia (si tengono current + previous) ed
-//    eventuale aggiornamento del launcher stesso;
-//  - se un altro launcher sorveglia già l'app, questo avvia la versione
-//    corrente senza toccare lo stato: è l'app a trovare l'istanza attiva, a
-//    chiederle di mostrarsi e a uscire subito.
+// Rules:
+//  - if there is a "pending", try it: before starting it, increment and
+//    PERSIST pendingAttempts (so a launcher crash or a blackout counts too);
+//  - the pending is promoted to current when it writes run/healthy-<v> with
+//    its own version number (the app does so after the first frame is drawn);
+//  - if it exits before the marker it is retried up to maxTrialAttempts; if
+//    it does not write the marker within the timeout (60 s) it is killed: in
+//    both cases rollback = it is put in "bad" and current is started;
+//  - exit code 75 from the app = "restart me" (it prepared an update);
+//  - after a promotion: cleanup (current + previous are kept) and possibly
+//    an update of the launcher itself;
+//  - if another launcher already supervises the app, this one starts the
+//    current version without touching the state: the app finds the active
+//    instance, asks it to show itself and exits at once.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -30,7 +30,7 @@ import 'semver.dart';
 const launcherBuild = int.fromEnvironment('LAUNCHER_BUILD', defaultValue: 1);
 const launcherProtocol = 1;
 
-/// Riga stampata da `--selftest`.
+/// Line printed by `--selftest`.
 String get selftestLine => 'minesync-launcher build=$launcherBuild protocol=$launcherProtocol';
 
 final class Launcher {
@@ -46,8 +46,8 @@ final class Launcher {
 
   String get selfPath => layout.selfPath;
 
-  /// Se c'è uno stdout dove scrivere: il launcher Windows è un programma GUI
-  /// (vedi pe.dart) e, avviato da un collegamento, non ne ha.
+  /// Whether there is a stdout to write to: the Windows launcher is a GUI
+  /// program (see pe.dart) and, started from a shortcut, has none.
   static final bool _console = () {
     try {
       return !Platform.isWindows || stdioType(stdout) != StdioType.other;
@@ -63,7 +63,7 @@ final class Launcher {
       try {
         stdout.writeln(line);
       } on Object {
-        // stdout chiuso: resta il file
+        // stdout closed: the file remains
       }
     }
     _logFile?.writeln('${DateTime.now().toIso8601String()} $line');
@@ -75,8 +75,8 @@ final class Launcher {
     try {
       return await _run(args);
     } on Object catch (e, st) {
-      // exe GUI su Windows: senza questa riga un errore qui sparisce del tutto
-      log('ERRORE: $e\n$st');
+      // GUI exe on Windows: without this line an error here vanishes entirely
+      log('ERROR: $e\n$st');
       return 1;
     } finally {
       await _logFile?.flush();
@@ -96,7 +96,7 @@ final class Launcher {
   }
 
   Future<int> _run(List<String> args) async {
-    // Una sola istanza che sorveglia: il lock dura quanto il processo.
+    // A single supervising instance: the lock lasts as long as the process.
     final instLock = await File(p.join(inst.root, 'launcher.lock')).open(mode: FileMode.append);
     try {
       await instLock.lock(FileLock.exclusive);
@@ -104,74 +104,75 @@ final class Launcher {
       await instLock.close();
       return _runSecondary(args);
     }
-    // Residui di un aggiornamento del launcher (su Windows il vecchio exe
-    // non si cancella finché gira: lo si fa al giro dopo).
+    // Leftovers of a launcher update (on Windows the old exe cannot be
+    // deleted while it runs: it is done on the next round).
     await rmrf('$selfPath.old');
 
     while (true) {
       final pick = await _pick();
       if (pick == null) {
-        log('nessuna versione avviabile: installazione da riparare');
+        log('no startable version: installation needs repair');
         return 1;
       }
       final (v, trial) = pick;
       final code = await _runVersion(v, trial, args);
-      if (code == null) continue; // rollback fatto: si riparte con current
+      if (code == null) continue; // rollback done: restart with current
       if (code == exitRestart) {
-        log('l\'app chiede il riavvio');
+        log('the app asks for a restart');
         continue;
       }
       return code;
     }
   }
 
-  /// Un altro launcher sorveglia già: si avvia la corrente senza prove né
-  /// scritture; l'app passa la richiesta all'istanza attiva ed esce.
+  /// Another launcher already supervises: start the current one without
+  /// trials or writes; the app passes the request to the active instance and
+  /// exits.
   Future<int> _runSecondary(List<String> args) async {
     final s = await inst.readState();
     for (final v in [s.current, s.previous].whereType<String>()) {
       if (!await Directory(inst.versionDir(v)).exists()) continue;
-      log('già in esecuzione: avvio $v per passarle la richiesta');
+      log('already running: starting $v to pass it the request');
       final proc = await _start(await inst.entrypoint(v), args, v, {
         ..._appEnv(v, args),
         'MINESYNC_SECONDARY': '1',
       });
       return proc.exitCode;
     }
-    log('già in esecuzione e nessuna versione corrente');
+    log('already running and no current version');
     return 2;
   }
 
-  /// Versione da avviare: (versione, èProva). Aggiorna lo stato sotto lock.
+  /// Version to start: (version, isTrial). Updates the state under lock.
   Future<(String, bool)?> _pick() => inst.withState((s) async {
     if (await _adopt(s)) await inst.writeState(s);
     final pend = s.pending;
     if (pend != null) {
       if (!await Directory(inst.versionDir(pend)).exists()) {
-        log('pending $pend sparita: la scarto');
+        log('pending $pend vanished: discarding it');
         s.pending = null;
       } else if (s.pendingAttempts >= maxTrialAttempts) {
-        log('ROLLBACK: $pend ha esaurito i tentativi (${s.pendingAttempts})');
+        log('ROLLBACK: $pend ran out of attempts (${s.pendingAttempts})');
         _markBad(s, pend);
       } else {
         s.pendingAttempts++;
         await inst.writeState(s);
-        log('provo $pend (tentativo ${s.pendingAttempts}/$maxTrialAttempts)');
+        log('trying $pend (attempt ${s.pendingAttempts}/$maxTrialAttempts)');
         return (pend, true);
       }
       await inst.writeState(s);
     }
     for (final v in [s.current, s.previous].whereType<String>()) {
       if (await Directory(inst.versionDir(v)).exists()) return (v, false);
-      log('versione $v mancante');
+      log('version $v missing');
     }
     return null;
   });
 
-  /// Installa la versione di partenza del pacchetto se è più nuova della
-  /// corrente (pacchetto nuovo installato a mano), e riadotta le versioni
-  /// presenti se lo stato non ne indica una valida (installer senza
-  /// state.json, stato perso). Ritorna true se ha cambiato lo stato.
+  /// Installs the package's starting version if it is newer than the
+  /// current one (new package installed by hand), and readopts the versions
+  /// present if the state names no valid one (installer without state.json,
+  /// lost state). Returns true if it changed the state.
   Future<bool> _adopt(InstallState s) async {
     var changed = false;
     final boot = layout.bootstrapDir;
@@ -181,7 +182,7 @@ final class Launcher {
       final cur = s.current;
       if (cur == null || isNewer(bv, cur) || !await Directory(inst.versionDir(cur)).exists()) {
         if (!await Directory(inst.versionDir(bv)).exists()) {
-          log('installo la versione del pacchetto $bv');
+          log('installing the package version $bv');
           final partial = '${inst.versionDir(bv)}.partial';
           await rmrf(partial);
           await copyTree(boot!, partial);
@@ -206,7 +207,7 @@ final class Launcher {
         (v) => !s.bad.contains(v) && v != s.pending,
       );
       if (ok.isNotEmpty && ok.first != cur) {
-        log('adotto la versione installata ${ok.first}');
+        log('adopting the installed version ${ok.first}');
         s.current = ok.first;
         if (s.previous == ok.first) s.previous = null;
         changed = true;
@@ -221,10 +222,11 @@ final class Launcher {
     s.pendingAttempts = 0;
   }
 
-  /// Ambiente per l'app: dove sta l'installazione, che versione è, quale
-  /// comando registrare per l'avvio con il sistema (l'AppImage stessa, non il
-  /// launcher montato al suo interno). Gli argomenti passano anche per
-  /// l'ambiente: su macOS il runner Flutter non li inoltra a main().
+  /// Environment for the app: where the installation is, which version it
+  /// is, which command to register for startup with the system (the AppImage
+  /// itself, not the launcher mounted inside it). Arguments also go through
+  /// the environment: on macOS the Flutter runner does not forward them to
+  /// main().
   Map<String, String> _appEnv(String v, List<String> args) => {
     'MINESYNC_ROOT': inst.root,
     'MINESYNC_VERSION': v,
@@ -242,8 +244,8 @@ final class Launcher {
         environment: env,
       );
     } on ProcessException catch (e) {
-      // Windows con sottosistema GUI: niente console da ereditare.
-      log('avvio con stdio ereditato non riuscito ($e): uso le pipe');
+      // Windows with the GUI subsystem: no console to inherit.
+      log('start with inherited stdio failed ($e): using pipes');
       final proc = await Process.start(
         exe,
         args,
@@ -256,8 +258,8 @@ final class Launcher {
     }
   }
 
-  /// Avvia [v]. Ritorna il codice d'uscita dell'app, o null se c'è stato un
-  /// rollback e va scelto di nuovo cosa avviare.
+  /// Starts [v]. Returns the app's exit code, or null if there was a
+  /// rollback and what to start must be chosen again.
   Future<int?> _runVersion(String v, bool trial, List<String> args) async {
     final health = inst.healthFile(v);
     await Directory(inst.runDir).create(recursive: true);
@@ -270,10 +272,10 @@ final class Launcher {
         'MINESYNC_TRIAL': trial ? '1' : '0',
       });
     } on Object catch (e) {
-      // Eseguibile mancante o non avviabile: per una prova vale come crash
-      // (il prossimo giro riprova o fa rollback), per la corrente si passa
-      // alla precedente.
-      log('$v non si avvia: $e');
+      // Executable missing or not startable: for a trial it counts as a crash
+      // (the next round retries or rolls back), for the current version we
+      // move on to the previous one.
+      log('$v does not start: $e');
       if (trial) return null;
       final moved = await inst.withState((s) async {
         if (s.current != v || s.previous == null) return false;
@@ -286,7 +288,7 @@ final class Launcher {
       return moved ? null : 1;
     }
     final exitFuture = proc.exitCode.then((c) {
-      log('$v uscita: ${describeExit(c)}');
+      log('$v exited: ${describeExit(c)}');
       return c;
     });
     if (!trial) return exitFuture;
@@ -298,8 +300,8 @@ final class Launcher {
       if (await _healthy(health, v)) break;
       if (exit != null) {
         if (exit == exitSecondary) {
-          // c'era già un'altra istanza: la prova non è partita davvero, non
-          // conta come tentativo
+          // there was already another instance: the trial did not really
+          // start, it does not count as an attempt
           await inst.withState((s) async {
             if (s.pending == v && s.pendingAttempts > 0) {
               s.pendingAttempts--;
@@ -308,12 +310,12 @@ final class Launcher {
           });
           return exitSecondary;
         }
-        // Morta prima di confermare: il prossimo _pick riprova o fa rollback.
-        log('$v è uscita con codice ${describeExit(exit!)} prima di confermare l\'avvio');
+        // Died before confirming: the next _pick retries or rolls back.
+        log('$v exited with code ${describeExit(exit!)} before confirming the start');
         return null;
       }
       if (DateTime.now().isAfter(deadline)) {
-        log('ROLLBACK: $v non ha confermato l\'avvio entro ${healthTimeout.inSeconds} s');
+        log('ROLLBACK: $v did not confirm the start within ${healthTimeout.inSeconds} s');
         proc.kill(ProcessSignal.sigkill);
         await exitFuture;
         await inst.withState((s) async {
@@ -346,22 +348,22 @@ final class Launcher {
       await inst.writeState(s);
       return s;
     });
-    log('PROMOSSA $v (previous=${s.previous})');
+    log('PROMOTED $v (previous=${s.previous})');
     final removed = await inst.cleanup(s);
-    if (removed.isNotEmpty) log('rimosse: ${removed.join(', ')}');
+    if (removed.isNotEmpty) log('removed: ${removed.join(', ')}');
     if (!layout.selfUpdate) return;
     try {
       await _updateSelf(v);
     } on Object catch (e) {
-      log('aggiornamento del launcher non riuscito (si riproverà): $e');
+      log('launcher update failed (will retry): $e');
     }
   }
 
-  /// Aggiorna il launcher con quello incluso nella versione [v], se diverso.
-  /// Il file in esecuzione si può RINOMINARE (anche su Windows), non
-  /// sovrascrivere: self -> self.old, nuovo -> self. Prima di scambiarli si
-  /// verifica che il nuovo parta (--selftest), perché un launcher rotto
-  /// renderebbe l'installazione inavviabile.
+  /// Updates the launcher with the one included in version [v], if different.
+  /// The running file can be RENAMED (even on Windows), not overwritten:
+  /// self -> self.old, new -> self. Before swapping them it is checked that
+  /// the new one starts (--selftest), because a broken launcher would make
+  /// the installation unstartable.
   Future<void> _updateSelf(String v) async {
     final m = await Install.readVersionManifest(inst.versionDir(v));
     final rel = m?['launcher'];
@@ -378,13 +380,13 @@ final class Launcher {
     final r = await Process.run(tmp, ['--selftest'], stdoutEncoding: utf8);
     if (r.exitCode != 0 || !(r.stdout as String).contains('protocol=$launcherProtocol')) {
       await rmrf(tmp);
-      throw StateError('il nuovo launcher non supera --selftest');
+      throw StateError('the new launcher does not pass --selftest');
     }
     var old = '$selfPath.old';
     if (!await rmrf(old)) old = '$selfPath.old-${DateTime.now().millisecondsSinceEpoch}';
     await renameRetry(selfPath, old);
     await renameRetry(tmp, selfPath);
     fsyncDir(p.dirname(selfPath));
-    log('launcher aggiornato: ${(r.stdout as String).trim()}');
+    log('launcher updated: ${(r.stdout as String).trim()}');
   }
 }

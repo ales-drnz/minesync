@@ -1,8 +1,8 @@
-// Semver minimale: MAJOR.MINOR.PATCH[-pre]; i metadati di build (+...) sono
-// rifiutati per semplicità. Serve solo a decidere "più nuova o no".
+// Minimal semver: MAJOR.MINOR.PATCH[-pre]; build metadata (+...) is
+// rejected for simplicity. It only decides "newer or not".
 class SemVer implements Comparable<SemVer> {
   final int major, minor, patch;
-  final List<String> pre; // vuota = release
+  final List<String> pre; // empty = release
 
   SemVer(this.major, this.minor, this.patch, [this.pre = const []]);
 
@@ -10,7 +10,7 @@ class SemVer implements Comparable<SemVer> {
     r'^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$',
   );
 
-  /// null se [s] non è semver valido (es. build "dev": non si aggiorna mai).
+  /// null if [s] is not valid semver (e.g. a "dev" build: never updates).
   static SemVer? tryParse(String s) {
     final m = _re.firstMatch(s);
     if (m == null) return null;
@@ -27,7 +27,7 @@ class SemVer implements Comparable<SemVer> {
     for (final d in [major - o.major, minor - o.minor, patch - o.patch]) {
       if (d != 0) return d.sign;
     }
-    // Una release è più nuova di qualsiasi sua pre-release.
+    // A release is newer than any of its pre-releases.
     if (pre.isEmpty && o.pre.isEmpty) return 0;
     if (pre.isEmpty) return 1;
     if (o.pre.isEmpty) return -1;
@@ -47,7 +47,7 @@ class SemVer implements Comparable<SemVer> {
   String toString() => '$major.$minor.$patch${pre.isEmpty ? '' : '-${pre.join('.')}'}';
 }
 
-/// true solo se entrambe sono semver e [candidate] è strettamente più nuova.
+/// true only if both are semver and [candidate] is strictly newer.
 bool isNewer(String candidate, String current) {
   final a = SemVer.tryParse(candidate), b = SemVer.tryParse(current);
   return a != null && b != null && a > b;

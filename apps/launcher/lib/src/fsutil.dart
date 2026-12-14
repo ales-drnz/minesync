@@ -1,14 +1,14 @@
-// Utilità di filesystem per scritture atomiche e durevoli, copie che
-// conservano permessi e symlink.
+// Filesystem utilities for atomic and durable writes, and copies that
+// preserve permissions and symlinks.
 import 'dart:ffi';
 import 'dart:io';
 
 import 'package:ffi/ffi.dart';
 import 'package:path/path.dart' as p;
 
-/// Scrive [bytes] in [path] in modo atomico: file temporaneo nella stessa
-/// cartella, fsync, rename sopra l'originale, fsync della cartella.
-/// Chi legge vede o il contenuto vecchio o quello nuovo, mai un file a metà.
+/// Writes [bytes] to [path] atomically: temporary file in the same folder,
+/// fsync, rename over the original, fsync of the folder. Readers see either
+/// the old content or the new one, never a half-written file.
 Future<void> writeAtomic(String path, List<int> bytes) async {
   final tmp = '$path.tmp-$pid';
   final raf = await File(tmp).open(mode: FileMode.writeOnly);
@@ -22,9 +22,9 @@ Future<void> writeAtomic(String path, List<int> bytes) async {
   fsyncDir(p.dirname(path));
 }
 
-/// Rename con qualche tentativo: su Windows antivirus/indicizzatore tengono
-/// aperti per qualche centinaio di ms i file appena scritti (ERROR_ACCESS_DENIED
-/// / SHARING_VIOLATION transitori). Su POSIX il primo tentativo basta.
+/// Rename with a few retries: on Windows antivirus/indexer keep freshly
+/// written files open for a few hundred ms (transient ERROR_ACCESS_DENIED /
+/// SHARING_VIOLATION). On POSIX the first attempt is enough.
 Future<void> renameRetry(String from, String to, {bool dir = false}) async {
   for (var i = 0; ; i++) {
     try {
@@ -41,8 +41,8 @@ Future<void> renameRetry(String from, String to, {bool dir = false}) async {
   }
 }
 
-/// Cancella ricorsivamente, senza errori se non esiste. Ritorna false se non
-/// ci è riuscito (Windows: un exe della cartella è ancora in esecuzione).
+/// Deletes recursively, without errors if it does not exist. Returns false if
+/// it did not succeed (Windows: an exe in the folder is still running).
 Future<bool> rmrf(String path) async {
   try {
     final t = await FileSystemEntity.type(path, followLinks: false);
@@ -63,9 +63,9 @@ typedef _OpenD = int Function(Pointer<Utf8>, int);
 typedef _FdC = Int32 Function(Int32);
 typedef _FdD = int Function(int);
 
-/// fsync di una cartella (POSIX): rende durevole un rename appena fatto.
-/// dart:io non lo espone, quindi FFI su libc. Su Windows non serve (NTFS
-/// registra i metadati nel journal) ed è un no-op.
+/// fsync of a folder (POSIX): makes a rename just done durable. dart:io does
+/// not expose it, hence FFI on libc. Not needed on Windows (NTFS records
+/// metadata in the journal) and it is a no-op.
 void fsyncDir(String dir) {
   if (Platform.isWindows) return;
   final libc = DynamicLibrary.process();
@@ -86,21 +86,21 @@ void fsyncDir(String dir) {
 typedef _ChmodC = Int32 Function(Pointer<Utf8>, Uint32);
 typedef _ChmodD = int Function(Pointer<Utf8>, int);
 
-/// chmod(2) via FFI (dart:io non ha un'API per i permessi). No-op su Windows.
+/// chmod(2) via FFI (dart:io has no API for permissions). No-op on Windows.
 void chmodPosix(String path, int mode) {
   if (Platform.isWindows) return;
   final f = DynamicLibrary.process().lookupFunction<_ChmodC, _ChmodD>('chmod');
   final c = path.toNativeUtf8();
   try {
-    if (f(c, mode) != 0) throw FileSystemException('chmod fallito', path);
+    if (f(c, mode) != 0) throw FileSystemException('chmod failed', path);
   } finally {
     malloc.free(c);
   }
 }
 
-/// Copia ricorsiva di [from] in [to] (che non deve esistere) conservando i
-/// symlink relativi e i permessi POSIX. Serve a installare la versione di
-/// partenza inclusa nel pacchetto (AppImage, MineSync.app).
+/// Recursive copy of [from] to [to] (which must not exist) preserving
+/// relative symlinks and POSIX permissions. Used to install the starting
+/// version included in the package (AppImage, MineSync.app).
 Future<void> copyTree(String from, String to) async {
   await Directory(to).create(recursive: true);
   await for (final e in Directory(from).list(recursive: true, followLinks: false)) {

@@ -1,23 +1,23 @@
-// Il guard: un piccolo processo AOT tra l'app e il server Minecraft.
+// The guard: a small AOT process between the app and the Minecraft server.
 //
-//   app ──pipe (JSON lines)──▶ guard ──pipe──▶ sh/cmd ──▶ java (──▶ nipoti)
+//   app ──pipe (JSON lines)──▶ guard ──pipe──▶ sh/cmd ──▶ java (──▶ descendants)
 //
-// Il server non deve mai sopravvivere all'app. Arresto pulito ("stop" sulla
-// console, poi kill dell'albero dopo la grazia) quando:
-//   1. lo stdin del guard va in EOF (l'app è morta o ha chiuso il pipe);
-//   2. il genitore non c'è più (getppid cambiato su POSIX, handle del padre
-//      segnalato su Windows con --parent-pid);
-//   3. (Linux) arriva il PDEATHSIG del guard (SIGUSR2) e getppid è cambiato;
-//   4. arriva SIGTERM (o SIGINT su POSIX) al guard.
-// SIGHUP è ignorato: decidono l'EOF e il controllo del genitore.
+// The server must never outlive the app. Clean stop ("stop" on the console,
+// then kill of the tree after the grace) when:
+//   1. the guard's stdin reaches EOF (the app died or closed the pipe);
+//   2. the parent is gone (getppid changed on POSIX, parent handle signalled
+//      on Windows with --parent-pid);
+//   3. (Linux) the guard's PDEATHSIG (SIGUSR2) arrives and getppid changed;
+//   4. SIGTERM (or SIGINT on POSIX) reaches the guard.
+// SIGHUP is ignored: EOF and the parent check decide.
 //
-// Contenimento: process group proprio e PR_SET_CHILD_SUBREAPER (Linux),
-// process group (macOS), Job Object kill-on-close (Windows), sempre
-// attivati prima di avviare il server.
+// Containment: own process group and PR_SET_CHILD_SUBREAPER (Linux),
+// process group (macOS), kill-on-close Job Object (Windows), always
+// enabled before starting the server.
 //
-// "Finito" vuol dire: figlio diretto uscito, suoi pipe chiusi e albero
-// vuoto. Il guard non muore per un EPIPE; quando l'app non c'è più, la
-// console va nel file --log.
+// "Finished" means: direct child exited, its pipes closed and the tree
+// empty. The guard does not die on an EPIPE; when the app is gone, the
+// console goes to the --log file.
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
@@ -27,7 +27,7 @@ import 'dart:typed_data';
 import 'process_tree.dart';
 import 'protocol.dart';
 
-/// Opzioni della riga di comando del guard.
+/// Command-line options of the guard.
 final class GuardOptions {
   GuardOptions({
     required this.command,
@@ -42,43 +42,43 @@ final class GuardOptions {
     this.cwd,
   });
 
-  /// Comando del server ed eventuali argomenti.
+  /// Server command and its arguments.
   final List<String> command;
 
-  /// Silenzio massimo della console dopo "stop": finché il server stampa
-  /// righe (un mondo grande salva a lungo) l'attesa riparte, poi si uccide
-  /// l'albero.
+  /// Maximum console silence after "stop": as long as the server prints
+  /// lines (a big world saves for a long time) the wait restarts, then the
+  /// tree is killed.
   final Duration grace;
 
-  /// Tetto dell'attesa dopo "stop", anche con il server che stampa ancora;
-  /// mai sotto [grace].
+  /// Cap on the wait after "stop", even if the server is still printing;
+  /// never below [grace].
   final Duration graceMax;
 
-  /// Intervallo del controllo del genitore.
+  /// Interval of the parent check.
   final Duration poll;
 
-  /// PID dell'app: su Windows serve a sorvegliarla, su POSIX a capire se è
-  /// morta prima che il guard partisse.
+  /// PID of the app: on Windows it is used to watch it, on POSIX to tell if
+  /// it died before the guard started.
   final int? parentPid;
 
-  // Le tre opzioni seguenti esistono per la diagnostica e per i test, che
-  // provano ogni via di rilevamento da sola.
+  // The next three options exist for diagnostics and tests, which exercise
+  // each detection path on its own.
   final bool stdinEof;
   final bool parentWatch;
   final bool selfPdeathsig;
 
-  /// Dove scrivere la console quando l'app non c'è più.
+  /// Where to write the console when the app is gone.
   final String? logPath;
 
-  /// Cartella di lavoro del server.
+  /// Working directory of the server.
   final String? cwd;
 
   static const usage =
-      'uso: minesync_guard [--grace S] [--grace-max S] [--parent-pid N] [--log FILE]\n'
+      'usage: minesync_guard [--grace S] [--grace-max S] [--parent-pid N] [--log FILE]\n'
       '                    [--cwd DIR] [--poll-ms N] [--no-stdin-eof] [--no-parent-watch]\n'
-      '                    [--no-pdeathsig] -- comando argomenti...';
+      '                    [--no-pdeathsig] -- command args...';
 
-  /// Interpreta [a]; [FormatException] se non è valido.
+  /// Parses [a]; [FormatException] if it is not valid.
   static GuardOptions parse(List<String> a) {
     var grace = const Duration(seconds: 60);
     var graceMax = const Duration(minutes: 10);
@@ -88,7 +88,7 @@ final class GuardOptions {
     String? logPath, cwd;
     var command = const <String>[];
     String next(int i) {
-      if (i >= a.length) throw FormatException('manca il valore di ${a[i - 1]}');
+      if (i >= a.length) throw FormatException('missing value for ${a[i - 1]}');
       return a[i];
     }
 
@@ -96,11 +96,11 @@ final class GuardOptions {
       switch (a[i]) {
         case '--grace':
           final s = double.parse(next(++i));
-          if (s < 0) throw const FormatException('--grace negativo');
+          if (s < 0) throw const FormatException('--grace is negative');
           grace = Duration(milliseconds: (s * 1000).round());
         case '--grace-max':
           final s = double.parse(next(++i));
-          if (s < 0) throw const FormatException('--grace-max negativo');
+          if (s < 0) throw const FormatException('--grace-max is negative');
           graceMax = Duration(milliseconds: (s * 1000).round());
         case '--poll-ms':
           poll = Duration(milliseconds: int.parse(next(++i)).clamp(10, 60000));
@@ -120,10 +120,10 @@ final class GuardOptions {
           command = a.sublist(i + 1);
           i = a.length;
         default:
-          throw FormatException('opzione sconosciuta ${a[i]}');
+          throw FormatException('unknown option ${a[i]}');
       }
     }
-    if (command.isEmpty) throw const FormatException('manca il comando del server');
+    if (command.isEmpty) throw const FormatException('missing server command');
     return GuardOptions(
       command: command,
       grace: grace,
@@ -139,9 +139,9 @@ final class GuardOptions {
   }
 }
 
-/// Punto d'ingresso del binario: il guard non deve mai morire per un errore
-/// asincrono (per esempio EPIPE dopo la morte dell'app), perché lascerebbe
-/// il server orfano.
+/// Entry point of the binary: the guard must never die from an asynchronous
+/// error (for example EPIPE after the app's death), because it would leave
+/// the server orphaned.
 void runGuard(List<String> argv) {
   final GuardOptions o;
   try {
@@ -157,23 +157,23 @@ void runGuard(List<String> argv) {
       unawaited(g!.run());
     },
     (e, _) {
-      g?._diag('errore non gestito: $e');
+      g?._diag('unhandled error: $e');
     },
   );
 }
 
-/// Un comando in attesa di essere scritto nello stdin del server.
+/// A command waiting to be written to the server's stdin.
 final class _Cmd {
   _Cmd(this.line, this.id, this.deadline, {this.closeAfter = false});
   final String line;
   final int? id;
   final DateTime? deadline;
 
-  /// Dopo questa riga lo stdin del server si chiude.
+  /// After this line the server's stdin is closed.
   final bool closeAfter;
 }
 
-/// Il supervisore. Un'istanza per processo.
+/// The supervisor. One instance per process.
 final class Guard {
   Guard(this._o);
 
@@ -191,14 +191,14 @@ final class Guard {
   bool _outDone = false, _errDone = false;
   Timer? _graceTimer, _leftoverTimer, _finishPoll;
 
-  /// Quando è partito lo "stop" e quando il server ha stampato l'ultima riga.
+  /// When "stop" was sent and when the server printed its last line.
   DateTime? _stopAt;
   DateTime _lastOut = DateTime.now();
 
-  // Uscita verso l'app: si accumula e si scrive con un flush alla volta. Se
-  // l'app non legge, oltre [_outHigh] byte si smette di leggere il server
-  // (che a quel punto si blocca sulla console) invece di perdere righe o
-  // crescere senza limite; si riprende sotto [_outLow].
+  // Output to the app: accumulated and written with one flush at a time. If
+  // the app does not read, beyond [_outHigh] bytes we stop reading the server
+  // (which then blocks on the console) instead of losing lines or growing
+  // without limit; resumes below [_outLow].
   static const _outHigh = 8 << 20;
   static const _outLow = 1 << 20;
   final BytesBuilder _out = BytesBuilder(copy: false);
@@ -208,7 +208,7 @@ final class Guard {
   bool _appGone = false;
   IOSink? _log;
 
-  // Comandi verso il server, scritti uno alla volta.
+  // Commands to the server, written one at a time.
   static const _maxQueued = 1024;
   final Queue<_Cmd> _cmds = Queue<_Cmd>();
   bool _writing = false;
@@ -221,14 +221,14 @@ final class Guard {
     _watchSignals();
 
     if (!_tree.watchParent(_o.parentPid)) {
-      // l'app è morta prima che il guard partisse: non si avvia niente
+      // the app died before the guard started: nothing is started
       _emit({'t': GuardMsg.exit, 'code': null, 'reason': ExitReason.parentDeadAtStart});
       await _flushAndExit(GuardExitCode.parentDead);
       return;
     }
 
     if (_stopping) {
-      // SIGTERM arrivato mentre si partiva: meglio non avviare niente
+      // SIGTERM arrived while starting: better not to start anything
       _emit({'t': GuardMsg.exit, 'code': null, 'reason': ExitReason.stopped, 'trigger': _trigger});
       await _flushAndExit(GuardExitCode.ok);
       return;
@@ -279,12 +279,12 @@ final class Guard {
   }
 
   void _watchSignals() {
-    // SIGHUP di default ucciderebbe il guard: decidono l'EOF e il genitore.
-    ProcessSignal.sighup.watch().listen((_) => _diag('SIGHUP ignorato'));
+    // SIGHUP by default would kill the guard: EOF and the parent decide.
+    ProcessSignal.sighup.watch().listen((_) => _diag('SIGHUP ignored'));
     if (Platform.isWindows) {
-      // Ctrl+C in una console arriva a tutti i processi attaccati: decide
-      // l'app (che chiederà lo stop), il guard non deve morire.
-      ProcessSignal.sigint.watch().listen((_) => _diag('Ctrl+C ignorato'));
+      // Ctrl+C in a console reaches all attached processes: the app decides
+      // (it will ask for the stop), the guard must not die.
+      ProcessSignal.sigint.watch().listen((_) => _diag('Ctrl+C ignored'));
       return;
     }
     ProcessSignal.sigterm.watch().listen((_) => _beginStop('sigterm'));
@@ -294,7 +294,7 @@ final class Guard {
         if (!_tree.parentAlive()) {
           _parentGone('pdeathsig');
         } else {
-          _diag('PDEATHSIG spurio (getppid invariato): ignorato');
+          _diag('spurious PDEATHSIG (getppid unchanged): ignored');
         }
       });
     }
@@ -302,7 +302,8 @@ final class Guard {
 
   void _parentGone(String trigger) {
     _appGone = true;
-    // nessuno legge più: la console va nel log, il server non va frenato
+    // nobody reads any more: the console goes to the log, the server must
+    // not be slowed
     _resumePipes();
     _beginStop(trigger);
   }
@@ -331,7 +332,7 @@ final class Guard {
       case AppMsg.kill:
         _beginStop('app-kill', hard: true);
       default:
-        _diag('messaggio sconosciuto: ${m['t']}');
+        _diag('unknown message: ${m['t']}');
     }
   }
 
@@ -344,10 +345,10 @@ final class Guard {
     unawaited(_writeCommands());
   }
 
-  /// Scrive i comandi in ordine, uno alla volta: l'ack parte solo quando la
-  /// riga è nel pipe del server. Se il server non legge, il flush resta in
-  /// attesa e i comandi dietro scadono (nack "timeout") invece di partire
-  /// in ritardo.
+  /// Writes commands in order, one at a time: the ack goes out only when the
+  /// line is in the server's pipe. If the server does not read, the flush
+  /// stays pending and the commands behind it expire (nack "timeout")
+  /// instead of going out late.
   Future<void> _writeCommands() async {
     if (_writing) return;
     _writing = true;
@@ -405,7 +406,7 @@ final class Guard {
       _stopping = true;
       _trigger = trigger;
       _emit({'t': GuardMsg.state, 's': 'stopping', 'trigger': trigger});
-      // prima dell'avvio del server ci pensa run()
+      // before the server starts, run() takes care of it
       if (_child != null) _armStop();
     }
     if (_child == null) return;
@@ -413,11 +414,12 @@ final class Guard {
     _maybeFinish();
   }
 
-  /// "stop" sulla console, poi lo stdin del server si chiude: dopo lo stop
-  /// non servono altri comandi, e uno script che alla fine aspetta un tasto
-  /// (il `pause` dei run.bat di Forge e NeoForge) riceve EOF ed esce invece
-  /// di tenere vivo l'albero. Il kill arriva dopo [GuardOptions.grace] di
-  /// silenzio della console, o comunque dopo [GuardOptions.graceMax].
+  /// "stop" on the console, then the server's stdin is closed: after the stop
+  /// no more commands are needed, and a script that waits for a key at the
+  /// end (the `pause` in Forge and NeoForge run.bat files) gets EOF and exits
+  /// instead of keeping the tree alive. The kill comes after
+  /// [GuardOptions.grace] of console silence, or in any case after
+  /// [GuardOptions.graceMax].
   void _armStop() {
     _enqueue('stop', closeAfter: true);
     _stopAt = _lastOut = DateTime.now();
@@ -431,11 +433,11 @@ final class Guard {
       final cap = _stopAt!.add(max);
       final quiet = _lastOut.add(_o.grace);
       if (quiet.isAfter(now) && cap.isAfter(now)) {
-        // il server sta ancora scrivendo (salvataggio in corso): si aspetta
+        // the server is still writing (save in progress): keep waiting
         _armGrace((quiet.isBefore(cap) ? quiet : cap).difference(now));
         return;
       }
-      _diag('periodo di grazia scaduto: kill dell\'albero');
+      _diag('grace period expired: killing the tree');
       _hardKill();
     });
   }
@@ -444,8 +446,8 @@ final class Guard {
     if (_forced) return;
     _forced = true;
     _tree.killAll();
-    // si ripete finché l'albero è vuoto: un fork in corso può sfuggire al
-    // primo giro
+    // repeated until the tree is empty: a fork in progress may escape the
+    // first pass
     Timer.periodic(const Duration(milliseconds: 100), (t) {
       if (_tree.members().isEmpty) {
         t.cancel();
@@ -453,7 +455,7 @@ final class Guard {
       } else if (t.tick > 100) {
         t.cancel();
         _gaveUp = true;
-        _diag('albero non vuoto dopo 10 s di kill: si esce comunque');
+        _diag('tree not empty 10 s after the kill: exiting anyway');
         _maybeFinish();
       } else {
         _tree.killAll();
@@ -466,12 +468,12 @@ final class Guard {
     if (!_gaveUp) {
       if (_childExit == null || !_outDone || !_errDone) return;
       if (_tree.members().isNotEmpty) {
-        // il figlio diretto è uscito ma resta qualcosa (java dopo sh, o un
-        // nipote): si continua a sorvegliare e, se nessuno ha chiesto lo
-        // stop, si chiede alla console e poi si uccide
+        // the direct child exited but something is left (java after sh, or a
+        // grandchild): keep watching and, if nobody asked for the stop, ask
+        // the console and then kill
         _finishPoll ??= Timer.periodic(const Duration(milliseconds: 200), (_) => _maybeFinish());
         if (!_stopping && _leftoverTimer == null) {
-          _diag('il server è uscito ma restano processi: stop e poi kill');
+          _diag('the server exited but processes remain: stop, then kill');
           _enqueue('stop');
           final g = _o.grace < const Duration(seconds: 10) ? _o.grace : const Duration(seconds: 10);
           _leftoverTimer = Timer(g, _hardKill);
@@ -509,7 +511,7 @@ final class Guard {
     _out.add(bytes);
     if (!_writerActive) {
       _writerActive = true;
-      // un giro di event loop raccoglie più righe in una sola scrittura
+      // one event-loop turn gathers several lines into a single write
       Timer.run(_writeOut);
     }
     if (_out.length > _outHigh && !_pipesPaused) {
@@ -553,7 +555,7 @@ final class Guard {
       _log ??= File(p).openWrite(mode: FileMode.append);
       _log!.add(bytes);
     } on Object {
-      // il log è un aiuto, non deve fermare niente
+      // the log is an aid, it must not stop anything
     }
   }
 
@@ -566,12 +568,12 @@ final class Guard {
     try {
       if (!_outBroken && !_appGone) await stdout.flush().timeout(const Duration(seconds: 2));
     } on Object {
-      // l'app non legge più: pazienza
+      // the app no longer reads: never mind
     }
     try {
       await _log?.close();
     } on Object {
-      // idem
+      // same
     }
     exit(code);
   }

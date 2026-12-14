@@ -1,5 +1,5 @@
-// Prova end to end: l'hub vero in un processo separato e due "PC" (due
-// cartelle di configurazione e due cartelle di lavoro) che usano la CLI.
+// End-to-end test: the real hub in a separate process and two "PCs" (two
+// config folders and two work folders) using the CLI.
 @Tags(['e2e'])
 @Timeout(Duration(minutes: 4))
 library;
@@ -61,13 +61,13 @@ void main() {
     expect(code, 0, reason: '$pc ${args.join(' ')}\n$out$err\n--- hub ---\n${hub.log}');
   }
 
-  test('due PC si passano il mondo attraverso l\'hub', () async {
+  test('two PCs pass the world to each other through the hub', () async {
     for (final pc in ['a', 'b']) {
       await ok(pc, ['login', '127.0.0.1:$port']);
       await ok(pc, ['link', 'survival', work(pc)]);
     }
 
-    // A carica il primo mondo
+    // A uploads the first world
     put('a', 'server.properties', 'motd=prima');
     put('a', 'world/level.dat', 'L1');
     File('${work('a')}/world/region/r.0.0.mca')
@@ -76,7 +76,7 @@ void main() {
     put('a', 'logs/latest.log', 'escluso');
     await ok('a', ['push', '-m', 'primo']);
 
-    // B lo scarica uguale
+    // B downloads it identical
     await ok('b', ['pull']);
     expect(File('${work('b')}/world/level.dat').readAsStringSync(), 'L1');
     expect(File('${work('b')}/logs/latest.log').existsSync(), isFalse);
@@ -86,13 +86,13 @@ void main() {
     );
     await ok('b', ['verify']);
 
-    // B gioca e carica; A scarica
+    // B plays and uploads; A downloads
     put('b', 'world/level.dat', 'L2');
     await ok('b', ['push']);
     await ok('a', ['pull']);
     expect(File('${work('a')}/world/level.dat').readAsStringSync(), 'L2');
 
-    // A modifica senza caricare, B carica: il pull di A si ferma
+    // A modifies without uploading, B uploads: A's pull stops
     put('a', 'world/level.dat', 'L3 di A');
     put('b', 'server.properties', 'motd=di B');
     await ok('b', ['push']);
@@ -101,19 +101,19 @@ void main() {
     expect(err, contains('--discard-local'));
     expect(File('${work('a')}/world/level.dat').readAsStringSync(), 'L3 di A');
 
-    // e anche il push di A, che parte da una versione vecchia
+    // and so does A's push, which starts from an old version
     (code, _, err) = await cli('a', ['push']);
     expect(code, 1);
     expect(err, contains('pull first'));
 
-    // A sceglie la versione dell'hub: le sue modifiche finiscono nel backup
+    // A picks the hub's version: its changes end up in the backup
     final (c2, out, _) = await cli('a', ['pull', '--discard-local']);
     expect(c2, 0);
     expect(out, contains('.minesync'));
     expect(File('${work('a')}/server.properties').readAsStringSync(), 'motd=di B');
     expect(File('${work('a')}/world/level.dat').readAsStringSync(), 'L2');
 
-    // stato e storia
+    // state and history
     final (_, status, _) = await cli('a', ['status']);
     expect(status, contains('version #3'));
     final (_, spaces, _) = await cli('a', ['spaces']);

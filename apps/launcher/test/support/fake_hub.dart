@@ -1,5 +1,5 @@
-// Hub finto per i test: serve una cartella sotto /dl/ (solo GET) e ricorda
-// le richieste. Nessuna dipendenza oltre dart:io.
+// Fake hub for tests: serves a folder under /dl/ (GET only) and remembers
+// the requests. No dependencies beyond dart:io.
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
@@ -9,10 +9,10 @@ final class FakeHub {
 
   final HttpServer _server;
 
-  /// Cartella servita come /dl/.
+  /// Folder served as /dl/.
   final String root;
 
-  /// Richieste ricevute ("GET /dl/... -> 200").
+  /// Requests received ("GET /dl/... -> 200").
   final requests = <String>[];
 
   Uri get url => Uri.parse('http://127.0.0.1:${_server.port}/');
@@ -44,12 +44,12 @@ final class FakeHub {
       }
       requests.add('${req.method} $path -> ${res.statusCode}');
     } on Object {
-      // client disconnesso a metà (il test uccide l'app durante il download)
+      // client disconnected midway (the test kills the app during the download)
     } finally {
       try {
         await res.close();
       } on Object {
-        // idem
+        // same
       }
     }
   }

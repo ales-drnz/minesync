@@ -1,10 +1,10 @@
-// Pulizia delle cartelle temporanee dei test.
+// Cleanup of the tests' temporary folders.
 import 'dart:io';
 
-/// Cancella [dir] e quello che contiene. Su Windows un processo appena
-/// chiuso (hub, guard, server finto) può tenere aperto un file ancora per
-/// qualche istante: si riprova un po' e poi si lascia stare, perché una
-/// cartella temporanea rimasta non è un errore del test.
+/// Deletes [dir] and what it contains. On Windows a process just closed
+/// (hub, guard, fake server) may keep a file open for a few moments: it
+/// retries a bit and then gives up, because a leftover temporary folder is
+/// not a test error.
 Future<void> deleteQuietly(Directory dir) async {
   for (var i = 0; i < 10; i++) {
     try {

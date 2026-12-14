@@ -1,12 +1,13 @@
-// Finta app per i test: avvia il server con GuardClient e scrive lo stato in
-// file sotto --state, così il test può ucciderla e vedere cosa resta.
+// Fake app for tests: starts the server with GuardClient and writes its
+// state to files under --state, so the test can kill it and see what is
+// left.
 //
-// uso: host --guard EXE --state DIR [--guard-arg X]... [--grace S]
-//           [--log FILE] -- eseguibile argomenti...
-// File: host.pid, guard.pid, child.pid, ready (riga "Done" vista),
-// host_console.log, exit.txt (GuardExit quando arriva).
-// Comandi sullo stdin: "stop" (arresto pulito, poi exit 0), "quit" (exit 0
-// immediato, senza dire niente al guard).
+// usage: host --guard EXE --state DIR [--guard-arg X]... [--grace S]
+//           [--log FILE] -- executable args...
+// Files: host.pid, guard.pid, child.pid, ready ("Done" line seen),
+// host_console.log, exit.txt (GuardExit when it arrives).
+// Commands on stdin: "stop" (clean stop, then exit 0), "quit" (immediate
+// exit 0, telling the guard nothing).
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';

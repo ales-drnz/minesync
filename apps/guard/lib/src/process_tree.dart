@@ -1,28 +1,28 @@
-// L'albero del server visto dal guard: contenimento dei discendenti, elenco
-// dei membri ancora vivi, kill dell'intero albero e controllo che il
-// genitore (l'app) sia ancora vivo.
+// The server's tree as seen by the guard: containment of descendants, list
+// of members still alive, kill of the whole tree and a check that the parent
+// (the app) is still alive.
 import 'dart:io';
 
 import 'posix.dart' as px;
 import 'windows.dart' as win;
 
-/// Vivo = esiste e non è uno zombie, su qualunque sistema.
+/// Alive = exists and is not a zombie, on any system.
 bool processAlive(int pid) => Platform.isWindows ? win.winAlive(pid) : px.posixAlive(pid);
 
 abstract interface class ProcessTree {
   factory ProcessTree() => Platform.isWindows ? _WindowsTree() : _PosixTree();
 
-  /// Da chiamare prima di avviare il server. Restituisce una diagnostica
-  /// leggibile di quello che è riuscito ad attivare.
+  /// To call before starting the server. Returns a readable diagnostic of
+  /// what it managed to enable.
   Map<String, Object?> contain({required bool selfPdeathsig});
 
-  /// Processi dell'albero ancora vivi, escluso il guard.
+  /// Processes of the tree still alive, excluding the guard.
   List<int> members();
 
-  /// Kill immediato (SIGKILL / TerminateProcess) di tutti i membri.
+  /// Immediate kill (SIGKILL / TerminateProcess) of all members.
   void killAll();
 
-  /// Registra il genitore; false se è già morto.
+  /// Registers the parent; false if it is already dead.
   bool watchParent(int? parentPid);
 
   bool parentAlive();
@@ -35,19 +35,19 @@ final class _PosixTree implements ProcessTree {
 
   @override
   Map<String, Object?> contain({required bool selfPdeathsig}) {
-    // Process group proprio: il server (e il java figlio dello script) lo
-    // eredita, così l'albero si colpisce anche dopo la morte di sh, e l'app
-    // può fermare il gruppo se il guard muore.
+    // Own process group: the server (and the script's java child) inherits
+    // it, so the tree can be hit even after sh dies, and the app can stop the
+    // group if the guard dies.
     _ownGroup = px.setpgid(0, 0) == 0 && px.getpgrp() == _self;
     var subreaper = false, pdeath = false;
     if (Platform.isLinux) {
-      // I nipoti rimasti orfani (sh morto, processi staccati con setsid)
-      // vengono riattaccati al guard invece che a init/systemd.
+      // Orphaned grandchildren (sh dead, processes detached with setsid) are
+      // reattached to the guard instead of init/systemd.
       subreaper = px.prctl(px.prSetChildSubreaper, 1, 0, 0, 0) == 0;
       if (selfPdeathsig) {
-        // Avviso immediato della morte dell'app. SIGUSR2 e non SIGTERM per
-        // distinguerlo da un SIGTERM vero e scartare quello spurio (muore
-        // solo il thread che ci ha creato: getppid non cambia).
+        // Immediate notice of the app's death. SIGUSR2 and not SIGTERM, to
+        // tell it from a real SIGTERM and discard the spurious one (only the
+        // thread that created us dies: getppid does not change).
         pdeath = px.prctl(px.prSetPdeathsig, px.sigusr2, 0, 0, 0) == 0;
       }
     }
@@ -65,8 +65,8 @@ final class _PosixTree implements ProcessTree {
       (kids[r.ppid] ??= []).add(r.pid);
       if (_ownGroup && r.pgid == _self && r.pid != _self) result.add(r.pid);
     }
-    // discendenti per ppid: con il subreaper comprende anche chi ha lasciato
-    // il gruppo
+    // descendants by ppid: with the subreaper this includes those who left
+    // the group
     final todo = [...?kids[_self]];
     while (todo.isNotEmpty) {
       final p = todo.removeLast();
@@ -86,13 +86,13 @@ final class _PosixTree implements ProcessTree {
   @override
   bool watchParent(int? parentPid) {
     _ppid0 = px.getppid();
-    // se l'app è morta prima che il guard partisse, getppid è già cambiato
+    // if the app died before the guard started, getppid has already changed
     if (parentPid != null && parentPid != _ppid0) return false;
     return parentAlive();
   }
 
-  // Quando il genitore muore getppid diventa 1 o il subreaper più vicino
-  // (per esempio systemd --user): basta il confronto con il valore iniziale.
+  // When the parent dies getppid becomes 1 or the nearest subreaper (for
+  // example systemd --user): comparing with the initial value is enough.
   @override
   bool parentAlive() => px.getppid() == _ppid0;
 }
@@ -125,7 +125,7 @@ final class _WindowsTree implements ProcessTree {
   bool watchParent(int? parentPid) {
     if (parentPid == null) return true;
     _parent = win.openProcess(win.synchronize, 0, parentPid);
-    // non apribile = già morto (stesso utente, nessun problema di permessi)
+    // not openable = already dead (same user, no permission problems)
     if (_parent == 0) return false;
     return parentAlive();
   }

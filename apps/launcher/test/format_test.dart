@@ -1,5 +1,5 @@
-// Formati: semver, firma del manifest, tar, stato dell'installazione,
-// disposizione per sistema, header PE.
+// Formats: semver, manifest signature, tar, installation state, per-system
+// layout, PE header.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -23,7 +23,7 @@ Manifest _m(String v, {String platform = 'linux-x64'}) => Manifest(
 void main() {
   describeExitTests();
   group('semver', () {
-    test('solo versioni strettamente più nuove', () {
+    test('only strictly newer versions', () {
       expect(isNewer('0.1.1', '0.1.0'), isTrue);
       expect(isNewer('0.2.0', '0.1.9'), isTrue);
       expect(isNewer('1.0.0', '1.0.0-rc.2'), isTrue);
@@ -33,7 +33,7 @@ void main() {
       expect(isNewer('1.0.0-rc.1', '1.0.0'), isFalse);
     });
 
-    test('ciò che non è semver non si aggiorna mai', () {
+    test('what is not semver never updates', () {
       expect(isNewer('0.2.0', 'dev'), isFalse);
       expect(isNewer('latest', '0.1.0'), isFalse);
       expect(isNewer('01.0.0', '0.1.0'), isFalse);
@@ -41,24 +41,24 @@ void main() {
     });
   });
 
-  group('firma del manifest', () {
+  group('manifest signature', () {
     late String seed, pub;
     setUpAll(() async => (seed, pub) = await generateKeyPair());
 
-    test('firma valida: manifest letto', () async {
+    test('valid signature: manifest read', () async {
       final b = _m('0.1.1').encode();
       final m = await verifyManifest(b, await signBytes(b, seed), pub);
       expect(m.version, '0.1.1');
     });
 
-    test('byte modificati dopo la firma: rifiutato', () async {
+    test('bytes modified after signing: rejected', () async {
       final b = _m('0.1.1').encode();
       final sig = await signBytes(b, seed);
       final t = Uint8List.fromList(utf8.encode(utf8.decode(b).replaceFirst('0.1.1', '0.1.2')));
       expect(() => verifyManifest(t, sig, pub), throwsA(isA<SignatureException>()));
     });
 
-    test('altra chiave, firma non base64 o di lunghezza sbagliata: rifiutato', () async {
+    test('other key, non-base64 signature or wrong length: rejected', () async {
       final b = _m('0.1.1').encode();
       final (other, _) = await generateKeyPair();
       expect(
@@ -76,7 +76,7 @@ void main() {
       );
     });
 
-    test('firmato ma di un\'altra app: rifiutato', () async {
+    test('signed but for another app: rejected', () async {
       final j = _m('0.1.1').toJson()..['app'] = 'altro';
       final b = Uint8List.fromList(utf8.encode(jsonEncode(j)));
       expect(
@@ -87,7 +87,7 @@ void main() {
   });
 
   group('tar', () {
-    test('andata e ritorno con nomi lunghi (PAX) e symlink', () async {
+    test('round trip with long names (PAX) and symlinks', () async {
       final long = '${'d' * 80}/${'f' * 60}.txt';
       final tar = buildTar([
         TarEntryIn.file('a.txt', Uint8List.fromList([1, 2, 3]), mode: 493),
@@ -118,29 +118,29 @@ void main() {
       return b;
     }
 
-    test('hardlink, device e fifo rifiutati', () async {
+    test('hardlinks, devices and fifos rejected', () async {
       expect(await TarReader(Stream.value(withType(0x30))).next(), isNotNull);
       for (final t in ['1', '3', '4', '6']) {
         expect(
           () => TarReader(Stream.value(withType(t.codeUnitAt(0)))).next(),
           throwsA(isA<TarFormatException>()),
-          reason: 'tipo $t',
+          reason: 'type $t',
         );
       }
     });
 
-    test('checksum dell\'header controllato', () async {
+    test('header checksum is checked', () async {
       final b = buildTar([TarEntryIn.file('a', Uint8List(1))])..[0] = 0x62;
       expect(() => TarReader(Stream.value(b)).next(), throwsA(isA<TarFormatException>()));
     });
   });
 
-  group('installazione', () {
+  group('installation', () {
     late Directory tmp;
     setUp(() => tmp = Directory.systemTemp.createTempSync('ms_inst'));
     tearDown(() => tmp.deleteSync(recursive: true));
 
-    test('state.json illeggibile vale come stato vuoto', () async {
+    test('unreadable state.json counts as empty state', () async {
       final inst = Install(tmp.path);
       await File(inst.statePath).writeAsString('{rotto');
       expect((await inst.readState()).current, isNull);
@@ -148,7 +148,7 @@ void main() {
       expect((await inst.readState()).current, isNull);
     });
 
-    test('versioni installate: solo cartelle complete, dalla più nuova', () async {
+    test('installed versions: only complete folders, newest first', () async {
       final inst = Install(tmp.path);
       for (final v in ['0.1.0', '0.10.0', '0.2.0', '0.3.0.partial', '0.4.0']) {
         final d = Directory(inst.versionDir(v))..createSync(recursive: true);
@@ -159,7 +159,7 @@ void main() {
       expect(await inst.installedVersions(), ['0.10.0', '0.2.0', '0.1.0']);
     });
 
-    test('pulizia: tiene current, previous e pending', () async {
+    test('cleanup: keeps current, previous and pending', () async {
       final inst = Install(tmp.path);
       for (final v in ['0.1.0', '0.2.0', '0.3.0', '0.4.0', '0.5.0.partial']) {
         Directory(inst.versionDir(v)).createSync(recursive: true);
@@ -176,15 +176,15 @@ void main() {
     });
   });
 
-  group('disposizione', () {
-    test('Windows e Linux portabile: radice = cartella del launcher', () {
+  group('layout', () {
+    test('Windows and portable Linux: root = launcher folder', () {
       final self = p.join('opt', 'MineSync', 'minesync-launcher');
       final l = LauncherLayout.detect(const {}, self, macOS: false, linux: true);
       expect(l.root, p.join('opt', 'MineSync'));
       expect(l.selfUpdate, isTrue);
     });
 
-    test('macOS: MineSync.app fa da launcher, versioni in Application Support', () {
+    test('macOS: MineSync.app is the launcher, versions in Application Support', () {
       final self = p.join('Applications', 'MineSync.app', 'Contents', 'MacOS', 'MineSync');
       final l = LauncherLayout.detect(const {'HOME': 'h'}, self, macOS: true, linux: false);
       expect(l.root, p.join('h', 'Library', 'Application Support', 'MineSync'));
@@ -195,7 +195,7 @@ void main() {
       expect(l.selfUpdate, isFalse);
     });
 
-    test('AppImage: versioni in XDG_DATA_HOME, partenza dentro l\'immagine', () {
+    test('AppImage: versions in XDG_DATA_HOME, starting version inside the image', () {
       final env = {'HOME': 'h', 'APPIMAGE': 'x.AppImage', 'APPDIR': 'mnt'};
       final l = LauncherLayout.detect(env, p.join('mnt', 'launcher'), macOS: false, linux: true);
       expect(l.root, p.join('h', '.local', 'share', 'MineSync'));
@@ -217,7 +217,7 @@ void main() {
       return b;
     }
 
-    test('da console a GUI', () {
+    test('from console to GUI', () {
       for (final magic in [0x10b, 0x20b]) {
         final b = fakePe(magic: magic);
         expect(peSubsystem(b), peSubsystemConsole);
@@ -226,21 +226,21 @@ void main() {
       }
     });
 
-    test('file che non sono PE rifiutati', () {
+    test('files that are not PE rejected', () {
       expect(() => peSubsystem(Uint8List(512)), throwsFormatException);
       expect(() => peSubsystem(fakePe(magic: 0x1234)), throwsFormatException);
     });
   });
 }
 
-// exit code dell'app nel launcher.log: crash nativi e segnali leggibili
+// app exit codes in launcher.log: native crashes and signals made readable
 void describeExitTests() {
-  test('describeExit: crash nativi di Windows, segnali, codici dell\'app', () {
+  test('describeExit: native Windows crashes, signals, app codes', () {
     expect(describeExit(-1073741819), contains('access violation'));
     expect(describeExit(0xC0000409), contains('stack buffer overrun'));
-    expect(describeExit(-9), '-9 (segnale 9)');
-    expect(describeExit(exitRestart), contains('aggiornamento'));
-    expect(describeExit(exitSecondary), contains('già in esecuzione'));
+    expect(describeExit(-9), '-9 (signal 9)');
+    expect(describeExit(exitRestart), contains('update'));
+    expect(describeExit(exitSecondary), contains('already running'));
     expect(describeExit(42), '42');
   });
 }

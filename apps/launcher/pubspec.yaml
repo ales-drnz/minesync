@@ -7,8 +7,8 @@ resolution: workspace
 environment:
   sdk: ^3.10.0
 
-# Licenze: cryptography Apache-2.0 (Ed25519 in Dart puro); crypto, ffi, path
-# BSD-3-Clause (team Dart).
+# Licences: cryptography Apache-2.0 (pure-Dart Ed25519); crypto, ffi, path
+# BSD-3-Clause (Dart team).
 dependencies:
   cryptography: ^2.9.0
   crypto: ^3.0.6

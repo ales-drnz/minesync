@@ -1,10 +1,10 @@
-// Supporto ai test end to end: l'hub vero in un processo separato e i
-// binari del guard e del server finto compilati una volta.
+// Support for the end-to-end tests: the real hub in a separate process and
+// the guard and fake server binaries compiled once.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-/// Hub avviato con `dart run` su una porta effimera di loopback.
+/// Hub started with `dart run` on an ephemeral loopback port.
 final class HubProcess {
   HubProcess._(this.process, this.port, this.log);
 
@@ -22,20 +22,20 @@ final class HubProcess {
     );
     final log = StringBuffer();
     final ready = Completer<int>();
-    final re = RegExp(r':(\d+), dati');
+    final re = RegExp(r':(\d+), data in');
     void onLine(String l) {
       log.writeln(l);
       final m = re.firstMatch(l);
       if (m != null && !ready.isCompleted) ready.complete(int.parse(m[1]!));
     }
 
-    // l'hub scrive i log su stderr
+    // the hub writes its logs to stderr
     for (final s in [p.stdout, p.stderr]) {
       s.transform(utf8.decoder).transform(const LineSplitter()).listen(onLine);
     }
     unawaited(
       p.exitCode.then((c) {
-        if (!ready.isCompleted) ready.completeError(StateError('hub uscito ($c): $log'));
+        if (!ready.isCompleted) ready.completeError(StateError('hub exited ($c): $log'));
       }),
     );
     final port = await ready.future.timeout(const Duration(minutes: 2));
@@ -54,7 +54,7 @@ final class HubProcess {
   }
 }
 
-/// Compila un entrypoint Dart in [outDir]; restituisce il percorso del binario.
+/// Compiles a Dart entrypoint into [outDir]; returns the path of the binary.
 Future<String> compileExe(String entry, String outDir, String name) async {
   final out = '$outDir${Platform.pathSeparator}$name${Platform.isWindows ? '.exe' : ''}';
   final r = await Process.run(Platform.resolvedExecutable, [
@@ -64,6 +64,6 @@ Future<String> compileExe(String entry, String outDir, String name) async {
     '-o',
     out,
   ]);
-  if (r.exitCode != 0) throw StateError('compilazione di $entry fallita: ${r.stderr}${r.stdout}');
+  if (r.exitCode != 0) throw StateError('compilation of $entry failed: ${r.stderr}${r.stdout}');
   return out;
 }

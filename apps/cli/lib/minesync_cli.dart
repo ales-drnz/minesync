@@ -1,5 +1,5 @@
-/// La riga di comando `minesync`: login, server, collegamenti, pull, push e
-/// verifica, sopra il motore di ms_core.
+/// The `minesync` command line: login, server, links, pull, push and verify,
+/// on top of the ms_core engine.
 library;
 
 import 'dart:async';
@@ -12,10 +12,10 @@ import 'package:ms_minecraft/ms_minecraft.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_session/ms_session.dart';
 
-/// Versione della CLI.
+/// CLI version.
 const String cliVersion = '0.1.7';
 
-/// Errore con messaggio già tradotto, codice di uscita 1.
+/// Error with an already translated message, exit code 1.
 final class _Fail implements Exception {
   const _Fail(this.message);
   final String message;
@@ -23,13 +23,13 @@ final class _Fail implements Exception {
   String toString() => message;
 }
 
-/// Errore d'uso: messaggio già tradotto, codice di uscita 2.
+/// Usage error: already translated message, exit code 2.
 final class _Usage implements Exception {
   const _Usage(this.message);
   final String message;
 }
 
-/// Esegue la CLI. Restituisce il codice di uscita.
+/// Runs the CLI. Returns the exit code.
 Future<int> runCli(
   List<String> args, {
   Map<String, String>? env,
@@ -64,7 +64,7 @@ Future<int> runCli(
   }
 }
 
-/// Spiegazione per l'utente di un errore del sync o dell'hub.
+/// User-facing explanation of a sync or hub error.
 String describeError(Strings s, Object e) => switch (e) {
   SyncException(kind: SyncErrorKind.dirtyLocal) => s.errDirtyLocal(
     diverged: e.diverged,
@@ -105,7 +105,7 @@ final class _Cli {
 
   final Map<String, String> env;
 
-  /// Righe della console (stdin se null).
+  /// Console lines (stdin if null).
   final Stream<String>? input;
 
   final Strings s;
@@ -188,7 +188,7 @@ final class _Cli {
     return 0;
   }
 
-  /// Server indicato, o l'unico collegato.
+  /// Server given, or the only one linked.
   (String, String) _target(List<String> positional) {
     if (positional.isNotEmpty) {
       final id = positional.first;
@@ -280,13 +280,13 @@ final class _Cli {
       try {
         await client.releaseLock(id, lock.token);
       } on Object {
-        // il lock scade comunque da solo
+        // the lock expires on its own anyway
       }
     }
   }
 
-  /// Comando del guard: MINESYNC_GUARD, oppure minesync-guard accanto a
-  /// questo eseguibile.
+  /// Guard command: MINESYNC_GUARD, or minesync-guard next to this
+  /// executable.
   List<String> _guardCommand() {
     final fromEnv = env['MINESYNC_GUARD'];
     if (fromEnv != null && fromEnv.isNotEmpty) return [fromEnv];
@@ -351,8 +351,8 @@ final class _Cli {
       config: autosave == null
           ? const SessionConfig()
           : SessionConfig(autosaveEvery: Duration(seconds: autosave)),
-      // le impostazioni delle sessioni dell'hub, salvo un periodo forzato
-      // dall'ambiente (test e diagnostica)
+      // the hub's session settings, unless a period is forced by the
+      // environment (tests and diagnostics)
       followHub: autosave == null,
       clientVersion: cliVersion,
     );
@@ -379,7 +379,7 @@ final class _Cli {
         if (line.trim().isEmpty) return;
         session.send(line).catchError((Object e) => err.writeln('minesync: $e'));
       }),
-      // Ctrl+C: arresto pulito (il guard protegge comunque il server)
+      // Ctrl+C: clean stop (the guard protects the server anyway)
       if (input == null) ProcessSignal.sigint.watch().listen((_) => session.stop()),
     ];
     try {
@@ -392,8 +392,8 @@ final class _Cli {
     return session.state == SessionState.ended ? 0 : 1;
   }
 
-  /// Limite di banda dei salvataggi in background (KiB/s), da
-  /// MINESYNC_UPLOAD_LIMIT; assente o -1 = nessun limite.
+  /// Bandwidth limit of background saves (KiB/s), from MINESYNC_UPLOAD_LIMIT;
+  /// absent or -1 = no limit.
   int _uploadLimit() {
     final v = int.tryParse(env['MINESYNC_UPLOAD_LIMIT'] ?? '');
     return v == null || v <= 0 ? 0 : v * 1024;
@@ -403,7 +403,7 @@ final class _Cli {
     final (id, folder) = _target(a);
     final d = await client.space(id);
     final base = LocalState(folder).loadBase(id);
-    // senza cache: ogni file si rilegge davvero
+    // no cache: every file is really reread
     final scan = await scanTree(folder, Exclusions(d.exclusions), pool: _pool);
     final ref = base?.manifest ?? Manifest.empty;
     final diff = ManifestDiff(ref, scan.manifest);

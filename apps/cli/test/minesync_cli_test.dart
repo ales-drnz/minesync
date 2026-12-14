@@ -22,34 +22,34 @@ void main() {
     return (code, out.toString(), err.toString());
   }
 
-  test('senza argomenti: uso e codice 2', () async {
+  test('no arguments: usage and code 2', () async {
     final (code, out, _) = await run([]);
     expect(code, 2);
     expect(out, contains('minesync <comando>'));
   });
 
-  test('versione', () async {
+  test('version', () async {
     expect((await run(['--version'])).$2, 'minesync $cliVersion\n');
   });
 
-  test('comando sconosciuto: codice 2 e messaggio tradotto', () async {
+  test('unknown command: code 2 and translated message', () async {
     final (code, _, err) = await run(['boh']);
     expect(code, 2);
     expect(err, contains('comando sconosciuto: boh'));
   });
 
-  test('lingua inglese dall\'ambiente', () async {
+  test('English language from the environment', () async {
     env['LANG'] = 'en_US.UTF-8';
     expect((await run(['spaces'])).$3, contains('no hub configured'));
   });
 
-  test('nessun hub: indica il login', () async {
+  test('no hub: points to login', () async {
     final (code, _, err) = await run(['spaces']);
     expect(code, 2);
     expect(err, contains('minesync login'));
   });
 
-  test('hub irraggiungibile: messaggio sulla rete, niente salvato', () async {
+  test('unreachable hub: network message, nothing saved', () async {
     final s = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
     final port = s.port;
     await s.close();
@@ -59,7 +59,7 @@ void main() {
     expect(AppConfig.load(tmp.path).hub, isNull);
   });
 
-  test('configurazione: salvataggio atomico e rilettura', () async {
+  test('configuration: atomic save and reread', () async {
     final c = AppConfig(hub: 'http://192.0.2.10:8084/', links: {'survival': '/srv/s'});
     await c.save(tmp.path);
     final back = AppConfig.load(tmp.path);
@@ -67,8 +67,8 @@ void main() {
     expect(back.links, {'survival': '/srv/s'});
   });
 
-  group('lingua (B-I18N-02)', () {
-    test('riconosce le varianti', () {
+  group('language (B-I18N-02)', () {
+    test('recognizes the variants', () {
       for (final v in ['it', 'it_IT.UTF-8', 'it-IT', 'IT', 'it_CH@euro', 'fr:it']) {
         expect(parseLang(v), Lang.it, reason: v);
       }
@@ -78,18 +78,18 @@ void main() {
       }
     });
 
-    test('ambiente: MINESYNC_LANG vince, poi LC_ALL', () {
+    test('environment: MINESYNC_LANG wins, then LC_ALL', () {
       expect(langFromEnv({'LANG': 'it_IT', 'MINESYNC_LANG': 'en'}), Lang.en);
       expect(langFromEnv({'LANG': 'en_US', 'LC_ALL': 'it_IT'}), Lang.it);
       expect(langFromEnv({'LANG': 'C'}), Lang.en);
     });
   });
 
-  group('messaggi di errore', () {
+  group('error messages', () {
     final it = Strings.of(Lang.it);
     final en = Strings.of(Lang.en);
 
-    test('ogni tipo di errore del sync ha un testo in entrambe le lingue', () {
+    test('every sync error kind has a text in both languages', () {
       for (final k in SyncErrorKind.values) {
         final e = SyncException(k, changed: const ['a'], path: 'world');
         expect(describeError(it, e), isNot(contains('SyncException')), reason: k.name);
@@ -98,7 +98,7 @@ void main() {
       }
     });
 
-    test('divergente o no', () {
+    test('diverged or not', () {
       expect(
         describeError(it, const SyncException(SyncErrorKind.dirtyLocal, diverged: true)),
         contains('--discard-local'),
@@ -106,12 +106,12 @@ void main() {
       expect(describeError(it, const SyncException(SyncErrorKind.dirtyLocal)), contains('push'));
     });
 
-    test('lock di un altro: nome di chi gioca', () {
+    test('lock held by someone else: name of who is playing', () {
       const e = ApiError(ErrorCode.locked, 'locked', details: {'owner': 'bob'});
       expect(describeError(it, e), 'bob sta giocando su questo server');
     });
 
-    test('errori di rete', () {
+    test('network errors', () {
       expect(describeError(en, const HubUnreachable('x')), contains('ZeroTier'));
       expect(describeError(en, const TransferStalled('x')), contains('stalled'));
     });

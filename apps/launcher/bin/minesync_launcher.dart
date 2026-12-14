@@ -1,6 +1,6 @@
-// Launcher di MineSync: compilato AOT come `minesync-launcher` (Linux),
-// `MineSync.exe` (Windows) o `MineSync` dentro MineSync.app (macOS).
-// Vedi lib/src/launcher.dart e lib/src/layout.dart.
+// MineSync launcher: AOT-compiled as `minesync-launcher` (Linux),
+// `MineSync.exe` (Windows) or `MineSync` inside MineSync.app (macOS).
+// See lib/src/launcher.dart and lib/src/layout.dart.
 import 'dart:io';
 
 import 'package:minesync_launcher/minesync_launcher.dart';

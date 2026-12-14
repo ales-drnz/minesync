@@ -2,7 +2,7 @@ import 'package:minesync_guard/src/guard.dart';
 import 'package:test/test.dart';
 
 void main() {
-  test('opzioni del guard', () {
+  test('guard options', () {
     final o = GuardOptions.parse([
       '--grace',
       '2.5',
@@ -28,16 +28,17 @@ void main() {
     expect(o.stdinEof, isFalse);
     expect(o.parentWatch, isTrue);
     expect(o.selfPdeathsig, isTrue);
-    // dopo "--" tutto è del server, anche quel che sembra un'opzione
+    // after "--" everything belongs to the server, even what looks like an
+    // option
     expect(o.command, ['java', '--grace', '-jar']);
   });
 
-  test('default: grazia di 60 s di silenzio, tetto di 10 minuti', () {
+  test('default: 60 s of silence grace, 10 minute cap', () {
     expect(GuardOptions.parse(['--', 'x']).grace, const Duration(seconds: 60));
     expect(GuardOptions.parse(['--', 'x']).graceMax, const Duration(minutes: 10));
   });
 
-  test('opzioni non valide', () {
+  test('invalid options', () {
     expect(() => GuardOptions.parse([]), throwsFormatException);
     expect(() => GuardOptions.parse(['--']), throwsFormatException);
     expect(() => GuardOptions.parse(['--boh', '--', 'x']), throwsFormatException);

@@ -1,5 +1,5 @@
-// Preparazione degli aggiornamenti nello stesso processo, contro un hub
-// finto: pacchetti malformati o ostili che non devono mai lasciare tracce.
+// Preparation of updates in the same process, against a fake hub: malformed
+// or hostile packages that must never leave traces.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -35,8 +35,8 @@ void main() {
 
   Stager stager() => Stager(inst, '0.1.0', pub, platform: plat);
 
-  /// Pubblica un pacchetto costruito a mano: [entries] nel tar, [files] nel
-  /// manifest (di default quelli del tar).
+  /// Publishes a hand-built package: [entries] in the tar, [files] in the
+  /// manifest (by default those of the tar).
   Future<void> publish(List<TarEntryIn> entries, {List<ManifestFile>? files}) async {
     final tgz = Uint8List.fromList(gzip.encode(buildTar(entries)));
     final m = Manifest(
@@ -79,7 +79,7 @@ void main() {
   TarEntryIn f(String path, [String body = 'x']) =>
       TarEntryIn.file(path, Uint8List.fromList(utf8.encode(body)), mode: 493);
 
-  test('pacchetto buono: estratto, manifest copiato, pending impostata', () async {
+  test('good package: extracted, manifest copied, pending set', () async {
     await publish([f('app'), f('data/a.txt', 'ciao')]);
     final (r, v) = await stager().checkAndStage(hub.url.resolve('dl/'));
     expect((r, v), (UpdateOutcome.staged, '0.2.0'));
@@ -90,7 +90,7 @@ void main() {
     expect(again, UpdateOutcome.alreadyStaged);
   });
 
-  test('percorsi fuori dalla cartella rifiutati', () async {
+  test('paths outside the folder rejected', () async {
     for (final bad in ['../evil', '/abs', 'a/../../evil', r'c:\x', 'a\\b']) {
       await publish([f('app'), f(bad)]);
       await expectLater(
@@ -102,8 +102,8 @@ void main() {
     }
   });
 
-  test('symlink che esce dall\'albero, o scrittura attraverso un symlink', () async {
-    if (Platform.isWindows) return; // su Windows i symlink sono rifiutati a priori
+  test('symlink leaving the tree, or write through a symlink', () async {
+    if (Platform.isWindows) return; // on Windows symlinks are rejected outright
     await publish([f('app'), TarEntryIn.link('lib/x', '../../etc')]);
     await expectLater(
       stager().checkAndStage(hub.url.resolve('dl/')),
@@ -118,16 +118,16 @@ void main() {
     await expectClean();
   });
 
-  test('voci non nel manifest, mancanti, duplicate o di dimensione diversa', () async {
+  test('entries not in the manifest, missing, duplicate or of a different size', () async {
     final app = ManifestFile('app', 1, sha256.convert(utf8.encode('x')).toString(), 493, null);
     final other = ManifestFile('b', 1, sha256.convert(utf8.encode('x')).toString(), 420, null);
     final reserved = ManifestFile(versionManifestName, 1, '', 420, null);
     final cases = <(String, List<TarEntryIn>, List<ManifestFile>)>[
-      ('voce in più', [f('app'), f('b')], [app]),
-      ('voce mancante', [f('app')], [app, other]),
-      ('maiuscole', [f('app'), f('b')], [app, other, ManifestFile('B', 1, '', 420, null)]),
-      ('dimensione', [f('app', 'xx')], [app]),
-      ('riservata', [f('app'), f(versionManifestName)], [app, reserved]),
+      ('extra entry', [f('app'), f('b')], [app]),
+      ('missing entry', [f('app')], [app, other]),
+      ('case', [f('app'), f('b')], [app, other, ManifestFile('B', 1, '', 420, null)]),
+      ('size', [f('app', 'xx')], [app]),
+      ('reserved', [f('app'), f(versionManifestName)], [app, reserved]),
     ];
     for (final (why, entries, files) in cases) {
       await publish(entries, files: files);
@@ -140,7 +140,7 @@ void main() {
     }
   });
 
-  test('manifest di un\'altra piattaforma rifiutato anche se firmato', () async {
+  test('manifest for another platform rejected even if signed', () async {
     await publish([f('app')]);
     final src = Directory(p.join(hub.root, 'update', plat));
     await src.rename(p.join(hub.root, 'update', 'altro-x64'));
@@ -151,7 +151,7 @@ void main() {
     await expectClean();
   });
 
-  test('hub senza aggiornamenti: errore HTTP, niente scritto', () async {
+  test('hub without updates: HTTP error, nothing written', () async {
     await expectLater(
       stager().checkAndStage(hub.url.resolve('dl/')),
       throwsA(isA<UpdateException>()),

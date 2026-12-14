@@ -1,65 +1,65 @@
-// Finto server Minecraft per i test: imita la console del server vanilla
-// abbastanza da provare il guard e il motore della sessione senza Java.
-// Si avvia con `bin/fake_minecraft.dart` (o compilato con dart compile exe).
+// Fake Minecraft server for tests: mimics the vanilla server console well
+// enough to exercise the guard and the session engine without Java. Started
+// with `bin/fake_minecraft.dart` (or compiled with dart compile exe).
 //
-// Le righe hanno il formato vanilla `[HH:mm:ss] [Server thread/INFO]: ...`.
-// All'avvio stampa "Starting minecraft server version ...", "Preparing level
-// "world"" e poi `Done (0.123s)! For help, type "help"`.
+// Lines have the vanilla format `[HH:mm:ss] [Server thread/INFO]: ...`.
+// On startup it prints "Starting minecraft server version ...", "Preparing
+// level "world"" and then `Done (0.123s)! For help, type "help"`.
 //
-// Comandi della console (stdin):
+// Console commands (stdin):
 //   stop            "Stopping the server", "Stopping server", "Saving players",
-//                   "Saving worlds", attesa di --stop-ms, "...All chunks are
+//                   "Saving worlds", wait of --stop-ms, "...All chunks are
 //                   saved", "ThreadedAnvilChunkStorage: All dimensions are
-//                   saved", poi exit 0 (scrive <state>/saved con "console")
-//   save-off        "Automatic saving is now disabled" (o "Saving is already
+//                   saved", then exit 0 (writes <state>/saved with "console")
+//   save-off        "Automatic saving is now disabled" (or "Saving is already
 //                   turned off")
-//   save-on         "Automatic saving is now enabled" (o "Saving is already
+//   save-on         "Automatic saving is now enabled" (or "Saving is already
 //                   turned on")
-//   save-all [flush] "Saving the game (this may take a moment!)", attesa di
+//   save-all [flush] "Saving the game (this may take a moment!)", wait of
 //                   --save-ms, "Saved the game"
 //   list            "There are N of a max of M players online: a, b"
 //   say MSG         "[Server] MSG"
-//   altro           "Unknown or incomplete command, see below for error" e
+//   other           "Unknown or incomplete command, see below for error" and
 //                   "<--[HERE]"
-// Comandi di controllo per i test (non esistono nel vero server):
-//   fake:join NOME / fake:leave NOME   "NOME joined the game" / "NOME left the game"
-//   fake:burst N [R]  N righe "BURST <seq> <µs epoch>" a R righe/s (0 o
-//                   assente: a tutta velocità), poi "BURST-END N <ms>"
-//   fake:stderr MSG una riga sullo stderr
-//   fake:crash [C]  stack trace finto sullo stderr ed exit C (default 1)
-//   fake:freeze     smette per sempre di leggere lo stdin (console bloccata)
+// Control commands for tests (they do not exist in the real server):
+//   fake:join NAME / fake:leave NAME   "NAME joined the game" / "NAME left the game"
+//   fake:burst N [R]  N lines "BURST <seq> <epoch µs>" at R lines/s (0 or
+//                   absent: full speed), then "BURST-END N <ms>"
+//   fake:stderr MSG one line on stderr
+//   fake:crash [C]  fake stack trace on stderr and exit C (default 1)
+//   fake:freeze     stops reading stdin forever (console blocked)
 //
-// Comportamento come vanilla: l'EOF dello stdin è ignorato (scrive
-// <state>/stdin-eof); SIGTERM e SIGINT (POSIX) fanno lo stesso arresto di
-// "stop", come lo shutdown hook della JVM (in <state>/saved: "sigterm").
-// Un errore di scrittura sulla console (EPIPE) non lo fa morire.
+// Behaviour as vanilla: stdin EOF is ignored (writes <state>/stdin-eof);
+// SIGTERM and SIGINT (POSIX) do the same stop as "stop", like the JVM
+// shutdown hook (in <state>/saved: "sigterm"). A console write error (EPIPE)
+// does not kill it.
 //
-// Opzioni:
-//   --state DIR            file di stato: server.pid, grandchild.pid, saved,
-//                          stdin-eof (scritti in modo atomico)
-//   --grandchild           avvia un nipote che dorme per sempre e viene
-//                          ucciso a fine arresto
-//   --grandchild-detached  idem, ma staccato (setsid: esce dal process group)
-//   --ignore-stop          ignora "stop", SIGTERM e SIGINT (server bloccato)
-//   --ignore-sigterm       ignora solo SIGTERM e SIGINT
-//   --crash-on CMD         quel comando fa come fake:crash
-//   --stop-ms N            durata del salvataggio finale (default 1000)
-//   --stop-progress-ms N   durante il salvataggio finale una riga "Saving
-//                          chunks..." ogni N ms (default 0: nessuna)
-//   --save-ms N            durata di save-all (default 100)
-//   --startup-ms N         attesa prima di "Done" (default 0)
-//   --players a,b          giocatori già connessi
+// Options:
+//   --state DIR            state files: server.pid, grandchild.pid, saved,
+//                          stdin-eof (written atomically)
+//   --grandchild           starts a grandchild that sleeps forever and is
+//                          killed at the end of the stop
+//   --grandchild-detached  same, but detached (setsid: leaves the group)
+//   --ignore-stop          ignores "stop", SIGTERM and SIGINT (stuck server)
+//   --ignore-sigterm       ignores only SIGTERM and SIGINT
+//   --crash-on CMD         that command behaves like fake:crash
+//   --stop-ms N            duration of the final save (default 1000)
+//   --stop-progress-ms N   during the final save a "Saving chunks..." line
+//                          every N ms (default 0: none)
+//   --save-ms N            duration of save-all (default 100)
+//   --startup-ms N         wait before "Done" (default 0)
+//   --players a,b          players already connected
 //   --max-players N        default 20
 //   --mc-version V         default 1.21.4
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-/// Avvia il finto server con le opzioni [args] (vedi l'intestazione).
+/// Starts the fake server with the options [args] (see the header).
 void runFakeServer(List<String> args) {
   runZonedGuarded(() => unawaited(_FakeServer(_Opts.parse(args)).run()), (e, _) {
-    // come la JVM (PrintStream ignora gli errori di scrittura): mai morire
-    // per la console rotta
+    // like the JVM (PrintStream ignores write errors): never die because of
+    // a broken console
   });
 }
 
@@ -118,7 +118,7 @@ final class _Opts {
   }
 }
 
-/// Comando che riavvia questo stesso programma (JIT o compilato).
+/// Command that restarts this same program (JIT or compiled).
 List<String> _selfCommand() {
   final exe = Platform.resolvedExecutable;
   final name = exe.split(RegExp(r'[/\\]')).last.toLowerCase();
@@ -143,7 +143,7 @@ final class _FakeServer {
     unawaited(stderr.done.then<void>((_) {}, onError: (Object _) {}));
     if (o.grandchildMode) {
       _writeState('grandchild.pid', '$pid');
-      // il nipote testardo: non reagisce a niente, dorme e basta
+      // the stubborn grandchild: reacts to nothing, just sleeps
       Timer.periodic(const Duration(hours: 1), (_) {});
       return;
     }
@@ -299,7 +299,7 @@ final class _FakeServer {
         await Future<void>.delayed(Duration.zero);
       }
     } else {
-      // a passi di 2 ms: si emette quanto dovuto fino a quell'istante
+      // in 2 ms steps: emit what is due up to that instant
       while (i < n) {
         final due = (sw.elapsedMicroseconds * rate / 1e6).floor().clamp(0, n);
         if (due > i) {
@@ -323,7 +323,7 @@ final class _FakeServer {
       tmp.writeAsStringSync(content, flush: true);
       tmp.renameSync('$dir${Platform.pathSeparator}$name');
     } on FileSystemException {
-      // solo diagnostica per i test
+      // diagnostics for tests only
     }
   }
 
@@ -341,7 +341,7 @@ final class _FakeServer {
     try {
       s.write(text);
     } on Object {
-      // console rotta: si ignora, come la JVM
+      // broken console: ignored, like the JVM
     }
   }
 
@@ -350,7 +350,7 @@ final class _FakeServer {
       try {
         await s.flush().timeout(const Duration(seconds: 2));
       } on Object {
-        // idem
+        // same
       }
     }
   }

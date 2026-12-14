@@ -1,6 +1,6 @@
-// Chiamate di kernel32 via FFI (solo Windows, risolte in modo pigro). Scritte
-// a mano con dart:ffi e package:ffi per non dipendere da package:win32:
-// servono poche funzioni e due strutture a offset fissi (solo 64 bit).
+// kernel32 calls via FFI (Windows only, resolved lazily). Written by hand
+// with dart:ffi and package:ffi to avoid depending on package:win32: only a
+// few functions and two fixed-offset structures are needed (64-bit only).
 import 'dart:ffi';
 
 import 'package:ffi/ffi.dart';
@@ -49,15 +49,15 @@ const int _jobObjectExtendedLimitInformation = 9;
 const int _killOnJobClose = 0x2000;
 const int _breakawayOk = 0x0800;
 
-/// Crea un job kill-on-close e ci mette il processo corrente: i figli lo
-/// ereditano, e quando si chiude l'ultimo handle del job (cioè quando il
-/// guard muore, in qualunque modo) il kernel termina tutto l'albero.
-/// Restituisce l'handle (da non chiudere mai) o 0 in caso di errore.
+/// Creates a kill-on-close job and puts the current process in it: children
+/// inherit it, and when the job's last handle closes (that is, when the
+/// guard dies, in any way) the kernel terminates the whole tree.
+/// Returns the handle (never to be closed) or 0 on error.
 int createKillOnCloseJobForSelf() {
   final job = _createJobObject(nullptr, nullptr);
   if (job == 0) return 0;
-  // JOBOBJECT_EXTENDED_LIMIT_INFORMATION a 64 bit: 144 byte, con
-  // BasicLimitInformation.LimitFlags all'offset 16.
+  // 64-bit JOBOBJECT_EXTENDED_LIMIT_INFORMATION: 144 bytes, with
+  // BasicLimitInformation.LimitFlags at offset 16.
   final info = calloc<Uint8>(144);
   try {
     (info + 16).cast<Uint32>().value = _killOnJobClose | _breakawayOk;
@@ -75,9 +75,9 @@ int createKillOnCloseJobForSelf() {
   return job;
 }
 
-/// PID dei processi nel job (compreso il chiamante).
+/// PIDs of the processes in the job (including the caller).
 List<int> jobPids(int job) {
-  // JOBOBJECT_BASIC_PROCESS_ID_LIST: 2 DWORD seguiti da ULONG_PTR da 8 byte.
+  // JOBOBJECT_BASIC_PROCESS_ID_LIST: 2 DWORDs followed by 8-byte ULONG_PTRs.
   const cap = 1024;
   const size = 8 + 8 * cap;
   final buf = calloc<Uint8>(size);
@@ -94,7 +94,7 @@ List<int> jobPids(int job) {
   }
 }
 
-/// Vivo = apribile e non ancora segnalato.
+/// Alive = openable and not yet signalled.
 bool winAlive(int pid) {
   final h = openProcess(synchronize, 0, pid);
   if (h == 0) return false;
@@ -105,7 +105,7 @@ bool winAlive(int pid) {
   }
 }
 
-/// TerminateProcess con exit code 1; nessun errore se il processo non c'è.
+/// TerminateProcess with exit code 1; no error if the process is gone.
 void winTerminate(int pid) {
   final h = openProcess(_processTerminate, 0, pid);
   if (h == 0) return;

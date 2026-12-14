@@ -1,12 +1,12 @@
-// Manifest di rilascio firmato.
+// Signed release manifest.
 //
-// Sull'hub, per ogni piattaforma (sotto /dl/):
-//   update/<platform>/manifest.json      JSON (byte esatti firmati)
-//   update/<platform>/manifest.json.sig  firma ed25519 in base64 dei byte sopra
-//   update/<platform>/<archive.name>     tar.gz dell'app
+// On the hub, for each platform (under /dl/):
+//   update/<platform>/manifest.json      JSON (exact signed bytes)
+//   update/<platform>/manifest.json.sig  base64 ed25519 signature of the above
+//   update/<platform>/<archive.name>     tar.gz of the app
 //
-// Si verifica la firma sui BYTE ricevuti prima di fare il parse del JSON: non
-// serve una forma canonica e il parser non vede mai dati non autenticati.
+// The signature is verified on the received BYTES before parsing the JSON: no
+// canonical form is needed and the parser never sees unauthenticated data.
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -15,17 +15,17 @@ import 'package:cryptography/cryptography.dart';
 const manifestSchema = 1;
 const appId = 'minesync-desktop';
 
-/// "archive": tar.gz da estrarre in `versions/<v>/` (tutti i sistemi).
-/// "file": un singolo file che sostituisce sé stesso; riservato, la 0.1.0 non
-/// lo installa (l'AppImage fa da launcher, vedi layout.dart).
+/// "archive": tar.gz to extract in `versions/<v>/` (all systems).
+/// "file": a single file that replaces itself; reserved, 0.1.0 does not
+/// install it (the AppImage acts as launcher, see layout.dart).
 enum PackageKind { archive, file }
 
 class ManifestFile {
-  final String path; // relativo, separatore '/'
+  final String path; // relative, '/' separator
   final int size;
-  final String sha256; // hex minuscolo; vuoto per i symlink
-  final int mode; // permessi POSIX (ottale 0755 = 493)
-  final String? link; // destinazione se symlink (relativa, dentro l'albero)
+  final String sha256; // lowercase hex; empty for symlinks
+  final int mode; // POSIX permissions (octal 0755 = 493)
+  final String? link; // target if symlink (relative, inside the tree)
   ManifestFile(this.path, this.size, this.sha256, this.mode, this.link);
 
   bool get isLink => link != null;
@@ -54,13 +54,13 @@ class Manifest {
   final int schema;
   final String app;
   final String version;
-  final String platform; // es. linux-x64, windows-x64, macos-arm64
+  final String platform; // e.g. linux-x64, windows-x64, macos-arm64
   final PackageKind kind;
   final String archiveName;
   final int archiveSize;
   final String archiveSha256;
-  final String entrypoint; // eseguibile relativo alla cartella della versione
-  final String? launcher; // launcher incluso nel pacchetto (per aggiornarlo)
+  final String entrypoint; // executable relative to the version folder
+  final String? launcher; // launcher included in the package (to update it)
   final List<ManifestFile> files;
 
   Manifest({
@@ -117,13 +117,13 @@ class SignatureException implements Exception {
   final String msg;
   SignatureException(this.msg);
   @override
-  String toString() => 'firma non valida: $msg';
+  String toString() => 'invalid signature: $msg';
 }
 
 final _ed = Ed25519();
 
-/// Verifica [sigB64] (base64 di 64 byte) su [bytes] con la chiave pubblica
-/// [pubB64] (base64 di 32 byte) e solo dopo fa il parse del manifest.
+/// Verifies [sigB64] (base64 of 64 bytes) on [bytes] with the public key
+/// [pubB64] (base64 of 32 bytes) and only then parses the manifest.
 Future<Manifest> verifyManifest(Uint8List bytes, String sigB64, String pubB64) async {
   final Uint8List sig, pub;
   try {
@@ -132,33 +132,34 @@ Future<Manifest> verifyManifest(Uint8List bytes, String sigB64, String pubB64) a
   } on FormatException {
     throw SignatureException('base64');
   }
-  if (sig.length != 64 || pub.length != 32) throw SignatureException('lunghezza');
+  if (sig.length != 64 || pub.length != 32) throw SignatureException('length');
   final ok = await _ed.verify(
     bytes,
     signature: Signature(sig, publicKey: SimplePublicKey(pub, type: KeyPairType.ed25519)),
   );
-  if (!ok) throw SignatureException('non corrisponde alla chiave pubblica incorporata');
+  if (!ok) throw SignatureException('does not match the embedded public key');
   final Object? j;
   try {
     j = jsonDecode(utf8.decode(bytes));
   } on FormatException catch (e) {
-    throw SignatureException('manifest firmato ma illeggibile: $e');
+    throw SignatureException('signed manifest but unreadable: $e');
   }
   final m = Manifest.fromJson((j as Map).cast<String, Object?>());
   if (m.schema != manifestSchema || m.app != appId) {
-    throw SignatureException('schema/app inattesi');
+    throw SignatureException('unexpected schema/app');
   }
   return m;
 }
 
-/// Firma [bytes] col seme privato [seedB64] (32 byte). Usato dal tool di firma.
+/// Signs [bytes] with the private seed [seedB64] (32 bytes). Used by the
+/// signing tool.
 Future<String> signBytes(Uint8List bytes, String seedB64) async {
   final kp = await _ed.newKeyPairFromSeed(base64.decode(seedB64.trim()));
   final s = await _ed.sign(bytes, keyPair: kp);
   return base64.encode(s.bytes);
 }
 
-/// Genera (seme privato, chiave pubblica) in base64.
+/// Generates (private seed, public key) in base64.
 Future<(String, String)> generateKeyPair() async {
   final kp = await _ed.newKeyPair();
   final seed = await kp.extractPrivateKeyBytes();

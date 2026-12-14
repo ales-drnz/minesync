@@ -1,5 +1,5 @@
-// Prova end to end di "minesync play": hub vero, guard compilato e server
-// finto avviato da uno script come quello di un modpack.
+// End-to-end test of "minesync play": real hub, compiled guard and fake
+// server started by a script like a modpack's.
 @Tags(['e2e'])
 @Timeout(Duration(minutes: 5))
 library;
@@ -71,7 +71,7 @@ void main() {
     return (code, '$out$e');
   }
 
-  /// Cartella di un server "modpack" con lo script di avvio del server finto.
+  /// Folder of a "modpack" server with the start script of the fake server.
   void makePack(String dir) {
     Directory('$dir/world').createSync(recursive: true);
     File('$dir/server.properties').writeAsStringSync('server-port=25570\nmotd=prova\n');
@@ -88,15 +88,15 @@ void main() {
     }
   }
 
-  test('play: EULA, avvio, salvataggio automatico, stop dalla console, caricamento', () async {
+  test('play: EULA, start, automatic save, stop from the console, upload', () async {
     for (final pc in ['a', 'b']) {
       expect((await cli(pc, ['login', '127.0.0.1:${hub.port}'])).$1, 0);
       expect((await cli(pc, ['link', 'survival', work(pc)])).$1, 0);
     }
     makePack(work('a'));
 
-    // senza EULA accettata il server non parte (ma le modifiche locali
-    // vengono comunque caricate prima, come in ogni sessione)
+    // without an accepted EULA the server does not start (but local changes
+    // are uploaded anyway first, as in every session)
     var (code, text) = await cli('a', ['play']);
     expect(code, 1, reason: text);
     expect(text, contains('EULA'));
@@ -123,7 +123,7 @@ void main() {
     expect(err.toString(), contains('session ended'));
     await input.close();
 
-    // l'altro PC riceve il mondo giocato e la EULA accettata
+    // the other PC receives the played world and the accepted EULA
     expect((await cli('b', ['pull'])).$1, 0);
     expect(File('${work('b')}/world/level.dat').readAsStringSync(), 'giocato');
     expect(File('${work('b')}/eula.txt').readAsStringSync(), contains('eula=true'));

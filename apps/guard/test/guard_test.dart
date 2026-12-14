@@ -1,6 +1,6 @@
-// Scenari con processi veri: GuardClient → guard (compilato) → script di
-// avvio → finto server (→ nipote). Ogni scenario controlla che alla fine non
-// resti nessun processo con la sua cartella di stato nella riga di comando.
+// Scenarios with real processes: GuardClient → guard (compiled) → start
+// script → fake server (→ grandchild). Each scenario checks that in the end
+// no process with its state folder in the command line is left.
 @Tags(['scenario'])
 library;
 
@@ -26,7 +26,7 @@ void main() {
     try {
       work.deleteSync(recursive: true);
     } on FileSystemException {
-      // Windows: file ancora aperti per un attimo
+      // Windows: files still open for a moment
     }
   });
 
@@ -36,8 +36,8 @@ void main() {
     return s;
   }
 
-  /// Avvia il finto server sotto il guard; le righe dello stderr arrivano
-  /// nel log con il prefisso "ERR:".
+  /// Starts the fake server under the guard; stderr lines arrive in the log
+  /// with the prefix "ERR:".
   Future<(GuardClient, LineLog)> startServer(
     Scenario s, {
     List<String> serverArgs = const [],
@@ -65,7 +65,7 @@ void main() {
     return (c, log);
   }
 
-  test('comandi e risposte sulla console (B-SESSION-19)', () async {
+  test('commands and replies on the console (B-SESSION-19)', () async {
     final s = scenario('roundtrip');
     final (c, log) = await startServer(s);
     await log.waitFor('Done (');
@@ -83,8 +83,8 @@ void main() {
     await log.waitFor('Saved the game');
     await c.send('save-on');
     await log.waitFor('Automatic saving is now enabled');
-    await c.send('fake:stderr attenzione');
-    await log.waitFor('ERR:attenzione');
+    await c.send('fake:stderr warning');
+    await log.waitFor('ERR:warning');
     await c.send('boh');
     await log.waitFor('Unknown or incomplete command');
     expect(() => c.send('a\nb'), throwsArgumentError);
@@ -98,7 +98,7 @@ void main() {
     await expectLater(c.send('list'), throwsA(isA<NotRunning>()));
   });
 
-  test('arresto pulito: stop sulla console, poi albero vuoto', () async {
+  test('clean stop: stop on the console, then empty tree', () async {
     final s = scenario('clean-stop');
     final (c, log) = await startServer(s, script: true, serverArgs: ['--grandchild']);
     await log.waitFor('Done (');
@@ -111,11 +111,11 @@ void main() {
     expect(e.forced, isFalse);
     expect(s.read('saved'), 'console');
     expect(log.lines, contains(endsWith('All dimensions are saved')));
-    // il guard dichiara la fine solo ad albero vuoto
+    // the guard declares the end only once the tree is empty
     expect(await s.leftovers(), isEmpty);
   });
 
-  test('lo stop funziona anche se il server ignora SIGTERM (B-SESSION-20)', () async {
+  test('stop also works if the server ignores SIGTERM (B-SESSION-20)', () async {
     final s = scenario('ignore-sigterm');
     final (c, log) = await startServer(s, script: true, serverArgs: ['--ignore-sigterm']);
     await log.waitFor('Done (');
@@ -127,10 +127,10 @@ void main() {
     expect(await s.leftovers(), isEmpty);
   });
 
-  test('server che ignora stop: kill dell\'albero dopo la grazia', () async {
+  test('server that ignores stop: tree killed after the grace', () async {
     final s = scenario('grace-kill');
-    // su macOS non c'è il subreaper: un nipote staccato con setsid sfugge,
-    // quindi lì resta nel gruppo
+    // macOS has no subreaper: a grandchild detached with setsid escapes, so
+    // there it stays in the group
     final (c, log) = await startServer(
       s,
       script: true,
@@ -150,9 +150,9 @@ void main() {
     expect(await s.waitNoLeftovers(), isEmpty);
   });
 
-  test('G-15 server che salva a lungo dopo stop: la grazia riparte a ogni riga', () async {
+  test('G-15 server saving for a long time after stop: grace restarts at every line', () async {
     final s = scenario('long-stop');
-    // 3 s di salvataggio con una riga ogni 200 ms, grazia di 1 s
+    // 3 s of saving with one line every 200 ms, 1 s grace
     final (c, log) = await startServer(
       s,
       script: true,
@@ -168,7 +168,7 @@ void main() {
     expect(await s.leftovers(), isEmpty);
   });
 
-  test('G-15 server che scrive senza fermarsi: kill al tetto della grazia', () async {
+  test('G-15 server writing without stopping: kill at the grace cap', () async {
     final s = scenario('long-stop-cap');
     final (c, log) = await startServer(
       s,
@@ -188,25 +188,22 @@ void main() {
     expect(await s.waitNoLeftovers(), isEmpty);
   });
 
-  test(
-    'script che aspetta un tasto dopo il server (pause dei run.bat): stop pulito e subito',
-    () async {
-      final s = scenario('pause-script');
-      final (c, log) = await startServer(s, pause: true, grace: const Duration(seconds: 20));
-      await log.waitFor('Done (');
-      final sw = Stopwatch()..start();
-      await c.stop();
-      final e = await c.exit;
-      // lo stdin chiuso dopo "stop" fa finire l'attesa del tasto
-      expect(e.reason, GuardExit.stopped);
-      expect(e.forced, isFalse);
-      expect(sw.elapsed, lessThan(const Duration(seconds: 10)));
-      expect(s.read('saved'), 'console');
-      expect(await s.waitNoLeftovers(), isEmpty);
-    },
-  );
+  test('script waiting for a key after the server (run.bat pause): immediate clean stop', () async {
+    final s = scenario('pause-script');
+    final (c, log) = await startServer(s, pause: true, grace: const Duration(seconds: 20));
+    await log.waitFor('Done (');
+    final sw = Stopwatch()..start();
+    await c.stop();
+    final e = await c.exit;
+    // the stdin closed after "stop" ends the wait for a key
+    expect(e.reason, GuardExit.stopped);
+    expect(e.forced, isFalse);
+    expect(sw.elapsed, lessThan(const Duration(seconds: 10)));
+    expect(s.read('saved'), 'console');
+    expect(await s.waitNoLeftovers(), isEmpty);
+  });
 
-  test('kill immediato dell\'albero', () async {
+  test('immediate kill of the tree', () async {
     final s = scenario('kill');
     final (c, log) = await startServer(s, script: true, serverArgs: ['--grandchild']);
     await log.waitFor('Done (');
@@ -220,7 +217,7 @@ void main() {
     expect(await s.waitNoLeftovers(), isEmpty);
   });
 
-  test('crash del server: exit code, poi NotRunning (B-SESSION-18)', () async {
+  test('server crash: exit code, then NotRunning (B-SESSION-18)', () async {
     final s = scenario('crash');
     final (c, log) = await startServer(s);
     await log.waitFor('Done (');
@@ -234,12 +231,12 @@ void main() {
     expect(await s.leftovers(), isEmpty);
   });
 
-  test('console che non legge: send va in timeout (B-SESSION-18)', () async {
+  test('console that does not read: send times out (B-SESSION-18)', () async {
     final s = scenario('send-timeout');
     final (c, log) = await startServer(s);
     await log.waitFor('Done (');
     await c.send('fake:freeze');
-    // righe grosse finché il pipe verso il server non si riempie
+    // big lines until the pipe to the server fills up
     final big = 'say ${'x' * 16000}';
     Object? err;
     for (var i = 0; i < 400 && err == null; i++) {
@@ -251,7 +248,7 @@ void main() {
     }
     expect(err, isA<SendTimeout>());
     expect(err, isA<TimeoutException>());
-    // quel che arriva dopo scade anch'esso, senza bloccare
+    // what arrives afterwards also expires, without blocking
     await expectLater(
       c.send('list', timeout: const Duration(milliseconds: 300)),
       throwsA(isA<SendTimeout>()),
@@ -262,7 +259,7 @@ void main() {
     await expectLater(c.send('list'), throwsA(isA<NotRunning>()));
   });
 
-  test('raffica di righe: nessuna persa, in ordine', () async {
+  test('burst of lines: none lost, in order', () async {
     final s = scenario('burst');
     final (c, log) = await startServer(s);
     await log.waitFor('Done (');
@@ -274,7 +271,7 @@ void main() {
     expect((await c.exit).reason, GuardExit.stopped);
   });
 
-  test('listener in pausa: le righe aspettano e non si perdono', () async {
+  test('paused listener: lines wait and are not lost', () async {
     final s = scenario('paused');
     final c = await GuardClient.start(
       guard: [bin.guard],
@@ -297,8 +294,8 @@ void main() {
     });
     await ready.future.timeout(const Duration(seconds: 20));
     sub.pause();
-    // oltre GuardClient.maxBufferedLines: il client smette di leggere dal
-    // guard, il guard accumula e poi frena il server
+    // beyond GuardClient.maxBufferedLines: the client stops reading from the
+    // guard, the guard accumulates and then throttles the server
     const n = 150000;
     await c.send('fake:burst $n 0');
     await Future<void>.delayed(const Duration(seconds: 3));
@@ -308,11 +305,11 @@ void main() {
     await end.future.timeout(const Duration(seconds: 30));
     expect(got.length, greaterThan(whilePaused));
     expect(_burstSeq(got), List.generate(n, (i) => i));
-    expect(diag, contains(contains('lettura dal guard sospesa')));
+    expect(diag, contains(contains('reading from the guard paused')));
     await c.stop();
   });
 
-  test('guard ucciso: fallback dell\'app (POSIX) o job object (Windows)', () async {
+  test('guard killed: app fallback (POSIX) or job object (Windows)', () async {
     final s = scenario('guard-killed');
     final (c, log) = await startServer(s, script: true, serverArgs: ['--grandchild']);
     await log.waitFor('Done (');
@@ -321,18 +318,18 @@ void main() {
     final e = await c.exit.timeout(const Duration(seconds: 30));
     expect(e.reason, GuardExit.guardDied);
     if (!Platform.isWindows) {
-      // SIGTERM al gruppo = shutdown hook della JVM, cioè salvataggio
+      // SIGTERM to the group = JVM shutdown hook, that is, saving
       expect(s.read('saved'), 'sigterm');
     }
     expect(await s.waitNoLeftovers(), isEmpty);
   });
 
-  test('avvio impossibile: GuardStartFailed', () async {
+  test('impossible start: GuardStartFailed', () async {
     final s = scenario('start-failed');
     await expectLater(
       GuardClient.start(
         guard: [bin.guard],
-        executable: s.file('non-esiste'),
+        executable: s.file('does-not-exist'),
         args: const [],
         workDir: s.path,
       ),
@@ -340,7 +337,7 @@ void main() {
     );
     await expectLater(
       GuardClient.start(
-        guard: [s.file('guard-non-esiste')],
+        guard: [s.file('guard-does-not-exist')],
         executable: bin.fakeServer,
         args: const [],
         workDir: s.path,
@@ -349,7 +346,7 @@ void main() {
     );
   });
 
-  test('SIGHUP ignorato, SIGTERM al guard = arresto pulito', testOn: '!windows', () async {
+  test('SIGHUP ignored, SIGTERM to the guard = clean stop', testOn: '!windows', () async {
     final s = scenario('signals');
     final (c, log) = await startServer(s);
     await log.waitFor('Done (');
@@ -365,18 +362,18 @@ void main() {
     expect(s.read('saved'), 'console');
   });
 
-  // L'app muore senza fermare il server: kill -9 (taskkill /F su Windows) o
-  // exit improvvisa. Ogni via di rilevamento è provata anche da sola.
+  // The app dies without stopping the server: kill -9 (taskkill /F on
+  // Windows) or a sudden exit. Every detection path is also tested alone.
   final variants = <(String, List<String>, String?, bool)>[
-    ('tutte le vie', [], null, true),
-    ('exit senza stop', [], null, false),
-    ('solo EOF dello stdin', ['--no-parent-watch', '--no-pdeathsig'], 'stdin-eof', true),
-    ('solo controllo del genitore', ['--no-stdin-eof', '--no-pdeathsig'], 'parent-dead', true),
+    ('all paths', [], null, true),
+    ('exit without stop', [], null, false),
+    ('stdin EOF only', ['--no-parent-watch', '--no-pdeathsig'], 'stdin-eof', true),
+    ('parent check only', ['--no-stdin-eof', '--no-pdeathsig'], 'parent-dead', true),
     if (Platform.isLinux)
-      ('solo PDEATHSIG', ['--no-stdin-eof', '--no-parent-watch'], 'pdeathsig', true),
+      ('PDEATHSIG only', ['--no-stdin-eof', '--no-parent-watch'], 'pdeathsig', true),
   ];
   for (final (name, guardArgs, trigger, hardKill) in variants) {
-    test('app uccisa ($name): stop pulito, nessun orfano', () async {
+    test('app killed ($name): clean stop, no orphans', () async {
       final s = scenario('host-${name.replaceAll(' ', '-')}');
       final (exe, args) = bin.viaScript(['--state', s.path, '--stop-ms', '400', '--grandchild']);
       final host = await Process.start(bin.host, [
@@ -393,7 +390,7 @@ void main() {
       ]);
       unawaited(host.stdout.drain<void>());
       unawaited(host.stderr.drain<void>());
-      expect(await s.waitFile('ready'), isTrue, reason: 'albero non partito');
+      expect(await s.waitFile('ready'), isTrue, reason: 'tree did not start');
       expect(await s.waitFile('grandchild.pid'), isTrue);
 
       if (hardKill) {
@@ -402,10 +399,10 @@ void main() {
         host.stdin.writeln('quit');
       }
       await host.exitCode;
-      expect(await s.waitFile('saved'), isTrue, reason: 'arresto non pulito');
+      expect(await s.waitFile('saved'), isTrue, reason: 'stop was not clean');
       expect(s.read('saved'), 'console');
       expect(await s.waitNoLeftovers(), isEmpty);
-      // dopo la morte dell'app la console del guard finisce nel --log
+      // after the app's death the guard's console ends up in the --log
       final glog = File(s.file('guard.log')).readAsStringSync();
       expect(glog, contains('"t":"exit"'));
       expect(glog, contains('"reason":"stopped"'));
@@ -414,7 +411,7 @@ void main() {
   }
 }
 
-/// Numeri di sequenza delle righe `BURST <seq> <µs>`.
+/// Sequence numbers of the `BURST <seq> <µs>` lines.
 List<int> _burstSeq(List<String> lines) => [
   for (final l in lines)
     if (l.startsWith('BURST ')) int.parse(l.split(' ')[1]),

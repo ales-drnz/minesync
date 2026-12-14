@@ -1,6 +1,6 @@
-/// Aggiornamento firmato dell'app desktop: formato dell'installazione,
-/// manifest, verifica della firma e preparazione delle versioni nuove.
-/// Lo usano l'app (che scarica) e il launcher (che avvia e fa rollback).
+/// Signed update of the desktop app: install format, manifest, signature
+/// verification and preparation of new versions. Used by the app (which
+/// downloads) and by the launcher (which starts and rolls back).
 library;
 
 export 'src/install.dart';

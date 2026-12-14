@@ -1,5 +1,5 @@
-// Lato app del guard: avvia il binario, parla il protocollo JSON lines e
-// offre al motore della sessione righe di console, comandi, stop e kill.
+// App side of the guard: starts the binary, speaks the JSON-lines protocol
+// and gives the session engine console lines, commands, stop and kill.
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
@@ -8,24 +8,24 @@ import 'dart:io';
 import 'posix.dart' as px;
 import 'protocol.dart';
 
-/// Una riga della console del server.
+/// One line of the server console.
 final class ConsoleLine {
   const ConsoleLine(this.text, {required this.stderr, required this.at});
 
-  /// Testo senza il fine riga.
+  /// Text without the line ending.
   final String text;
 
-  /// Vero se la riga viene dallo stderr del server.
+  /// True if the line comes from the server's stderr.
   final bool stderr;
 
-  /// Quando il guard l'ha letta dal server.
+  /// When the guard read it from the server.
   final DateTime at;
 
   @override
   String toString() => stderr ? '[err] $text' : text;
 }
 
-/// Come è finito il server.
+/// How the server ended.
 final class GuardExit {
   const GuardExit({
     required this.exitCode,
@@ -35,38 +35,38 @@ final class GuardExit {
     this.message,
   });
 
-  /// Il server è uscito da solo (crash, o "stop" mandato come comando).
+  /// The server exited on its own (crash, or "stop" sent as a command).
   static const exited = 'exited';
 
-  /// Arresto chiesto (da [GuardClient.stop], o dal guard perché l'app è
-  /// sparita o ha ricevuto SIGTERM) e server uscito entro la grazia.
+  /// Stop requested (by [GuardClient.stop], or by the guard because the app
+  /// vanished or it received SIGTERM) and the server exited within the grace.
   static const stopped = 'stopped';
 
-  /// Albero ucciso: [GuardClient.kill] o grazia scaduta.
+  /// Tree killed: [GuardClient.kill] or grace expired.
   static const killed = 'killed';
 
-  /// Il guard è morto senza dire com'è finita; l'app ha fermato il suo
-  /// process group (POSIX) o ci ha pensato il job (Windows).
+  /// The guard died without saying how it ended; the app stopped its process
+  /// group (POSIX) or the job took care of it (Windows).
   static const guardDied = 'guardDied';
 
-  /// Il server (o il guard stesso) non è partito.
+  /// The server (or the guard itself) did not start.
   static const startFailed = 'startFailed';
 
-  /// Exit code del processo avviato dal guard (lo script o java); null se
-  /// non è noto.
+  /// Exit code of the process started by the guard (the script or java); null
+  /// if unknown.
   final int? exitCode;
 
-  /// Uno tra [exited], [stopped], [killed], [guardDied], [startFailed].
+  /// One of [exited], [stopped], [killed], [guardDied], [startFailed].
   final String reason;
 
-  /// Cosa ha avviato l'arresto, se c'è stato: `app`, `app-kill`,
+  /// What started the stop, if there was one: `app`, `app-kill`,
   /// `stdin-eof`, `parent-dead`, `pdeathsig`, `sigterm`.
   final String? trigger;
 
-  /// Vero se almeno un processo dell'albero è stato ucciso.
+  /// True if at least one process of the tree was killed.
   final bool forced;
 
-  /// Dettaglio in chiaro (per esempio l'errore di avvio).
+  /// Plain-text detail (for example the start error).
   final String? message;
 
   @override
@@ -76,24 +76,24 @@ final class GuardExit {
       '${message == null ? '' : ', $message'})';
 }
 
-/// Il server non è (più) in esecuzione.
+/// The server is not (or no longer) running.
 final class NotRunning implements Exception {
   const NotRunning();
 
   @override
-  String toString() => 'NotRunning: il server non è in esecuzione';
+  String toString() => 'NotRunning: the server is not running';
 }
 
-/// La console del server non ha accettato il comando in tempo (server che
-/// non legge lo stdin): il comando non è stato inviato.
+/// The server console did not accept the command in time (a server that does
+/// not read stdin): the command was not sent.
 final class SendTimeout extends TimeoutException {
   SendTimeout(this.command, Duration timeout)
-    : super('console del server bloccata: comando non inviato', timeout);
+    : super('server console blocked: command not sent', timeout);
 
   final String command;
 }
 
-/// Il guard o il server non sono partiti.
+/// The guard or the server did not start.
 final class GuardStartFailed implements Exception {
   const GuardStartFailed(this.message);
   final String message;
@@ -102,35 +102,35 @@ final class GuardStartFailed implements Exception {
   String toString() => 'GuardStartFailed: $message';
 }
 
-/// Il server Minecraft avviato attraverso il guard.
+/// The Minecraft server started through the guard.
 ///
-/// Righe di console: [lines] consegna ogni riga, in ordine, senza perderne.
-/// Le righe che il listener non ha ancora preso restano in un buffer del
-/// client fino a [maxBufferedLines]; oltre, il client smette di leggere dal
-/// guard finché il listener non scende sotto la metà. A quel punto anche il
-/// guard accumula (fino a qualche MiB) e poi smette di leggere il server, che
-/// si blocca sulla console come con un terminale lento: si rallenta, non si
-/// perde niente e la memoria resta limitata. Mentre la lettura è ferma
-/// arrivano in ritardo anche gli esiti di [send] e la fine del server, quindi
-/// chi usa il client deve ascoltare [lines] (anche solo per scartarle).
+/// Console lines: [lines] delivers every line, in order, without losing any.
+/// Lines the listener has not taken yet stay in a client buffer up to
+/// [maxBufferedLines]; beyond that, the client stops reading from the guard
+/// until the listener drops below half. At that point the guard accumulates
+/// too (up to a few MiB) and then stops reading the server, which blocks on
+/// the console as with a slow terminal: things slow down, nothing is lost and
+/// memory stays bounded. While reading is paused, the outcomes of [send] and
+/// the end of the server also arrive late, so whoever uses the client must
+/// listen to [lines] (even just to discard them).
 final class GuardClient {
   GuardClient._(this._proc, this._grace, this._graceMax);
 
-  /// Righe tenute dal client per un listener lento o assente.
+  /// Lines kept by the client for a slow or absent listener.
   static const maxBufferedLines = 100000;
 
-  /// Avvia il guard e, attraverso lui, [executable] con [args] in [workDir].
+  /// Starts the guard and, through it, [executable] with [args] in [workDir].
   ///
-  /// [guard] è il comando del guard: `[exePath]` per il binario compilato, o
-  /// `[dartExe, 'run', '<path>/bin/minesync_guard.dart']` in sviluppo e nei
-  /// test. Usare percorsi assoluti: guard e server partono in [workDir].
-  /// [env] si aggiunge all'ambiente corrente e arriva al server. [grace] è
-  /// il silenzio della console dopo "stop" oltre il quale si uccide l'albero
-  /// (riparte a ogni riga del server), [graceMax] il tetto di quell'attesa
-  /// anche con il server che scrive ancora. [logPath]
-  /// raccoglie la console quando l'app non c'è più.
+  /// [guard] is the guard command: `[exePath]` for the compiled binary, or
+  /// `[dartExe, 'run', '<path>/bin/minesync_guard.dart']` in development and
+  /// in tests. Use absolute paths: guard and server start in [workDir].
+  /// [env] is added to the current environment and reaches the server.
+  /// [grace] is the console silence after "stop" beyond which the tree is
+  /// killed (restarts at every server line), [graceMax] the cap on that wait
+  /// even if the server is still writing. [logPath] collects the console when
+  /// the app is gone.
   ///
-  /// Termina quando il server è partito; [GuardStartFailed] se non parte.
+  /// Completes when the server has started; [GuardStartFailed] if it does not.
   static Future<GuardClient> start({
     required List<String> guard,
     required String executable,
@@ -141,7 +141,7 @@ final class GuardClient {
     Duration graceMax = const Duration(minutes: 10),
     String? logPath,
   }) async {
-    if (guard.isEmpty) throw ArgumentError.value(guard, 'guard', 'comando vuoto');
+    if (guard.isEmpty) throw ArgumentError.value(guard, 'guard', 'empty command');
     final argv = [
       ...guard.skip(1),
       '--parent-pid',
@@ -161,7 +161,7 @@ final class GuardClient {
     try {
       p = await Process.start(guard.first, argv, workingDirectory: workDir, environment: env);
     } on ProcessException catch (e) {
-      throw GuardStartFailed('guard non avviabile: ${e.message}');
+      throw GuardStartFailed('guard could not be started: ${e.message}');
     }
     final c = GuardClient._(p, grace, graceMax > grace ? graceMax : grace);
     c._listen();
@@ -171,7 +171,7 @@ final class GuardClient {
       c._killRequested = true;
       c._killGuardProcess();
       await c.exit;
-      throw const GuardStartFailed('il guard non ha avviato il server entro 30 s');
+      throw const GuardStartFailed('the guard did not start the server within 30 s');
     }
     return c;
   }
@@ -211,33 +211,33 @@ final class GuardClient {
   );
   final StreamController<String> _diag = StreamController<String>.broadcast();
 
-  /// Ogni riga della console, in ordine (stream a un solo listener). Si
-  /// chiude dopo l'ultima riga, quando il guard ha finito.
+  /// Every console line, in order (single-listener stream). Closes after the
+  /// last line, when the guard has finished.
   Stream<ConsoleLine> get lines => _lines.stream;
 
-  /// Diagnostica del guard e del client, in chiaro, per i log.
+  /// Diagnostics from the guard and the client, in plain text, for logs.
   Stream<String> get diagnostics => _diag.stream;
 
-  /// Vero dal momento in cui il server è partito fino alla sua fine.
+  /// True from the moment the server started until it ends.
   bool get running => _running && _exitMsg == null && !_exit.isCompleted;
 
-  /// PID del processo avviato dal guard (lo script o java).
+  /// PID of the process started by the guard (the script or java).
   int? get serverPid => _serverPid;
 
-  /// PID del guard.
+  /// PID of the guard.
   int get guardPid => _guardPid ?? _proc.pid;
 
-  /// Fine del server e di tutto il suo albero. Non fallisce mai.
+  /// End of the server and its whole tree. Never fails.
   Future<GuardExit> get exit => _exit.future;
 
-  /// Manda [command] alla console del server.
+  /// Sends [command] to the server console.
   ///
-  /// Termina quando la riga è nello stdin del server. [SendTimeout] se non
-  /// ci arriva entro [timeout] (il comando allora non parte più), e
-  /// [NotRunning] se il server non è in esecuzione o finisce prima.
+  /// Completes when the line is in the server's stdin. [SendTimeout] if it
+  /// does not get there within [timeout] (the command then never goes out),
+  /// and [NotRunning] if the server is not running or ends first.
   Future<void> send(String command, {Duration timeout = const Duration(seconds: 5)}) async {
     if (command.contains('\n') || command.contains('\r')) {
-      throw ArgumentError.value(command, 'command', 'una riga sola');
+      throw ArgumentError.value(command, 'command', 'a single line only');
     }
     if (!running) throw const NotRunning();
     final id = ++_nextId;
@@ -253,14 +253,14 @@ final class GuardClient {
     }
   }
 
-  /// Arresto pulito: "stop" sulla console e kill dell'albero se il server
-  /// resta in silenzio per la grazia (o supera il tetto). Termina quando il
-  /// server è finito.
+  /// Clean stop: "stop" on the console and kill of the tree if the server
+  /// stays silent for the grace (or exceeds the cap). Completes when the
+  /// server has ended.
   Future<void> stop() async {
     if (_exit.isCompleted) return;
     _write({'t': AppMsg.stop});
-    // se il guard non risponde, lo si chiude: dietro ci sono il fallback
-    // sul process group (POSIX) e il job (Windows)
+    // if the guard does not answer, close it: behind it are the fallback on
+    // the process group (POSIX) and the job (Windows)
     _watchdog ??= Timer(_graceMax + const Duration(seconds: 15), () {
       _killRequested = true;
       _killGuardProcess();
@@ -268,7 +268,7 @@ final class GuardClient {
     await exit;
   }
 
-  /// Kill immediato dell'albero del server. Termina quando è finito.
+  /// Immediate kill of the server tree. Completes when it has ended.
   Future<void> kill() async {
     if (_exit.isCompleted) return;
     _killRequested = true;
@@ -298,8 +298,8 @@ final class GuardClient {
       _proc.exitCode.then((code) {
         _procExited = true;
         _procCode = code;
-        // il guard non scrive più: quel che resta nel pipe è poco, va letto
-        // comunque per arrivare alla fine
+        // the guard no longer writes: what is left in the pipe is small, but
+        // it must be read anyway to reach the end
         _resumeUp();
         _maybeDone();
       }),
@@ -311,7 +311,7 @@ final class GuardClient {
     try {
       m = jsonDecode(line);
     } on FormatException {
-      _diagLine('riga non valida dal guard: $line');
+      _diagLine('invalid line from the guard: $line');
       return;
     }
     if (m is! Map) return;
@@ -339,10 +339,10 @@ final class GuardClient {
         _serverPid = m['pid'] as int?;
         _guardPid = m['guard'] as int?;
         _running = true;
-        _diagLine('server avviato: pid $_serverPid, contenimento ${jsonEncode(m['contain'])}');
+        _diagLine('server started: pid $_serverPid, containment ${jsonEncode(m['contain'])}');
         if (!_started.isCompleted) _started.complete();
       case GuardMsg.state:
-        _diagLine('arresto in corso (${m['trigger']})');
+        _diagLine('stopping (${m['trigger']})');
       case GuardMsg.diag:
         _diagLine('guard: ${m['m']}');
       case GuardMsg.exit:
@@ -358,7 +358,7 @@ final class GuardClient {
     if (_queue.length >= maxBufferedLines && !_upPaused && !_procExited) {
       _upPaused = true;
       _up.pause();
-      _diagLine('listener lento: lettura dal guard sospesa');
+      _diagLine('slow listener: reading from the guard paused');
     }
   }
 
@@ -392,7 +392,7 @@ final class GuardClient {
     try {
       _proc.stdin.writeln(jsonEncode(m));
     } on Object {
-      // guard già morto: se ne accorge _maybeDone
+      // guard already dead: _maybeDone notices
     }
   }
 
@@ -437,9 +437,9 @@ final class GuardClient {
       );
     } else {
       final tail = _stderrTail.toString().trim();
-      _diagLine('guard uscito con codice $_procCode senza esito');
-      // anche prima di "started": il guard può essere morto subito dopo
-      // aver avviato il server
+      _diagLine('guard exited with code $_procCode without an outcome');
+      // also before "started": the guard may have died right after
+      // starting the server
       await _fallback();
       result = GuardExit(
         exitCode: null,
@@ -451,7 +451,7 @@ final class GuardClient {
     _running = false;
     if (!_started.isCompleted) {
       _started.completeError(GuardStartFailed(result.message ?? result.reason));
-      // l'errore lo raccoglie start(); questo evita che risulti non gestito
+      // start() picks up the error; this keeps it from being unhandled
       unawaited(_started.future.then<void>((_) {}, onError: (Object _) {}));
     }
     _exit.complete(result);
@@ -459,22 +459,22 @@ final class GuardClient {
     unawaited(_diag.close());
   }
 
-  /// Il guard è morto senza esito: su POSIX il suo process group gli
-  /// sopravvive e lo si ferma da qui (SIGTERM, che per la JVM vuol dire
-  /// salvataggio, poi SIGKILL dopo la grazia). Su Windows il job kill-on-close
-  /// si è già portato via l'albero con la morte del guard.
+  /// The guard died without an outcome: on POSIX its process group outlives
+  /// it and is stopped from here (SIGTERM, which for the JVM means saving,
+  /// then SIGKILL after the grace). On Windows the kill-on-close job has
+  /// already taken the tree away with the guard's death.
   Future<void> _fallback() async {
     if (Platform.isWindows) return;
     final g = guardPid;
     if (px.groupMembers(g).isEmpty) return;
-    _diagLine('fallback: ${_killRequested ? 'SIGKILL' : 'SIGTERM'} al gruppo $g');
+    _diagLine('fallback: ${_killRequested ? 'SIGKILL' : 'SIGTERM'} to group $g');
     px.kill(-g, _killRequested ? px.sigkill : px.sigterm);
     final end = DateTime.now().add(_killRequested ? const Duration(seconds: 2) : _grace);
     while (px.groupMembers(g).isNotEmpty && DateTime.now().isBefore(end)) {
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
     if (px.groupMembers(g).isNotEmpty) {
-      _diagLine('fallback: SIGKILL al gruppo $g');
+      _diagLine('fallback: SIGKILL to group $g');
       px.kill(-g, px.sigkill);
       final end2 = DateTime.now().add(const Duration(seconds: 5));
       while (px.groupMembers(g).isNotEmpty && DateTime.now().isBefore(end2)) {

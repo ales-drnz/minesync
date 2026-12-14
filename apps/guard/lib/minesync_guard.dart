@@ -1,6 +1,6 @@
-/// Supervisione del server Minecraft: il server parte sotto il guard
-/// (`bin/minesync_guard.dart`) e non sopravvive mai all'app. Questa libreria
-/// è il lato app: [GuardClient] avvia il guard e parla con lui.
+/// Supervision of the Minecraft server: the server starts under the guard
+/// (`bin/minesync_guard.dart`) and never outlives the app. This library is
+/// the app side: [GuardClient] starts the guard and talks to it.
 library;
 
 export 'src/client.dart';

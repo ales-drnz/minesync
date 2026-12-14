@@ -1,13 +1,13 @@
-// Tool di rilascio dell'app desktop. La chiave privata non sta nel
-// repository: la tiene chi firma i rilasci (seme ed25519 di 32 byte in
-// base64, firma in base64).
+// Release tool for the desktop app. The private key is not in the
+// repository: it is kept by whoever signs releases (32-byte ed25519 seed in
+// base64, signature in base64).
 //
 //   minesync_release keygen --out <dir>          -> signing.key (0600), signing.pub
 //   minesync_release pack --key <signing.key> --version 0.1.1 --platform linux-x64 \
 //        --entry minesync_desktop [--launcher minesync-launcher] --src <bundle> --out <dl>
 //                                                -> <dl>/update/<platform>/{tar.gz, manifest.json, .sig}
 //   minesync_release sign --key <signing.key> <file>   -> <file>.sig
-//   minesync_release gui-subsystem <exe>         launcher Windows senza console
+//   minesync_release gui-subsystem <exe>         Windows launcher without console
 import 'dart:io';
 
 import 'package:minesync_launcher/minesync_launcher.dart';
@@ -15,7 +15,7 @@ import 'package:minesync_launcher/update.dart';
 import 'package:path/path.dart' as p;
 
 Never _usage() {
-  stderr.writeln('uso: minesync_release keygen|pack|sign|gui-subsystem ... (vedi sorgente)');
+  stderr.writeln('usage: minesync_release keygen|pack|sign|gui-subsystem ... (see source)');
   exit(64);
 }
 
@@ -58,7 +58,7 @@ Future<void> main(List<String> args) async {
         src: opt('--src'),
         out: opt('--out'),
       );
-      stdout.writeln('${m.version} (${m.platform}): ${m.archiveName}, ${m.files.length} file');
+      stdout.writeln('${m.version} (${m.platform}): ${m.archiveName}, ${m.files.length} files');
     case 'gui-subsystem':
       final f = File(args.last);
       final b = await f.readAsBytes();

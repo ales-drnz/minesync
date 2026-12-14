@@ -1,5 +1,5 @@
-// Supporto dei test del guard: compilazione dei binari (una volta per
-// esecuzione), cartelle di stato per scenario e ricerca dei processi rimasti.
+// Guard test support: compiling the binaries (once per run), state folders
+// per scenario and finding leftover processes.
 import 'dart:async';
 import 'dart:io';
 
@@ -8,7 +8,7 @@ import 'package:minesync_guard/src/process_tree.dart';
 
 String get _ext => Platform.isWindows ? '.exe' : '';
 
-/// Binari compilati con dart compile exe in una cartella temporanea.
+/// Binaries compiled with dart compile exe in a temporary folder.
 final class Binaries {
   Binaries._(this.dir);
 
@@ -18,18 +18,18 @@ final class Binaries {
   String get fakeServer => _path('fake_minecraft');
   String get host => _path('host');
 
-  /// Script di avvio come quello di un modpack: sh/cmd resta padre del
-  /// server (niente exec), così l'albero ha un livello in più.
+  /// Start script like a modpack's: sh/cmd stays the parent of the server (no
+  /// exec), so the tree has one more level.
   String get startScript => _path(Platform.isWindows ? 'start.bat' : 'start.sh', ext: false);
 
-  /// Script di avvio che alla fine aspetta un tasto, come i run.bat di Forge
-  /// e NeoForge (`pause`): legge lo stdin anche dopo l'uscita del server.
+  /// Start script that waits for a key at the end, like Forge and NeoForge
+  /// run.bat files (`pause`): it reads stdin even after the server exits.
   String get pauseScript => _path(Platform.isWindows ? 'pause.bat' : 'pause.sh', ext: false);
 
   String _path(String n, {bool ext = true}) =>
       '${dir.path}${Platform.pathSeparator}$n${ext ? _ext : ''}';
 
-  /// Comando per avviare il finto server attraverso lo script di avvio.
+  /// Command to start the fake server through the start script.
   (String, List<String>) viaScript(List<String> serverArgs, {bool pause = false}) {
     final script = pause ? pauseScript : startScript;
     return Platform.isWindows
@@ -40,7 +40,7 @@ final class Binaries {
   static Future<Binaries> build() async {
     final dir = Directory.systemTemp.createTempSync('ms_guard_bin');
     final b = Binaries._(dir);
-    final root = Directory.current.path; // dart test gira nella cartella del pacchetto
+    final root = Directory.current.path; // dart test runs in the package folder
     final sep = Platform.pathSeparator;
     final sources = {
       b.guard: '$root${sep}bin${sep}minesync_guard.dart',
@@ -53,7 +53,7 @@ final class Binaries {
           r,
         ) {
           if (r.exitCode != 0) {
-            throw StateError('compilazione di ${e.value} fallita:\n${r.stdout}\n${r.stderr}');
+            throw StateError('compilation of ${e.value} failed:\n${r.stdout}\n${r.stderr}');
           }
         }),
     ]);
@@ -71,13 +71,13 @@ final class Binaries {
     try {
       dir.deleteSync(recursive: true);
     } on FileSystemException {
-      // su Windows un exe appena chiuso può restare bloccato per un attimo
+      // on Windows an exe just closed may stay locked for a moment
     }
   }
 }
 
-/// Cartella di stato di uno scenario: il suo percorso compare nella riga di
-/// comando di ogni processo dello scenario, e così si trovano gli orfani.
+/// State folder of a scenario: its path appears in the command line of every
+/// process of the scenario, which is how orphans are found.
 final class Scenario {
   Scenario(Directory root, String name)
     : dir = Directory('${root.path}${Platform.pathSeparator}$name')..createSync(recursive: true);
@@ -102,8 +102,8 @@ final class Scenario {
   Future<bool> waitFile(String n, [Duration t = const Duration(seconds: 20)]) =>
       waitUntil(() => has(n), t);
 
-  /// Processi vivi che hanno la cartella di stato nella riga di comando,
-  /// escluso il processo dei test.
+  /// Live processes that have the state folder in their command line,
+  /// excluding the test process.
   Future<List<int>> leftovers() async {
     if (Platform.isWindows) {
       final r = await Process.run('powershell', [
@@ -123,8 +123,8 @@ final class Scenario {
     ];
   }
 
-  /// Aspetta che non resti niente dello scenario (oltre a [except]);
-  /// restituisce quel che resta allo scadere.
+  /// Waits until nothing of the scenario is left (besides [except]); returns
+  /// what is left when time runs out.
   Future<List<int>> waitNoLeftovers({
     Duration t = const Duration(seconds: 15),
     Set<int> except = const {},
@@ -139,7 +139,7 @@ final class Scenario {
     return left;
   }
 
-  /// Uccide tutto quel che resta: i test non devono lasciare processi.
+  /// Kills everything left: tests must not leave processes behind.
   Future<void> cleanup() async {
     for (var round = 0; round < 3; round++) {
       final left = await leftovers();
@@ -152,7 +152,7 @@ final class Scenario {
   }
 }
 
-/// Kill senza appello: SIGKILL, o taskkill /F su Windows.
+/// Kill without appeal: SIGKILL, or taskkill /F on Windows.
 Future<void> killHard(int p) async {
   if (Platform.isWindows) {
     await Process.run('taskkill', ['/F', '/PID', '$p']);
@@ -170,11 +170,11 @@ Future<bool> waitUntil(bool Function() cond, [Duration t = const Duration(second
   return true;
 }
 
-/// Raccoglie le righe di console di un client in una lista consultabile.
+/// Collects a client's console lines into a list that can be queried.
 final class LineLog {
   final List<String> lines = [];
 
-  /// Completato quando lo stream delle righe si chiude.
+  /// Completed when the lines stream closes.
   final Completer<void> done = Completer<void>();
 
   void close() {
@@ -193,7 +193,7 @@ final class LineLog {
     }
   }
 
-  /// Prima riga (già vista o futura) che soddisfa [test].
+  /// First line (already seen or future) that satisfies [test].
   Future<String> wait(bool Function(String) test, [Duration t = const Duration(seconds: 20)]) {
     for (final l in lines) {
       if (test(l)) return Future.value(l);

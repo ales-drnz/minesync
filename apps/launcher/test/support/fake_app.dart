@@ -1,12 +1,12 @@
-// App finta per gli scenari: stessa struttura a cartella di un bundle
-// Flutter desktop (exe + lib/ + data/). Versione e comportamento si leggono da
-// data/ accanto all'eseguibile, così un solo binario serve per tutte le
-// versioni. Chiave pubblica incorporata in compilazione come nell'app vera:
+// Fake app for the scenarios: same folder structure as a Flutter desktop
+// bundle (exe + lib/ + data/). Version and behaviour are read from data/
+// next to the executable, so a single binary serves all versions. Public key
+// embedded at compile time as in the real app:
 //   dart compile exe -DMINESYNC_UPDATE_PUBKEY=<base64> test/support/fake_app.dart
 //
-// Dal launcher: MINESYNC_ROOT, MINESYNC_VERSION, MINESYNC_HEALTH_FILE,
-// MINESYNC_SECONDARY. Dal test: MINESYNC_HUB (URL dell'hub),
-// MINESYNC_APP_MODE = run | update, MINESYNC_TEST_HOOK = fase in cui fermarsi.
+// From the launcher: MINESYNC_ROOT, MINESYNC_VERSION, MINESYNC_HEALTH_FILE,
+// MINESYNC_SECONDARY. From the test: MINESYNC_HUB (hub URL),
+// MINESYNC_APP_MODE = run | update, MINESYNC_TEST_HOOK = phase to stop at.
 import 'dart:async';
 import 'dart:io';
 
@@ -24,28 +24,28 @@ Future<void> main(List<String> args) async {
   final version = (await File(p.join(dir, 'data', 'version.txt')).readAsString()).trim();
   final behavior = (await File(p.join(dir, 'data', 'behavior.txt')).readAsString()).trim();
   void log(String s) => stdout.writeln('[app $version] $s');
-  log('avviata pid=$pid (behavior=$behavior, trial=${env['MINESYNC_TRIAL']})');
+  log('started pid=$pid (behavior=$behavior, trial=${env['MINESYNC_TRIAL']})');
 
   if (env['MINESYNC_SECONDARY'] == '1') {
-    // L'app vera qui chiede all'istanza attiva di mostrarsi ed esce.
-    log('secondaria: esco');
+    // The real app here asks the active instance to show itself and exits.
+    log('secondary: exiting');
     exit(0);
   }
   if (behavior == 'crash') {
-    log('crash all\'avvio');
+    log('crash at startup');
     exit(3);
   }
   if (behavior == 'hang') {
-    log('bloccata prima di confermare l\'avvio');
-    await Future<void>.delayed(const Duration(days: 1)); // un Timer tiene viva la VM
+    log('stuck before confirming the start');
+    await Future<void>.delayed(const Duration(days: 1)); // a Timer keeps the VM alive
   }
   if (behavior == 'wait') {
-    log('in attesa');
+    log('waiting');
     await Future<void>.delayed(const Duration(milliseconds: 150));
     await File(env['MINESYNC_HEALTH_FILE']!).writeAsString(version);
     await Future<void>.delayed(const Duration(days: 1));
   }
-  // Nell'app vera: dopo il primo frame disegnato.
+  // In the real app: after the first frame is drawn.
   await Future<void>.delayed(const Duration(milliseconds: 150));
   final health = env['MINESYNC_HEALTH_FILE'];
   if (health != null) await File(health).writeAsString(version, flush: true);
@@ -58,7 +58,7 @@ Future<void> main(List<String> args) async {
     if (at != phase) return;
     stdout.writeln('HOOK $at pid=$pid');
     await stdout.flush();
-    await Future<void>.delayed(const Duration(days: 1)); // resta qui finché non viene ucciso
+    await Future<void>.delayed(const Duration(days: 1)); // stays here until killed
   }
 
   try {

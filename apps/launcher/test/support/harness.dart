@@ -1,6 +1,6 @@
-// Supporto degli scenari: compila launcher (due build, per provarne
-// l'auto-aggiornamento) e app finta, genera chiavi usa e getta, prepara
-// rilasci firmati (buoni e manomessi) e installazioni di prova.
+// Scenario support: compiles the launcher (two builds, to test its
+// self-update) and the fake app, generates throwaway keys, prepares signed
+// releases (good and tampered) and test installations.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -41,7 +41,7 @@ final class Harness {
       ..launcherB1 = p.join(bin, 'launcher_b1$exeExt')
       ..launcherB2 = p.join(bin, 'launcher_b2$exeExt')
       ..fakeApp = p.join(bin, appExe);
-    final pkg = Directory.current.path; // dart test gira nella cartella del pacchetto
+    final pkg = Directory.current.path; // dart test runs in the package folder
     await Future.wait([
       _compile(p.join(pkg, 'bin', 'minesync_launcher.dart'), h.launcherB1, ['LAUNCHER_BUILD=1']),
       _compile(p.join(pkg, 'bin', 'minesync_launcher.dart'), h.launcherB2, ['LAUNCHER_BUILD=2']),
@@ -57,7 +57,7 @@ final class Harness {
     try {
       await Directory(work).delete(recursive: true);
     } on FileSystemException {
-      // Windows: un processo ucciso può tenere aperto un file ancora per poco
+      // Windows: a killed process may keep a file open a little longer
     }
   }
 
@@ -70,12 +70,12 @@ final class Harness {
       out,
       src,
     ]);
-    if (r.exitCode != 0) throw StateError('compilazione di $src: ${r.stdout}${r.stderr}');
+    if (r.exitCode != 0) throw StateError('compilation of $src: ${r.stdout}${r.stderr}');
   }
 
-  /// Cartella con la forma di un bundle Flutter desktop: eseguibile, lib/
-  /// (librerie native + symlink di versione), data/ (molti file piccoli),
-  /// più il launcher da distribuire.
+  /// Folder shaped like a Flutter desktop bundle: executable, lib/ (native
+  /// libraries + version symlink), data/ (many small files), plus the
+  /// launcher to distribute.
   Future<String> bundle(String version, String behavior, {String? launcher}) async {
     final dir = p.join(bundles, '$version-$behavior');
     if (await Directory(dir).exists()) return dir;
@@ -102,7 +102,7 @@ final class Harness {
     return dir;
   }
 
-  /// Pubblica un rilascio in `releases/<name>/update/<platform>/`.
+  /// Publishes a release in `releases/<name>/update/<platform>/`.
   Future<Manifest> publish(
     String name,
     String version,
@@ -130,16 +130,17 @@ final class Harness {
     await publish('1.6.0-hang', '1.6.0', 'hang');
     await publish('1.1.0-evil', '1.1.0', 'ok', key: evilKey);
 
-    // Manifest manomesso dopo la firma (versione cambiata, firma originale).
+    // Manifest tampered with after signing (version changed, original
+    // signature).
     await copyDir(p.join(releases, '1.1.0'), p.join(releases, '1.1.0-tampered'));
     final mt = File(p.join(rel('1.1.0-tampered'), 'manifest.json'));
     await mt.writeAsString((await mt.readAsString()).replaceFirst('"1.1.0"', '"1.1.1"'));
 
-    // Firma non base64.
+    // Signature not base64.
     await copyDir(p.join(releases, '1.1.0'), p.join(releases, '1.1.0-garbagesig'));
     await File(p.join(rel('1.1.0-garbagesig'), 'manifest.json.sig')).writeAsString('no!!\n');
 
-    // Archivio alterato (stessa lunghezza, un byte cambiato) e troncato.
+    // Archive altered (same length, one byte changed) and truncated.
     for (final (name, trunc) in [('1.1.0-flipped', false), ('1.1.0-truncated', true)]) {
       await copyDir(p.join(releases, '1.1.0'), p.join(releases, name));
       final a = File(p.join(rel(name), 'minesync-1.1.0-$platform.tar.gz'));
@@ -152,8 +153,8 @@ final class Harness {
       }
     }
 
-    // Manifest firmato correttamente ma con l'hash di un file interno errato:
-    // l'archivio passa, l'estrazione deve fermarsi.
+    // Manifest correctly signed but with the hash of an inner file wrong: the
+    // archive passes, the extraction must stop.
     await copyDir(p.join(releases, '1.1.0'), p.join(releases, '1.1.0-filehash'));
     final mf = File(p.join(rel('1.1.0-filehash'), 'manifest.json'));
     final j = jsonDecode(await mf.readAsString()) as Map<String, Object?>;
@@ -166,7 +167,7 @@ final class Harness {
     );
   }
 
-  /// "Installer": radice con launcher b1 e versione 1.0.0 come current.
+  /// "Installer": root with launcher b1 and version 1.0.0 as current.
   Future<Install> install(String name, {bool state = true}) async {
     final root = p.join(work, 'installs', name);
     await rmDir(root);
@@ -180,7 +181,7 @@ final class Harness {
     return inst;
   }
 
-  /// L'hub ora offre il rilascio [name] (o niente se null).
+  /// The hub now offers release [name] (or nothing if null).
   Future<void> serve(FakeHub hub, String? name) async {
     await rmDir(hub.root);
     await Directory(hub.root).create(recursive: true);
@@ -207,7 +208,7 @@ Future<void> copyDir(String from, String to) async {
   }
 }
 
-/// Hash di tutto l'albero di una cartella (per dimostrare "nessuna corruzione").
+/// Hash of a folder's whole tree (to prove "no corruption").
 Future<String> treeHash(String dir) async {
   final parts = <String>[];
   final list = await Directory(dir).list(recursive: true, followLinks: false).toList();
@@ -226,7 +227,7 @@ Future<List<String>> versionsOf(Install inst) async {
   return [await for (final e in d.list()) p.basename(e.path)]..sort();
 }
 
-/// Processo con l'output raccolto riga per riga.
+/// Process with its output collected line by line.
 final class Run {
   Run(this.proc) {
     for (final s in [proc.stdout, proc.stderr]) {
