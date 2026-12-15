@@ -1680,8 +1680,8 @@ final class HubStore {
       _pushes[p.id] = p;
       _pin(p.sizes.keys);
       final missing = [
-        for (final h in p.sizes.keys)
-          if (!blobs.has(h)) h,
+        for (final MapEntry(key: h, value: size) in p.sizes.entries)
+          if (!blobs.hasSized(h, size)) h,
       ];
       try {
         // it contains the lock token: 0600 like lock.json
@@ -1728,14 +1728,14 @@ final class HubStore {
     checkDisk();
     p.touch(clock);
     body = _idleLimited(body, hash);
-    if (blobs.has(hash)) {
+    if (blobs.hasSized(hash, size)) {
       await _drain(body, size);
       return false;
     }
     await blobs.uploads.acquire();
     try {
       p.touch(clock);
-      if (blobs.has(hash)) {
+      if (blobs.hasSized(hash, size)) {
         await _drain(body, size);
         return false;
       }
@@ -1811,8 +1811,8 @@ final class HubStore {
       final GenerationSummary s;
       try {
         final missing = [
-          for (final h in p.sizes.keys)
-            if (!blobs.has(h)) h,
+          for (final MapEntry(key: h, value: size) in p.sizes.entries)
+            if (!blobs.hasSized(h, size)) h,
         ];
         if (missing.isNotEmpty) {
           throw ApiError(

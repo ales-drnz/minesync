@@ -50,6 +50,19 @@ final class BlobStore {
 
   bool has(String h) => File(pathOf(h)).existsSync();
 
+  /// Whether the blob [h] is stored with exactly [size] bytes. A push that
+  /// declares another size for a blob already present is either wrong
+  /// (its generation would carry a size the blob does not have) or right
+  /// about a stored copy that got truncated: either way the blob counts as
+  /// missing, and the upload, which checks hash and size, settles it.
+  bool hasSized(String h, int size) {
+    try {
+      return File(pathOf(h)).lengthSync() == size;
+    } on FileSystemException {
+      return false;
+    }
+  }
+
   /// Receives blob [h] of [size] bytes from [body]. Throws [ApiError]
   /// `too_large` at the first byte beyond [size], `bad_hash` if size or
   /// hash do not match; stream errors (client dropped) pass through. In

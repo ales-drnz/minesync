@@ -3,8 +3,10 @@
 // (rules LOCK, PUSH, SPACE).
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:minesync_hub/minesync_hub.dart';
+import 'package:ms_core/ms_core.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:test/test.dart';
 
@@ -401,6 +403,47 @@ void main() {
         },
       );
       expect(ok.status, 200);
+    });
+  });
+
+  group('H10', () {
+    Future<Res> beginWith(String tok, Manifest m) async {
+      final h = await t.head(space);
+      return t.req(
+        'POST',
+        '/spaces/$space/pushes',
+        body: PushBegin(parent: h.n, parentDigest: h.digest, lockToken: tok, manifest: m).toJson(),
+      );
+    }
+
+    test('a present blob declared with another size counts as missing', () async {
+      final abc = bytes('abc');
+      final h = sha256Hex(Uint8List.fromList(abc));
+      expect((await t.push(space, {'a.txt': abc})).status, 200);
+      final tok = t.tokens['$space/alice'] ?? await t.lock(space);
+      final b = await beginWith(tok, Manifest({'b.txt': FileEntry(size: 999, h: h)}));
+      expect(b.status, 201, reason: '$b');
+      expect(b.obj['missing'], [h]);
+      final pid = b.obj['pushId']! as String;
+      // the real bytes cannot pass for 999 bytes, and nothing commits
+      final up = await t.req('PUT', '/pushes/$pid/blobs/$h', raw: abc);
+      expect(up.status, 422);
+      expect((await t.req('POST', '/pushes/$pid/commit')).code, 'push_incomplete');
+      expect(File(t.store.blobs.pathOf(h)).readAsBytesSync(), abc);
+    });
+
+    test('a stored blob cut short is uploaded again by the next push', () async {
+      final data = bytes('some content');
+      final h = sha256Hex(Uint8List.fromList(data));
+      expect((await t.push(space, {'a.txt': data})).status, 200);
+      final f = File(t.store.blobs.pathOf(h))..writeAsBytesSync(data.sublist(0, 4));
+      final tok = t.tokens['$space/alice'] ?? await t.lock(space);
+      final b = await beginWith(tok, manifestOf({'a.txt': data, 'b.txt': data}));
+      expect(b.obj['missing'], [h]);
+      final pid = b.obj['pushId']! as String;
+      expect((await t.req('PUT', '/pushes/$pid/blobs/$h', raw: data)).status, 201);
+      expect(f.readAsBytesSync(), data);
+      expect((await t.req('POST', '/pushes/$pid/commit')).status, 200);
     });
   });
 
