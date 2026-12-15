@@ -5,11 +5,18 @@
 - Windows: the window of the running app comes to the front when MineSync is opened again, from the launcher, a shortcut or the second instance. Windows used to leave it behind other windows, or only flash it in the taskbar.
 - The tray icon counts as available only when the system really shows it: when the icon cannot be loaded or placed (no notification area, Explorer restarting), closing the window no longer hides the app with nothing left to reopen it.
 - macOS: Cmd+Q and «Quit» from the Dock go through the same quit dialog as the tray, so a session running is stopped and uploaded first.
-- macOS: opening MineSync from the Finder or the Dock while it runs shows its window instead of doing nothing.
+- macOS: a click on the Dock icon while MineSync runs shows its window instead of doing nothing.
 - macOS: the update copied in the app's folder is no longer quarantined by Gatekeeper, and an app started from the Downloads folder or a disk image (App Translocation) registers the copy in Applications for start at login.
 - A window restored on a screen that is no longer there, or larger than its screen, is moved and resized to fit the screen it overlaps most.
 - A server of an earlier session still running in the same folder (the app was closed while it stopped) is waited for before the next session starts, and on Linux and macOS a server left orphaned is stopped. If it is still in use the session does not start and says why.
 - The prefetch of linked servers no longer downloads into the folder of a session being started, or of a modpack change being applied.
+- At the first start, or when the saved position is on no screen, the window is fitted to the primary screen: 1280×800 did not fit a 1366×768 laptop.
+- Windows: started at login with the tray available, the window no longer pops up after the first frame.
+- Windows: closing MineSync no longer ends in a crash (0xC000041D) after everything is saved.
+- macOS: hiding the window into the menu bar, as at login, no longer quits the app.
+
+**Known issue**
+- macOS: opening MineSync.app again from the Finder while it runs does not show the window (the Dock icon does).
 
 ### Sessions and sync
 **Changed**
@@ -47,6 +54,11 @@
 - When no version can start, the launcher shows a dialog instead of exiting in silence.
 - Replacing the launcher's own executable no longer leaves it missing if the second step fails, and permanent file errors are not retried.
 - The installer writes `state.json` under the same lock as the launcher.
+- Windows: the launcher started from the Start menu, a shortcut or Explorer has no usable stdout; it no longer exits at once without a log because of it.
+- macOS: the launcher no longer takes the /dev/null that Finder and the Dock give an app for a terminal, so it detaches from LaunchServices and shows its error dialog.
+- `launcher.log` is written line by line, so a launcher that dies keeps what it logged. An error nobody handles is logged instead of ending the launcher. An error before the launcher knows its folder goes to `minesync-launcher-crash.log` in the temporary folder.
+- Every start of the launcher is logged with its arguments and how it was started.
+- The Windows installer closes a running MineSync even though the launcher has no window. Before, a silent update aborted.
 
 ### Tests and CI
 - End-to-end checks of the built packages on Windows, macOS and Linux (`tools/e2e`, CI job `e2e`). They install the package and start it. They also check:
