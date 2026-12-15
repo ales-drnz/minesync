@@ -24,6 +24,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'pid_file.dart';
 import 'process_tree.dart';
 import 'protocol.dart';
 
@@ -40,6 +41,7 @@ final class GuardOptions {
     this.selfPdeathsig = true,
     this.logPath,
     this.cwd,
+    this.pidFile,
   });
 
   /// Server command and its arguments.
@@ -73,10 +75,15 @@ final class GuardOptions {
   /// Working directory of the server.
   final String? cwd;
 
+  /// Where to record the guard, the server and the app while the server
+  /// runs (see [GuardPidFile]); removed once the whole tree is gone. A new
+  /// session reads it to find a server still alive from an earlier one.
+  final String? pidFile;
+
   static const usage =
       'usage: minesync_guard [--grace S] [--grace-max S] [--parent-pid N] [--log FILE]\n'
-      '                    [--cwd DIR] [--poll-ms N] [--no-stdin-eof] [--no-parent-watch]\n'
-      '                    [--no-pdeathsig] -- command args...';
+      '                    [--cwd DIR] [--pid-file FILE] [--poll-ms N] [--no-stdin-eof]\n'
+      '                    [--no-parent-watch] [--no-pdeathsig] -- command args...';
 
   /// Parses [a]; [FormatException] if it is not valid.
   static GuardOptions parse(List<String> a) {
@@ -85,7 +92,7 @@ final class GuardOptions {
     var poll = const Duration(milliseconds: 250);
     int? parentPid;
     var stdinEof = true, parentWatch = true, selfPdeathsig = true;
-    String? logPath, cwd;
+    String? logPath, cwd, pidFile;
     var command = const <String>[];
     String next(int i) {
       if (i >= a.length) throw FormatException('missing value for ${a[i - 1]}');
@@ -110,6 +117,8 @@ final class GuardOptions {
           logPath = next(++i);
         case '--cwd':
           cwd = next(++i);
+        case '--pid-file':
+          pidFile = next(++i);
         case '--no-stdin-eof':
           stdinEof = false;
         case '--no-parent-watch':
@@ -135,6 +144,7 @@ final class GuardOptions {
       selfPdeathsig: selfPdeathsig,
       logPath: logPath,
       cwd: cwd,
+      pidFile: pidFile,
     );
   }
 }
@@ -242,6 +252,7 @@ final class Guard {
       return;
     }
     _child = c;
+    _writePidFile(c.pid);
     _emit({'t': GuardMsg.started, 'pid': c.pid, 'guard': pid, 'contain': contain});
     if (_stopping) _armStop();
 
@@ -499,7 +510,30 @@ final class Guard {
       // processes still alive: the app stops what is left of the group
       if (_gaveUp) 'gaveUp': true,
     });
+    // with processes left the file stays: they are still to be stopped
+    if (!_gaveUp) _removePidFile();
     unawaited(_flushAndExit(GuardExitCode.ok));
+  }
+
+  void _writePidFile(int server) {
+    final path = _o.pidFile;
+    if (path == null) return;
+    try {
+      GuardPidFile(guard: pid, server: server, app: _o.parentPid).write(path);
+    } on Object catch (e) {
+      // only a help for the next session: the server runs anyway
+      _diag('pid file not written: $e');
+    }
+  }
+
+  void _removePidFile() {
+    final path = _o.pidFile;
+    if (path == null) return;
+    try {
+      File(path).deleteSync();
+    } on Object {
+      // already gone, or left: the next session finds nothing alive in it
+    }
   }
 
   void _diag(String m) => _emit({'t': GuardMsg.diag, 'm': m});

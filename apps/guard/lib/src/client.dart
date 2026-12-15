@@ -128,7 +128,8 @@ final class GuardClient {
   /// [grace] is the console silence after "stop" beyond which the tree is
   /// killed (restarts at every server line), [graceMax] the cap on that wait
   /// even if the server is still writing. [logPath] collects the console when
-  /// the app is gone.
+  /// the app is gone. [pidFile] is where the guard records the running tree
+  /// (see [settleEarlierServer]).
   ///
   /// Completes when the server has started; [GuardStartFailed] if it does not.
   static Future<GuardClient> start({
@@ -140,6 +141,7 @@ final class GuardClient {
     Duration grace = const Duration(seconds: 60),
     Duration graceMax = const Duration(minutes: 10),
     String? logPath,
+    String? pidFile,
   }) async {
     if (guard.isEmpty) throw ArgumentError.value(guard, 'guard', 'empty command');
     final argv = [
@@ -151,6 +153,7 @@ final class GuardClient {
       '--grace-max',
       '${graceMax.inMilliseconds / 1000}',
       if (logPath != null) ...['--log', logPath],
+      if (pidFile != null) ...['--pid-file', pidFile],
       '--cwd',
       workDir,
       '--',

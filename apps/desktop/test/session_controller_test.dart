@@ -292,6 +292,30 @@ void main() {
     });
   });
 
+  test('S9 a server of another session still running in the folder: nothing starts', () async {
+    final f = dir('pc');
+    put(f, 'server.jar', 'jar');
+    put(f, 'eula.txt', 'eula=true\n');
+    // a process group of its own, alive, recorded by a guard whose app
+    // (here the test itself) is alive too
+    final other = await Process.start('setsid', ['sleep', '300']);
+    addTearDown(() => Process.killPid(other.pid, ProcessSignal.sigkill));
+    await until(() => File('/proc/${other.pid}/cmdline').readAsStringSync().contains('sleep'));
+    GuardPidFile(guard: other.pid, server: other.pid, app: pid).write(guardPidFile(f));
+    final locksBefore = (await client.events()).where((e) => e.type == EventType.lock).length;
+    final c = controller(f);
+    await c.start();
+    expect(c.phase, SessionPhase.failed);
+    expect(c.error, isA<ServerStillRunning>());
+    expect(servers, isEmpty);
+    final locks = (await client.events()).where((e) => e.type == EventType.lock).length;
+    expect(locks, locksBefore, reason: 'no lock taken');
+    expect(
+      AppStrings(Lang.en).dialogs.serverStillRunningText,
+      contains('still running in this folder'),
+    );
+  }, testOn: 'linux');
+
   test('AppState.play: session exposed, session route, closing after the end', () async {
     final f = dir('pc');
     put(f, 'server.jar', 'jar');

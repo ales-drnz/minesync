@@ -4,3 +4,4 @@
 library;
 
 export 'src/client.dart';
+export 'src/pid_file.dart';

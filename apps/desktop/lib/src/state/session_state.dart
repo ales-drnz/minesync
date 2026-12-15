@@ -84,6 +84,13 @@ final class GuardMissing extends SessionStartError {
   const GuardMissing();
 }
 
+/// A server started earlier in this folder is still running: another
+/// session (for example from the command line) is playing, or the guard of
+/// a session whose app died is still stopping it.
+final class ServerStillRunning extends SessionStartError {
+  const ServerStillRunning();
+}
+
 // --- preferences -------------------------------------------------------------
 
 /// Bandwidth limit mode for background saves.
@@ -638,6 +645,19 @@ final class SessionController extends ChangeNotifier {
     _error = null;
     _conflict = null;
     if (_done.isCompleted) _done = Completer<void>();
+    // a server of an earlier session still alive in this folder (the app
+    // died and its guard is still stopping it, or on POSIX the guard died
+    // too and left it orphaned) would write the same world as the new one,
+    // and the sync would run under it: it is settled first, before the lock
+    try {
+      if (await settleEarlierServer(guardPidFile(folder)) == EarlierServer.running) {
+        throw const ServerStillRunning();
+      }
+    } on Object catch (e) {
+      _fail(e);
+      _notify();
+      return;
+    }
     final engine = _engine = _makeEngine();
     final s = _session = Session(
       engine: engine,
@@ -716,7 +736,7 @@ final class SessionController extends ChangeNotifier {
   Future<ServerProcess> _guardStart(LaunchCommand cmd) async {
     final guard = guardCommand(processEnv);
     if (guard == null) throw const GuardMissing();
-    return GuardServerProcess.start(guard, cmd);
+    return GuardServerProcess.start(guard, cmd, pidFile: guardPidFile(folder));
   }
 
   Future<bool> _ask(SessionPrompt p) {

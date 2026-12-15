@@ -580,6 +580,7 @@ class StartErrorDialog extends StatelessWidget {
       NoLaunchFound() => t.noLaunchText,
       EulaDeclined() => t.eulaDeclinedText,
       GuardMissing() => t.guardMissingText,
+      ServerStillRunning() => t.serverStillRunningText,
       _ => t.describeError(context.s.common, e),
     };
     final disk = e is SyncException && e.kind == SyncErrorKind.localDiskFull;

@@ -341,7 +341,9 @@ final class _Cli {
       if (needsJava && java == null) throw _Fail(s.playJavaMissing(layout.requiredJavaMajor));
       final cmd = buildLaunch(layout, java: java, xmxMiB: xmx, baseEnv: env);
       err.writeln('minesync: ${s.playStarting(layout.label, java?.path)}');
-      return GuardServerProcess.start(guard, cmd);
+      // recorded like the app's sessions: a session of the app on this
+      // folder sees this one still running
+      return GuardServerProcess.start(guard, cmd, pidFile: guardPidFile(folder));
     }
 
     session = Session(

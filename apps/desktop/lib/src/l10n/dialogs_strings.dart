@@ -111,6 +111,7 @@ abstract final class DialogsStrings {
   String get noLaunchText;
   String get eulaDeclinedText;
   String get guardMissingText;
+  String get serverStillRunningText;
 
   // crash
   String get crashTitle;
@@ -380,6 +381,9 @@ final class _It implements DialogsStrings {
   String get guardMissingText =>
       'Manca un componente di MineSync (minesync-guard). Reinstalla l\'app.';
   @override
+  String get serverStillRunningText =>
+      'In questa cartella c\'è ancora un server avviato prima, in uso o in chiusura. Aspetta che si chiuda e riprova.';
+  @override
   String get crashTitle => 'Chiusura imprevista del server';
   @override
   String crashText(String server, String time, int? saved, bool restarting) =>
@@ -627,6 +631,9 @@ final class _En implements DialogsStrings {
   @override
   String get guardMissingText =>
       'A MineSync component is missing (minesync-guard). Reinstall the app.';
+  @override
+  String get serverStillRunningText =>
+      'A server started earlier is still running in this folder, in use or closing. Wait for it to close and try again.';
   @override
   String get crashTitle => 'Server closed unexpectedly';
   @override

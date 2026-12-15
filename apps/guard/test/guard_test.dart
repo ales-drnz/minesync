@@ -324,6 +324,80 @@ void main() {
     expect(await s.waitNoLeftovers(), isEmpty);
   });
 
+  group('S9 pid file', () {
+    test('there while the server runs, gone after a clean stop', () async {
+      final s = scenario('pid-file');
+      final c = await GuardClient.start(
+        guard: [bin.guard],
+        executable: bin.fakeServer,
+        args: ['--state', s.path, '--stop-ms', '400'],
+        workDir: s.path,
+        pidFile: s.file('guard.pid'),
+      );
+      addTearDown(() async {
+        if (c.running) await c.kill();
+      });
+      c.lines.listen((_) {});
+      final f = GuardPidFile.read(s.file('guard.pid'))!;
+      expect((f.guard, f.server, f.app), (c.guardPid, c.serverPid, pid));
+      expect(f.alive, isTrue);
+      // the app of that session is alive: another session is playing here
+      expect(await settleEarlierServer(s.file('guard.pid')), EarlierServer.running);
+      expect(c.running, isTrue, reason: 'nothing touched');
+      await c.stop();
+      expect(s.has('guard.pid'), isFalse);
+      expect(await settleEarlierServer(s.file('guard.pid')), EarlierServer.none);
+    });
+
+    test(
+      'server orphaned by a dead guard: the next session stops it, with a save',
+      testOn: '!windows',
+      () async {
+        final s = scenario('pid-orphan');
+        // a guard with no app watching it (as if the app had died too)
+        final g = await Process.start(bin.guard, [
+          '--pid-file',
+          s.file('guard.pid'),
+          '--no-parent-watch',
+          '--no-pdeathsig',
+          '--cwd',
+          s.path,
+          '--',
+          '/bin/sh',
+          bin.startScript,
+          bin.fakeServer,
+          '--state',
+          s.path,
+          '--grandchild',
+        ], workingDirectory: s.path);
+        g.stdout.listen((_) {});
+        g.stderr.listen((_) {});
+        expect(await s.waitFile('grandchild.pid'), isTrue);
+        await killHard(g.pid);
+        await g.exitCode;
+        expect(await s.leftovers(), isNotEmpty, reason: 'orphaned');
+        final r = await settleEarlierServer(s.file('guard.pid'), wait: const Duration(seconds: 15));
+        expect(r, EarlierServer.stopped);
+        // SIGTERM to the group: for the JVM a shutdown hook, that is a save
+        expect(s.read('saved'), 'sigterm');
+        expect(await s.waitNoLeftovers(), isEmpty);
+        expect(s.has('guard.pid'), isFalse);
+      },
+    );
+
+    test('a stale file with nothing behind it is removed', () async {
+      final s = scenario('pid-stale');
+      // a process group that no longer exists
+      final p = await Process.start(Platform.isWindows ? 'cmd' : 'true', [
+        if (Platform.isWindows) ...['/c', 'exit'],
+      ]);
+      await p.exitCode;
+      GuardPidFile(guard: p.pid, server: p.pid, app: pid).write(s.file('guard.pid'));
+      expect(await settleEarlierServer(s.file('guard.pid')), EarlierServer.none);
+      expect(s.has('guard.pid'), isFalse);
+    });
+  });
+
   test('impossible start: GuardStartFailed', () async {
     final s = scenario('start-failed');
     await expectLater(

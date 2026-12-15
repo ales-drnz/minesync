@@ -430,6 +430,7 @@ class _SessionScreenState extends State<SessionScreen> {
             NoLaunchFound() => d.noLaunchText,
             EulaDeclined() => d.eulaDeclinedText,
             GuardMissing() => d.guardMissingText,
+            ServerStillRunning() => d.serverStillRunningText,
             _ => d.describeError(context.s.common, e),
           },
           actions: [

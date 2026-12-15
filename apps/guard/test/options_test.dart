@@ -33,6 +33,11 @@ void main() {
     expect(o.command, ['java', '--grace', '-jar']);
   });
 
+  test('S9 --pid-file', () {
+    expect(GuardOptions.parse(['--pid-file', 'g.pid', '--', 'x']).pidFile, 'g.pid');
+    expect(GuardOptions.parse(['--', 'x']).pidFile, isNull);
+  });
+
   test('default: 60 s of silence grace, 10 minute cap', () {
     expect(GuardOptions.parse(['--', 'x']).grace, const Duration(seconds: 60));
     expect(GuardOptions.parse(['--', 'x']).graceMax, const Duration(minutes: 10));
