@@ -780,22 +780,31 @@ final class SessionController extends ChangeNotifier {
     }
   }
 
-  /// The local changes become a new version on top of the hub's head: the
-  /// local base moves to the head (the files stay this PC's) and the result
-  /// is uploaded. The previous head stays in the history.
+  /// The local changes become a new version on top of the hub's head (the
+  /// files stay this PC's). The previous head stays in the history. The
+  /// local base moves to the head only with the commit ([SyncEngine.push]'s
+  /// `onTopOf`): before, it was rewritten first, and a failed upload left a
+  /// base the files never had, so the conflict was not asked again and the
+  /// next session uploaded the folder as plain local changes over a head it
+  /// had not seen.
   Future<void> _keepMine() async {
     final lock = await client.acquireLock(space, _lockInfo('push'));
     try {
       final engine = _makeEngine();
       final head = (await client.space(space)).summary.head;
-      final local = LocalState(folder);
-      await local.clearPullTarget();
       await engine.clearOutbox();
-      if (head != null) {
+      final Base onTop;
+      if (head == null) {
+        onTop = Base(space, 0, emptyDigest, Manifest.empty);
+      } else {
         final g = await client.generation(space, n: head.n);
-        await local.saveBase(Base(space, g.n, g.digest, g.manifest));
+        onTop = Base(space, g.n, g.digest, g.manifest);
       }
-      await engine.push(lock: lock, message: 'local changes kept over #${head?.n ?? 0}');
+      await engine.push(
+        lock: lock,
+        message: 'local changes kept over #${head?.n ?? 0}',
+        onTopOf: onTop,
+      );
       _notices.add(SessionNoticeEntry(_now(), 'keptMine', n: head?.n));
     } finally {
       try {

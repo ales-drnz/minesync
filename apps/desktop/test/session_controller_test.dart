@@ -259,6 +259,30 @@ void main() {
       expect(c.notices.map((n) => n.code), contains('keptMine'));
     });
 
+    test('S10 Keep mine whose upload fails: the base is untouched, the conflict stays', () async {
+      // bob's #3 adds many files: uploading this folder over it would
+      // remove most of them, and the hub's guard refuses the upload
+      for (var i = 0; i < 30; i++) {
+        put(other, 'world/region/r.$i.mca', 'bob $i');
+      }
+      await pushFrom(other); // #3
+      final c = controller(mine);
+      await c.start();
+      expect(c.phase, SessionPhase.conflict);
+      await c.resolveConflict(ConflictChoice.keepMine);
+      expect(c.phase, SessionPhase.failed);
+      expect(c.error, isA<SyncException>());
+      expect((await client.space(space)).summary.headN, 3);
+      // the base is still the one the files come from: the conflict is
+      // asked again instead of the folder going up as plain local changes
+      expect(LocalState(mine).loadBase(space)!.n, 1);
+      final again = controller(mine);
+      await again.start();
+      expect(again.phase, SessionPhase.conflict);
+      expect(again.conflict!.diverged, isTrue);
+      await again.resolveConflict(ConflictChoice.cancel);
+    });
+
     test('S7 the prefetch leaves alone the folder of the session being started', () async {
       final app = AppState(
         AppDeps(

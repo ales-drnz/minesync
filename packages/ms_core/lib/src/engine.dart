@@ -603,14 +603,15 @@ final class SyncEngine {
   // --- push -------------------------------------------------------------------
 
   /// Checks that the local copy starts from the hub head and returns the
-  /// base and the effective exclusions.
-  Future<(Base, Exclusions)> _checkBase() async {
+  /// base and the effective exclusions. With [over] that base is used
+  /// instead of the stored one (see [push]'s `onTopOf`).
+  Future<(Base, Exclusions)> _checkBase({Base? over}) async {
     await _adoptInflight();
     final details = await _api(() => client.space(space));
     final headN = details.summary.headN;
     final headDigest = details.summary.headDigest;
-    var base = state.loadBase(space);
-    if (state.interruptedPull(space) != null) {
+    var base = over ?? state.loadBase(space);
+    if (over == null && state.interruptedPull(space) != null) {
       throw SyncException(
         SyncErrorKind.staleBase,
         base: base?.n,
@@ -693,6 +694,12 @@ final class SyncEngine {
   /// Uploads the local state as a new generation. Needs the lock [lock];
   /// with [keepAlive] the engine keeps it alive with heartbeats for the
   /// whole push.
+  ///
+  /// With [onTopOf] (the hub's head) the folder goes up as a new generation
+  /// over it instead of over the local base: «keep mine» after a conflict.
+  /// The local base, and an interrupted pull's `pull.json`, change only once
+  /// the commit succeeds: if the upload fails they still describe the
+  /// conflict, which is asked again, instead of a base the files never had.
   Future<PushResult> push({
     required LockGrant lock,
     String message = '',
@@ -701,13 +708,15 @@ final class SyncEngine {
     bool keepAlive = true,
     LockInfo Function()? lockInfo,
     CancelToken? cancel,
+    Base? onTopOf,
   }) async {
     final ct = cancel ?? CancelToken();
-    final (base, ex) = await _checkBase();
+    final (base, ex) = await _checkBase(over: onTopOf);
     final scan = await _scan(ex);
     ct.check();
     final (manifest, kept) = _manifestFor(scan, base, confirmMassDelete);
     if (manifest.digest() == base.digest) {
+      if (onTopOf != null) await _settleOnTop(onTopOf);
       await state.saveCache(scan.cache);
       return PushResult(generation: null, uploaded: 0, kept: kept);
     }
@@ -730,8 +739,16 @@ final class SyncEngine {
         return File(src.$1).openRead(src.$2, src.$2 + src.$3);
       },
     );
+    if (onTopOf != null) await state.clearPullTarget();
     await state.saveCache(scan.cache);
     return PushResult(generation: r.$1, uploaded: r.$2, kept: kept);
+  }
+
+  /// [push] over [onTop] with nothing to upload (the folder is already the
+  /// head): the head becomes the base.
+  Future<void> _settleOnTop(Base onTop) async {
+    await state.saveBase(onTop);
+    await state.clearPullTarget();
   }
 
   /// begin → missing blobs (read with [open]) → commit, with the lock kept
