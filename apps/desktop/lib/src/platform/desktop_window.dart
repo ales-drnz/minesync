@@ -51,6 +51,19 @@ Rect? restorableBounds(Object? saved, List<Rect> screens) {
   return home == null ? null : fitInto(r, home);
 }
 
+/// Window at the first start, or when the saved one is on no screen: the
+/// default size, shrunk to the primary screen (the one at the origin) if
+/// that is smaller, and centered on it. 1280×800 does not fit a 1366×768
+/// laptop once the taskbar is taken away: the window would open with its
+/// title bar or its bottom edge out of reach. Null with no screens known.
+Rect? firstStartBounds(List<Rect> screens) {
+  if (screens.isEmpty) return null;
+  final s = screens.firstWhere((s) => s.contains(Offset.zero), orElse: () => screens.first);
+  final w = min(defaultWindowSize.width, s.width);
+  final h = min(defaultWindowSize.height, s.height);
+  return Rect.fromLTWH(s.left + (s.width - w) / 2, s.top + (s.height - h) / 2, w, h);
+}
+
 /// [r] moved and shrunk as little as needed to lie inside [screen]; never
 /// below the minimum size, unless the screen itself is smaller.
 Rect fitInto(Rect r, Rect screen) {
@@ -133,7 +146,7 @@ final class DesktopWindow with WindowListener implements WindowService {
     bool hidden = false,
   }) async {
     _saveBounds = save;
-    final bounds = restorableBounds(saved, screens);
+    final bounds = restorableBounds(saved, screens) ?? firstStartBounds(screens);
     _normal = bounds;
     final options = WindowOptions(
       size: bounds?.size ?? defaultWindowSize,

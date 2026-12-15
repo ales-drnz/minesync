@@ -71,7 +71,9 @@ final class LinuxHost extends Host {
 
   @override
   Future<List<int>> launcherPids() async {
-    final exe = File(p.join(appDir, 'AppRun')).resolveSymbolicLinksSync();
+    final run = File(p.join(appDir, 'AppRun'));
+    if (!run.existsSync()) return const []; // not extracted yet
+    final exe = run.resolveSymbolicLinksSync();
     return [
       for (final x in await _processes())
         if (x.exe == exe) x.pid,

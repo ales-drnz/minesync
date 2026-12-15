@@ -1,8 +1,20 @@
 #include "flutter_window.h"
 
 #include <optional>
+#include <cwchar>
 
 #include "flutter/generated_plugin_registrant.h"
+
+// Started at login (--autostart, or by the launcher with MINESYNC_AUTOSTART=1):
+// the Dart side shows the window only when there is no tray icon to wait in.
+// Showing it here after the first frame would undo that hide.
+static bool StartedAtLogin() {
+  wchar_t v[2] = {0};
+  if (GetEnvironmentVariableW(L"MINESYNC_AUTOSTART", v, 2) == 1 && v[0] == L'1') {
+    return true;
+  }
+  return wcsstr(GetCommandLineW(), L"--autostart") != nullptr;
+}
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -28,7 +40,7 @@ bool FlutterWindow::OnCreate() {
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
-    this->Show();
+    if (!StartedAtLogin()) this->Show();
   });
 
   // Flutter can complete the first frame before the "show window" callback is

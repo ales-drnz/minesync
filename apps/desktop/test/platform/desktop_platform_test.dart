@@ -125,6 +125,25 @@ void main() {
       expect(w, const Rect.fromLTWH(-1800, 30, 1300, 900));
     });
 
+    test('first start: default size, centered on the primary screen', () {
+      expect(
+        firstStartBounds([screen]),
+        Rect.fromCenter(center: screen.center, width: 1280, height: 800),
+      );
+      // the primary is the one at the origin, wherever it is in the list
+      const west = Rect.fromLTWH(-1920, 0, 1920, 1080);
+      expect(firstStartBounds([west, screen])!.center, screen.center);
+      expect(firstStartBounds(const []), isNull);
+    });
+
+    test('first start on a small screen: shrunk to fit it', () {
+      // 1366×768 laptop without the taskbar, and a 1024×768 VM
+      const laptop = Rect.fromLTWH(0, 0, 1366, 728);
+      expect(firstStartBounds([laptop]), const Rect.fromLTWH(43, 0, 1280, 728));
+      const vm = Rect.fromLTWH(0, 0, 1024, 720);
+      expect(firstStartBounds([vm]), vm);
+    });
+
     test('unknown screens: trust the saved one', () {
       expect(restorableBounds({'x': 4000, 'y': 0, 'w': 1300, 'h': 900}, const []), isNotNull);
     });
