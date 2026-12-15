@@ -1,7 +1,9 @@
 # Compression and transfer: measurements and options (December 2026)
 
-Status: **proposal, nothing implemented** apart from the push memory fix
-(see "Found on the way"). The choice between the options below is open.
+Status: **option A implemented in 0.1.8** (zstd-1 per blob, stored
+compressed on the hub), together with the push memory fix (see "Found on
+the way"). Option B is still open. Measured results are in "Result in
+0.1.8" at the end.
 
 ## What was measured
 
@@ -220,3 +222,25 @@ successive saves, on top of A.
   measured.
 - **Successive saves:** only one pair, 4 days apart. A single autosave was
   not measured.
+
+## Result in 0.1.8
+
+Same machine and setup as the 0.1.7 baseline (loopback, hub and client
+heaps capped at 256 MB), on copies of two worlds. Pushed and then pulled
+into an empty folder; the pulled files are identical (only `session.lock`,
+excluded on purpose, and an empty folder are not copied).
+
+| | medium-bwaa 0.1.7 | medium-bwaa 0.1.8 | modpack 0.1.7 | modpack 0.1.8 |
+|---|---:|---:|---:|---:|
+| Push time | 62–64 s | 21.8 s | 212 s | 136 s |
+| Push bytes sent | 1.91 GB | 1.91 GB | 5.90 GB | 5.85 GB |
+| Pull time | 17–30 s | 10.8 s | 95 s | 75 s |
+| Pull bytes sent | 2.08 GB | 1.91 GB | 6.95 GB | 5.88 GB |
+| Hub disk | 2.22 GB | 1.90 GB | 8.05 GB | 5.82 GB |
+| Client peak RAM, push | 2.3 GB | 84 MB | 5.5 GB | 119 MB |
+| Client peak RAM, pull | 0.38 GB | 244 MB | 0.47 GB | 268 MB |
+| Hub peak RAM | 0.31 GB | 211 MB | 0.34 GB | 259 MB |
+
+Wall times on a busy machine vary by up to ±40 %; bytes and memory are
+reliable. With hubs before 0.1.8 the client keeps sending gzip, and blobs
+stored before 0.1.8 stay raw on the hub (sent as zstd to new clients).
