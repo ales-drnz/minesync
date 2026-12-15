@@ -8,7 +8,7 @@
 ; automatic update (launcher + versions\) never asks for UAC.
 
 #ifndef AppVersion
-  #error "manca /DAppVersion"
+  #error "missing /DAppVersion"
 #endif
 
 [Setup]
@@ -83,14 +83,64 @@ Type: filesandordirs; Name: "{app}"
 const
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
 
+const
+  GenericRead = $80000000;
+  GenericWrite = $40000000;
+  FileShareReadWrite = 3;
+  OpenAlways = 4;
+
+function MsCreateFile(lpFileName: String; dwDesiredAccess, dwShareMode: Cardinal;
+  lpSecurityAttributes: THandle; dwCreationDisposition, dwFlagsAndAttributes: Cardinal;
+  hTemplateFile: THandle): THandle;
+  external 'CreateFileW@kernel32.dll stdcall';
+function MsLockFile(hFile: THandle; dwOffsetLow, dwOffsetHigh, nBytesLow, nBytesHigh: Cardinal): Boolean;
+  external 'LockFile@kernel32.dll stdcall';
+function MsUnlockFile(hFile: THandle; dwOffsetLow, dwOffsetHigh, nBytesLow, nBytesHigh: Cardinal): Boolean;
+  external 'UnlockFile@kernel32.dll stdcall';
+function MsCloseHandle(hObject: THandle): Boolean;
+  external 'CloseHandle@kernel32.dll stdcall';
+
+// state.lock, the lock the launcher and the app take around every
+// read-modify-write of state.json (apps/launcher/lib/src/install.dart,
+// Dart's RandomAccessFile.lock = LockFileEx from byte 0). An exclusive lock
+// on byte 0 conflicts with theirs. Waits up to 10 s; returns the handle to
+// release, or 0 if the lock was not obtained (state.json is then written
+// anyway, as before: the launcher and app are normally closed by now).
+function LockInstallState(): THandle;
+var
+  H: THandle;
+  I: Integer;
+begin
+  Result := 0;
+  H := MsCreateFile(ExpandConstant('{app}\state.lock'), GenericRead or GenericWrite,
+    FileShareReadWrite, 0, OpenAlways, 0, 0);
+  if H = THandle(-1) then
+  begin
+    Log('state.lock not opened');
+    Exit;
+  end;
+  for I := 1 to 50 do
+  begin
+    if MsLockFile(H, 0, 0, 1, 0) then
+    begin
+      Result := H;
+      Exit;
+    end;
+    Sleep(200);
+  end;
+  Log('state.lock busy for 10 s: writing state.json without it');
+  MsCloseHandle(H);
+end;
+
 // state.json of the launcher (apps/launcher/lib/src/install.dart): the version
 // just installed becomes the current one, even over an older or newer
 // installation (whoever installs by hand chooses that version). Written to a
-// temporary file and then renamed; if missing, the launcher adopts the newest
-// version present in versions\.
+// temporary file and then renamed, under state.lock; if missing, the launcher
+// adopts the newest version present in versions\.
 procedure WriteInstallState();
 var
   Path, Tmp, S: String;
+  Lock: THandle;
 begin
   Path := ExpandConstant('{app}\state.json');
   Tmp := Path + '.tmp';
@@ -102,11 +152,20 @@ begin
        '  "pendingAttempts": 0,' + #13#10 +
        '  "bad": []' + #13#10 +
        '}';
-  if SaveStringToFile(Tmp, S, False) then
-  begin
-    DeleteFile(Path);
-    if not RenameFile(Tmp, Path) then
-      Log('state.json not updated');
+  Lock := LockInstallState();
+  try
+    if SaveStringToFile(Tmp, S, False) then
+    begin
+      DeleteFile(Path);
+      if not RenameFile(Tmp, Path) then
+        Log('state.json not updated');
+    end;
+  finally
+    if Lock <> 0 then
+    begin
+      MsUnlockFile(Lock, 0, 0, 1, 0);
+      MsCloseHandle(Lock);
+    end;
   end;
 end;
 
