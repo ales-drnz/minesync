@@ -139,15 +139,17 @@ final class LockInfo {
   factory LockInfo.fromJson(Object? j) {
     if (j == null) return const LockInfo();
     final m = obj(j, 'info');
+    // a field of the wrong type is a FormatException (400 on the hub), never
+    // a TypeError (500)
     return LockInfo(
-      client: m['client'] as String? ?? '',
-      action: m['action'] as String?,
-      players: [for (final p in (m['players'] as List<Object?>? ?? const [])) p as String],
-      port: m['port'] as int?,
-      address: m['address'] as String?,
+      client: optStr(m, 'client') ?? '',
+      action: optStr(m, 'action'),
+      players: strings(m, 'players'),
+      port: optInt(m, 'port'),
+      address: optStr(m, 'address'),
       lan: optStr(m, 'lan'),
-      ready: m['ready'] as bool?,
-      saves: m['saves'] as int?,
+      ready: optBool(m, 'ready'),
+      saves: optInt(m, 'saves'),
     );
   }
 
@@ -736,7 +738,7 @@ final class PushBegin {
       parentDigest: str(m, 'parentDigest'),
       lockToken: str(m, 'lockToken'),
       manifest: Manifest.fromJson(m['manifest']),
-      message: m['message'] as String? ?? '',
+      message: optStr(m, 'message') ?? '',
       kind: m['kind'] == null ? GenerationKind.push : GenerationKind.parse(m['kind']),
       confirmMassDelete: m['confirmMassDelete'] == true,
       damaged: optListOf(m, 'damaged', DamagedFile.fromJson),

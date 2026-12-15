@@ -578,6 +578,22 @@ final class Hub {
     return j;
   }
 
+  /// `info` of a lock request. The port is checked here and not in
+  /// LockInfo.fromJson, which also reads lock.json files and hub responses
+  /// written before the check existed.
+  static LockInfo _lockInfo(Object? j) {
+    final info = LockInfo.fromJson(j);
+    final port = info.port;
+    if (port != null && (port < 1 || port > 65535)) {
+      throw ApiError(
+        ErrorCode.badRequest,
+        'info.port: expected 1-65535, got $port',
+        details: const {'field': 'info.port'},
+      );
+    }
+    return info;
+  }
+
   static int? _intParam(HttpRequest req, String k, {int min = 0}) {
     final v = req.uri.queryParameters[k];
     if (v == null) return null;
@@ -875,7 +891,11 @@ final class Hub {
         if (g is! int) {
           throw const ApiError(ErrorCode.badRequest, 'generation: expected an integer');
         }
-        final s = await store.restore(who, id, g, message: b['message'] as String? ?? '');
+        final msg = b['message'];
+        if (msg != null && msg is! String) {
+          throw const ApiError(ErrorCode.badRequest, 'message: expected a string');
+        }
+        final s = await store.restore(who, id, g, message: msg as String? ?? '');
         return _json(req, s.toJson(), status: 201);
       case ('POST', ['spaces', final id, 'restore-file']):
         _admin(admin);
@@ -1011,7 +1031,7 @@ final class Hub {
           who,
           admin: admin,
           id: id,
-          info: LockInfo.fromJson(b['info']),
+          info: _lockInfo(b['info']),
           force: b['force'] == true,
           expect: LockExpect.fromJson(b['expect']),
           ip: _remoteIp(req),
@@ -1027,7 +1047,7 @@ final class Hub {
           who,
           id,
           token,
-          b['info'] == null ? null : LockInfo.fromJson(b['info']),
+          b['info'] == null ? null : _lockInfo(b['info']),
           ip: _remoteIp(req),
         );
         return _json(req, {
@@ -1037,11 +1057,15 @@ final class Hub {
         });
       case ('DELETE', ['spaces', final id, 'lock']):
         final b = await _readObject(req, optional: true);
+        final token = b['token'];
+        if (token != null && token is! String) {
+          throw const ApiError(ErrorCode.badRequest, 'token: expected a string');
+        }
         await store.release(
           who,
           admin: admin,
           id: id,
-          token: b['token'] as String?,
+          token: token as String?,
           force: b['force'] == true,
           expect: LockExpect.fromJson(b['expect']),
         );

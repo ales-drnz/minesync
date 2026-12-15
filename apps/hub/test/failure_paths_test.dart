@@ -329,6 +329,81 @@ void main() {
     });
   });
 
+  group('H9', () {
+    test('fields of the wrong type answer 400, not 500', () async {
+      Future<void> bad(String method, String path, Object body, {String as = 'alice'}) async {
+        final r = await t.req(method, path, as: as, body: body);
+        expect(r.status, 400, reason: '$method $path $body: $r');
+        expect(r.code, 'bad_request');
+      }
+
+      for (final info in [
+        {'client': 1},
+        {'action': true},
+        {'players': 'alice'},
+        {
+          'players': [1],
+        },
+        {'port': '25565'},
+        {'ready': 'yes'},
+        {'saves': 1.5},
+      ]) {
+        await bad('POST', '/spaces/$space/lock', {'info': info});
+      }
+      final tok = await t.lock(space);
+      await bad('POST', '/spaces/$space/lock/heartbeat', {
+        'token': tok,
+        'info': {'address': 7},
+      });
+      await bad('DELETE', '/spaces/$space/lock', {'token': 42});
+      final h = await t.head(space);
+      final begin = PushBegin(
+        parent: h.n,
+        parentDigest: h.digest,
+        lockToken: tok,
+        manifest: manifestOf({'a.txt': bytes('x')}),
+      ).toJson();
+      await bad('POST', '/spaces/$space/pushes', {...begin, 'message': 3});
+      await bad('POST', '/spaces/$space/restore', {
+        'generation': 0,
+        'message': ['x'],
+      }, as: 'carol');
+    });
+
+    test('the lock port must be 1-65535', () async {
+      for (final port in [0, -1, 65536]) {
+        final r = await t.req(
+          'POST',
+          '/spaces/$space/lock',
+          body: {
+            'info': {'client': 'test', 'port': port},
+          },
+        );
+        expect(r.status, 400, reason: '$port: $r');
+        expect(r.details['field'], 'info.port');
+      }
+      final tok = await t.lock(space);
+      final r = await t.req(
+        'POST',
+        '/spaces/$space/lock/heartbeat',
+        body: {
+          'token': tok,
+          'info': {'port': 70000},
+        },
+      );
+      expect(r.status, 400);
+      final ok = await t.req(
+        'POST',
+        '/spaces/$space/lock/heartbeat',
+        body: {
+          'token': tok,
+          'info': {'port': 25565},
+        },
+      );
+      expect(ok.status, 200);
+    });
+  });
+
   group('SPACE', () {
     test(
       'H8 a failure after the point of no return still answers 200 and announces the deletion',
