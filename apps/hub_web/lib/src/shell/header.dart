@@ -14,7 +14,7 @@ import '../state/hub_state.dart';
 import '../widgets/page.dart';
 
 /// Web UI version (the package's).
-const webVersion = '0.1.7';
+const webVersion = '0.1.8';
 
 /// Current main tab from a path.
 enum HubNav { servers, download, admin, none }

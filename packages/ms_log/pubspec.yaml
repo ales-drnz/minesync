@@ -1,7 +1,7 @@
 name: ms_log
 description: "MineSync logging: JSON Lines files with rotation, redaction, unclean-exit marker, diagnostics text and bundle."
 publish_to: none
-version: 0.1.7
+version: 0.1.8
 resolution: workspace
 
 environment:

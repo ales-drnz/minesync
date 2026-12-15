@@ -4,7 +4,7 @@ import 'dart:io';
 import 'disk.dart';
 
 /// Hub version (aligned with the repository's VERSION).
-const String hubVersion = '0.1.7';
+const String hubVersion = '0.1.8';
 
 /// Limit of a push begin body, decompressed. The Docker image caps the
 /// Dart old space at 256 MB (deploy/Dockerfile). Measured with an AOT

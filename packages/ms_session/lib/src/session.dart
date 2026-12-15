@@ -179,7 +179,7 @@ final class Session {
     required this.parse,
     this.config = const SessionConfig(),
     this.followHub = false,
-    this.clientVersion = '0.1.7',
+    this.clientVersion = '0.1.8',
     this.address,
     this.port,
   });

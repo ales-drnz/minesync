@@ -17,7 +17,7 @@ import 'package:ms_session/ms_session.dart';
 export 'package:ms_session/ms_session.dart' show SaveRequest, SessionConfig;
 
 /// Client version, written in the lock.
-const String appVersion = '0.1.7';
+const String appVersion = '0.1.8';
 
 /// Starts the server process for an already built command.
 typedef ProcessStarter = Future<ServerProcess> Function(LaunchCommand cmd);

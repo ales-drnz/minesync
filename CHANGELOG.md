@@ -1,3 +1,53 @@
+## [0.1.8] - 15-12-2026
+
+### Desktop app
+**Fixed**
+- Windows: the window of the running app comes to the front when MineSync is opened again, from the launcher, a shortcut or the second instance. Windows used to leave it behind other windows, or only flash it in the taskbar.
+- The tray icon counts as available only when the system really shows it: when the icon cannot be loaded or placed (no notification area, Explorer restarting), closing the window no longer hides the app with nothing left to reopen it.
+- macOS: Cmd+Q and «Quit» from the Dock go through the same quit dialog as the tray, so a session running is stopped and uploaded first.
+- macOS: opening MineSync from the Finder or the Dock while it runs shows its window instead of doing nothing.
+- macOS: the update copied in the app's folder is no longer quarantined by Gatekeeper, and an app started from the Downloads folder or a disk image (App Translocation) registers the copy in Applications for start at login.
+- A window restored on a screen that is no longer there, or larger than its screen, is moved and resized to fit the screen it overlaps most.
+- A server of an earlier session still running in the same folder (the app was closed while it stopped) is waited for before the next session starts, and on Linux and macOS a server left orphaned is stopped. If it is still in use the session does not start and says why.
+- The prefetch of linked servers no longer downloads into the folder of a session being started, or of a modpack change being applied.
+
+### Sessions and sync
+**Changed**
+- Blobs travel as zstd with hubs 0.1.8: as small as gzip, about five times less CPU to compress and three times less to decompress. The hub keeps them compressed, so downloads are as small as uploads (before, the hub often sent them uncompressed) and the hub uses about 20 % less disk. Older hubs keep getting gzip.
+
+**Fixed**
+- An upload kept every blob in memory until it ended, about 1 GB of RAM for every GB uploaded: large worlds could run the app out of memory. Memory now stays flat (199 MB peak for a 2.1 GB world, was 2.3 GB).
+- A file the download could not delete came back for everyone at the next upload. The download now fails instead, and the next one deletes it.
+- On Windows a file held by the antivirus in the upload queue could skip the final upload at the end of a session.
+- «Keep mine» after a conflict whose upload failed lost the conflict: it now asks again.
+- A failed «save-on» after an autosave left the world unsaved until the next cycle: it is retried after 1, 3 and 10 seconds.
+- A guard that could not stop the server left it running: the app now stops what is left.
+- Applying a modpack change holds the server on the hub while it runs, and a change that fails halfway puts the folder back as it was.
+
+### Hub
+**Changed**
+- Blobs uploaded as zstd are stored as they arrive (`<hash>.zst`) and sent as they are to clients that accept zstd. Blobs stored before stay as they are.
+- Hub messages in the terminal and the log are in English.
+
+**Fixed**
+- A broken byte in the event log stopped the hub from starting; a line cut by a crash also swallowed the next event.
+- After a restart the event numbers could go back, and clients missed new events.
+- A push manifest of up to 64 MiB could run the 256 MB heap out of memory: the limit is now 16 MiB (about 80 GB of world), with at most two decoded at once.
+- A disk that fills up during a write answers `disk_full` instead of an internal error.
+- A failed automatic cleanup is logged and shown in the activity.
+- Deleting a space no longer answers an error when only the final cleanup fails.
+- Requests with fields of the wrong type answer 400 instead of 500.
+- A blob already stored is checked against the size the push declares.
+- A stalled pack download no longer holds its slot, and the pack plans of deleted spaces are forgotten.
+
+### Launcher and updates
+**Fixed**
+- The trial of an update has two steps, started and healthy: a version that is only slow to start (a large worlds folder) is tried again instead of being rolled back at once.
+- A restart asked by the app while a second launcher was waiting was lost.
+- When no version can start, the launcher shows a dialog instead of exiting in silence.
+- Replacing the launcher's own executable no longer leaves it missing if the second step fails, and permanent file errors are not retried.
+- The installer writes `state.json` under the same lock as the launcher.
+
 ## [0.1.7] - 14-12-2026
 
 ### Desktop app

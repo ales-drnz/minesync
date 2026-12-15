@@ -383,16 +383,19 @@ void main() {
     expect(read('b', 'world/data/testo.dat'), 'blocks and scores ' * 5000);
   });
 
-  test('B-STORE-15 a zstd download that decodes to other bytes is retried and then fails', () async {
-    put('a', 'world/data/testo.dat', 'blocks and scores ' * 5000);
-    await push('a');
-    final h = hub.head(space)!;
-    expect(h.n, 1);
-    // served zstd of corrupted bytes: the frame decodes, the hash does not match
-    hub.corrupt.addAll(hub.blobs.keys);
-    await expectLater(engine('b').pull(), throwsA(kind(SyncErrorKind.corruptDownload)));
-    expect(exists('b', 'world/data/testo.dat'), isFalse);
-  });
+  test(
+    'B-STORE-15 a zstd download that decodes to other bytes is retried and then fails',
+    () async {
+      put('a', 'world/data/testo.dat', 'blocks and scores ' * 5000);
+      await push('a');
+      final h = hub.head(space)!;
+      expect(h.n, 1);
+      // served zstd of corrupted bytes: the frame decodes, the hash does not match
+      hub.corrupt.addAll(hub.blobs.keys);
+      await expectLater(engine('b').pull(), throwsA(kind(SyncErrorKind.corruptDownload)));
+      expect(exists('b', 'world/data/testo.dat'), isFalse);
+    },
+  );
 
   test('B-STORE-15 download progress counts the blob bytes, not the compressed ones', () async {
     put('a', 'world/data/testo.dat', 'blocks and scores ' * 5000);
