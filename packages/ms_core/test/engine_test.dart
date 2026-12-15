@@ -182,6 +182,34 @@ void main() {
     await expectLater(push('a'), throwsA(kind(SyncErrorKind.staleBase)));
   });
 
+  test(
+    'S6 a deletion the pull cannot make: the pull fails and the push does not resurrect it',
+    () async {
+      put('a', 'x', '1');
+      put('a', 'sub/old', 'gone on the hub');
+      await push('a');
+      hub.commitDirect(space, {'x': utf8.encode('2')});
+      // a file the pull cannot delete, as on Windows when another program
+      // holds it: a read-only folder makes the deletion fail here too
+      final sub = '${tmp.path}/a/sub';
+      Process.runSync('chmod', ['555', sub]);
+      addTearDown(() => Process.runSync('chmod', ['755', sub]));
+      await expectLater(engine('a').pull(), throwsA(isA<FileSystemException>()));
+      expect(read('a', 'x'), '2');
+      expect(LocalState('${tmp.path}/a').loadPullTarget(), isNotNull);
+      // the base was not moved on: the push does not upload the file again
+      await expectLater(push('a'), throwsA(kind(SyncErrorKind.staleBase)));
+      expect(hub.head(space)!.manifest['sub/old'], isNull);
+      // once the file can go, the pull resumes and finishes
+      Process.runSync('chmod', ['755', sub]);
+      await engine('a').pull();
+      expect(exists('a', 'sub/old'), isFalse);
+      expect(LocalState('${tmp.path}/a').loadPullTarget(), isNull);
+      expect((await push('a')).generation, isNull);
+    },
+    testOn: '!windows',
+  );
+
   test('B-PULL-08 generation rewritten with the same number: unknown base', () async {
     put('a', 'x', '1');
     await push('a');

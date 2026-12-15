@@ -323,11 +323,22 @@ final class SyncEngine {
         names.add(k.substring(0, i));
       }
     }
+    // A deletion that fails must not be forgotten: the base saved below says
+    // the file is gone, so the next push would find it as a new local file
+    // and upload it again for everyone. It is retried while another process
+    // holds it (Windows); if it is still there the pull fails after the
+    // writes, without saving the base, and `pull.json` keeps it interrupted:
+    // pushes are refused and the next pull resumes and deletes it.
+    FileSystemException? undeleted;
     void delete(String p) {
+      final path = _os(p);
       try {
-        File(_os(p)).deleteSync();
-      } on FileSystemException {
-        // already gone
+        retryOnWindowsLockSync(() => File(path).deleteSync());
+      } on FileSystemException catch (e) {
+        // already gone is fine
+        if (FileSystemEntity.typeSync(path, followLinks: false) != FileSystemEntityType.notFound) {
+          undeleted ??= e;
+        }
       }
     }
 
@@ -395,6 +406,7 @@ final class SyncEngine {
       }
     }
     deferred.forEach(delete);
+    if (undeleted != null) throw undeleted!;
     _pruneEmptyDirs(ex);
 
     await state.saveBase(Base(space, remoteN, remoteDigest, remote, pull: pullId));
