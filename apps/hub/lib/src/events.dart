@@ -54,14 +54,7 @@ final class EventLog {
     // skipped
     final loaded = <HubEvent>[];
     for (final f in segs.reversed) {
-      final evs = <HubEvent>[];
-      for (final line in await File(f).readAsLines()) {
-        try {
-          evs.add(HubEvent.fromJson(jsonDecode(line)));
-        } catch (_) {
-          // partial or unreadable line
-        }
-      }
+      final evs = await _readSegment(f);
       if (f == segs.last) _inSegment = evs.length;
       loaded.insertAll(0, evs);
       if (loaded.length >= memory) break;
@@ -72,8 +65,41 @@ final class EventLog {
     final start = loaded.length > memory ? loaded.length - memory : 0;
     _ring.addAll(loaded.sublist(start));
     if (segs.isNotEmpty && _inSegment < segmentEvents) {
-      _file = await File(segs.last).open(mode: FileMode.append);
+      final f = await File(segs.last).open(mode: FileMode.append);
+      // A write cut short by a crash leaves a last line with no newline:
+      // the next event would be glued to it and lost with it on the next
+      // read. Close the broken line first.
+      if (!await _endsWithNewline(f)) await f.writeString('\n');
+      _file = f;
     }
+  }
+
+  /// The events of the file [path], skipping lines that are cut short or
+  /// unreadable. Bytes that are not valid UTF-8 (a damaged sector, a
+  /// write torn by a crash) only spoil their own line: decoding the whole
+  /// file strictly would make one bad byte stop the hub from starting.
+  static Future<List<HubEvent>> _readSegment(String path) async {
+    final text = utf8.decode(await File(path).readAsBytes(), allowMalformed: true);
+    final evs = <HubEvent>[];
+    for (final line in const LineSplitter().convert(text)) {
+      if (line.isEmpty) continue;
+      try {
+        evs.add(HubEvent.fromJson(jsonDecode(line)));
+      } catch (_) {
+        // partial or unreadable line
+      }
+    }
+    return evs;
+  }
+
+  /// Whether the file open in [f] is empty or ends with a newline.
+  static Future<bool> _endsWithNewline(RandomAccessFile f) async {
+    final len = await f.length();
+    if (len == 0) return true;
+    await f.setPosition(len - 1);
+    final last = await f.read(1);
+    await f.setPosition(len);
+    return last.isNotEmpty && last.first == 0x0a;
   }
 
   static int _firstOf(String path) {
@@ -172,16 +198,12 @@ final class EventLog {
       for (final f in segs.reversed) {
         if (out.length > limit) break;
         if (_firstOf(f) >= bound) continue;
-        final evs = <HubEvent>[];
+        final List<HubEvent> evs;
         try {
-          for (final line in await File(f).readAsLines()) {
-            try {
-              final e = HubEvent.fromJson(jsonDecode(line));
-              if (e.seq < bound && _match(e, space, types)) evs.add(e);
-            } catch (_) {
-              // partial or unreadable line
-            }
-          }
+          evs = [
+            for (final e in await _readSegment(f))
+              if (e.seq < bound && _match(e, space, types)) e,
+          ];
         } on FileSystemException {
           continue; // file just deleted by the rotation
         }
