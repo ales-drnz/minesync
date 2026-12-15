@@ -93,9 +93,18 @@ abstract class Host {
   /// Kills one process at once (no clean exit).
   Future<void> kill(int pid);
 
-  /// Copies what explains a failure into [E2eConfig.out]: logs, state.
+  /// MineSync processes with their parents and command lines.
+  Future<String> processDump() async => '';
+
+  /// Copies what explains a failure into [E2eConfig.out]: logs, state,
+  /// the processes running.
   Future<void> collect(String label) async {
     final dir = Directory(p.join(cfg.out, label))..createSync(recursive: true);
+    try {
+      File(p.join(dir.path, 'processes.txt')).writeAsStringSync(await processDump());
+    } on Object catch (e) {
+      File(p.join(dir.path, 'processes.txt')).writeAsStringSync('$e');
+    }
     for (final f in [
       p.join(root, 'launcher.log'),
       p.join(root, 'state.json'),

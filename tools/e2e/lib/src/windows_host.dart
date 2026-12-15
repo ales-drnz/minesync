@@ -47,8 +47,30 @@ final class WindowsHost extends Host {
   Future<void> install() => runSetup();
 
   @override
+  /// Through ShellExecute, as Explorer starts it: no console handles are
+  /// inherited (started from here directly, the launcher would see the
+  /// test's pipes as its stdout and behave as under a terminal).
+  @override
   Future<void> launch({List<String> args = const []}) async {
-    await Process.start(launcherExe, args, mode: ProcessStartMode.detached);
+    String q(String s) => "'${s.replaceAll("'", "''")}'";
+    final r = await Process.run('powershell', [
+      '-NoProfile',
+      '-Command',
+      'Start-Process -FilePath ${q(launcherExe)}'
+          '${args.isEmpty ? '' : ' -ArgumentList ${args.map(q).join(',')}'}',
+    ]);
+    if (r.exitCode != 0) throw TestFailureText('Start-Process failed: ${r.stderr}');
+  }
+
+  @override
+  Future<String> processDump() async {
+    final r = await Process.run('powershell', [
+      '-NoProfile',
+      '-Command',
+      'Get-CimInstance Win32_Process | Where-Object { \$_.ExecutablePath -like "*MineSync*" } | '
+          'Format-Table -AutoSize ProcessId,ParentProcessId,CommandLine | Out-String -Width 400',
+    ]);
+    return '${r.stdout}';
   }
 
   Future<List<({int pid, String path})>> _processes() async {

@@ -106,6 +106,14 @@ final class Launcher {
     }
   }
 
+  static String _stdoutKind() {
+    try {
+      return stdioType(stdout).name;
+    } on Object {
+      return 'none';
+    }
+  }
+
   void _openLogFile() {
     if (_log != null) return;
     final f = File(p.join(inst.root, 'launcher.log'));
@@ -118,6 +126,10 @@ final class Launcher {
   }
 
   Future<int> _run(List<String> args) async {
+    log(
+      'start: pid $pid, args $args, stdout ${_stdoutKind()}'
+      '${Platform.environment['MINESYNC_DETACHED'] == '1' ? ', detached' : ''}',
+    );
     // A single supervising instance: the lock lasts as long as the process.
     final lockPath = p.join(inst.root, 'launcher.lock');
     for (var round = 1; ; round++) {
@@ -262,7 +274,7 @@ final class Launcher {
   Future<void> _fatal(String detail) async {
     final it = Platform.localeName.toLowerCase().startsWith('it');
     final logPath = p.join(inst.root, 'launcher.log');
-    await showFatalError(
+    final outcome = await showFatalError(
       'MineSync',
       it
           ? 'MineSync non è riuscito ad avviarsi ($detail).\n\n'
@@ -270,6 +282,7 @@ final class Launcher {
           : 'MineSync could not start ($detail).\n\n'
                 'Reinstall it from the website; the details are in $logPath.',
     );
+    log(outcome);
   }
 
   /// Environment for the app: where the installation is, which version it

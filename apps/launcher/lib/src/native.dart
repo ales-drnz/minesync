@@ -43,10 +43,14 @@ const _mbTopmost = 0x40000;
 /// Finder): from a terminal or a pipe (tests, CI) the line printed there is
 /// enough and a dialog would block. Nothing on Linux, where the launcher runs
 /// from a terminal or the AppImage and the log has the details.
-Future<void> showFatalError(String title, String message) async {
+/// Returns what happened, for the log: whether the dialog was shown,
+/// skipped, or failed and why.
+Future<String> showFatalError(String title, String message) async {
   try {
     final out = stdioType(stdout);
-    if (out == StdioType.terminal || out == StdioType.pipe) return;
+    if (out == StdioType.terminal || out == StdioType.pipe) {
+      return 'dialog skipped: stdout is a ${out == StdioType.pipe ? 'pipe' : 'terminal'}';
+    }
     if (Platform.isWindows) {
       final box = DynamicLibrary.open(
         'user32.dll',
@@ -60,15 +64,21 @@ Future<void> showFatalError(String title, String message) async {
           ..free(t)
           ..free(m);
       }
+      return 'dialog shown';
     } else if (Platform.isMacOS) {
       String q(String s) => '"${s.replaceAll(r'\', r'\\').replaceAll('"', r'\"')}"';
-      await Process.run('osascript', [
+      final r = await Process.run('osascript', [
         '-e',
         'display alert ${q(title)} message ${q(message)} as critical',
       ]);
+      return r.exitCode == 0
+          ? 'dialog shown'
+          : 'dialog failed: osascript ${r.exitCode} ${'${r.stderr}'.trim()}';
     }
-  } on Object {
+    return 'no dialog on this system';
+  } on Object catch (e) {
     // nothing else to try: the log has the details
+    return 'dialog failed: $e';
   }
 }
 

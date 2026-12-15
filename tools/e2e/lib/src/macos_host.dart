@@ -75,6 +75,15 @@ final class MacosHost extends Host {
     if (args.isNotEmpty) ...['--args', ...args],
   ]);
 
+  @override
+  Future<String> processDump() async {
+    final r = await Process.run('ps', ['-axww', '-o', 'pid=,ppid=,lstart=,command=']);
+    return const LineSplitter()
+        .convert(r.stdout as String)
+        .where((l) => l.contains('MineSync') || l.contains('osascript'))
+        .join('\n');
+  }
+
   /// Reopens the running app as a click on its Dock icon does.
   Future<void> reopen() => _run('open', ['-b', appId]);
 

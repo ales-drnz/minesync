@@ -107,7 +107,14 @@ void main() {
           win.closeWindow(box);
           await waitFor('launcher gone', () async => (await host.launcherPids()).isEmpty);
         case final MacosHost mac:
-          final alert = await waitFor('error alert', mac.fatalDialog);
+          final alert = await waitFor('error alert', () async {
+            // the launcher logs when the dialog was skipped or failed
+            final log = host.launcherLog.sinceMark;
+            if (RegExp('dialog (skipped|failed).*').firstMatch(log) case final m?) {
+              fail('no alert: ${m[0]}');
+            }
+            return mac.fatalDialog();
+          });
           await mac.screenshot('nothing-to-start');
           await host.kill(alert);
           await waitFor('launcher gone', () async => (await host.launcherPids()).isEmpty);

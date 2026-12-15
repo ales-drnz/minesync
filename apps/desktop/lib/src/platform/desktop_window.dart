@@ -91,7 +91,7 @@ final class DesktopWindow with WindowListener implements WindowService {
   DesktopWindow._();
 
   @visibleForTesting
-  DesktopWindow.forTest();
+  DesktopWindow.forTest() : _inTest = true;
 
   /// Initializes the plugin; throws if it is not available.
   static Future<DesktopWindow> create() async {
@@ -240,9 +240,18 @@ final class DesktopWindow with WindowListener implements WindowService {
       onQuitError?.call(e, st);
     }
     _exitListener?.dispose();
+    if (Platform.isWindows && !_inTest) {
+      // window_manager's destroy ends the process on Windows with
+      // 0xC000041D (an exception in a window callback), after everything
+      // above is saved: the launcher logged a crash at every quit (CI e2e).
+      // Everything is closed by now: end the process with a clean code.
+      exit(0);
+    }
     await windowManager.setPreventClose(false);
     await windowManager.destroy();
   }
+
+  bool _inTest = false;
 
   /// Error in the cleanup before exit (goes to the log).
   void Function(Object error, StackTrace stack)? onQuitError;

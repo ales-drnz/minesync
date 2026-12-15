@@ -40,7 +40,11 @@ WizardStyle=modern
 Compression=lzma2/max
 SolidCompression=yes
 ; Closes launcher and app if they are open (files in use to replace).
-CloseApplications=yes
+; "force": the launcher has no window, so Restart Manager cannot ask it to
+; close, and with only "yes" a silent update aborted ("unable to close all
+; applications", seen in the CI e2e run). Each process is first asked to
+; close and only then terminated.
+CloseApplications=force
 RestartApplications=no
 ShowLanguageDialog=auto
 
