@@ -70,7 +70,7 @@ final class Launcher {
   /// program (see pe.dart) and, started from a shortcut, has none.
   static final bool _console = () {
     try {
-      return !Platform.isWindows || stdioType(stdout) != StdioType.other;
+      return !Platform.isWindows || stdoutReader() != StdoutReader.nobody;
     } on Object {
       return false;
     }
@@ -106,14 +106,6 @@ final class Launcher {
     }
   }
 
-  static String _stdoutKind() {
-    try {
-      return stdioType(stdout).name;
-    } on Object {
-      return 'none';
-    }
-  }
-
   void _openLogFile() {
     if (_log != null) return;
     final f = File(p.join(inst.root, 'launcher.log'));
@@ -127,7 +119,7 @@ final class Launcher {
 
   Future<int> _run(List<String> args) async {
     log(
-      'start: pid $pid, args $args, stdout ${_stdoutKind()}'
+      'start: pid $pid, args $args, stdout ${stdoutReader().name}'
       '${Platform.environment['MINESYNC_DETACHED'] == '1' ? ', detached' : ''}',
     );
     // A single supervising instance: the lock lasts as long as the process.

@@ -11,7 +11,8 @@ Future<void> main(List<String> args) async {
     exit(0);
   }
   final env = Platform.environment;
-  if (shouldDetach(macOS: Platform.isMacOS, env: env, stdoutType: stdioType(stdout))) {
+  // stdout is looked at only on macOS: elsewhere there may be no handle
+  if (shouldDetach(macOS: Platform.isMacOS, env: env, stdout: stdoutReader)) {
     try {
       await Process.start(
         Platform.resolvedExecutable,

@@ -283,15 +283,38 @@ void describeExitTests() {
 
   group('macOS', () {
     test('detaches only when started by LaunchServices, once', () {
-      bool d(bool mac, StdioType out, [Map<String, String> env = const {}]) =>
-          shouldDetach(macOS: mac, env: env, stdoutType: out);
-      expect(d(true, StdioType.other), isTrue); // Finder, Dock, launchd: /dev/null
-      expect(d(true, StdioType.file), isTrue);
-      expect(d(true, StdioType.terminal), isFalse);
-      expect(d(true, StdioType.pipe), isFalse); // tests, CI
-      expect(d(true, StdioType.other, {'MINESYNC_DETACHED': '1'}), isFalse);
-      expect(d(false, StdioType.other), isFalse);
+      var asked = 0;
+      bool d(bool mac, StdoutReader out, [Map<String, String> env = const {}]) =>
+          shouldDetach(macOS: mac, env: env, stdout: () => (asked++, out).$2);
+      expect(d(true, StdoutReader.nobody), isTrue); // Finder, Dock, launchd
+      expect(d(true, StdoutReader.terminal), isFalse);
+      expect(d(true, StdoutReader.pipe), isFalse); // tests, CI
+      expect(d(true, StdoutReader.nobody, {'MINESYNC_DETACHED': '1'}), isFalse);
+      asked = 0;
+      // elsewhere stdout is not even looked at (Windows may have no handle)
+      expect(d(false, StdoutReader.nobody), isFalse);
+      expect(asked, 0);
     });
+
+    test('/dev/null is nobody, a pipe is a pipe', () async {
+      // Dart's stdioType calls /dev/null a terminal: a launch from Finder
+      // would look like one from a shell and the launcher would not detach
+      final dir = await Directory.systemTemp.createTemp('reader');
+      addTearDown(() => dir.delete(recursive: true));
+      Future<String> reader(String redirect) async {
+        final out = p.join(dir.path, 'out');
+        final r = await Process.run('sh', [
+          '-c',
+          '"${Platform.resolvedExecutable}" run test/support/stdout_reader.dart "$out" $redirect',
+        ]);
+        expect(r.exitCode, 0, reason: '${r.stderr}');
+        return File(out).readAsString();
+      }
+
+      expect(await reader('> /dev/null'), 'nobody');
+      expect(await reader('| cat'), 'pipe');
+      expect(await reader('> "${p.join(dir.path, 'file')}"'), 'nobody');
+    }, skip: Platform.isWindows ? 'needs sh' : null);
 
     test('quarantine removed from a copied version', () async {
       final d = await Directory.systemTemp.createTemp('quarantine');

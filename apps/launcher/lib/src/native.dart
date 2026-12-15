@@ -37,6 +37,33 @@ const _mbSetForeground = 0x10000;
 const _mbTopmost = 0x40000;
 
 /// Shows [message] in a native dialog and waits for the user to close it.
+/// Who reads the launcher's stdout.
+enum StdoutReader {
+  /// A real terminal: someone started it from a shell.
+  terminal,
+
+  /// A pipe: tests, CI, a script.
+  pipe,
+
+  /// Nobody: /dev/null (Finder, Dock, launchd), a file, or no standard
+  /// handles at all (Windows shortcut, Start menu).
+  nobody,
+}
+
+/// Dart's [stdioType] is not enough: it calls every character device a
+/// terminal, /dev/null included (what Finder gives an app), and on Windows
+/// it throws when the process has no standard handles (started from a
+/// shortcut). [Stdout.hasTerminal] asks isatty instead.
+StdoutReader stdoutReader() {
+  try {
+    if (stdout.hasTerminal) return StdoutReader.terminal;
+    if (stdioType(stdout) == StdioType.pipe) return StdoutReader.pipe;
+  } on Object {
+    // no standard handles: nobody reads
+  }
+  return StdoutReader.nobody;
+}
+
 /// For the errors that would otherwise leave nothing on screen: the Windows
 /// launcher has no console, and on macOS it has no Dock icon. Only when
 /// nobody reads stdout (started from a shortcut, the Start menu or the
@@ -47,10 +74,8 @@ const _mbTopmost = 0x40000;
 /// skipped, or failed and why.
 Future<String> showFatalError(String title, String message) async {
   try {
-    final out = stdioType(stdout);
-    if (out == StdioType.terminal || out == StdioType.pipe) {
-      return 'dialog skipped: stdout is a ${out == StdioType.pipe ? 'pipe' : 'terminal'}';
-    }
+    final out = stdoutReader();
+    if (out != StdoutReader.nobody) return 'dialog skipped: stdout is a ${out.name}';
     if (Platform.isWindows) {
       final box = DynamicLibrary.open(
         'user32.dll',
@@ -108,9 +133,5 @@ Future<void> clearQuarantine(String dir, {void Function(String)? log}) async {
 bool shouldDetach({
   required bool macOS,
   required Map<String, String> env,
-  required StdioType stdoutType,
-}) =>
-    macOS &&
-    env['MINESYNC_DETACHED'] != '1' &&
-    stdoutType != StdioType.terminal &&
-    stdoutType != StdioType.pipe;
+  required StdoutReader Function() stdout,
+}) => macOS && env['MINESYNC_DETACHED'] != '1' && stdout() == StdoutReader.nobody;
