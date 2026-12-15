@@ -114,6 +114,7 @@ final class SessionConfig {
     this.quietCap = const Duration(seconds: 15),
     this.consoleLines = 2000,
     this.uploadRetry = const Duration(seconds: 15),
+    this.saveOnRetry = const [Duration(seconds: 1), Duration(seconds: 3), Duration(seconds: 10)],
   });
 
   final Duration autosaveEvery;
@@ -140,6 +141,7 @@ final class SessionConfig {
     quietCap: quietCap,
     consoleLines: consoleLines,
     uploadRetry: uploadRetry,
+    saveOnRetry: saveOnRetry,
   );
 
   /// The same values that matter to the player.
@@ -162,6 +164,11 @@ final class SessionConfig {
   /// After an upload that failed because the hub does not answer, how often
   /// to retry the pending snapshot (without waiting for the next save).
   final Duration uploadRetry;
+
+  /// Waits before each new try of a `save-on` that failed (a console busy
+  /// for a moment): until it goes through, the server writes nothing to
+  /// disk, and only the next autosave would send another one.
+  final List<Duration> saveOnRetry;
 }
 
 /// Game session on a space.
@@ -675,15 +682,7 @@ final class Session {
       _emit(SessionWarning('saveFailed', cause: e));
       if (_hubDown(e)) _armRetry();
     } finally {
-      if (saveOff && proc.running) {
-        try {
-          await proc.send('save-on');
-        } on Object catch (e) {
-          // with the server shutting down the console is already closed, and
-          // stop saves anyway
-          if (!_stopRequested && !_serverStopping) _emit(SessionWarning('saveOnFailed', cause: e));
-        }
-      }
+      if (saveOff && proc.running) await _saveOn(proc);
       _saving = false;
       if (_state == SessionState.saving) _setState(SessionState.running);
       _armEmpty();
@@ -691,6 +690,29 @@ final class Session {
     // with the session closing the snapshot stays in the outbox: the final
     // upload removes it and replaces it, from the real files
     if (snap != null && !_finalizing) _startUpload(at!);
+  }
+
+  /// `save-on` after a save cycle, retried after each wait of
+  /// [SessionConfig.saveOnRetry]: before, one failure left the server in
+  /// save-off (nothing written to disk, a crash losing everything since)
+  /// until the next autosave. A server stopping needs none: its console is
+  /// closing, and the stop saves anyway.
+  Future<void> _saveOn(ServerProcess proc) async {
+    final waits = config.saveOnRetry;
+    for (var i = 0; ; i++) {
+      try {
+        await proc.send('save-on');
+        return;
+      } on Object catch (e) {
+        if (_stopRequested || _serverStopping || !proc.running) return;
+        if (i >= waits.length) {
+          _emit(SessionWarning('saveOnFailed', cause: e));
+          return;
+        }
+        await Future<void>.delayed(waits[i]);
+        if (_stopRequested || _serverStopping || !proc.running) return;
+      }
+    }
   }
 
   /// Waits for the save confirmation; the time restarts at every server

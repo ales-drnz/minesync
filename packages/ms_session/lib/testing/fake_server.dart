@@ -22,6 +22,10 @@ final class FakeServer implements ServerProcess {
   /// Commands whose send fails (blocked console) while the server is alive.
   final failSends = <String>{};
 
+  /// Commands whose next sends fail, as many times as given (a console
+  /// busy for a moment).
+  final failNext = <String, int>{};
+
   final _lines = StreamController<ServerLine>();
   final _exit = Completer<ServerEnd>();
   final commands = <String>[];
@@ -75,6 +79,11 @@ final class FakeServer implements ServerProcess {
   Future<void> send(String command) async {
     if (!running) throw StateError('not running');
     if (failSends.contains(command)) throw TimeoutException('blocked console: $command');
+    final n = failNext[command] ?? 0;
+    if (n > 0) {
+      failNext[command] = n - 1;
+      throw TimeoutException('blocked console: $command');
+    }
     commands.add(command);
     switch (command) {
       case 'save-off':

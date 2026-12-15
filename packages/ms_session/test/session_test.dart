@@ -685,6 +685,62 @@ void main() {
     expect(s.state, SessionState.ended);
   });
 
+  test('S11 save-on that fails for a moment is retried: the world is saved again', () async {
+    final s = session(
+      config: const SessionConfig(
+        autosaveEvery: Duration(hours: 1),
+        emptyStopAfter: null,
+        maxRestarts: 0,
+        quietStable: Duration(milliseconds: 100),
+        saveOnRetry: [Duration(milliseconds: 50), Duration(milliseconds: 100)],
+      ),
+      setup: (srv) => srv.failNext['save-on'] = 2,
+    );
+    final events = <SessionEvent>[];
+    s.events.listen(events.add);
+    final run = s.run();
+    await until<StateChanged>(
+      s.events,
+      (e) => e is StateChanged && e.state == SessionState.running,
+    );
+    servers.single.play();
+    expect(s.saveNow(), SaveRequest.started);
+    await until<StateChanged>(
+      s.events,
+      (e) => e is StateChanged && e.state == SessionState.running,
+    );
+    // without a save-on the server would stay in save-off until the next
+    // autosave (an hour here), writing nothing to disk
+    expect(servers.single.saveOn, isTrue);
+    expect(events.whereType<SessionWarning>().map((w) => w.code), isNot(contains('saveOnFailed')));
+    await s.stop();
+    await run;
+  });
+
+  test('S11 save-on that keeps failing: warned once the retries are over', () async {
+    final s = session(
+      config: const SessionConfig(
+        autosaveEvery: Duration(hours: 1),
+        emptyStopAfter: null,
+        maxRestarts: 0,
+        quietStable: Duration(milliseconds: 100),
+        saveOnRetry: [Duration(milliseconds: 50)],
+      ),
+      setup: (srv) => srv.failNext['save-on'] = 5,
+    );
+    final run = s.run();
+    await until<StateChanged>(
+      s.events,
+      (e) => e is StateChanged && e.state == SessionState.running,
+    );
+    expect(s.saveNow(), SaveRequest.started);
+    final w = await until<SessionWarning>(s.events, (e) => e is SessionWarning);
+    expect(w.code, 'saveOnFailed');
+    expect(servers.single.failNext['save-on'], 3, reason: 'two tries');
+    await s.stop();
+    await run;
+  });
+
   test('flush confirmation after a failed send: stop still works', () async {
     final s = session(
       config: const SessionConfig(
