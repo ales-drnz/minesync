@@ -14,7 +14,8 @@
 // trials, rollbacks and the restart with exit code 75 all stay in the Dart
 // launcher.
 //
-// Built by tools/package/macos/app.sh with swiftc; no Xcode project.
+// Built by tools/package/macos/app.sh with swiftc -parse-as-library; no
+// Xcode project.
 import AppKit
 
 let launcherName = "minesync-launcher"
@@ -43,18 +44,6 @@ func startLauncher(_ args: [String]) throws -> Process {
   // tell a start from the Finder (/dev/null) from one in a terminal.
   try p.run()
   return p
-}
-
-// No AppKit for a question asked from a script (tools/package/verify.sh).
-if arguments.contains("--selftest") {
-  do {
-    let p = try startLauncher(Array(arguments))
-    p.waitUntilExit()
-    exit(exitCode(p))
-  } catch {
-    FileHandle.standardError.write("\(launcherPath): \(error)\n".data(using: .utf8)!)
-    exit(70)
-  }
 }
 
 @MainActor
@@ -121,8 +110,26 @@ final class Stub: NSObject, NSApplicationDelegate {
   }
 }
 
-let app = NSApplication.shared
-let delegate = Stub()
-app.delegate = delegate
-app.setActivationPolicy(.accessory)
-app.run()
+@main
+enum Main {
+  @MainActor
+  static func main() {
+    // No AppKit for a question asked from a script (tools/package/verify.sh).
+    if arguments.contains("--selftest") {
+      do {
+        let p = try startLauncher(arguments)
+        p.waitUntilExit()
+        exit(exitCode(p))
+      } catch {
+        FileHandle.standardError.write("\(launcherPath): \(error)\n".data(using: .utf8)!)
+        exit(70)
+      }
+    }
+    let app = NSApplication.shared
+    let delegate = Stub()
+    app.delegate = delegate
+    app.setActivationPolicy(.accessory)
+    // the application keeps its delegate only weakly
+    withExtendedLifetime(delegate) { app.run() }
+  }
+}

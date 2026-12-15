@@ -107,7 +107,7 @@ build_package() {
 	local app=$WORK/MineSync.app
 	rm -rf "$app"
 	mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-	swiftc -O -target "$MAC_ARCH-apple-macos$MAC_MIN" \
+	swiftc -O -parse-as-library -target "$MAC_ARCH-apple-macos$MAC_MIN" \
 		-o "$app/Contents/MacOS/MineSync" "$REPO/apps/launcher/macos/MineSync.swift"
 	cp "$WORK/bin/minesync-launcher" "$app/Contents/MacOS/minesync-launcher"
 	chmod 755 "$app/Contents/MacOS/MineSync" "$app/Contents/MacOS/minesync-launcher"
