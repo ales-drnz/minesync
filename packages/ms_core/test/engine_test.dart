@@ -351,18 +351,93 @@ void main() {
     await expectLater(push('a'), throwsA(kind(SyncErrorKind.staleBase)));
   });
 
-  test('B-STORE-15 blobs that compress travel gzipped, already compressed ones do not', () async {
-    put('a', 'world/data/testo.dat', 'blocchi e punteggi ' * 5000);
+  void compressibleAndJar() {
+    put('a', 'world/data/testo.dat', 'blocks and scores ' * 5000);
     // the start of a zip (jar): not even tried
     File('${tmp.path}/a/mods/x.jar')
       ..createSync(recursive: true)
       ..writeAsBytesSync([0x50, 0x4b, 0x03, 0x04, ...List.filled(5000, 1)]);
+  }
+
+  test('B-STORE-15 blobs that compress travel as zstd, already compressed ones do not', () async {
+    compressibleAndJar();
     final r = await push('a');
     expect(r.generation!.n, 1);
-    expect(hub.gzipPuts, 1);
+    expect(hub.zstdPuts, 1);
+    expect(hub.gzipPuts, 0);
     await engine('b').pull();
-    expect(read('b', 'world/data/testo.dat'), 'blocchi e punteggi ' * 5000);
+    expect(hub.zstdGets, greaterThan(0));
+    expect(read('b', 'world/data/testo.dat'), 'blocks and scores ' * 5000);
     expect(File('${tmp.path}/b/mods/x.jar').readAsBytesSync().length, 5004);
+  });
+
+  test('B-STORE-15 a hub before 0.1.8 (no encodings at begin) gets gzip', () async {
+    hub
+      ..encodings = null
+      ..serveZstd = false;
+    compressibleAndJar();
+    expect((await push('a')).generation!.n, 1);
+    expect(hub.gzipPuts, 1);
+    expect(hub.zstdPuts, 0);
+    await engine('b').pull();
+    expect(read('b', 'world/data/testo.dat'), 'blocks and scores ' * 5000);
+  });
+
+  test('B-STORE-15 a zstd download that decodes to other bytes is retried and then fails', () async {
+    put('a', 'world/data/testo.dat', 'blocks and scores ' * 5000);
+    await push('a');
+    final h = hub.head(space)!;
+    expect(h.n, 1);
+    // served zstd of corrupted bytes: the frame decodes, the hash does not match
+    hub.corrupt.addAll(hub.blobs.keys);
+    await expectLater(engine('b').pull(), throwsA(kind(SyncErrorKind.corruptDownload)));
+    expect(exists('b', 'world/data/testo.dat'), isFalse);
+  });
+
+  test('B-STORE-15 download progress counts the blob bytes, not the compressed ones', () async {
+    put('a', 'world/data/testo.dat', 'blocks and scores ' * 5000);
+    await push('a');
+    var got = 0;
+    final n = await client.downloadBlob(
+      hub.blobs.keys.single,
+      (_) {},
+      size: 18 * 5000,
+      onProgress: (b) => got += b,
+    );
+    expect(n, 18 * 5000);
+    expect(got, 18 * 5000);
+    expect(hub.zstdGets, 1);
+  });
+
+  group('B-STORE-15 zstd', () {
+    test('round trip, content size in the header', () async {
+      final raw = Uint8List.fromList(List.generate(600000, (i) => i % 13));
+      final z = (await compressIfWorth(raw, BlobCoding.zstd))!;
+      expect(z.length, lessThan(raw.length ~/ 10));
+      expect(zstdContentSize(z), raw.length);
+      expect(zstdDecode(z, raw.length), raw);
+      expect(await zstdDecodeAsync(z, raw.length), raw);
+    });
+
+    test('a frame holding another size, or expanding beyond it, is refused', () {
+      final z = zstdEncode(Uint8List(2 << 20));
+      expect(() => zstdDecode(z, 1000), throwsFormatException);
+      expect(() => zstdDecode(z, (2 << 20) + 1), throwsFormatException);
+      expect(() => zstdDecode(Uint8List.fromList([1, 2, 3, 4, 5, 6]), 6), throwsFormatException);
+    });
+
+    test('not a frame: no content size', () {
+      expect(zstdContentSize(Uint8List.fromList([1, 2, 3, 4, 5, 6])), isNull);
+      expect(zstdContentSize(Uint8List(3)), isNull);
+    });
+
+    test('random data, too small or already compressed: null', () async {
+      final rng = Random(7);
+      final noise = Uint8List.fromList(List.generate(200000, (_) => rng.nextInt(256)));
+      expect(await compressIfWorth(noise, BlobCoding.zstd), isNull);
+      expect(await compressIfWorth(Uint8List(100), BlobCoding.zstd), isNull);
+      expect(await compressIfWorth(zstdEncode(Uint8List(50000)), BlobCoding.zstd), isNull);
+    });
   });
 
   group('B-STORE-15 gzipIfWorth', () {

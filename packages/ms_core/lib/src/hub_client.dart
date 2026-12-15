@@ -9,6 +9,7 @@ import 'dart:typed_data';
 
 import 'package:ms_protocol/ms_protocol.dart';
 
+import 'compress.dart';
 import 'windows_retry.dart';
 
 /// The hub does not answer (network, DNS, connection refused, timeout).
@@ -412,10 +413,9 @@ final class HubClient {
 
   // --- blob -------------------------------------------------------------------
 
-  /// Uploads a blob. [data] produces exactly [size] bytes; [onProgress]
-  /// receives the bytes sent.
-  /// Uploads the blob [hash]: [size] bytes of [data], already gzip-compressed
-  /// if [gzipped] (the hub verifies it on the decompressed content).
+  /// Uploads the blob [hash]: [size] bytes of [data], already compressed
+  /// with [encoding] if given (the hub verifies the decompressed content).
+  /// [onProgress] receives the bytes sent.
   Future<void> uploadBlob(
     String pushId,
     String hash,
@@ -423,13 +423,13 @@ final class HubClient {
     Stream<List<int>> data, {
     void Function(int sent)? onProgress,
     Future<Object>? abort,
-    bool gzipped = false,
+    BlobCoding? encoding,
   }) async {
     final req = await _open('PUT', _u('pushes/${_seg(pushId)}/blobs/$hash'));
     req.headers
       ..contentType = ContentType.binary
       ..contentLength = size;
-    if (gzipped) req.headers.set(HttpHeaders.contentEncodingHeader, 'gzip');
+    if (encoding != null) req.headers.set(HttpHeaders.contentEncodingHeader, encoding.header);
     final watch = _Watchdog(idleTimeout, () => req.abort(TransferStalled('upload $hash')));
     Object? aborted;
     final detach = _onAbort(abort, (reason) {
@@ -461,15 +461,25 @@ final class HubClient {
   }
 
   /// Downloads a blob (or a range with [offset]) into [sink]. Returns the
-  /// bytes received. [onProgress] receives the bytes as they come.
+  /// bytes received, decompressed. [onProgress] receives the bytes as they
+  /// come.
+  ///
+  /// With [size], the blob's size from the manifest, the hub may send it
+  /// as zstd (hubs from 0.1.8 send a stored zstd blob as it is): it is
+  /// decoded here, and [onProgress] gets the difference once decoded, so
+  /// its total is still the blob's size. gzip is decoded by [HttpClient].
   Future<int> downloadBlob(
     String hash,
     void Function(Uint8List chunk) sink, {
     void Function(int received)? onProgress,
     int offset = 0,
+    int? size,
   }) async {
     final req = await _open('GET', _u('blobs/$hash'));
     if (offset > 0) req.headers.set(HttpHeaders.rangeHeader, 'bytes=$offset-');
+    if (offset == 0 && size != null) {
+      req.headers.set(HttpHeaders.acceptEncodingHeader, 'zstd, gzip');
+    }
     final watch = _Watchdog(idleTimeout, () => req.abort(TransferStalled('download $hash')));
     var got = 0;
     try {
@@ -477,6 +487,31 @@ final class HubClient {
       watch.kick();
       if (res.statusCode != 200 && res.statusCode != 206) await _drainOrThrow(res);
       watch.stop();
+      final zstd =
+          res.headers.value(HttpHeaders.contentEncodingHeader)?.trim().toLowerCase() ==
+          BlobCoding.zstd.header;
+      if (zstd) {
+        if (size == null) throw HubUnreachable('blob $hash: zstd body not asked for');
+        final buf = BytesBuilder(copy: false);
+        await for (final b in _idle(res, 'download $hash')) {
+          buf.add(b);
+          // a frame is at most a few bytes longer than its content
+          if (buf.length > size + 1024) {
+            throw HubUnreachable('blob $hash: compressed body larger than the blob');
+          }
+          onProgress?.call(b.length);
+        }
+        final wire = buf.length;
+        final Uint8List raw;
+        try {
+          raw = await zstdDecodeAsync(buf.takeBytes(), size);
+        } on FormatException catch (e) {
+          throw HubUnreachable('blob $hash: $e');
+        }
+        sink(raw);
+        onProgress?.call(raw.length - wire);
+        return raw.length;
+      }
       await for (final b in _idle(res, 'download $hash')) {
         final u = b is Uint8List ? b : Uint8List.fromList(b);
         sink(u);

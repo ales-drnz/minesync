@@ -770,19 +770,34 @@ final class PushBegin {
 
 /// Response to [PushBegin].
 final class PushStarted {
-  const PushStarted({required this.pushId, required this.missing});
+  const PushStarted({
+    required this.pushId,
+    required this.missing,
+    this.encodings = legacyEncodings,
+  });
 
   factory PushStarted.fromJson(Object? j) {
     final m = obj(j, 'push');
-    return PushStarted(pushId: str(m, 'pushId'), missing: strings(m, 'missing'));
+    return PushStarted(
+      pushId: str(m, 'pushId'),
+      missing: strings(m, 'missing'),
+      encodings: m['encodings'] == null ? legacyEncodings : strings(m, 'encodings'),
+    );
   }
+
+  /// What hubs before 0.1.8, which do not say, accept.
+  static const legacyEncodings = ['gzip'];
 
   final String pushId;
 
   /// Blobs the hub does not have and that must be uploaded.
   final List<String> missing;
 
-  Map<String, Object?> toJson() => {'pushId': pushId, 'missing': missing};
+  /// `Content-Encoding` values the hub accepts for blob uploads, besides
+  /// none. Since 0.1.8: `zstd` and `gzip`.
+  final List<String> encodings;
+
+  Map<String, Object?> toJson() => {'pushId': pushId, 'missing': missing, 'encodings': encodings};
 }
 
 /// A hub event.

@@ -559,6 +559,7 @@ final class SyncEngine {
       await client.downloadBlob(
         part.h,
         buf.add,
+        size: part.size,
         onProgress: (n) {
           reported += n;
           progress(n);
@@ -797,13 +798,17 @@ final class SyncEngine {
       // one bucket for all parallel uploads: the limit applies to the total,
       // not to each blob
       final bucket = Throttle(limit);
+      // zstd with hubs from 0.1.8, which store it as it is; gzip before
+      final coding = started.encodings.contains(BlobCoding.zstd.header)
+          ? BlobCoding.zstd
+          : BlobCoding.gzip;
       await _forEachLimited(started.missing, math.min(parallel, 4), (h) async {
         ct.check();
         final size = sizes[h]!;
         // a blob is at most one chunk: it is read whole and, if worthwhile,
         // travels compressed (compression runs in another isolate)
         final raw = size <= gzipMaxBlob ? await _readAll(open(h, size)) : null;
-        final z = raw == null ? null : await gzipIfWorth(raw);
+        final z = raw == null ? null : await compressIfWorth(raw, coding);
         final body = z ?? raw;
         var sent = 0;
         await _api(() async {
@@ -816,7 +821,7 @@ final class SyncEngine {
             body?.length ?? size,
             bucket.apply(body == null ? open(h, size) : _slices(body)),
             abort: ct.whenCancelled,
-            gzipped: z != null,
+            encoding: z == null ? null : coding,
             onProgress: (n) {
               // progress counts the file's bytes, not the compressed ones
               wire += n;

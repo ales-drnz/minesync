@@ -10,6 +10,8 @@ environment:
 dev_dependencies:
   test: ^1.26.0
 dependencies:
+  # archive: MIT, already in the workspace (pure Dart zstd for blobs)
+  archive: ^4.7.1
   crypto: ^3.0.8
   ffi: ^2.2.0
   ms_protocol: ^0.1.0

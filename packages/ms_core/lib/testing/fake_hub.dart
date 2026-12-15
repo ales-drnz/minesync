@@ -11,6 +11,8 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:ms_protocol/ms_protocol.dart';
 
+import '../src/compress.dart';
+
 final class _Space {
   _Space(this.id, this.name);
   final String id;
@@ -31,6 +33,16 @@ final class _Push {
   final PushBegin begin;
   final String owner;
   GenerationSummary? committed;
+
+  /// Size of blob [h] in the pushed manifest.
+  int sizeOf(String h) {
+    for (final e in begin.manifest.files.values) {
+      for (final c in e.chunks ?? [Chunk(e.h, e.size)]) {
+        if (c.h == h) return c.size;
+      }
+    }
+    throw const ApiError(ErrorCode.badRequest, 'not in push');
+  }
 }
 
 /// Binary body for a response of [FakeHub.stubs].
@@ -83,6 +95,20 @@ final class FakeHub {
 
   /// Blob uploads that arrived gzip-compressed.
   int gzipPuts = 0;
+
+  /// Blob uploads that arrived zstd-compressed.
+  int zstdPuts = 0;
+
+  /// Upload encodings announced at push begin: a hub before 0.1.8 does not
+  /// announce any (null), and clients fall back to gzip.
+  List<String>? encodings = const ['zstd', 'gzip'];
+
+  /// Blob downloads served zstd-compressed (the client asked for it).
+  int zstdGets = 0;
+
+  /// Whether downloads are served as zstd when the client accepts it, as
+  /// hubs from 0.1.8 do for blobs stored compressed.
+  bool serveZstd = true;
 
   /// Blobs served corrupted.
   final corrupt = <String>{};
@@ -346,13 +372,15 @@ final class FakeHub {
       }
       final id = 'push-${++_seq}';
       _pushes[id] = _Push(sp, p, member);
-      return PushStarted(
+      final started = PushStarted(
         pushId: id,
         missing: [
           for (final b in p.manifest.blobs)
             if (!blobs.containsKey(b)) b,
         ],
       ).toJson();
+      final enc = encodings;
+      return enc == null ? (started..remove('encodings')) : {...started, 'encodings': enc};
     }
     if (s.length == 4 && s[0] == 'pushes' && s[2] == 'blobs' && m == 'PUT') {
       final p = _pushes[s[1]] ?? (throw const ApiError(ErrorCode.notFound, 'no push'));
@@ -364,10 +392,17 @@ final class FakeHub {
       var bytes = await req
           .fold<BytesBuilder>(BytesBuilder(), (a, b) => a..add(b))
           .then((b) => b.takeBytes());
-      final gz = req.headers.value(HttpHeaders.contentEncodingHeader) == 'gzip';
-      if (gz) {
+      final enc = req.headers.value(HttpHeaders.contentEncodingHeader);
+      if (enc == 'gzip') {
         gzipPuts++;
         bytes = Uint8List.fromList(gzip.decode(bytes));
+      } else if (enc == 'zstd' && (encodings ?? const []).contains('zstd')) {
+        zstdPuts++;
+        try {
+          bytes = zstdDecode(bytes, p.sizeOf(h));
+        } on FormatException {
+          throw const ApiError(ErrorCode.badHash, 'bad zstd');
+        }
       }
       if (crypto.sha256.convert(bytes).toString() != h) {
         throw const ApiError(ErrorCode.badHash, 'bad hash');
@@ -421,6 +456,16 @@ final class FakeHub {
       }
       final out = Uint8List.fromList(b);
       if (corrupt.contains(s[1]) && out.isNotEmpty) out[0] ^= 0xff;
+      final acceptsZstd = (req.headers.value(HttpHeaders.acceptEncodingHeader) ?? '')
+          .split(',')
+          .any((e) => e.trim() == 'zstd');
+      if (serveZstd && acceptsZstd && req.headers.value(HttpHeaders.rangeHeader) == null) {
+        zstdGets++;
+        res.headers.set(HttpHeaders.contentEncodingHeader, 'zstd');
+        res.add(zstdEncode(out));
+        await res.close();
+        return _streamed;
+      }
       res.add(out);
       await res.close();
       return _streamed;
