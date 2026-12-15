@@ -71,3 +71,36 @@ Future<void> showFatalError(String title, String message) async {
     // nothing else to try: the log has the details
   }
 }
+
+/// macOS: removes com.apple.quarantine from [dir] and everything in it.
+/// The starting version is copied out of MineSync.app with File.copy, which
+/// on macOS copies extended attributes too: from a downloaded dmg the copy
+/// would be quarantined and Gatekeeper would assess (and, unsigned, refuse)
+/// the inner app on its first start. No-op elsewhere; never throws.
+Future<void> clearQuarantine(String dir, {void Function(String)? log}) async {
+  if (!Platform.isMacOS) return;
+  try {
+    final r = await Process.run('/usr/bin/xattr', ['-dr', 'com.apple.quarantine', dir]);
+    if (r.exitCode != 0) log?.call('xattr on $dir: ${r.stderr}'.trim());
+  } on Object catch (e) {
+    log?.call('xattr on $dir: $e');
+  }
+}
+
+/// macOS, started by LaunchServices (Finder, Dock, Launchpad, Spotlight):
+/// the launcher must not stay the process LaunchServices knows. While it
+/// lives, opening MineSync.app again does not start a new process but sends
+/// a "reopen" event to it, and a Dart process never reads Apple events: the
+/// click does nothing. So it goes on in a detached child (which
+/// LaunchServices does not track) and exits; the next open starts a new
+/// launcher, which asks the running app to show itself. Not from a terminal
+/// or a pipe (development, tests) and not twice.
+bool shouldDetach({
+  required bool macOS,
+  required Map<String, String> env,
+  required StdioType stdoutType,
+}) =>
+    macOS &&
+    env['MINESYNC_DETACHED'] != '1' &&
+    stdoutType != StdioType.terminal &&
+    stdoutType != StdioType.pipe;

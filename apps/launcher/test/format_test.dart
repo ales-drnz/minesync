@@ -280,4 +280,34 @@ void describeExitTests() {
       expect(await File(old).readAsString(), 'old launcher');
     });
   });
+
+  group('macOS', () {
+    test('detaches only when started by LaunchServices, once', () {
+      bool d(bool mac, StdioType out, [Map<String, String> env = const {}]) =>
+          shouldDetach(macOS: mac, env: env, stdoutType: out);
+      expect(d(true, StdioType.other), isTrue); // Finder, Dock, launchd: /dev/null
+      expect(d(true, StdioType.file), isTrue);
+      expect(d(true, StdioType.terminal), isFalse);
+      expect(d(true, StdioType.pipe), isFalse); // tests, CI
+      expect(d(true, StdioType.other, {'MINESYNC_DETACHED': '1'}), isFalse);
+      expect(d(false, StdioType.other), isFalse);
+    });
+
+    test('quarantine removed from a copied version', () async {
+      final d = await Directory.systemTemp.createTemp('quarantine');
+      addTearDown(() => d.delete(recursive: true));
+      final f = File(p.join(d.path, 'MineSync.app', 'Contents', 'MacOS', 'minesync_desktop'));
+      await f.create(recursive: true);
+      final set = await Process.run('/usr/bin/xattr', [
+        '-w',
+        'com.apple.quarantine',
+        '0081;00000000;Safari;',
+        f.path,
+      ]);
+      expect(set.exitCode, 0, reason: '${set.stderr}');
+      await clearQuarantine(d.path);
+      final get = await Process.run('/usr/bin/xattr', ['-p', 'com.apple.quarantine', f.path]);
+      expect(get.exitCode, isNot(0), reason: 'still quarantined: ${get.stdout}');
+    }, skip: Platform.isMacOS ? false : 'macOS only (runs in CI)');
+  });
 }

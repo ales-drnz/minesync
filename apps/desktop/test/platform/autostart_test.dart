@@ -87,4 +87,54 @@ void main() {
     expect(launchCommand({'APPIMAGE': 'A'}), 'A');
     expect(launchCommand(const {}), Platform.resolvedExecutable);
   });
+
+  group('macOS launch command', () {
+    const translocated =
+        '/private/var/folders/x/T/AppTranslocation/1A2B/d/MineSync.app/Contents/MacOS/MineSync';
+    const installed = '/Applications/MineSync.app/Contents/MacOS/MineSync';
+
+    test('translocated or on the dmg: the copy in Applications', () {
+      for (final cmd in [translocated, '/Volumes/MineSync/MineSync.app/Contents/MacOS/MineSync']) {
+        expect(
+          launchCommand(
+            {'MINESYNC_LAUNCHER': cmd},
+            os: HostOs.macos,
+            exists: (p) => p == installed,
+          ),
+          installed,
+        );
+      }
+    });
+
+    test('also in ~/Applications', () {
+      const mine = '/Users/a/Applications/MineSync.app/Contents/MacOS/MineSync';
+      expect(
+        launchCommand(
+          {'MINESYNC_LAUNCHER': translocated, 'HOME': '/Users/a'},
+          os: HostOs.macos,
+          exists: (p) => p == mine,
+        ),
+        mine,
+      );
+    });
+
+    test('no copy in Applications, or already a stable path: unchanged', () {
+      expect(
+        launchCommand({'MINESYNC_LAUNCHER': translocated}, os: HostOs.macos, exists: (_) => false),
+        translocated,
+      );
+      expect(
+        launchCommand({'MINESYNC_LAUNCHER': installed}, os: HostOs.macos, exists: (_) => true),
+        installed,
+      );
+      expect(
+        launchCommand(
+          {'MINESYNC_LAUNCHER': '/Volumes/x/MineSync'},
+          os: HostOs.linux,
+          exists: (_) => true,
+        ),
+        '/Volumes/x/MineSync',
+      );
+    });
+  });
 }

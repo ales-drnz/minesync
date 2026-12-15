@@ -220,6 +220,7 @@ final class Launcher {
           final partial = '${inst.versionDir(bv)}.partial';
           await rmrf(partial);
           await copyTree(boot!, partial);
+          await clearQuarantine(partial, log: log);
           await renameRetry(partial, inst.versionDir(bv), dir: true);
           fsyncDir(inst.versionsDir);
         }

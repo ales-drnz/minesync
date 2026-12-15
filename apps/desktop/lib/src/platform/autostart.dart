@@ -27,8 +27,31 @@ HostOs get hostOs => Platform.isWindows
 
 /// Command to register: the launcher if there is one (the AppImage itself
 /// when running from it), otherwise the running executable.
-String launchCommand(Map<String, String> env) =>
-    env['MINESYNC_LAUNCHER'] ?? env['APPIMAGE'] ?? Platform.resolvedExecutable;
+///
+/// macOS: MineSync.app opened where it was downloaded is run by Gatekeeper
+/// from a random read-only copy (App Translocation, a new path on every
+/// start), or straight from the dmg under /Volumes. Neither path survives:
+/// the copy in Applications is used if there is one.
+String launchCommand(
+  Map<String, String> env, {
+  HostOs? os,
+  bool Function(String path) exists = _exists,
+}) {
+  final cmd = env['MINESYNC_LAUNCHER'] ?? env['APPIMAGE'] ?? Platform.resolvedExecutable;
+  if ((os ?? hostOs) != HostOs.macos || !isTransientMacPath(cmd)) return cmd;
+  const inBundle = 'MineSync.app/Contents/MacOS/MineSync';
+  final home = env['HOME'];
+  for (final c in ['/Applications/$inBundle', if (home != null) '$home/Applications/$inBundle']) {
+    if (exists(c)) return c;
+  }
+  return cmd;
+}
+
+/// A path Gatekeeper or the dmg made up, gone after this run.
+bool isTransientMacPath(String path) =>
+    path.contains('/AppTranslocation/') || path.startsWith('/Volumes/');
+
+bool _exists(String path) => File(path).existsSync();
 
 final class SystemAutostart implements AutostartService {
   SystemAutostart({

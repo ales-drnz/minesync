@@ -11,6 +11,19 @@ Future<void> main(List<String> args) async {
     exit(0);
   }
   final env = Platform.environment;
+  if (shouldDetach(macOS: Platform.isMacOS, env: env, stdoutType: stdioType(stdout))) {
+    try {
+      await Process.start(
+        Platform.resolvedExecutable,
+        args,
+        environment: {...env, 'MINESYNC_DETACHED': '1'},
+        mode: ProcessStartMode.detached,
+      );
+      exit(0);
+    } on Object {
+      // could not detach: go on here, as before
+    }
+  }
   final layout = LauncherLayout.detect(env, Platform.resolvedExecutable);
   int seconds(String key, int fallback) => int.tryParse(env[key] ?? '') ?? fallback;
   final l = Launcher(
