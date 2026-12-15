@@ -556,7 +556,7 @@ class _SessionScreenState extends State<SessionScreen> {
           : MsStack(
               gap: 12,
               children: [
-                // the address in the box, "Copy" beside it and equal height;
+                // the address in the box, «Copy» beside it and equal height;
                 // the address does not break in half: if there is no room the
                 // button goes below
                 MsRow(
@@ -1025,7 +1025,7 @@ class _NoticesPanel extends StatelessWidget {
   static bool _info(String code) => code == 'keptMine' || code == 'autostop';
 }
 
-/// Notice for a refused port "Retry": the hub's expected refusals
+/// Notice for a refused port «Try again»: the hub's expected refusals
 /// (too soon, no lock, test off) are gentle notices, the rest is an
 /// error.
 (String, MsToastTone) portRetryNotice(AppStrings s, Object e) {
@@ -1046,7 +1046,7 @@ class _NoticesPanel extends StatelessWidget {
 }
 
 /// Outcome of the port test the hub ran towards this PC, with
-/// "Retry". Updates by itself with the `port` event.
+/// «Try again». Updates by itself with the `port` event.
 class _PortCheckRow extends StatefulWidget {
   const _PortCheckRow({required this.space, required this.check});
   final String space;
@@ -1127,7 +1127,7 @@ class _PortCheckRowState extends State<_PortCheckRow> {
   }
 }
 
-/// Download bar of the updates, in the "Update" phase.
+/// Download bar of the updates, in the «Update» phase.
 class _DownloadProgress extends StatelessWidget {
   const _DownloadProgress({required this.info});
   final UploadInfo info;

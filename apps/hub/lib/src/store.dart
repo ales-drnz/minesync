@@ -56,7 +56,7 @@ final class StoreOptions {
   final Duration maintenanceDelay;
 
   /// Free-space threshold from MINESYNC_MIN_FREE: when set, it wins over
-  /// Admin › Disk.
+  /// «Admin › History and disk».
   final int? minFreeOverride;
 
   /// At most how often the disk usage per space is recomputed.
@@ -559,7 +559,7 @@ final class HubStore {
     return DiskInfo(free: u.free, total: u.total, minFree: minFreeFor(u.total));
   }
 
-  /// Effective threshold: MINESYNC_MIN_FREE if set, otherwise Admin › Disk.
+  /// Effective threshold: MINESYNC_MIN_FREE if set, otherwise «Admin › History and disk».
   int minFreeFor(int total) => options.minFreeOverride ?? settings.disk.thresholdFor(total);
 
   /// Throws `disk_full` if the free space is below the threshold. At most one
@@ -653,7 +653,7 @@ final class HubStore {
   SettingsChange _change(Identity who, String section) =>
       SettingsChange(by: who.name, byId: who.id, at: clock.wallMs(), section: section);
 
-  /// Records a change made elsewhere (Telegram) as «Last change».
+  /// Records a change made elsewhere (Telegram) as «Last change: …».
   /// Publishes no events: whoever made the change does.
   Future<void> noteSettingsChange(Identity who, String section) => _settingsIo.run(() async {
     final c = _change(who, section);
@@ -774,7 +774,7 @@ final class HubStore {
   }
 
   /// Name, own exclusions and overrides of a space. The overrides also
-  /// update «Last change» (section `spaces`).
+  /// update «Last change: …» (section `spaces`).
   Future<Map<String, Object?>> patchSpace(Identity who, String id, Map<String, Object?> body) {
     final st = _space(id);
     return st.mutex.run(() async {

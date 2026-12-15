@@ -205,7 +205,7 @@ abstract interface class HubApi {
     String? topic,
   });
 
-  /// Chats seen by the bot ("Find chats").
+  /// Chats seen by the bot («Find chat»).
   Future<List<TelegramChat>> findTelegramChats({String? token});
 
   // --- download -----------------------------------------------------------

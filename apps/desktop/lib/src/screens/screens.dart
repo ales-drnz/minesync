@@ -34,7 +34,7 @@ Widget screenFor(AppRoute r) => switch (r) {
 };
 
 /// A server's page: the session when it is hosted from this PC, otherwise the
-/// overview (no empty "Sessione" tab).
+/// overview (no empty «Session» tab).
 class ServerOrSession extends StatelessWidget {
   const ServerOrSession({super.key, required this.space});
   final String space;

@@ -1741,7 +1741,7 @@ String _dep(String what) => switch (what) {
   _ => 'Minecraft',
 };
 
-/// «>=0.20.1» becomes «0.20.1 o successivo»; other predicates stay.
+/// «>=0.20.1» becomes «0.20.1 or later»; other predicates stay.
 String _req(String predicate, String orLater) {
   final p = predicate.trim();
   return p.startsWith('>=') && !p.contains(' ') ? '${p.substring(2)} $orLater' : p;

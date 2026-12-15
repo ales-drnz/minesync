@@ -1,4 +1,4 @@
-// Server detail: Gioca panel by lock state, on this PC (local copy, Java),
+// Server detail: «Play» panel by lock state, on this PC (local copy, Java),
 // transfer and outcomes, actions, double confirmation to force.
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
@@ -105,9 +105,9 @@ void main() {
     final s = serverState();
     await pumpApp(t, s);
     expect(msText('Nessuno sta giocando'), findsOneWidget);
-    // under Gioca, only when there is something to wait for
+    // under «Play», only when there is something to wait for
     expect(msText('2 file da scaricare'), findsWidgets);
-    // no "Sessione" tab: the session takes the place of the overview
+    // no «Session» tab: the session takes the place of the overview
     expect(msText('Sessione'), findsNothing);
     await t.tap(msButton('Gioca'));
     await t.pump(const Duration(seconds: 1));
@@ -142,7 +142,7 @@ void main() {
     );
     expect(para.didExceedMaxLines, isFalse);
     expect(para.size.height, greaterThan(24 * 1.5));
-    // and it all stays in the row: «Cambia» beside it, inside the panel
+    // and it all stays in the row: «Change» beside it, inside the panel
     expect(t.getRect(text).right, lessThan(t.getRect(msButton('Cambia').first).left));
   });
 
@@ -223,16 +223,16 @@ void main() {
     final s = serverState(route: 'survival');
     await pumpApp(t, s);
     expect(msText('bob sta giocando'), findsWidgets);
-    // fixed hub address with «Copia», in the top panel
+    // fixed hub address with «Copy», in the top panel
     expect(msText('zerotier.survival.internal'), findsOneWidget);
     expect(msButton('Copia'), findsOneWidget);
-    // forcing (admin) is in the «Altro» menu
+    // forcing (admin) is in the «More» menu
     await t.tap(msButton('Altro'));
     await t.pump();
     expect(find.bySemanticsLabel('Forza e gioca (admin)'), findsOneWidget);
     await t.sendKeyEvent(LogicalKeyboardKey.escape);
     await t.pump();
-    // in place of the disabled Gioca: «Avvisa quando è libero»
+    // in place of the disabled «Play»: «Notify when free»
     await t.tap(msButton('Avvisa quando è libero'));
     await t.pump();
     expect(s.notifyWhenFree('survival'), isTrue);
@@ -360,7 +360,7 @@ void main() {
   testWidgets('not linked: the folder under ~/MineSync is proposed', (t) async {
     final s = serverState(route: 'survival');
     await pumpApp(t, s);
-    // the proposed folder, used by the first Gioca; changed from «Cambia…»
+    // the proposed folder, used by the first «Play»; changed from «Change»
     expect(msText('~/MineSync/survival'), findsOneWidget);
     expect(msText('Il server viene scaricato qui al primo avvio.'), findsOneWidget);
   });
@@ -415,7 +415,7 @@ void main() {
     await pumpApp(t, s);
     await t.tap(msButton('Altro'));
     await t.pump();
-    // last item of the «Altro» menu, by keyboard
+    // last item of the «More» menu, by keyboard
     await t.sendKeyEvent(LogicalKeyboardKey.end);
     await t.pump();
     await t.sendKeyEvent(LogicalKeyboardKey.enter);

@@ -3,7 +3,7 @@
 import 'json.dart';
 import 'models.dart' show integer, obj, str, strings;
 
-/// Language of the bot's messages: `hub` follows Admin › General.
+/// Language of the bot's messages: `hub` follows «Admin › General».
 const List<String> telegramLanguages = ['hub', 'it', 'en'];
 
 enum TelegramState {

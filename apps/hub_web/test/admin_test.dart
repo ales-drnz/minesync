@@ -1,5 +1,5 @@
 // Admin area: each section with its edits (PATCH body), validation errors on
-// the field, Ripristina and default, confirmations (roles, cleanup, tokens),
+// the field, «Restore» and default, confirmations (roles, cleanup, tokens),
 // Telegram errors, live update when another admin changes something, golden of
 // each section.
 import 'package:flutter/rendering.dart';
@@ -220,7 +220,7 @@ void main() {
       );
       expect(msText('ZTNET_API_TOKEN'), findsOneWidget);
       // the variable sits below the label, with the padlock: no repeated
-      // «impostato all'avvio» chips
+      // «set at start» chips
       expect(msText('impostato all\'avvio'), findsNothing);
       expect(
         find.byWidgetPredicate(

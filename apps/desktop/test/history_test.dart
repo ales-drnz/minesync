@@ -77,7 +77,7 @@ void main() {
     await t.pump();
     expect(msButton('Ripristina #56…'), findsOneWidget);
     expect(msText('world/region/r.0.0.mca'), findsOneWidget);
-    // up to 12 files the list is complete, without «e altri N file»
+    // up to 12 files the list is complete, without «and N more files»
     expect(msTextContaining('e altri'), findsNothing);
     // the file filter is a segmented selector
     final dynamic seg = t.widget(

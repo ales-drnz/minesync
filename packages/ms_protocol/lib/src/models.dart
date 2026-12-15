@@ -100,7 +100,7 @@ final class HubInfo {
   final String version;
   final int api;
 
-  /// Default language of the messages (Admin › General): `auto`, `it`, `en`.
+  /// Default language of the messages («Admin › General»): `auto`, `it`, `en`.
   final String language;
 
   /// DNS zone of the servers, if the built-in DNS is on.
@@ -237,7 +237,7 @@ final class LockHolder {
   final LockInfo info;
 
   /// Address from which the hub sees the host (the socket, never a client
-  /// value): it is the «direct IP» and the DNS answer.
+  /// value): it is the «Direct IP» and the DNS answer.
   final String? ip;
 
   /// Last probe of the game port made by the hub.
@@ -266,7 +266,7 @@ enum PortState {
   reachable,
   blocked,
 
-  /// Probe off (Admin › Sessions) or push-only lock.
+  /// Probe off («Admin › Game sessions») or push-only lock.
   off;
 
   static PortState parse(Object? v) => enumOf(values, v, 'port state');
@@ -687,7 +687,7 @@ final class SpaceDetails {
   /// Exclusions added to this space.
   final List<String> ownExclusions;
 
-  /// Exclusions inherited from the profile (Admin › Exclusions), without the
+  /// Exclusions inherited from the profile («Admin › Exclusions»), without the
   /// system ones ([systemExclusions]).
   final List<String> profileExclusions;
 
@@ -812,7 +812,7 @@ final class HubEvent {
   bool get isUpload =>
       (type == EventType.lock || type == EventType.unlock) && data['action'] == 'push';
 
-  /// «Forced» release of one's own hanging session (Resume): it is not
+  /// «Forced» release of one's own hanging session («Resume»): it is not
   /// someone else's takeover.
   bool get isResume => type == EventType.force && actor != null && data['from'] == actor;
 

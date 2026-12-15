@@ -177,7 +177,7 @@ class _Heading extends StatelessWidget {
         LayoutBuilder(
           builder: (context, c) {
             final narrow = designWidth(context, c.maxWidth) < 720;
-            // icon, title and «Scarica zip» centered with each other
+            // icon, title and «Download zip» centered with each other
             final left = Row(
               children: [
                 SpaceIcon(id: id, size: 64),

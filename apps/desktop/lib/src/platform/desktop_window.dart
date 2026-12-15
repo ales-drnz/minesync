@@ -146,11 +146,11 @@ final class DesktopWindow with WindowListener implements WindowService {
   @override
   set onCloseRequested(Future<bool> Function()? handler) => _onClose = handler;
 
-  /// Close requested by the system (Alt+F4, Cmd+Q, dock menu) or by "Esci"
+  /// Close requested by the system (Alt+F4, Cmd+Q, dock menu) or by «Quit»
   /// in the system tray: if the handler says no (session in progress and
   /// the user cancels) nothing happens.
   ///
-  /// One exit at a time: «Esci» in the system tray and Alt+F4 together
+  /// One exit at a time: «Quit» in the system tray and Alt+F4 together
   /// would open two dialogs and release the instance twice.
   Future<void> requestQuit() async {
     if (_quitting) return;

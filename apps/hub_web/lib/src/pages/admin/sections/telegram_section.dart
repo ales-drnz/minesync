@@ -1,6 +1,6 @@
 // Telegram: bot state (off, active with chat and last message, error), switch,
-// token never shown (last 4 digits, Sostituisci, Rimuovi), chat with «Trova
-// chat», language, what to announce, times, per-server topics with row-by-row
+// token never shown (last 4 digits, «Replace», «Remove»), chat with
+// «Find chat», language, what to announce, times, per-server topics with row-by-row
 // test, preview and test message. Telegram errors (400, 429, 502) show below
 // the button.
 import 'dart:async';

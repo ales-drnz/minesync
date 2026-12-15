@@ -331,7 +331,7 @@ final class ModpackController extends ChangeNotifier {
 
   // --- changes prepared on disk ----------------------------------------------
 
-  /// Prepared changes and the "Apply when ... closes" queue, with the base
+  /// Prepared changes and the «Apply when … quits» queue, with the base
   /// they are made on: not lost by closing the app while someone else plays.
   String get _draftPath => p.join(app.deps.configDir, 'modpack', '$id.draft.json');
 
@@ -523,7 +523,7 @@ final class ModpackController extends ChangeNotifier {
     _edit((d) => applyUpdates(d, [u], includePinned: true));
   }
 
-  /// "Update all": skips the blocked and the pinned ones.
+  /// «Update all»: skips the blocked and the pinned ones.
   void updateAll() => _edit((d) => applyUpdates(d, pendingUpdates));
 
   // --- search ----------------------------------------------------------------
@@ -710,7 +710,7 @@ final class ModpackController extends ChangeNotifier {
       if (!releasesOnly || v.type == 'release') v.id,
   ];
 
-  /// "Notify me when they are ready": rechecks at every opening.
+  /// «Notify me when they are ready»: rechecks at every opening.
   String? get watch => app.config.prefs['modpack.watch.$id'] as String?;
 
   /// The saved check now has no blocked mods.

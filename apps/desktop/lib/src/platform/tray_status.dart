@@ -1,6 +1,6 @@
 // Content of the system tray icon, derived from the app state: tooltip with
-// the hub state, "Apri MineSync", the state of each server (read-only),
-// "Esci".
+// the hub state, «Open MineSync», the state of each server (read-only),
+// «Quit».
 import 'package:flutter/foundation.dart';
 
 import '../l10n/l10n.dart';

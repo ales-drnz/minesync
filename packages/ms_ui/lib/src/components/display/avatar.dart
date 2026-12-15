@@ -116,7 +116,7 @@ class MsAvatar extends StatelessWidget {
   final String name;
   final MsAvatarSize size;
 
-  /// Label for assistive technologies (e.g. "Avatar di alice");
+  /// Label for assistive technologies (e.g. «alice's avatar»);
   /// without it, the avatar is decorative.
   final String? semanticLabel;
 

@@ -1,4 +1,4 @@
-// Overview (`/`): header with "Nuovo server" (admin), hub disk almost full
+// Overview (`/`): header with «New server» (admin), hub disk almost full
 // notice, summary (servers, open now, players now, disk), server cards and live
 // Activity feed.
 import 'package:flutter/widgets.dart';
@@ -34,7 +34,7 @@ class OverviewPage extends StatelessWidget {
     final Widget worlds = empty
         ? const _EmptyWorlds()
         : AutoGrid(
-            // cards in the same row equally tall, also the «Nuovo server» box
+            // cards in the same row equally tall, also the «New server» box
             equal: true,
             children: [
               for (final sp in app.spaces) ServerCard(key: ValueKey(sp.id), space: sp),

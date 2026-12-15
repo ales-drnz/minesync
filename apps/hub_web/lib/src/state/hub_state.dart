@@ -62,7 +62,7 @@ abstract final class PrefKeys {
 /// Events kept in memory for the feed.
 const _maxEvents = 500;
 
-/// Events requested per page ("Mostra le precedenti").
+/// Events requested per page («Show older»).
 const eventPageSize = 50;
 
 /// The highest possible seq, to ask for the most recent events.
@@ -152,7 +152,7 @@ final class HubState extends ChangeNotifier {
   /// Language chosen in this browser (null = automatic).
   Lang? get langPref => _langPref;
 
-  /// Language in use: the saved choice, then the hub's (Admin › Generale) if it
+  /// Language in use: the saved choice, then the hub's («Admin › General») if it
   /// is not `auto`, then the browser's, then English.
   Lang get lang =>
       _langPref ??
@@ -189,7 +189,7 @@ final class HubState extends ChangeNotifier {
   /// First connection: hub, servers, activity, live events.
   Future<void> start() => _refreshHub();
 
-  /// Retry right away ("Riprova").
+  /// Retry right away («Retry»).
   Future<void> retry() {
     _retry?.cancel();
     return _refreshHub();

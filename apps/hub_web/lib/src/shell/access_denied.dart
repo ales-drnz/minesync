@@ -1,5 +1,5 @@
-// "Non ti riconosco": the hub answered 401 to GET /hub, so this device is not a
-// member of the ZeroTier network. Three steps and Riprova. The address and the
+// «Device not recognised»: the hub answered 401 to GET /hub, so this device is not a
+// member of the ZeroTier network. Three steps and «Retry». The address and the
 // network appear only if the hub sends them in the error details (`details.ip`,
 // `details.network`).
 import 'package:flutter/widgets.dart';

@@ -1,5 +1,5 @@
 // Home texts: notices, server cards, activity, connection, this PC, empty
-// state, prefetch in the sidebar and the "Nuovo server" dialog.
+// state, prefetch in the sidebar and the «New server» dialog.
 import 'package:ms_l10n/ms_l10n.dart';
 import 'package:ms_protocol/ms_protocol.dart' show EventType;
 

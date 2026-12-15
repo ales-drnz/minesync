@@ -1,4 +1,4 @@
-// "Nuovo server" dialog (admin): name up to 40 characters and type. On creation
+// «New server» dialog (admin): name up to 40 characters and type. On creation
 // it leads to the server page.
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';

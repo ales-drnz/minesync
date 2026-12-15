@@ -70,10 +70,10 @@ final class AppStrings {
   /// Mods tab, modpack dialogs and the players' package.
   final ModpackStrings modpack;
 
-  /// «Nuovo server» wizard.
+  /// «New server» wizard.
   final NewServerStrings newServer;
 
-  /// Modrinth modpack catalog in the «Nuovo server» wizard.
+  /// Modrinth modpack catalog in the «New server» wizard.
   final PackBrowserStrings packBrowser;
 }
 

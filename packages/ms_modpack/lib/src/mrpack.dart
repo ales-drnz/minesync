@@ -434,7 +434,7 @@ final class ClientPackPlan {
   /// Mods for the players that the package cannot contain.
   final List<PackMissingMod> missing;
 
-  /// The entries of the «mods only» ZIP (`mods/x.jar` ← location in the
+  /// The entries of the «Mods only (…)» ZIP (`mods/x.jar` ← location in the
   /// server).
   final List<PackZipEntry> modsZip;
 

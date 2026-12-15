@@ -75,7 +75,7 @@ Future<({Future<void> Function() stop})> _startExtras(Hub hub) async {
     if (await dns.start(bind.$1, bind.$2)) {
       stderr.writeln('hub: DNS of zone ${dns.zone} on ${dns.status.addr}');
     }
-    // state for GET /hub (dnsZone), the server names and Admin › System
+    // state for GET /hub (dnsZone), the server names and «Admin › System»
     hub.dns
       ..running = dns.running
       ..zone = dns.zone
@@ -118,7 +118,7 @@ Future<({Future<void> Function() stop})> _startExtras(Hub hub) async {
   );
 }
 
-/// Language of the bot messages: the one of Admin › General; "automatic"
+/// Language of the bot messages: the one of «Admin › General»; "automatic"
 /// follows the hub's system language.
 String _botLanguage(String setting) => switch (setting) {
   'it' || 'en' => setting,

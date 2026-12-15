@@ -152,7 +152,7 @@ double _shapeWidth(MsStatusTone t) => switch (t) {
 /// neutral outline on --ms-panel; [solid] fills it with the tone's colour.
 ///
 /// With [icon] (16 px, tone colour) the icon takes the place of the shape:
-/// this makes pills like «Sola lettura» (padlock) or «senza riavvio»
+/// this makes pills like «Read only» (padlock) or «no restart»
 /// (signal). 32 high, 24 inside [MsCompact].
 class MsPill extends StatelessWidget {
   const MsPill(
@@ -316,7 +316,7 @@ class MsChip extends StatelessWidget {
 
 /// Icon-only label: 24×24 px square (2 px --ms-px-outline outline
 /// included) on --ms-panel-hi like [MsChip], with a 16 px icon. For
-/// exceptions readable at a glance in a row (e.g. «solo sul server»): the
+/// exceptions readable at a glance in a row (e.g. «Server only»): the
 /// meaning is in the [tooltip], which is also the label for screen readers.
 /// The colour stays neutral.
 class MsIconTag extends StatelessWidget {
@@ -457,7 +457,7 @@ class _MsLockState extends State<MsLock> {
       painter: (p, w, h) {
         switch (state) {
           case MsLockState.free:
-            // neutral outline like «in gioco»: the colour is in the small
+            // neutral outline like «Playing»: the colour is in the small
             // square and the text, not in a green border
             p.ring(0, 0, w, h, c.pxOutline);
             p.rect(0, 0, w, h, bg);
@@ -704,7 +704,7 @@ class MsMeta extends StatelessWidget {
   final int? maxLines;
 
   /// On one line: text of the final label for the [hidden] ones not shown
-  /// (e.g. «e altre 3»); without it, those that do not fit disappear.
+  /// (e.g. «and 3 more»); without it, those that do not fit disappear.
   final String Function(int hidden)? more;
 
   @override

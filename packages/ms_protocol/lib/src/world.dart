@@ -465,8 +465,8 @@ final class RankEntry {
   };
 }
 
-/// `GET /spaces/{id}/stats`: from the kept sessions (Admin ›
-/// Statistics), not since the beginning of the world.
+/// `GET /spaces/{id}/stats`: from the kept sessions («Admin › Statistics»),
+/// not since the beginning of the world.
 final class SpaceStats {
   const SpaceStats({
     required this.kept,

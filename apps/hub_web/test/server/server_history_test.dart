@@ -1,6 +1,6 @@
 // History tab: rows (HEAD, restore of, damaged files, +~−), zip for everyone,
 // differences with the previous one and damaged files, restore and deletion
-// (admin, confirmations, blocked by a live lock), "Ripristina integro", search
+// (admin, confirmations, blocked by a live lock), «Restore intact», search
 // and filters, previous pages, empty state, golden.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';

@@ -82,7 +82,7 @@ final class ModpackRoute extends AppRoute {
   int get hashCode => Object.hash(space, client);
 }
 
-/// The «Nuovo server» (new server) flow (admin).
+/// The «New server» flow (admin).
 final class NewServerRoute extends AppRoute {
   const NewServerRoute();
 }
@@ -157,7 +157,7 @@ final class AppState extends ChangeNotifier {
 
   final _events = ListQueue<HubEvent>();
 
-  /// Older events loaded on request ("Tutta l'attività"), newest first; all
+  /// Older events loaded on request («All activity»), newest first; all
   /// older than the ones in [_events].
   final _older = <HubEvent>[];
   bool _olderEnd = false;
@@ -256,10 +256,10 @@ final class AppState extends ChangeNotifier {
   bool _updatePromptExplicit = false;
 
   /// Requests to show the update dialog: one at startup, after the first
-  /// check, and one for every «Controlla ora» in the settings.
+  /// check, and one for every «Check now» in the settings.
   int get updatePromptSeq => _updatePromptSeq;
 
-  /// The last request comes from «Controlla ora»: the dialog is shown even
+  /// The last request comes from «Check now»: the dialog is shown even
   /// for a postponed version.
   bool get updatePromptExplicit => _updatePromptExplicit;
 
@@ -269,7 +269,7 @@ final class AppState extends ChangeNotifier {
     _notify();
   }
 
-  /// Version for which «Più tardi» was chosen: at startup the dialog does
+  /// Version for which «Later» was chosen: at startup the dialog does
   /// not come back until an even newer version is out.
   String? get updateLater => config.prefs['updateLater'] as String?;
 
@@ -285,7 +285,7 @@ final class AppState extends ChangeNotifier {
     } else {
       config.prefs[key] = value;
     }
-    // the interface changes at once (e.g. «Avviso attivo»), the file is
+    // the interface changes at once (e.g. «Notification on»), the file is
     // written afterwards
     _notify();
     await _save();
@@ -375,7 +375,7 @@ final class AppState extends ChangeNotifier {
     _client = c;
   }
 
-  /// Retry right away ("Riprova" button).
+  /// Retry right away («Try again» button).
   Future<void> retry() async {
     _retry?.cancel();
     await _refreshHub();
@@ -531,7 +531,7 @@ final class AppState extends ChangeNotifier {
 
   NewServerController? _newServer;
 
-  /// The «Nuovo server» flow in progress (stays alive when the screen
+  /// The «New server» flow in progress (stays alive when the screen
   /// changes).
   NewServerController get newServer => _newServer ??= NewServerController(this);
 
@@ -639,7 +639,7 @@ final class AppState extends ChangeNotifier {
 
   /// Frees server [id] by taking the lock from its holder: anyone if it is
   /// stale, only an admin if it is alive. The server stays free for whoever
-  /// presses Gioca.
+  /// presses «Play».
   Future<void> forceUnlock(String id, {LockHolder? expect}) async {
     try {
       await _client!.forceReleaseLock(id, expect: expect);
@@ -869,12 +869,12 @@ final class AppState extends ChangeNotifier {
   /// defaults.
   bool notifyPref(String name) => config.prefs['notify.$name'] as bool? ?? name != 'everySave';
 
-  /// «Non disturbare in gioco» (do not disturb while playing): while this PC
+  /// «Do not disturb while playing»: while this PC
   /// hosts, only the session's problems get through.
   bool get quietInGame => config.prefs['notify.quietInGame'] == true;
 
   /// Notification [name] should be shown now: the preference is on and
-  /// «Non disturbare in gioco» does not stop it.
+  /// «Do not disturb while playing» does not stop it.
   bool shouldNotify(String name) =>
       notifyPref(name) && !(quietInGame && hosting && name != 'sessionProblems');
 
@@ -883,7 +883,7 @@ final class AppState extends ChangeNotifier {
 
   String? _updateNotified;
 
-  /// «Aggiornamento pronto» notification, once per version. Not for the one
+  /// «MineSync update ready» notification, once per version. Not for the one
   /// found by the startup check: the dialog in the centre is already there.
   void _onUpdateReady() {
     final v = deps.platform.updates.ready;

@@ -26,7 +26,7 @@ abstract final class ShellStrings {
   String get close;
   String get copied;
 
-  /// Browser tab title: "Hub di casa · Server".
+  /// Browser tab title: «Servers (Home hub)».
   String pageTitle(String page, String? hub);
 
   String get offlineTitle;

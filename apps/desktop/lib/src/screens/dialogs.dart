@@ -31,7 +31,7 @@ Future<void> showForceDialog(BuildContext context, String id) async {
   final friends = (l.info.players.where((p) => p != l.name).length);
   // the version is shown by its time, not by its number
   final headAt = head == null ? null : app.localTime(head.ts);
-  // the time with the day if it is not today; «(… fa)» only for today,
+  // the time with the day if it is not today; «(… ago)» only for today,
   // otherwise it would repeat the day
   final savedAgo = headAt == null || f.otherDay(headAt, now) ? null : f.ago(headAt, now);
   final savedAt = headAt == null ? null : f.clockOn(headAt, now);
@@ -248,13 +248,13 @@ class _ServerSettingsDialogState extends State<ServerSettingsDialog> {
 // --- hub cleanup (admin) -----------------------------------------------------
 
 /// Versions kept per server by default, like the manual cleanup in
-/// Admin › Storia.
+/// «Admin › History and disk».
 const gcKeepDefault = 20;
 
 /// Choices of the dialog (versions to keep per server).
 const gcKeepChoices = [5, 10, 20, 50];
 
-/// "Fai pulizia…" (admin): preview of what is removed, confirmation, cleanup
+/// «Clean up…» (admin): preview of what is removed, confirmation, cleanup
 /// and notification with the result.
 Future<void> showGcDialog(BuildContext context) async {
   final app = AppStateScope.read(context);

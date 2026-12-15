@@ -1,7 +1,7 @@
-// Modpack catalog in the «Nuovo server» wizard: list right at opening,
+// Modpack catalog in the «New server» wizard: list right at opening,
 // pages, search with a pause, filters that restart the list, details with
 // the versions, players-only modpack split between server and players, error
-// with «Riprova», goldens. Modrinth is fake (responses in the shape of the v2
+// with «Try again», goldens. Modrinth is fake (responses in the shape of the v2
 // API written by hand), never the real network.
 import 'dart:convert';
 import 'dart:io';

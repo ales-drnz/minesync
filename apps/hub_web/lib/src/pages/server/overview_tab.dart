@@ -59,7 +59,7 @@ class LockPanel extends StatefulWidget {
 }
 
 class _LockPanelState extends State<LockPanel> {
-  /// Outcome of "Ripeti il test" until the live summary overrides it.
+  /// Outcome of «Try again» until the live summary overrides it.
   PortCheck? _port;
   int? _portSince;
   bool _testing = false;
@@ -302,7 +302,7 @@ class _LockPanelState extends State<LockPanel> {
               ], kind: MsTextKind.small),
             ],
           ),
-        // each address in its own box with «Copia» beside it, as in the app: no
+        // each address in its own box with «Copy» beside it, as in the app: no
         // big box around
         if (!push && (sp.dnsName != null || ip != null))
           MsStack(
@@ -873,8 +873,8 @@ class _SpacePanel extends StatelessWidget {
   }
 }
 
-/// Short phrases in a single sentence: «Sempre le ultime 10 versioni, tutte
-/// quelle delle ultime 24 ore.».
+/// Short phrases in a single sentence: «Always the last 10 versions, all those
+/// of the last 24 hours.».
 String _sentence(List<String> parts) {
   final t = parts.join(', ');
   return t.isEmpty ? t : '${t[0].toUpperCase()}${t.substring(1)}.';

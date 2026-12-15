@@ -1,7 +1,7 @@
-// Parts shared by the Admin sections: section box with «a caldo», setting row
+// Parts shared by the Admin sections: section box with «no restart», setting row
 // (like MsSettingRow in the app: label, help, environment variable and foot on
-// the left, control against the right edge), field foot (error, «Predefinito:
-// …», «Modificato · era … · Ripristina»), numeric fields, switches, choices.
+// the left, control against the right edge), field foot (error, «Default:
+// …», «Changed · was … · Restore»), numeric fields, switches, choices.
 import 'package:flutter/widgets.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
@@ -11,11 +11,11 @@ import '../../shell/feedback.dart';
 import '../../widgets/page.dart';
 import 'admin_data.dart';
 
-/// Formats a field value for «Predefinito: …» and «era …».
+/// Formats a field value for «Default: …» and «was …».
 typedef ValueText = String Function(Object? v);
 
 /// A section like an app settings page: at the top the name (h2) with the intro
-/// text below and, on the right, «a caldo» and the other actions; below, the
+/// text below and, on the right, «no restart» and the other actions; below, the
 /// box with the rows, without a title (the head provides it). The section icon
 /// lives in the menu.
 class SectionPanel extends StatelessWidget {
@@ -46,7 +46,7 @@ class SectionPanel extends StatelessWidget {
     final g = PixelScope.of(context);
     final trail = [
       ...actions,
-      // on the phone «a caldo» would take room away from the title
+      // on the phone «no restart» would take room away from the title
       if (hot && !narrow(context))
         MsPill(s.hotChip, tone: MsStatusTone.ok, icon: const MsIcon(MsIcons.signal)),
     ];
@@ -102,7 +102,7 @@ class _FirstRow extends InheritedWidget {
   bool updateShouldNotify(_FirstRow old) => false;
 }
 
-/// «Sola lettura» chip with the padlock, for a box's head.
+/// «Read only» chip with the padlock, for a box's head.
 class ReadOnlyChip extends StatelessWidget {
   const ReadOnlyChip({super.key});
 
@@ -142,7 +142,7 @@ class SettingRow extends StatelessWidget {
   /// Environment variable that sets the value at startup.
   final String? source;
 
-  /// Below the help: error, default, «Modificato» ([FieldFoot]).
+  /// Below the help: error, default, «Changed» ([FieldFoot]).
   final Widget? foot;
 
   /// Height of the control; [MsLine.text] without [compact] is a group.
@@ -216,8 +216,8 @@ String? fieldError(BuildContext context, AdminData d, String section, String fie
   return r == null ? s.invalid : s.rangeError(r.$1, r.$2);
 }
 
-/// Foot of a field: error, «Predefinito: …» (with «Usa il predefinito» if
-/// different), «Modificato · era … · Ripristina».
+/// Foot of a field: error, «Default: …» (with «Use the default» if
+/// different), «Changed · was … · Restore».
 class FieldFoot extends StatelessWidget {
   const FieldFoot({
     super.key,
@@ -232,10 +232,10 @@ class FieldFoot extends StatelessWidget {
   final String field;
   final ValueText text;
 
-  /// Default text in place of «Predefinito: value».
+  /// Default text in place of «Default: value».
   final String? defaultText;
 
-  /// Extra line before the default (e.g. «12 di 40 caratteri»).
+  /// Extra line before the default (e.g. «12 of 40 characters»).
   final String? extra;
 
   @override
@@ -256,7 +256,7 @@ class FieldFoot extends StatelessWidget {
       children: [
         if (err != null) MsFieldError(err),
         // compact button and pill (24): the row does not change height when
-        // «Usa il predefinito» appears
+        // «Use the default» appears
         if (defLine.isNotEmpty)
           MsCompact(
             child: MsRow(
@@ -325,7 +325,7 @@ class _NumberInputState extends State<NumberInput> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final v = AdminScope.of(context).value(widget.section, widget.field) as int?;
-    // the value changed from outside (Ripristina, another admin): rewritten
+    // the value changed from outside («Restore», another admin): rewritten
     if (v != _shown && int.tryParse(_c.text.trim()) != v) _c.text = v?.toString() ?? '';
     _shown = v;
   }
@@ -431,7 +431,7 @@ class NumberSetting extends StatelessWidget {
   );
 }
 
-/// Row with an «Attivo» switch.
+/// Row with an «On» switch.
 class SwitchSetting extends StatelessWidget {
   const SwitchSetting({
     super.key,
@@ -488,7 +488,7 @@ class SwitchSetting extends StatelessWidget {
   }
 }
 
-/// «attivo» / «spento» for the defaults.
+/// «on» / «off» for the defaults.
 String onOff(BuildContext context, Object? v) =>
     v == true ? context.s.admin.defaultOn : context.s.admin.off.toLowerCase();
 

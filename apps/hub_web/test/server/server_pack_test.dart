@@ -1,4 +1,4 @@
-// «Pacchetto per i giocatori» card of the Mods tab: download of the .mrpack and
+// «Players pack» card of the Mods tab: download of the .mrpack and
 // of the mods only from the hub endpoints, generation, instructions for the
 // app, Prism and official launcher, CurseForge mods to download by hand, side
 // of each mod, vanilla server, member and admin view, golden.
@@ -84,7 +84,7 @@ void main() {
     );
     await settle(t);
     // as in the app: exceptions with an icon (the meaning in the tooltip),
-    // «client e server» with nothing, the state in words
+    // «client and server» with nothing, the state in words
     Finder tag(String tip) => find.byWidgetPredicate((w) => w is MsIconTag && w.tooltip == tip);
     expect(tag('Solo sul server: i giocatori non la scaricano'), findsWidgets);
     expect(tag('Solo per i giocatori: il server non la carica'), findsWidgets);

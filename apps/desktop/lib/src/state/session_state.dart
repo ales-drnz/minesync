@@ -148,7 +148,7 @@ final class ServerPrefs {
   final String? javaPath;
 
   /// Automatic shutdown when the server stays empty, chosen on this PC;
-  /// null = as the hub says (Admin › Sessions, or the server's rule).
+  /// null = as the hub says («Admin › Game sessions», or the server's rule).
   final bool? autostop;
 }
 
@@ -268,7 +268,7 @@ final class UploadInfo {
       bytesPerSecond <= 0 ? null : ((total - done) / bytesPerSecond).ceil().clamp(0, 1 << 30);
 }
 
-/// How the server was started ("Server" panel).
+/// How the server was started («Server» panel).
 @immutable
 final class LaunchInfo {
   const LaunchInfo({
@@ -453,7 +453,7 @@ final class SessionController extends ChangeNotifier {
 
   DateTime? _startedAt;
 
-  /// When 'Gioca' was pressed.
+  /// When «Play» was pressed.
   DateTime? get startedAt => _startedAt;
   DateTime? _runningSince;
   DateTime? get runningSince => _runningSince;
@@ -490,7 +490,7 @@ final class SessionController extends ChangeNotifier {
   DateTime? _uploadStart;
 
   /// Download of updates from the hub before starting (the
-  /// «Aggiornamento» phase); null when nothing is being downloaded.
+  /// «Update» phase); null when nothing is being downloaded.
   UploadInfo? _download;
   UploadInfo? get download => _download;
   DateTime? _downloadStart;
@@ -986,7 +986,7 @@ final class SessionController extends ChangeNotifier {
     if (_phase == p) return;
     _phase = p;
     if (p == SessionPhase.running) _crash = null;
-    // the update download only applies to the «Aggiornamento» phase
+    // the update download only applies to the «Update» phase
     if (p != SessionPhase.syncing) {
       _download = null;
       _downloadStart = null;

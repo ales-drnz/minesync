@@ -184,7 +184,7 @@ void main() {
     test('opened only when the server is ready: the download does not count', () async {
       final r = BotRig();
       addTearDown(r.close);
-      // 'Gioca' pressed: lock taken, the host downloads updates for 40 minutes
+      // «Play» pressed: lock taken, the host downloads updates for 40 minutes
       r.world.play('survival', 'alice', ready: false);
       await r.after(const Duration(minutes: 40));
       expect(await r.texts(), isEmpty, reason: 'né aperto né «non salva»');

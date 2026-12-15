@@ -72,7 +72,7 @@ class PageBody extends StatelessWidget {
   }
 }
 
-/// "Non raggiungo l'hub" notice with Riprova.
+/// «Hub not reachable» notice with «Retry».
 class OfflineBanner extends StatelessWidget {
   const OfflineBanner({super.key});
 

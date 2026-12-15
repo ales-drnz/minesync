@@ -223,7 +223,7 @@ final class PackMod {
   final bool optional;
   final PackSource source;
 
-  /// Locked to the current version: «update all» skips it.
+  /// Locked to the current version: «Update all» skips it.
   final bool pinned;
 
   /// Disabled: the file stays (with [disabledSuffix]) but is not loaded, and

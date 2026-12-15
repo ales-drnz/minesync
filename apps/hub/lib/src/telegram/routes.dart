@@ -34,7 +34,7 @@ final class TelegramRoutes {
   final Map<String, String> Function() spaceNames;
   final PublishEvent? publish;
 
-  /// After a PATCH that changed something (e.g. the Admin "Last modified").
+  /// After a PATCH that changed something (e.g. «Last change: …» in Admin).
   final Future<void> Function(Identity who)? onChanged;
 
   /// Minimum gap between two tests (B-TG-29).

@@ -19,7 +19,7 @@ abstract final class EventStrings {
   /// exists).
   Rich text(HubEvent e, String? space, FormatStrings f);
 
-  /// Line below the sentence: server and detail, or "Hub" / "Admin".
+  /// Line below the sentence: server and detail, or «Hub» / «Admin».
   List<String> meta(HubEvent e, String? space, {String? dnsName});
 
   /// Name of a settings section (`settings.section`).

@@ -1,4 +1,4 @@
-// Overview texts: header, summary, server cards, Activity feed, "Nuovo server"
+// Overview texts: header, summary, server cards, Activity feed, «New server»
 // dialog.
 import 'package:ms_l10n/ms_l10n.dart';
 

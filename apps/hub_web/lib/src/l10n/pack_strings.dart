@@ -1,4 +1,4 @@
-// Texts of the «Pacchetto per i giocatori» card in a server's Mods tab: .mrpack
+// Texts of the «Players pack» card in a server's Mods tab: .mrpack
 // and mods-only download, instructions for the app, Prism and the official
 // launcher, vanilla server, mods to download by hand, side of each mod.
 import 'package:ms_l10n/ms_l10n.dart';

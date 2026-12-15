@@ -1,6 +1,6 @@
 // First run: introduction on the left, on the right the connection to the hub
 // in three steps (hub, ZeroTier network, ready). Nothing is saved until the
-// user presses "Inizia": first the hub is tried, the waiting servers are
+// user presses «Start»: first the hub is tried, the waiting servers are
 // shown and the user chooses where to keep the worlds.
 import 'dart:async';
 

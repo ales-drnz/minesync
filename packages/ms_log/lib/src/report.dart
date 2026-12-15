@@ -1,4 +1,4 @@
-// What leaves the PC: "Copia dettagli" (text to paste in a chat) and the
+// What leaves the PC: «Copy details» (text to paste in a chat) and the
 // diagnostics .zip bundle. Everything goes through redaction again.
 import 'dart:convert';
 import 'dart:io';
@@ -17,7 +17,7 @@ String newErrorId() {
   return List.generate(4, (_) => r.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
 }
 
-/// Processes whose logs end up in "Copia" and in the bundle.
+/// Processes whose logs end up in «Copy details» and in the bundle.
 const logProcesses = ['app', 'launcher', 'guard'];
 
 /// The last [max] lines of the logs of [processes] in [dir], in time order
@@ -69,7 +69,7 @@ List<String> _tailLines(File f, int bytes) {
 String headerText(Map<String, String> header) =>
     [for (final MapEntry(:key, :value) in header.entries) '$key: $value'].join('\n');
 
-/// Text for "Copia dettagli" of an error (or of the diagnostics, without
+/// Text for «Copy details» of an error (or of the diagnostics, without
 /// [error]): header, error with its stack, last log lines, in a ```
 /// block that pastes well into Telegram and Discord.
 String detailsText({

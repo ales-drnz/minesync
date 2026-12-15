@@ -1,6 +1,6 @@
 // Logs and errors of the desktop app: log startup (ms_log) before anything
 // else, capture of every error (Flutter, async, isolate, debugPrint),
-// diagnostics header, «Copia dettagli», logs folder and .zip bundle.
+// diagnostics header, «Copy details», logs folder and .zip bundle.
 // Unexpected errors reach the interface from [AppErrors], which shows them
 // in a dialog with the reference to copy.
 import 'dart:async';
@@ -94,7 +94,7 @@ LogSystem startAppLogging(Map<String, String> env) {
   return sys;
 }
 
-/// Header of «Copia dettagli» and of the bundle.
+/// Header of «Copy details» and of the bundle.
 Map<String, String> diagnosticsHeader({
   required Map<String, String> env,
   Map<String, String> extra = const {},
@@ -114,7 +114,7 @@ Map<String, String> diagnosticsHeader({
   };
 }
 
-/// Text for «Copia dettagli»: header, error and last lines of the logs.
+/// Text for «Copy details»: header, error and last lines of the logs.
 String copyableDetails({
   required Map<String, String> env,
   Map<String, String> extra = const {},

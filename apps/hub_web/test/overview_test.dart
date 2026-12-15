@@ -1,5 +1,5 @@
 // Overview: summary, cards per lock state, Activity feed with filters and
-// previous pages, "Nuovo server" only for admins, golden.
+// previous pages, «New server» only for admins, golden.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minesync_hub_web/src/pages/overview/new_server_dialog.dart';
@@ -48,7 +48,7 @@ void main() {
 
   testWidgets('activity: badge per type, sentences, filters', (t) async {
     await pumpHub(t, testState());
-    // colors as in the app: normal life neutral, «non risponde» yellow, the
+    // colors as in the app: normal life neutral, «Not responding» yellow, the
     // restore accent
     expect(find.byWidgetPredicate((w) => w is MsBadge && w.kind == MsBadgeKind.push), findsNothing);
     expect(find.byWidgetPredicate((w) => w is MsBadge && w.kind == MsBadgeKind.disk), findsWidgets);

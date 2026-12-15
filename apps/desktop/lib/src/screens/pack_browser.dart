@@ -1,9 +1,9 @@
-// Modpack catalog in the «Da un modpack» step of the Nuovo server flow, with
+// Modpack catalog in the «From a modpack» step of the «New server» flow, with
 // the ideas of Prism Launcher's Modrinth tab (list right away, search as you
 // type, filters, details alongside) but with MineSync's pixel components:
 // rows with icon, author, description, downloads, loader and version; details
 // with a plain-text description, links opened in the system browser, version
-// choice and «Usa questo modpack»; then the summary with the split between
+// choice and «Use this modpack»; then the summary with the split between
 // server and players.
 import 'dart:async';
 import 'dart:typed_data';
@@ -424,7 +424,7 @@ class PackRow extends StatelessWidget {
 }
 
 /// Row of a modpack's data: downloads, loader, latest Minecraft version and
-/// «solo giocatori».
+/// «players only».
 Widget packMeta(BuildContext context, MrSearchHit hit) {
   final s = context.s.packBrowser;
   final mc = latestMc(hit.gameVersions);

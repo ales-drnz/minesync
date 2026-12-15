@@ -61,7 +61,7 @@ abstract interface class AutostartService {
 }
 
 /// App update. Notifies the listeners when [ready] changes (for the
-/// "Riavvia per vX" chip in the title bar).
+/// «Restart for …» chip in the title bar).
 abstract interface class UpdateService implements Listenable {
   /// Version ready for the restart, or null.
   String? get ready;

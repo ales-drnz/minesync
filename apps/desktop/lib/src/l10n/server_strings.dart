@@ -1,4 +1,4 @@
-// Texts of a server's detail: lock state, Gioca, on the hub, on the PC,
+// Texts of a server's detail: lock state, «Play», on the hub, on the PC,
 // transfer, actions, Java dialogs, settings and "force and play".
 // Lock labels, tabs and version titles also apply to Home and History.
 import 'package:ms_l10n/ms_l10n.dart';
@@ -44,7 +44,7 @@ abstract final class ServerStrings {
   });
   String statsLabel(int added, int changed, int removed);
 
-  // --- Gioca ---
+  // --- «Play» ---
   String get freeTitle;
   String freeText(String name);
   String playingTitle(String who);

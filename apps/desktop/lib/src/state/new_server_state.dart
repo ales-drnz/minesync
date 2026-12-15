@@ -1,4 +1,4 @@
-// "New server" flow (admin): from scratch (Minecraft version, loader, memory,
+// «New server» flow (admin): from scratch (Minecraft version, loader, memory,
 // Java, recommended mods), from a modpack (.mrpack on the PC or found on
 // Modrinth) or from an existing folder. Nothing happens until the EULA is
 // accepted on the hub; then everything is prepared in a temporary folder on
@@ -108,8 +108,8 @@ final class NewServerController extends ChangeNotifier {
     return null;
   }
 
-  /// The steps shown in the top indicator: always from "Source" to "EULA",
-  /// fixed for every route (creation is the progress after "Accept and create",
+  /// The steps shown in the top indicator: always from «Origin» to «EULA»,
+  /// fixed for every route (creation is the progress after «Accept and create the server»,
   /// not a step). Those the route skips stay visible as skipped, see
   /// [skipped].
   List<NsStep> get steps => switch (origin) {
@@ -291,7 +291,7 @@ final class NewServerController extends ChangeNotifier {
   /// Modrinth modpack catalog (loaded when the step is opened).
   late final PackBrowser browser = PackBrowser(env.modrinth);
 
-  /// Browse Modrinth or "I already have a .mrpack file".
+  /// Browse Modrinth or «From a .mrpack file».
   NsPackSource packSource = NsPackSource.browse;
 
   String mrpackPath = '';

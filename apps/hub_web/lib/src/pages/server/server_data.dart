@@ -135,17 +135,17 @@ class ChangeCounts extends StatelessWidget {
   }
 }
 
-/// A value to copy: mono text and "Copia" button.
+/// A value to copy: mono text and «Copy» button.
 class CopyValue extends StatelessWidget {
   const CopyValue({super.key, required this.value, required this.copyLabel, this.strong = false});
 
   final String value;
 
-  /// Label for screen readers ("Copia indirizzo fisso").
+  /// Label for screen readers («Copy fixed address»).
   final String copyLabel;
   final bool strong;
 
-  // as in the app («Come entrare»): the value in its dark box and «Copia»
+  // as in the app («How to join»): the value in its dark box and «Copy»
   // outside, on the right, square and equally tall (44)
   @override
   Widget build(BuildContext context) => MsRow(
@@ -167,7 +167,7 @@ class CopyValue extends StatelessWidget {
   );
 }
 
-/// Loading or error box with "Riprova".
+/// Loading or error box with «Retry».
 class LoadState extends StatelessWidget {
   const LoadState({super.key, required this.error, required this.onRetry, this.title});
 

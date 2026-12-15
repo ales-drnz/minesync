@@ -2,7 +2,7 @@
 // files, author · date · files · size, +~−, size bar), search and filters,
 // previous pages. Actions: zip for everyone; restore and delete for admins;
 // differences with the previous one (at most 120 files per group) with damaged
-// files and "Ripristina integro".
+// files and «Restore intact».
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ms_protocol/ms_protocol.dart';
@@ -388,7 +388,7 @@ class _GenerationRow extends StatelessWidget {
             gap: 8,
             children: [
               MsText(h.title(g), weight: 700),
-              // as in the app: «Attuale», not the technical term
+              // as in the app: «Current», not the technical term
               if (head) MsPill(h.current, tone: MsStatusTone.ok),
               if (g.restoredFrom != null)
                 MsChip(
@@ -663,7 +663,7 @@ class _DiffView extends StatelessWidget {
   }
 }
 
-/// "Not possible now" notice when someone holds a live lock.
+/// «Not available now» notice when someone holds a live lock.
 Widget? _lockedAlert(BuildContext context, SpaceSummary sp, String what) {
   final l = sp.lock;
   if (l == null || l.stale) return null;

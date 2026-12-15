@@ -42,7 +42,7 @@ class MsToast extends StatelessWidget {
   /// Close button; hidden when null.
   final VoidCallback? onClose;
 
-  /// Screen-reader label of the close button ("Chiudi notifica").
+  /// Screen-reader label of the close button («Close»).
   final String closeLabel;
 
   /// Remaining time, 1 = full bar; no bar when null.

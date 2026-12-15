@@ -236,7 +236,7 @@ class MsSettingRow extends StatelessWidget {
   final String? sourceLabel;
 
   /// Under the description (and [source]), in the text column: field
-  /// footers like «Predefinito: …».
+  /// footers like «Default: …».
   final Widget? below;
 
   /// First or last row: no space towards the edge, the panel already
@@ -413,8 +413,7 @@ class MsKeyRow extends StatelessWidget {
   /// padlock.
   final String? source;
 
-  /// Prefix of [source] for screen readers (e.g. «impostato
-  /// all'avvio»).
+  /// Prefix of [source] for screen readers (e.g. «set at start»).
   final String? sourceLabel;
 
   final MsLine line;

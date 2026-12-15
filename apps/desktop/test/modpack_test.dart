@@ -249,7 +249,7 @@ void main() {
     ]);
     expect(filters.segments[1].label, 'Solo server 2');
     expect(filters.segments[2].label, 'Solo giocatori 3');
-    // «server e giocatori» is the normal case: no signal, only the exceptions
+    // «Server and players» is the normal case: no signal, only the exceptions
     expect(_tag(serverTip), findsNWidgets(2));
     expect(_tag(clientTip), findsNWidgets(3));
     // the bar's help is in the tooltip of the «i»
@@ -522,7 +522,7 @@ void main() {
   testWidgets('first time: notice only for the mods not found, no internal files', (t) async {
     final s = modState(dirty: false, search: false, packIsNew: true);
     await pumpApp(t, s, size: _big);
-    // no longer a notice on top: a row under the «Installate» filters
+    // no longer a notice on top: a row under the «Installed» filters
     expect(msText('Le mod non trovate su Modrinth restano come sono.'), findsOneWidget);
     expect(find.byType(MsAlert), findsNothing);
     expect(msTextContaining('minesync-pack'), findsNothing);

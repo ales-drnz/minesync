@@ -1,5 +1,5 @@
 // Frame of every page: solid background as in the app, header and content. If
-// the hub answers 401, "Non ti riconosco" takes the page's place.
+// the hub answers 401, «Device not recognised» takes the page's place.
 import 'package:flutter/widgets.dart';
 import 'package:ms_ui/ms_ui.dart';
 

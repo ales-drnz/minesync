@@ -633,7 +633,7 @@ final class SyncEngine {
     return base == null ? null : (base, ex);
   }
 
-  /// Threshold of the space's deletion guard (Admin › Protezioni, with the
+  /// Threshold of the space's deletion guard («Admin › Protection», with the
   /// space's rule if any): the same as the hub's, so it stops before
   /// uploading anything and with the file list.
   ProtectionSettings _guard = const ProtectionSettings();

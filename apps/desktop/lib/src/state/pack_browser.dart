@@ -1,7 +1,7 @@
-// Modrinth modpack catalog in the "New server" flow, modeled on the Modrinth
+// Modrinth modpack catalog in the «New server» flow, modeled on the Modrinth
 // tab of Prism Launcher: list right at opening (most downloaded), search while
 // typing (with a 300 ms pause), sorting, filters by loader and Minecraft
-// version, pages with offset ("Load more" or scrolling), details of the chosen
+// version, pages with offset («Load more» or scrolling), details of the chosen
 // modpack with its versions. Icons go through the modpack transport (never the
 // real network in tests) and stay cached in memory and, if available, on disk.
 import 'dart:async';
@@ -193,10 +193,10 @@ final class PackBrowser extends ChangeNotifier {
   bool loadingMore = false;
 
   /// Error of the first page (Modrinth does not respond): error state with
-  /// "Retry".
+  /// «Try again».
   Object? error;
 
-  /// Error of a later page: the rows stay, "Retry" at the bottom.
+  /// Error of a later page: the rows stay, «Try again» at the bottom.
   Object? moreError;
   int _gen = 0;
   Timer? _timer;

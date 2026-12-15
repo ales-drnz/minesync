@@ -1,6 +1,6 @@
-// «Nuovo server» wizard: first the origin, then the required name with
-// version and server type and the Java check (Temurin and «Cerca di nuovo»
-// if missing), a disabled Avanti that says what is missing, fixed steps from
+// «New server» wizard: first the origin, then the required name with
+// version and server type and the Java check (Temurin and «Search again»
+// if missing), a disabled «Next» that says what is missing, fixed steps from
 // Origine to EULA, recommended mods, EULA with one click, creation with the
 // outcome of the steps, error with nothing left half-done on the hub, step
 // goldens.

@@ -256,7 +256,7 @@ final class ZtnetResolver implements IdentityResolver {
     return _byIp[canonicalIp(remote)];
   }
 
-  /// An immediate refresh ("Check now"), merged with the one in progress.
+  /// An immediate refresh («Check now»), merged with the one in progress.
   Future<void> refreshNow() {
     final running = _refreshing;
     if (running != null) return running;

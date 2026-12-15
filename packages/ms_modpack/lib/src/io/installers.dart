@@ -122,7 +122,7 @@ final class ServerInstallRequest {
   /// (the UI shows the Temurin link, never an automatic download).
   final String? javaPath;
 
-  /// The user pressed «Accetto l'EULA»: only then is eula.txt written.
+  /// The user pressed «Accept and create the server»: only then is eula.txt written.
   final bool acceptEula;
 }
 

@@ -1,4 +1,4 @@
-// «Pacchetto per i giocatori» card of the Mods tab: the .mrpack and the ZIP of
+// «Players pack» card of the Mods tab: the .mrpack and the ZIP of
 // the mods only from the hub endpoints, the generation they are made from, how
 // to use them (MineSync app, Prism, official launcher), the mods to download by
 // hand (CurseForge), the vanilla server. Same for members and admins:

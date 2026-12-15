@@ -1,5 +1,5 @@
 // Default exclusions per profile (minecraft/generic, with how many servers use
-// them): locked system patterns, add/remove, «prova un percorso» with `POST
+// them): locked system patterns, add/remove, «Test a path» with `POST
 // /exclusions/test` on the draft list.
 import 'package:flutter/widgets.dart';
 import 'package:ms_protocol/ms_protocol.dart';

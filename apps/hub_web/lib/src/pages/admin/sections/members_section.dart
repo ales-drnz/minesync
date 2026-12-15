@@ -1,4 +1,4 @@
-// Access and members: ZTNET state with «Verifica ora», read-only
+// Access and members: ZTNET state with «Check now», read-only
 // URL/token/network (masked, from environment variables), members table with
 // search and role change (admins from configuration cannot be touched), trust
 // and refresh times.

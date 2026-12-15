@@ -24,7 +24,7 @@ abstract final class CommonStrings {
   String get retry;
   String get loading;
 
-  /// "To confirm type `name` below".
+  /// «To confirm, type `name` below».
   String get typeBefore;
   String get typeAfter;
 }

@@ -3,7 +3,7 @@
 // (members, disk, servers with own values, Telegram), the servers and the last
 // change in the footer; on the right the section (title, text, rows), in
 // General the status strip (ZTNET, disk, Telegram, updates), and the unsaved
-// changes bar. Members see «Area riservata agli admin».
+// changes bar. Members see «Admins only».
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -232,8 +232,8 @@ class _AdminAreaState extends State<_AdminArea> {
   }
 }
 
-/// «Modifiche a caldo» and the last change: in the footer of the sections bar
-/// or, when narrow, below the title.
+/// «Changes apply immediately, with no restart.» and the last change: in the
+/// footer of the sections bar or, when narrow, below the title.
 class _LastChange extends StatelessWidget {
   const _LastChange({this.sidebar = false});
 
@@ -564,7 +564,7 @@ class _StatusStrip extends StatelessWidget {
   }
 }
 
-/// Bottom bar with the pending changes: Annulla, Salva e applica.
+/// Bottom bar with the pending changes: «Cancel», «Save and apply».
 class _SaveBar extends StatelessWidget {
   const _SaveBar();
 
@@ -608,7 +608,7 @@ class _SaveBar extends StatelessWidget {
   }
 }
 
-/// Page for non-admins: "Area riservata agli admin".
+/// Page for non-admins: «Admins only».
 class AdminOnly extends StatelessWidget {
   const AdminOnly({super.key});
 

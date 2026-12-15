@@ -1,7 +1,7 @@
 // History and disk: hub disk with the space per server (`/usage`), retention
 // rules with the live preview (`POST /gc/preview` with the draft rules), free
 // space threshold (the higher of the two values applies), manual cleanup
-// «mantieni le ultime N» with confirmation.
+// «keep the last» N with confirmation.
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';

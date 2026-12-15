@@ -1,8 +1,8 @@
-// «Nuovo server» step-by-step flow (admin only): first the source, then name
+// «New server» step-by-step flow (admin only): first the source, then name
 // and version and server type, or modpack, or folder; recommended mods,
 // one-click EULA, creation with the outcome of each step, errors with
-// «Riprova» from the failed step. A disabled Avanti always says what is
-// missing. The «Da una cartella» path uploads the server folder as it is.
+// «Try again» from the failed step. A disabled «Next» always says what is
+// missing. The «From a folder» path uploads the server folder as it is.
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -81,7 +81,7 @@ class _Steps extends StatelessWidget {
   }
 }
 
-/// Footer of the steps: Annulla or Indietro, Avanti; with Avanti disabled,
+/// Footer of the steps: «Cancel» or «Back», «Next»; with «Next» disabled,
 /// beside it, [why] says what is missing.
 class _Nav extends StatelessWidget {
   const _Nav({required this.c, this.next, this.nextLabel, this.why, this.extra = const []});
@@ -152,7 +152,7 @@ class _NameFieldState extends State<_NameField> {
   }
 }
 
-/// Why Avanti is disabled because of Java: still looking for it, or missing.
+/// Why «Next» is disabled because of Java: still looking for it, or missing.
 String? _javaWhy(BuildContext context, NewServerController c) {
   if (c.javaOk) return null;
   final s = context.s.newServer;
@@ -410,7 +410,7 @@ class _Modpack extends StatelessWidget {
   }
 }
 
-/// «Ho già un file .mrpack»: the path of the file on the PC.
+/// «From a .mrpack file»: the path of the file on the PC.
 class _MrpackFile extends StatefulWidget {
   const _MrpackFile({required this.c});
   final NewServerController c;
@@ -503,7 +503,7 @@ class _FolderState extends State<_Folder> {
           c: c,
           next: next,
           why: why,
-          // generic folder: no EULA, Avanti creates right away
+          // generic folder: no EULA, «Next» creates right away
           nextLabel: c.skipped(NsStep.eula) ? s.create : null,
         ),
       ],

@@ -1,6 +1,6 @@
 // Home: notices (offline, hub disk, update), the servers as cards with the
-// lock state and the live activity. "Nuovo server" is in the sidebar. With no
-// servers: empty state with "Crea il primo server" for admins.
+// lock state and the live activity. «New server» is in the sidebar. With no
+// servers: empty state with «Create the first server» for admins.
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -13,7 +13,7 @@ import '../state/space_state.dart';
 import 'common.dart';
 import 'dialogs.dart';
 
-/// Activity rows shown without "Tutta l'attività".
+/// Activity rows shown without «All activity».
 const _feedShort = 6;
 
 class HomeScreen extends StatefulWidget {
@@ -220,7 +220,7 @@ class _ServerCardState extends State<_ServerCard> {
             if (mc != null) sv.minecraft(mc) else 'Minecraft',
           ];
     final last = sp.lastSession;
-    // as tall as the button beside it (Gioca, Copia indirizzo...)
+    // as tall as the button beside it («Play», «Copy address»…)
     final details = MsButton(
       label: sv.details,
       variant: MsButtonVariant.ghost,
@@ -385,7 +385,7 @@ class _ActivityPanelState extends State<_ActivityPanel> {
     final strings = context.s;
     final s = strings.home;
     final now = app.now();
-    // the unlock after an upload is already told by the «salvato» row
+    // the unlock after an upload is already told by the «… saved …» row
     final events = [
       for (final e in app.events)
         if (!(e.type == EventType.unlock && e.isUpload)) e,
@@ -405,7 +405,7 @@ class _ActivityPanelState extends State<_ActivityPanel> {
       },
     );
     final canToggle = events.length > _feedShort || more;
-    // «Tutta l'attività» in the panel head; the footer only for the full list
+    // «All activity» in the panel head; the footer only for the full list
     // (older pages)
     return MsPanel(
       title: s.activity,

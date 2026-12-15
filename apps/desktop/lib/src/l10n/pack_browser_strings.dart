@@ -1,4 +1,4 @@
-// Texts of the modpack catalog in the «Nuovo server» wizard: Modrinth list
+// Texts of the modpack catalog in the «New server» wizard: Modrinth list
 // with search, sorting and filters, modpack details and versions, split
 // between server and players for client-only modpacks.
 import 'package:ms_l10n/ms_l10n.dart';

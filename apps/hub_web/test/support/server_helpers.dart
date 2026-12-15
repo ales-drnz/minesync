@@ -5,7 +5,7 @@ import 'package:ms_ui/ms_ui.dart';
 
 import 'harness.dart';
 
-/// Button with the accessible label [label] (icons, "Copia …").
+/// Button with the accessible label [label] (icons, «Copy …»).
 Finder msButtonSem(String label) => find.byWidgetPredicate(
   (w) => w is MsButton && w.semanticLabel == label,
   description: 'pulsante [$label]',

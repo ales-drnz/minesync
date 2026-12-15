@@ -27,7 +27,7 @@ const List<String> overridableSettingsSections = ['sessions', 'history', 'protec
 /// Default language of the messages.
 const List<String> hubLanguages = ['auto', 'it', 'en'];
 
-/// Admin › General.
+/// «Admin › General».
 final class GeneralSettings {
   const GeneralSettings({this.name = 'MineSync', this.language = 'auto'});
 
@@ -45,7 +45,7 @@ final class GeneralSettings {
   Map<String, Object?> toJson() => {'name': name, 'language': language};
 }
 
-/// Admin › Access and members.
+/// «Admin › Access and members».
 final class MembersSettings {
   const MembersSettings({this.trustHours = 24, this.refreshSeconds = 30});
 
@@ -67,7 +67,7 @@ final class MembersSettings {
   Map<String, Object?> toJson() => {'trustHours': trustHours, 'refreshSeconds': refreshSeconds};
 }
 
-/// Admin › History (automatic retention, B-RET).
+/// «Admin › History and disk» (automatic retention, B-RET).
 final class HistorySettings {
   const HistorySettings({this.keepLast = 30, this.keepHours = 24, this.keepDays = 7});
 
@@ -91,7 +91,7 @@ final class HistorySettings {
   };
 }
 
-/// Admin › Disk space: the threshold is the higher of the two values.
+/// «Admin › History and disk»: the threshold is the higher of the two values.
 final class DiskSettings {
   const DiskSettings({this.minFreeGiB = 1, this.minFreePercent = 2});
 
@@ -121,7 +121,7 @@ final class DiskSettings {
   Map<String, Object?> toJson() => {'minFreeGiB': minFreeGiB, 'minFreePercent': minFreePercent};
 }
 
-/// Admin › Game sessions (default for all servers; overridable).
+/// «Admin › Game sessions» (default for all servers; overridable).
 final class SessionSettings {
   const SessionSettings({
     this.autosaveMinutes = 5,
@@ -164,7 +164,7 @@ final class SessionSettings {
   };
 }
 
-/// Admin › Protections (B-GUARD): the same threshold applies to the hub and
+/// «Admin › Protection» (B-GUARD): the same threshold applies to the hub and
 /// to the confirmation in the client.
 final class ProtectionSettings {
   const ProtectionSettings({this.massDeleteRatio = 0.5, this.massDeleteMinFiles = 20});
@@ -187,7 +187,7 @@ final class ProtectionSettings {
   };
 }
 
-/// Admin › Default exclusions per profile. Spaces inherit them live; the
+/// «Admin › Exclusions»: default exclusions per profile. Spaces inherit them live; the
 /// system patterns ([systemExclusions]) are not part of them.
 final class ExclusionSettings {
   const ExclusionSettings({required this.minecraft, required this.generic});
@@ -214,7 +214,7 @@ final class ExclusionSettings {
   Map<String, Object?> toJson() => {'minecraft': minecraft, 'generic': generic};
 }
 
-/// Admin › Statistics.
+/// «Admin › Statistics».
 final class StatsSettings {
   const StatsSettings({this.sessionsKept = 40});
 
@@ -277,7 +277,7 @@ final class SettingsSections {
   };
 }
 
-/// Who last changed the settings («Last change»).
+/// Who last changed the settings («Last change: …»).
 final class SettingsChange {
   const SettingsChange({
     required this.by,
@@ -580,7 +580,7 @@ final class UpdateChannel {
 }
 
 /// `GET /system` (admin): read-only values, almost all from environment
-/// variables («set at startup»).
+/// variables («set at start»).
 final class SystemInfo {
   const SystemInfo({
     required this.version,
@@ -644,7 +644,7 @@ final class SystemInfo {
   /// MINESYNC_ADMINS.
   final List<String> admins;
 
-  /// MINESYNC_MIN_FREE in bytes: if set it wins over Admin › Disk.
+  /// MINESYNC_MIN_FREE in bytes: if set it wins over «Admin › History and disk».
   final int? minFreeEnv;
 
   /// MINESYNC_DL; null = no downloads.
@@ -839,7 +839,7 @@ final class GcPreview {
     );
   }
 
-  /// Manual cleanup «keep the last N»; null = retention rules.
+  /// Manual cleanup «keep the last» N; null = retention rules.
   final int? keep;
   final List<GcPreviewRow> spaces;
   final int now;

@@ -1,5 +1,5 @@
 // Redaction: before ending up in a file (and again before leaving the PC in
-// "Copia dettagli" or in the bundle) tokens, passwords and the user's home
+// «Copy details» or in the bundle) tokens, passwords and the user's home
 // folder are removed. Private IPs stay: they help to understand network
 // problems (ZeroTier, LAN) and the developer already knows them.
 

@@ -468,7 +468,7 @@ enum UpdateStatus {
   available,
   blocked,
 
-  /// Locked by the admin: there is a new version but «update all» skips it.
+  /// Locked by the admin: there is a new version but «Update all» skips it.
   pinned,
 
   /// Not a Modrinth mod (manual or CurseForge): MineSync does not update it.

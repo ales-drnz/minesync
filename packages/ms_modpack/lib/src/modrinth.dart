@@ -48,7 +48,7 @@ final class ModrinthException implements Exception {
 }
 
 /// Modrinth does not respond (network, DNS, timeout, repeated 5xx): the UI
-/// shows «Modrinth non risponde» and retries later.
+/// shows «Modrinth not responding» and retries later.
 final class ModrinthUnavailable implements Exception {
   const ModrinthUnavailable(this.cause);
   final Object cause;

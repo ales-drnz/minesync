@@ -330,7 +330,7 @@ void main() {
     final s = await app.play(id);
     await until(() => s.phase == SessionPhase.running);
     expect(await s.stopAndWait(), isTrue);
-    // the «Terminata» screen is still open: the session is not closed
+    // the «Ended» screen is still open: the session is not closed
     expect(app.session, same(s));
     final notes = app.deps.platform.notifications as InertNotifications;
     notes.shown.clear();
@@ -389,7 +389,7 @@ void main() {
   });
 
   group('session settings from the hub', () {
-    /// The server's own rule (Admin › server › Sessioni).
+    /// The server's own rule (server › «Administration» › «Values for this server»).
     Future<void> override(Map<String, Object?> sessions) async {
       final h = HttpClient();
       try {

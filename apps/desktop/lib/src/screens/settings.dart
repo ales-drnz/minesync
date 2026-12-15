@@ -590,7 +590,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final ready = up.ready;
     final os = Platform.operatingSystem;
     final env = app.deps.env;
-    // app data in the header of "Copy" and of the package
+    // app data in the header of «Copy diagnostic info» and of the package
     final extra = {
       'hub': '${app.config.hub ?? '-'} (${app.hub?.version ?? '?'})',
       'connessione': app.connection.name,

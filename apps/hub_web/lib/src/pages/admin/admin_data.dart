@@ -2,7 +2,7 @@
 // servers' own values, loaded together when a section opens and reread when an
 // event that changes them arrives (even from another admin). Edits go through
 // per-field drafts: autosave after a short pause (PATCH per section with only
-// the changed fields) or immediately with «Salva e applica».
+// the changed fields) or immediately with «Save and apply».
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -147,7 +147,7 @@ final class AdminData extends ChangeNotifier {
       try {
         out[id] = await app.api.space(id);
       } on Object {
-        // a server that does not respond counts as «inherits»
+        // a server that does not respond counts as «Inherit»
       }
     }
 
@@ -168,7 +168,7 @@ final class AdminData extends ChangeNotifier {
     ];
   }
 
-  /// Updates the ZTNET state after «Verifica ora».
+  /// Updates the ZTNET state after «Check now».
   void setZtnet(ZtnetStatus z) {
     final m = members;
     if (m != null) members = MemberList(members: m.members, ztnet: z);
@@ -263,7 +263,7 @@ final class AdminData extends ChangeNotifier {
     return v;
   }
 
-  /// Factory value («Predefinito: …»).
+  /// Factory value («Default: …»).
   Object? defaultOf(String section, String field) {
     if (section == telegramSection) {
       const t = TelegramSettings();
@@ -325,7 +325,7 @@ final class AdminData extends ChangeNotifier {
     _notify();
   }
 
-  /// Drops all the drafts («Annulla»).
+  /// Drops all the drafts («Cancel»).
   void discard() {
     _timer?.cancel();
     errors.clear();

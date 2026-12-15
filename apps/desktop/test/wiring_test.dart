@@ -107,7 +107,7 @@ void main() {
     s.requestUpdatePrompt(explicit: false);
     await settle();
     expect(dialog, findsNothing);
-    // «Controlla ora» in the settings: the dialog comes back
+    // «Check now» in the settings: the dialog comes back
     s.requestUpdatePrompt(explicit: true);
     await settle();
     expect(dialog, findsOneWidget);

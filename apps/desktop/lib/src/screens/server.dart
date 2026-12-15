@@ -1,5 +1,5 @@
-// Overview of a server: header with modpack and "More" menu (download,
-// upload, verify, open folder), the "Play" panel depending on who holds the
+// Overview of a server: header with modpack and «More» menu (download,
+// upload, verify, open folder), the «Play» panel depending on who holds the
 // lock (free, someone else, stale, me), how to join (pack for players,
 // address), what is on this PC with its settings (folder, Java, memory,
 // shutdown) and the transfer in progress.
@@ -50,8 +50,8 @@ class _ServerScreenState extends State<ServerScreen> {
     final ss = app.spaceState(widget.space)..ensureLoaded();
     // hub session settings (automatic shutdown)
     unawaited(app.loadDetails(widget.space));
-    // Java is also searched before a folder is linked: otherwise "On your
-    // PC" would stay stuck on "Searching for Java..."
+    // Java is also searched before a folder is linked: otherwise
+    // «On your PC» would stay stuck on «Searching for Java on this PC…»
     if (app.space(widget.space)?.profile == Profile.minecraft) {
       unawaited(ss.ensureJava());
     }
@@ -339,7 +339,7 @@ class _OtherPanel extends StatelessWidget {
     final since = strings.fmt.duration(app.now().difference(app.localTime(l.since)));
     final notify = app.notifyWhenFree(space.id);
     // the address to join (fixed with DNS, otherwise the host's IP) on the
-    // right with "Copy"; forcing (admin) is in the "More" menu
+    // right with «Copy»; forcing (admin) is in the «More» menu
     final addrs = joinAddresses(space);
     final address = addrs.fixed ?? addrs.direct;
     return _PlayFrame(
@@ -402,7 +402,7 @@ class _StalePanel extends StatelessWidget {
         ),
       );
     }
-    // what is safe and what is not is in the "Where the world is" panel
+    // what is safe and what is not is in the «Where the world is» panel
     return _PlayFrame(
       label: s.staleTitle(l.name),
       title: MsText.h3(s.staleTitle(l.name)),
@@ -589,7 +589,7 @@ class GenerationRow extends StatelessWidget {
     };
     return MsListRow(
       // the title wraps as much as needed instead of shrinking to a few
-      // letters beside "Current"
+      // letters beside «Current»
       selected: selected,
       onTap: onTap,
       // fixed column: numbers stay aligned even with #10 and beyond;

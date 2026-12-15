@@ -1,6 +1,6 @@
 // Modpack dialogs: dependencies of a mod to install, update or mod that
 // cannot be installed (with the reason), loader change, CurseForge mods to
-// download by hand, apply while someone is playing, "Apply and upload"
+// download by hand, apply while someone is playing, «Apply and upload»
 // confirmation and removal with dependents. Same rules as the other
 // dialogs: what happens, what is safe, what to do.
 import 'dart:async';
@@ -20,7 +20,7 @@ String modName(PackMod m) => m.name ?? m.file;
 /// Version of a mod to show.
 String modVersion(PackMod m) => m.versionNumber ?? m.file;
 
-/// Signal of a mod's side in the rows. "Server and players" is the normal
+/// Signal of a mod's side in the rows. «Server and players» is the normal
 /// case and has no signal; only the exceptions have a neutral icon with the
 /// meaning in the tooltip. Always 24 px wide, so the controls on the right
 /// stay in a column.
@@ -37,7 +37,7 @@ Widget sideMarker(BuildContext context, PackSide side) {
   );
 }
 
-/// Segments of the "Where needed" selector, with the side icons, in the
+/// Segments of the «Where it is needed» selector, with the side icons, in the
 /// order server · server and players · players.
 List<MsSegment<PackSide>> sideSegments(ModpackStrings s) => [
   MsSegment(value: PackSide.server, label: s.sideServer, icon: const MsIcon(MsIcons.server)),
@@ -71,7 +71,7 @@ class _ModLine extends StatelessWidget {
 
 // --- 1 · dependencies -----------------------------------------------------------
 
-/// "Install X?": the chosen mod, the dependencies to add and those that
+/// «Install …?»: the chosen mod, the dependencies to add and those that
 /// are already there. True if the user confirms.
 Future<bool> showAddDialog(
   BuildContext context,
@@ -237,7 +237,7 @@ class BlockedUpdateDialog extends StatelessWidget {
 
 // --- 3 · loader change ------------------------------------------------------------
 
-/// "Switch X to NeoForge?": how many stay, how many go away, how to go
+/// «Move … to …?»: how many stay, how many go away, how to go
 /// back. True if the user confirms.
 Future<bool> showLoaderChangeDialog(
   BuildContext context,
@@ -310,7 +310,7 @@ class LoaderChangeDialog extends StatelessWidget {
 
 // --- 4 · CurseForge -----------------------------------------------------------------
 
-/// "X must be downloaded by hand": link to the page and path of the
+/// «… must be downloaded by hand»: link to the page and path of the
 /// downloaded file, verified with the pack's fingerprint and put in its
 /// place in [root]. True if the file was put there.
 Future<bool> showCurseForgeDialog(

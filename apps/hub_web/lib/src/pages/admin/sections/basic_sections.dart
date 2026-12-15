@@ -58,7 +58,7 @@ class GeneralSection extends StatelessWidget {
   }
 }
 
-/// «N server hanno valori propri» notice with the link to their Administration
+/// «N servers have their own values» notice with the link to their Administration
 /// tab.
 class OwnValuesAlert extends StatelessWidget {
   const OwnValuesAlert({super.key, required this.section, required this.describe});

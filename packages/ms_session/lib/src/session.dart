@@ -101,7 +101,7 @@ final class SettingsApplied extends SessionEvent {
 }
 
 /// Session parameters. The defaults are the hub's factory ones
-/// (Admin › Sessioni, [SessionSettings]); with [Session.followHub] the
+/// («Admin › Game sessions», [SessionSettings]); with [Session.followHub] the
 /// session uses the effective ones of the space.
 final class SessionConfig {
   const SessionConfig({

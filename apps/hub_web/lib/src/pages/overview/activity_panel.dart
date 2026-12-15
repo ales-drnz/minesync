@@ -1,5 +1,5 @@
 // Live Activity feed: filters (all, sessions, saves, admin), rows with time,
-// badge per type, sentence and server; "Mostra le precedenti" shows those
+// badge per type, sentence and server; «Show older» shows those
 // already in memory and then asks the hub for the page with `before`.
 import 'package:flutter/widgets.dart';
 import 'package:ms_protocol/ms_protocol.dart';
@@ -56,7 +56,7 @@ MsBadgeKind badgeKind(HubEvent e) => switch (e.type) {
   _ => MsBadgeKind.neutral,
 };
 
-/// Rows shown at first and at each "Mostra le precedenti".
+/// Rows shown at first and at each «Show older».
 const activityStep = 8;
 
 class ActivityPanel extends StatefulWidget {
@@ -174,7 +174,7 @@ class _ActivityPanelState extends State<ActivityPanel> {
             ),
           ),
           // fixed-width column, as in the app: the text always starts at the
-          // same point even with «Non risponde»
+          // same point even with «Not responding»
           SizedBox(
             width: g.d(116),
             child: Align(

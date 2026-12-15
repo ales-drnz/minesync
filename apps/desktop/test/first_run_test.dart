@@ -1,5 +1,5 @@
 // First run: welcome, invalid address, hub that does not answer or does not
-// recognize the PC, hub that answers (nothing saved before "Inizia").
+// recognize the PC, hub that answers (nothing saved before «Start»).
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minesync_desktop/src/state/app_state.dart';

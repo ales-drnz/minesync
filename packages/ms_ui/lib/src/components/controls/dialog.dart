@@ -53,7 +53,7 @@ class MsScrim extends StatelessWidget {
 /// (with the optional red [step] eyebrow, `.ms-dialog__step`), footer with
 /// [actions] aligned to the end (or stacked full width with
 /// [stackedActions]) and the optional [leadingActions] at the start, e.g. a
-/// destructive "Remove…" kept apart from "Close". Max 560 px wide.
+/// destructive «Remove…» kept apart from «Close». Max 560 px wide.
 ///
 /// Escape calls [onDismiss] (or pops the route). Show it with
 /// [showMsDialog].
@@ -77,8 +77,7 @@ class MsDialog extends StatelessWidget {
   final Widget? icon;
   final MsDialogTone tone;
 
-  /// Eyebrow above the body, e.g. "Conferma 1 di 2" / "Ultima chiamata · 2
-  /// di 2".
+  /// Eyebrow above the body, e.g. «Confirmation 1 of 2» / «Confirm 2 of 2».
   final String? step;
   final bool stackedActions;
 
@@ -342,13 +341,13 @@ final class MsConfirmStep {
   final String cancelLabel;
   final String confirmLabel;
 
-  /// Eyebrow, e.g. "Conferma 1 di 2" / "Ultima chiamata · 2 di 2".
+  /// Eyebrow, e.g. «Confirmation 1 of 2» / «Confirm 2 of 2».
   final String? step;
   final Widget? icon;
   final Widget? confirmIcon;
 }
 
-/// Two-step confirmation: [first] asks, its confirm button ("Continua…")
+/// Two-step confirmation: [first] asks, its confirm button («Continue…»)
 /// shows [second] with the concrete summary; only the second confirm calls
 /// [onConfirm]. Cancel (or Escape) calls [onCancel]; on the second step it
 /// goes back to the first when [secondCancelGoesBack]. The cancel button
@@ -439,7 +438,7 @@ Future<bool> showMsTwoStepConfirm({
 /// "Type the name to confirm" dialog, reserved for irreversible deletes.
 ///
 /// The field label reads [promptBefore] `expected` [promptAfter] (the name
-/// in a code chip, e.g. "Scrivi `Survival` per confermare"); the danger
+/// in a code chip, e.g. «To confirm, type `Survival` below»); the danger
 /// button is enabled only when the typed text equals [expected] exactly.
 /// The field has the initial focus; Enter confirms only when it matches.
 class MsTypeToConfirmDialog extends StatefulWidget {

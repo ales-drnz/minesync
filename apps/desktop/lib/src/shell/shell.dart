@@ -121,7 +121,7 @@ class Shell extends StatelessWidget {
   }
 }
 
-/// "Riavvia per vX" when an update is ready; the dialog never opens during a
+/// «Restart for …» when an update is ready; the dialog never opens during a
 /// session.
 class _UpdateChip extends StatelessWidget {
   const _UpdateChip({required this.platform});
@@ -146,7 +146,7 @@ class _UpdateChip extends StatelessWidget {
 }
 
 /// The centered dialog for a ready update: at startup (if the version was
-/// not postponed) and after «Controlla ora» in the settings. «Più tardi»
+/// not postponed) and after «Check now» in the settings. «Later»
 /// leaves only the notification at the top and holds until an even newer
 /// version comes out. Never during a session.
 class _UpdatePrompt extends StatefulWidget {
@@ -183,7 +183,7 @@ class _UpdatePromptState extends State<_UpdatePrompt> {
     final explicit = app.updatePromptExplicit;
     final up = widget.platform.updates;
     // also a version still downloading: the dialog is the first thing seen
-    // and becomes «Riavvia ora» when it is ready
+    // and becomes «Restart now» when it is ready
     final v = up.ready ?? up.downloading;
     if (v == null || app.hosting || !app.shouldPromptUpdate(v, explicit: explicit)) return;
     _open = true;
@@ -192,7 +192,7 @@ class _UpdatePromptState extends State<_UpdatePrompt> {
         await widget.platform.updates.restart();
       } else {
         // the preference applies at once; the file is written later, without
-        // keeping the dialog closed for the next «Controlla ora»
+        // keeping the dialog closed for the next «Check now»
         unawaited(app.setPref('updateLater', v));
       }
     } finally {

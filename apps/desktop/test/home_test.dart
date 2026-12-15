@@ -1,5 +1,5 @@
 // Home: server cards by lock state, warnings, activity, empty state,
-// "Nuovo server" dialog.
+// «New server» dialog.
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -205,11 +205,11 @@ void main() {
     final s = homeState();
     await pumpApp(t, s);
     await t.pump();
-    // free: Gioca leads to the session
+    // free: «Play» leads to the session
     expect(msText('Gioca'), findsOneWidget);
     // in game: who is playing and how many are online
     expect(msMeta(['2 online', 'da 34 min']), findsOneWidget);
-    // stale: the state is enough, the card offers «Cosa fare» (no repeated
+    // stale: the state is enough, the card offers «What to do» (no repeated
     // sentence)
     expect(msTextContaining('L\'app di carol non risponde'), findsNothing);
     expect(msButton('Cosa fare'), findsOneWidget);
@@ -489,7 +489,7 @@ void main() {
     // lock to upload the mods: not a game
     expect(testo(const {'action': 'push'}), 'alice carica Avventura dall\'app');
     expect(it.home.eventBadge(EventType.lock, upload: true), 'carica');
-    // Riprendi one's own hung session: not a forcing
+    // «Resume» one's own hung session: not a forcing
     const resumed = HubEvent(
       seq: 3,
       ts: 0,

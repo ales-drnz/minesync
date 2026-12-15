@@ -26,7 +26,7 @@ class MinesyncApp extends StatefulWidget {
   final AppState state;
   final PlatformServices platform;
 
-  /// Process environment (header of «Copia dettagli»).
+  /// Process environment (header of «Copy details»).
   final Map<String, String> env;
 
   /// The previous run did not close cleanly: this is reported at startup.
@@ -48,13 +48,13 @@ class _MinesyncAppState extends State<MinesyncApp> {
   @override
   void initState() {
     super.initState();
-    // unexpected errors: a dialog with the reference and «Copia dettagli»
+    // unexpected errors: a dialog with the reference and «Copy details»
     _errors = AppErrors.instance.stream.listen((e) => unawaited(_showError(error: e)));
     final unclean = widget.uncleanExit;
     if (unclean != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_showError(unclean: unclean)));
     }
-    // close from the system or from "Esci" in the system tray: with a session
+    // close from the system or from «Quit» in the system tray: with a session
     // running, the server is stopped first and the world saved to the hub
     widget.platform.window.onCloseRequested = () async {
       final ctx = _navigator.currentContext;

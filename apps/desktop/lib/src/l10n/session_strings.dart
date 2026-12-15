@@ -92,7 +92,7 @@ abstract final class SessionStrings {
   String secondsLeft(int s);
   String get uploadProgress;
 
-  /// Pill of the «Aggiornamento» phase while downloading, with the percentage.
+  /// Pill of the «Update» phase while downloading, with the percentage.
   String pillSyncingPercent(int percent);
   String get downloadProgress;
   String downloadFiles(int done, int total);
@@ -178,7 +178,7 @@ abstract final class SessionStrings {
   String get hubLostKeepOpen;
   String get hubBackTitle;
 
-  /// Someone else took the server a moment before this Gioca.
+  /// Someone else took the server a moment before this «Play».
   String startedFirstTitle(String who);
   String get startedFirstText;
   String get hubBackText;
@@ -894,7 +894,7 @@ final class _En implements SessionStrings {
 }
 
 /// Startup note in the console:
-/// «[MineSync] Avvio con Java 21 (Fabric, 6,0 GB)».
+/// «[MineSync] Starting with Java 21 (Fabric, 6.0 GB)».
 /// [a]: startup used, Java version, memory in MiB.
 String _starting(String word, String withJava, List<Object?> a, String Function(double) gib) {
   final extra = [

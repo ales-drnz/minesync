@@ -416,7 +416,7 @@ void main() {
         quietStable: Duration(milliseconds: 100),
       ),
     );
-    // "Non riavviare" in the crash dialog: the server is already dead
+    // «Don't restart» in the crash dialog: the server is already dead
     s.events.listen((e) {
       if (e is ServerCrashed) unawaited(s.stop());
     });

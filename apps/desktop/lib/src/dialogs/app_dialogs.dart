@@ -1,6 +1,6 @@
 // The app's critical dialogs (canvas "AppDialogs"): each message says what
 // happened, what is safe and what to do. The button focused on opening is the
-// safe one; Esc is the same as Annulla.
+// safe one; Esc is the same as «Cancel».
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -56,7 +56,7 @@ final class ConflictFacts {
 }
 
 /// Local changes that never reached the hub, with the hub having moved on:
-/// three choices. "Le mie come nuova versione" asks for a second confirmation.
+/// three choices. «Upload local changes as a new version…» asks for a second confirmation.
 class ConflictDialog extends StatefulWidget {
   const ConflictDialog({super.key, required this.facts, required this.onChoice});
 
@@ -145,7 +145,7 @@ class _ConflictDialogState extends State<ConflictDialog> {
   }
 }
 
-/// Shows the conflict dialog; Esc or Annulla give [ConflictChoice.cancel].
+/// Shows the conflict dialog; Esc or «Cancel» give [ConflictChoice.cancel].
 Future<ConflictChoice> showConflictDialog(BuildContext context, ConflictFacts facts) async {
   final r = await showMsDialog<ConflictChoice>(
     context: context,
@@ -245,7 +245,7 @@ class QuitDialog extends StatefulWidget {
   /// Session finished (or time ran out): the app can close.
   final VoidCallback onDone;
 
-  /// "Continua in background": the window hides, the shutdown goes on.
+  /// «Continue in the background»: the window hides, the shutdown goes on.
   final VoidCallback onBackground;
   final Duration max;
 
@@ -363,8 +363,8 @@ class _QuitDialogState extends State<QuitDialog> {
 /// To be wired to `PlatformServices.window.onCloseRequested`: without an
 /// active session it returns true at once; with a session it shows the
 /// shutdown in progress (first it shows the window, if it was in the system
-/// tray) and returns true when the world is on the hub. "Continua in
-/// background", or the time [max] running out with the shutdown still going,
+/// tray) and returns true when the world is on the hub.
+/// «Continue in the background», or the time [max] running out with the shutdown still going,
 /// hides the window and returns false; the app closes by itself when the
 /// session ends if [onFinishedInBackground] does so.
 Future<bool> confirmQuit(
@@ -375,7 +375,7 @@ Future<bool> confirmQuit(
   final app = AppStateScope.read(context);
   final s = app.session;
   if (s == null || !s.active) return true;
-  // «Esci» from the system tray with the window hidden: without showing it
+  // «Quit» from the system tray with the window hidden: without showing it
   // the dialog is not seen and, with the window hidden, Flutter draws no
   // frames, so the shutdown would never start
   unawaited(app.deps.platform.window.show());
@@ -467,7 +467,7 @@ class UpdateReadyDialog extends StatelessWidget {
 /// Update stage shown by [UpdateReadyDialog].
 enum UpdateStage { downloading, ready, failed }
 
-/// "Riavvia / Non ora". Never during a session: with a server running it
+/// «Restart now» / «Not now». Never during a session: with a server running it
 /// returns false without showing anything (the chip in the bar remains).
 /// With [updates] the dialog follows the download: it opens as soon as the new
 /// version is found and the restart is enabled when it is ready.
@@ -797,7 +797,7 @@ Future<bool> showSessionEnded(BuildContext context, SessionController session) a
 // --- 9 · unexpected error and unclean close ----------------------------------
 
 /// Unexpected error (or unclean close, with [unclean]): what happened, the
-/// reference to quote and «Copia dettagli» with header, error and last log
+/// reference to quote and «Copy details» with header, error and last log
 /// lines, to paste in chat to whoever runs the hub.
 class ErrorReportDialog extends StatelessWidget {
   const ErrorReportDialog({
@@ -810,7 +810,7 @@ class ErrorReportDialog extends StatelessWidget {
     this.version,
   });
 
-  /// Text copied by «Copia dettagli» (computed on opening).
+  /// Text copied by «Copy details» (computed on opening).
   final String Function() details;
   final VoidCallback onClose;
   final VoidCallback onOpenLogs;

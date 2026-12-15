@@ -1,4 +1,4 @@
-// Mods tab of a server: "Server mods" (installed, updates, Modrinth
+// Mods tab of a server: «Server mods» (installed, updates, Modrinth
 // search, version or loader change, changes to apply) and "Pack for
 // players". Changes pile up in the bar at the bottom: nothing goes to the
 // hub until Apply is pressed. While someone is playing you can search and
@@ -137,7 +137,7 @@ class _ModpackScreenState extends State<ModpackScreen> {
     }
     return [
       // during one's own apply the lock belongs to whoever is applying: no
-      // "X is playing" to oneself
+      // «… is playing» to oneself
       if (mp.locked && !mp.applying) _LockedAlert(space: sp, mp: mp),
       if (mp.modrinthDown) _ModrinthDown(mp: mp),
       if (mp.watchReady && mp.watch != null)
@@ -177,7 +177,7 @@ class _ModpackScreenState extends State<ModpackScreen> {
 
   var _retarget = false;
 
-  /// Opens the "Change version or loader" panel (from the button at the top).
+  /// Opens the «Change version or loader» panel (from the button at the top).
   void openRetarget() => setState(() => _retarget = true);
 }
 
@@ -228,7 +228,7 @@ class _Header extends StatelessWidget {
             onPressed: () => context.findAncestorStateOfType<_ModpackScreenState>()?.openRetarget(),
           )
         : null;
-    // the view with version and loader below; "Change..." on the right, or
+    // the view with version and loader below; «Change» on the right, or
     // underneath everything if the window is narrow
     final left = MsStack(
       gap: 8,
@@ -254,7 +254,7 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// The server is not on this PC: a single notice with "Download the server".
+/// The server is not on this PC: a single notice with «Download the server».
 class NoFolderAlert extends StatelessWidget {
   const NoFolderAlert({super.key, required this.space, required this.mp});
   final SpaceSummary space;
@@ -340,7 +340,7 @@ class _ModrinthDown extends StatelessWidget {
 
 // --- updates ---------------------------------------------------------------------------
 
-/// Updates shown before "Show all": the panel must not push the mod list
+/// Updates shown before «Show all (…)»: the panel must not push the mod list
 /// down.
 const _updatesShort = 3;
 
@@ -676,7 +676,7 @@ Future<void> removeMod(BuildContext context, ModpackController mp, String key) a
 // --- detail -----------------------------------------------------------------------------
 
 /// Detail of a mod in a dialog of its own (from the row or the "i"
-/// button): identity, file, where it is needed, switches and "Remove...".
+/// button): identity, file, where it is needed, switches and «Remove…».
 /// Follows the changes live and closes itself if the mod leaves the list.
 Future<void> showModDetailDialog(BuildContext context, ModpackController mp, String key) =>
     showMsDialog<void>(
@@ -687,7 +687,7 @@ Future<void> showModDetailDialog(BuildContext context, ModpackController mp, Str
 class _ModDetailDialog extends StatefulWidget {
   const _ModDetailDialog({required this.host, required this.mp, required this.modKey});
 
-  /// Context of the tab: "Remove..." opens its dialog from there, after
+  /// Context of the tab: «Remove…» opens its dialog from there, after
   /// closing this one (never two dialogs on top of each other).
   final BuildContext host;
   final ModpackController mp;
@@ -820,7 +820,7 @@ class _ModDetailDialogState extends State<_ModDetailDialog> {
           MsText.small(s.detailNote, tone: MsTextTone.secondary),
         ],
       ),
-      // on the left, away from "Close": removing is the action not to get wrong
+      // on the left, away from «Close»: removing is the action not to get wrong
       leadingActions: [
         MsButton(
           label: s.remove,
@@ -842,7 +842,7 @@ class _ModDetailDialogState extends State<_ModDetailDialog> {
   }
 }
 
-/// "Add a jar...": file path (like the server folder in the settings),
+/// «From file…»: file path (like the server folder in the settings),
 /// side defaulting to server only.
 Future<void> showAddJarDialog(BuildContext context, ModpackController mp) => showMsDialog<void>(
   context: context,
@@ -1201,7 +1201,7 @@ class PendingBar extends StatelessWidget {
         MsMeta([if (waiting) s.waitingModrinth, ...lines], maxLines: 1, more: s.andMore),
       ],
     );
-    // as in dialogs and in the wizard: "Cancel" then the main action, on
+    // as in dialogs and in the wizard: «Cancel» then the main action, on
     // the right even when they wrap
     final actions = MsRow(
       gap: 8,

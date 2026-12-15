@@ -60,8 +60,8 @@ class SystemSection extends StatelessWidget {
       title: s.admin.system,
       icon: MsIcons.terminal,
       hot: false,
-      // small «Copia diagnostica» in the foot: in the head the button, with its
-      // elevation, does not align with the «Sola lettura» chip
+      // small «Copy diagnostics» in the foot: in the head the button, with its
+      // elevation, does not align with the «Read only» chip
       actions: const [ReadOnlyChip()],
       foot: [copy],
       lead: a.systemLead,
