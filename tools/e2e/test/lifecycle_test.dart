@@ -6,15 +6,6 @@ import 'dart:io';
 
 import 'support.dart';
 
-/// Known bug, kept visible here rather than hidden: on macOS a second open
-/// of MineSync.app while it runs starts no new launcher. LaunchServices
-/// still counts the app as running through the launcher's detached child
-/// (same launch), and sends the reopen event to it, which a Dart process
-/// does not read. Seen on CI on macOS 26; see docs/manual-test-0.1.8.md.
-const macosReopenBug =
-    'known bug: on macOS a second open while running reaches the detached launcher, '
-    'which ignores it';
-
 void main() {
   late String v; // the package version
   late String v2; // a working update
@@ -58,12 +49,16 @@ void main() {
         final w = await host.waitWindow(pid, (w) => w.visible, 'window shown again');
         note('second start: foreground=${w.foreground}');
       }
-      // a second launcher starts (on macOS too: the first one detached from
-      // LaunchServices) and its app passes the request on
+      // a second launcher starts (on macOS the stub LaunchServices sends the
+      // reopen event to starts it) and its app passes the request on
       await host.appLog.waitFor('already running: asked the other instance to show itself');
       await waitFor('one launcher', () async => (await host.launcherPids()).length == 1);
       expect(await host.appPids(), [pid]);
-    }, skip: Platform.isMacOS ? macosReopenBug : null);
+      if (host case final MacosHost mac) {
+        expect(await mac.stubPids(), hasLength(1));
+        expect(host.launcherLog.sinceMark, contains('from the MineSync.app stub'));
+      }
+    });
 
     check('an update is tried, confirmed and promoted', () async {
       await host.stopAll();

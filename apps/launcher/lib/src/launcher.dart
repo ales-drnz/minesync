@@ -42,6 +42,22 @@ const launcherProtocol = 1;
 /// Line printed by `--selftest`.
 String get selftestLine => 'minesync-launcher build=$launcherBuild protocol=$launcherProtocol';
 
+/// Set by the macOS stub (apps/launcher/macos/MineSync.swift) to its own
+/// path when it runs this launcher.
+const macStubVar = 'MINESYNC_APP_STUB';
+
+/// The command that starts MineSync, which the app registers for the start
+/// at login: the AppImage itself (not the launcher mounted inside it), the
+/// stub of MineSync.app (the process LaunchServices knows as the app), or
+/// this launcher.
+String launcherCommand(Map<String, String> env, String selfPath) {
+  for (final k in ['APPIMAGE', macStubVar]) {
+    final v = env[k];
+    if (v != null && v.isNotEmpty) return v;
+  }
+  return selfPath;
+}
+
 final class Launcher {
   Launcher(
     this.layout, {
@@ -126,7 +142,7 @@ final class Launcher {
   Future<int> _run(List<String> args) async {
     log(
       'start: pid $pid, args $args, stdout ${stdoutReader().name}'
-      '${Platform.environment['MINESYNC_DETACHED'] == '1' ? ', detached' : ''}',
+      '${Platform.environment.containsKey(macStubVar) ? ', from the MineSync.app stub' : ''}',
     );
     // A single supervising instance: the lock lasts as long as the process.
     final lockPath = p.join(inst.root, 'launcher.lock');
@@ -291,7 +307,7 @@ final class Launcher {
   Map<String, String> _appEnv(String v, List<String> args) => {
     'MINESYNC_ROOT': inst.root,
     'MINESYNC_VERSION': v,
-    'MINESYNC_LAUNCHER': Platform.environment['APPIMAGE'] ?? selfPath,
+    'MINESYNC_LAUNCHER': launcherCommand(Platform.environment, selfPath),
     if (args.contains('--autostart')) 'MINESYNC_AUTOSTART': '1',
   };
 

@@ -186,7 +186,7 @@ void main() {
     });
 
     test('macOS: MineSync.app is the launcher, versions in Application Support', () {
-      final self = p.join('Applications', 'MineSync.app', 'Contents', 'MacOS', 'MineSync');
+      final self = p.join('Applications', 'MineSync.app', 'Contents', 'MacOS', 'minesync-launcher');
       final l = LauncherLayout.detect(const {'HOME': 'h'}, self, macOS: true, linux: false);
       expect(l.root, p.join('h', 'Library', 'Application Support', 'MineSync'));
       expect(
@@ -282,23 +282,22 @@ void describeExitTests() {
   });
 
   group('macOS', () {
-    test('detaches only when started by LaunchServices, once', () {
-      var asked = 0;
-      bool d(bool mac, StdoutReader out, [Map<String, String> env = const {}]) =>
-          shouldDetach(macOS: mac, env: env, stdout: () => (asked++, out).$2);
-      expect(d(true, StdoutReader.nobody), isTrue); // Finder, Dock, launchd
-      expect(d(true, StdoutReader.terminal), isFalse);
-      expect(d(true, StdoutReader.pipe), isFalse); // tests, CI
-      expect(d(true, StdoutReader.nobody, {'MINESYNC_DETACHED': '1'}), isFalse);
-      asked = 0;
-      // elsewhere stdout is not even looked at (Windows may have no handle)
-      expect(d(false, StdoutReader.nobody), isFalse);
-      expect(asked, 0);
+    test('the command registered for login: AppImage, then the app stub', () {
+      const self = '/Applications/MineSync.app/Contents/MacOS/minesync-launcher';
+      const stub = '/Applications/MineSync.app/Contents/MacOS/MineSync';
+      expect(launcherCommand(const {}, self), self);
+      expect(launcherCommand(const {macStubVar: stub}, self), stub);
+      expect(launcherCommand(const {macStubVar: ''}, self), self);
+      expect(
+        launcherCommand(const {'APPIMAGE': 'x.AppImage', macStubVar: stub}, self),
+        'x.AppImage',
+      );
     });
 
     test('/dev/null is nobody, a pipe is a pipe', () async {
       // Dart's stdioType calls /dev/null a terminal: a launch from Finder
-      // would look like one from a shell and the launcher would not detach
+      // would look like one from a shell and a failed start would show no
+      // dialog
       final dir = await Directory.systemTemp.createTemp('reader');
       addTearDown(() => dir.delete(recursive: true));
       Future<String> reader(String redirect) async {

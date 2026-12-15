@@ -5,9 +5,15 @@ Launcher and signed self-update of the MineSync desktop app.
 ## Pieces
 
 - `bin/minesync_launcher.dart`: the only executable users start. Compiled AOT
-  as `minesync-launcher` (Linux), `MineSync.exe` (Windows, patched to the GUI
-  subsystem with `minesync_release gui-subsystem`), `MineSync` inside
-  `MineSync.app/Contents/MacOS` (macOS).
+  as `minesync-launcher` (Linux, and in `MineSync.app/Contents/MacOS` on
+  macOS), `MineSync.exe` (Windows, patched to the GUI subsystem with
+  `minesync_release gui-subsystem`).
+- `macos/MineSync.swift`: on macOS the main executable of `MineSync.app`, a
+  small AppKit stub. LaunchServices counts the process it started as the app
+  while that process lives, and sends a second open from the Finder to it as
+  a reopen Apple event, which Dart cannot read. The stub runs the launcher,
+  exits with its code, and on a reopen starts one more launcher, which asks
+  the running app to show itself.
 - `lib/update.dart`: install layout and `state.json`, manifest and ed25519
   verification, `Stager` (download, verify, extract, mark pending). The
   desktop app uses it from `apps/desktop/lib/src/update/`.

@@ -41,8 +41,9 @@ How to read the logs while testing:
   so the restarted window comes to the front.
 - The launcher replaces itself (Windows only) transactionally: if the new
   exe cannot be moved into place the old one is put back.
-- macOS: started from the Finder or the Dock, the launcher goes on in a
-  detached process, which still restarts the app on exit 75.
+- macOS: MineSync.app's main executable is a small native stub that runs
+  the launcher and answers a second open from the Finder; the launcher
+  still restarts the app on exit 75.
 
 ### Closing
 - «Quit» in the system tray, Alt+F4, the window's close button and now
@@ -167,10 +168,11 @@ and the time it happened are enough.
 3. [ ] **(CI)** **Reopen from the Finder.** Hide the window in the menu bar, then
    double-click MineSync.app in Applications. The window comes back.
    - `launcher.log` shows a second launcher saying `already running`.
-   - **Known bug (CI e2e, macOS 26):** while the detached launcher runs,
-     the second open starts no launcher at all: LaunchServices still
-     counts the app as running and sends the reopen event to the detached
-     launcher, which ignores it. The Dock click (check 4) works.
+   - The second open reaches the stub `MineSync.app/Contents/MacOS/MineSync`
+     as a reopen event (LaunchServices counts the app as running while the
+     stub lives); the stub starts that second launcher. Before the stub
+     the launcher detached itself, LaunchServices still counted it as the
+     app, and the open did nothing (CI e2e, macOS 26).
 4. [ ] **(CI)** **Dock.** With the window hidden, click the Dock icon. The window
    comes back.
 5. [ ] **Cmd+Q.**

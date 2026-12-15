@@ -41,7 +41,9 @@ void main() {
       host.markLogs();
       await mac().quit(pid);
       await waitFor('MineSync closed', () async {
-        return (await host.appPids()).isEmpty && (await host.launcherPids()).isEmpty;
+        return (await host.appPids()).isEmpty &&
+            (await host.launcherPids()).isEmpty &&
+            (await mac().stubPids()).isEmpty;
       });
       expect(host.launcherLog.sinceMark, contains('$v exited: 0'));
     });

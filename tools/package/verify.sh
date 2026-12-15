@@ -150,7 +150,10 @@ verify_macos() {
 	[[ $("$pb" -c 'Print :CFBundleIdentifier' "$plist") == "$APP_ID_MAC_LAUNCHER" ]] || die "CFBundleIdentifier"
 	[[ $("$pb" -c 'Print :CFBundleExecutable' "$plist") == MineSync ]] || die "CFBundleExecutable"
 	[[ $("$pb" -c 'Print :LSMinimumSystemVersion' "$plist") == 13.0 ]] || die "LSMinimumSystemVersion"
+	# the stub answers --selftest through the launcher it runs
 	expect_selftest "$app/Contents/MacOS/MineSync"
+	expect_selftest "$app/Contents/MacOS/minesync-launcher"
+	[[ $("$pb" -c 'Print :MineSyncAppIdentifier' "$plist") == "$APP_ID_MAC_APP" ]] || die "MineSyncAppIdentifier"
 	local boot=$app/Contents/Resources/bootstrap inner
 	inner=$boot/MineSync.app
 	verify_release "${verify_args[@]}" --tree "$PLATFORM" "$boot"
@@ -158,7 +161,8 @@ verify_macos() {
 	[[ $("$pb" -c 'Print :LSMinimumSystemVersion' "$inner/Contents/Info.plist") == 13.0 ]] || die "inner LSMinimumSystemVersion"
 	codesign --verify --deep --strict "$inner"
 	local f
-	for f in "$app/Contents/MacOS/MineSync" "$inner/Contents/MacOS/$APP_BINARY" \
+	for f in "$app/Contents/MacOS/MineSync" "$app/Contents/MacOS/minesync-launcher" \
+		"$inner/Contents/MacOS/$APP_BINARY" \
 		"$inner/Contents/MacOS/minesync-guard" "$inner/Contents/MacOS/minesync"; do
 		[[ $(lipo -archs "$f") == "$arch" ]] || die "$f: architectures $(lipo -archs "$f")"
 	done

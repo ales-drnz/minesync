@@ -5,7 +5,11 @@
 #   MineSync.app/                         the launcher (id io.github.alesdrnz.minesync)
 #     Contents/Info.plist                 LSUIElement: no Dock icon for the
 #                                         launcher, the real app shows it
-#     Contents/MacOS/MineSync             minesync-launcher, AOT-compiled
+#     Contents/MacOS/MineSync             native stub (apps/launcher/macos/
+#                                         MineSync.swift): the process
+#                                         LaunchServices knows, it handles
+#                                         the reopen event and runs:
+#     Contents/MacOS/minesync-launcher    the launcher, AOT-compiled
 #     Contents/Resources/MineSync.icns
 #     Contents/Resources/bootstrap/       complete version folder:
 #       MineSync.app/                     the Flutter app (runner id), with
@@ -90,6 +94,8 @@ write_launcher_plist() {
 	<string>public.app-category.games</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>MineSyncAppIdentifier</key>
+	<string>$APP_ID_MAC_APP</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>BSD-3-Clause</string>
 </dict>
@@ -101,14 +107,19 @@ build_package() {
 	local app=$WORK/MineSync.app
 	rm -rf "$app"
 	mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-	cp "$WORK/bin/minesync-launcher" "$app/Contents/MacOS/MineSync"
-	chmod 755 "$app/Contents/MacOS/MineSync"
+	swiftc -O -target "$MAC_ARCH-apple-macos$MAC_MIN" \
+		-o "$app/Contents/MacOS/MineSync" "$REPO/apps/launcher/macos/MineSync.swift"
+	cp "$WORK/bin/minesync-launcher" "$app/Contents/MacOS/minesync-launcher"
+	chmod 755 "$app/Contents/MacOS/MineSync" "$app/Contents/MacOS/minesync-launcher"
 	cp "$REPO/packages/ms_ui/assets/brand/MineSync.icns" "$app/Contents/Resources/MineSync.icns"
 	ditto "$WORK/version" "$app/Contents/Resources/bootstrap"
 	write_launcher_plist "$app/Contents/Info.plist"
 	plutil -lint "$app/Contents/Info.plist" >/dev/null
 	printf 'APPL????' >"$app/Contents/PkgInfo"
 	# The inner app is already signed and sealed as a resource of the launcher.
+	# The Dart launcher is not the main executable: codesign --deep does not
+	# reach it, it is signed first.
+	adhoc_sign "$app/Contents/MacOS/minesync-launcher"
 	adhoc_sign --deep "$app"
 	codesign --verify --deep --strict --verbose=2 "$app"
 

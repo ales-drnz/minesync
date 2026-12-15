@@ -91,6 +91,9 @@ abstract class Host {
   Future<List<int>> launcherPids();
   Future<List<int>> appPids();
 
+  /// Other processes of MineSync that [stopAll] ends (the macOS stub).
+  Future<List<int>> otherPids() async => const [];
+
   /// Kills one process at once (no clean exit).
   Future<void> kill(int pid);
 
@@ -155,11 +158,13 @@ abstract class Host {
 
   /// Stops every MineSync process and waits until none is left.
   Future<void> stopAll() async {
-    for (final pid in [...await launcherPids(), ...await appPids()]) {
+    for (final pid in [...await otherPids(), ...await launcherPids(), ...await appPids()]) {
       await kill(pid);
     }
     await waitFor('no MineSync process', () async {
-      return (await launcherPids()).isEmpty && (await appPids()).isEmpty;
+      return (await launcherPids()).isEmpty &&
+          (await appPids()).isEmpty &&
+          (await otherPids()).isEmpty;
     }, timeout: const Duration(seconds: 30));
     // the launcher's lock files are released with the process
     await Future<void>.delayed(const Duration(milliseconds: 500));

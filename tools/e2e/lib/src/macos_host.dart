@@ -26,7 +26,12 @@ final class MacosHost extends Host {
   String get configDir => root;
 
   final String bundle = '/Applications/MineSync.app';
-  String get launcherExe => p.join(bundle, 'Contents', 'MacOS', 'MineSync');
+
+  /// The Dart launcher, run by [stubExe].
+  String get launcherExe => p.join(bundle, 'Contents', 'MacOS', 'minesync-launcher');
+
+  /// The bundle's main executable: the native stub LaunchServices knows.
+  String get stubExe => p.join(bundle, 'Contents', 'MacOS', 'MineSync');
 
   @override
   final WindowProbe windows = JxaProbe();
@@ -72,7 +77,7 @@ final class MacosHost extends Host {
   @override
   /// Finder starts apps with stdio on /dev/null; plain `open` on a CI
   /// runner hands them its terminal, and the launcher then behaves as
-  /// started from a shell (no detaching, no dialogs).
+  /// started from a shell (no dialogs).
   Future<void> launch({List<String> args = const []}) => _run('open', [
     ...['--stdin', '/dev/null', '--stdout', '/dev/null', '--stderr', '/dev/null'],
     bundle,
@@ -105,6 +110,15 @@ final class MacosHost extends Host {
     for (final x in await _processes())
       if (x.path == launcherExe) x.pid,
   ];
+
+  /// Running stubs: one per MineSync.app LaunchServices counts as open.
+  Future<List<int>> stubPids() async => [
+    for (final x in await _processes())
+      if (x.path == stubExe) x.pid,
+  ];
+
+  @override
+  Future<List<int>> otherPids() => stubPids();
 
   @override
   Future<List<int>> appPids() async {

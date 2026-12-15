@@ -110,11 +110,10 @@ jobs:
           ext=""; [ "$RUNNER_OS" = Windows ] && ext=.exe
           dart compile exe apps/cli/bin/minesync_cli.dart -o dist/minesync$ext
           dart compile exe apps/guard/bin/minesync_guard.dart -o dist/minesync-guard$ext
-          # launcher: MineSync.exe (no console) on Windows, MineSync inside
-          # MineSync.app on macOS, minesync-launcher on Linux
+          # launcher: MineSync.exe (no console) on Windows, minesync-launcher
+          # elsewhere (on macOS run by the stub inside MineSync.app)
           case "$RUNNER_OS" in
             Windows) launcher=dist/MineSync.exe ;;
-            macOS) launcher=dist/MineSync ;;
             *) launcher=dist/minesync-launcher ;;
           esac
           dart compile exe apps/launcher/bin/minesync_launcher.dart -o "$launcher"

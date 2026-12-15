@@ -8,7 +8,8 @@
 // Linux, AppImage: the AppImage (read-only) contains the launcher and a
 //   starting version in $APPDIR/bootstrap; downloaded versions go in
 //   $XDG_DATA_HOME/MineSync (usually ~/.local/share/MineSync).
-// macOS: MineSync.app is the launcher (small, signed) with the starting
+// macOS: MineSync.app holds the launcher (Contents/MacOS/minesync-launcher,
+//   run by the native stub Contents/MacOS/MineSync) with the starting
 //   version in Contents/Resources/bootstrap; versions go in
 //   ~/Library/Application Support/MineSync/versions/<v>/MineSync.app.
 //

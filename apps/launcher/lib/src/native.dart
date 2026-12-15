@@ -183,17 +183,3 @@ Future<void> clearQuarantine(String dir, {void Function(String)? log}) async {
     log?.call('xattr on $dir: $e');
   }
 }
-
-/// macOS, started by LaunchServices (Finder, Dock, Launchpad, Spotlight):
-/// the launcher must not stay the process LaunchServices knows. While it
-/// lives, opening MineSync.app again does not start a new process but sends
-/// a "reopen" event to it, and a Dart process never reads Apple events: the
-/// click does nothing. So it goes on in a detached child (which
-/// LaunchServices does not track) and exits; the next open starts a new
-/// launcher, which asks the running app to show itself. Not from a terminal
-/// or a pipe (development, tests) and not twice.
-bool shouldDetach({
-  required bool macOS,
-  required Map<String, String> env,
-  required StdoutReader Function() stdout,
-}) => macOS && env['MINESYNC_DETACHED'] != '1' && stdout() == StdoutReader.nobody;
