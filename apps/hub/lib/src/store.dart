@@ -40,6 +40,7 @@ final class StoreOptions {
     this.minFreeOverride,
     this.usageEvery = const Duration(minutes: 10),
     this.uploadIdle = const Duration(seconds: 60),
+    this.blobMax = chunkMax,
   });
 
   final Duration lockTtl;
@@ -67,6 +68,12 @@ final class StoreOptions {
   /// [BlobStore.uploads] slots forever, and after a few cases nobody could
   /// save any more.
   final Duration uploadIdle;
+
+  /// Largest blob a push may declare. Clients split every file of at least
+  /// chunkThreshold bytes into chunks of at most chunkMax, so no real blob
+  /// is larger; without a cap one push could declare a blob of any size,
+  /// and the hub would accept (and drain) that many bytes for it.
+  final int blobMax;
 }
 
 /// Outcome of a maintenance run (retention + GC).
@@ -1592,6 +1599,17 @@ final class HubStore {
     }
     if (b.confirmMassDelete && !admin) {
       throw const ApiError(ErrorCode.forbidden, 'only an admin can confirm a mass delete');
+    }
+    for (final MapEntry(key: path, value: e) in b.manifest.files.entries) {
+      for (final (h, size) in e.chunks?.map((c) => (c.h, c.size)) ?? [(e.h, e.size)]) {
+        if (size > options.blobMax) {
+          throw ApiError(
+            ErrorCode.tooLarge,
+            'blob $h of "$path" declares $size bytes, at most ${options.blobMax} are allowed',
+            details: {'path': path, 'size': size, 'limit': options.blobMax},
+          );
+        }
+      }
     }
     return st.mutex.run(() async {
       _space(id);

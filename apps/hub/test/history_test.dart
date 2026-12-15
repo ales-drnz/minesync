@@ -193,6 +193,9 @@ void main() {
             admins: const ['carol'],
             exportIdle: const Duration(milliseconds: 200),
           ),
+          // whole 4 MiB blobs, above chunkMax: they keep the export writing
+          // one big file when the client stops reading
+          options: const StoreOptions(maintenanceDelay: Duration(days: 1), blobMax: 1 << 30),
         );
         addTearDown(h.close);
         final sp = await h.createSpace('Grande');

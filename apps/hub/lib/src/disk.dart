@@ -36,6 +36,18 @@ DiskUsage? systemDiskProbe(String path) {
   }
 }
 
+/// Whether [e] is a write that failed because the volume is full: ENOSPC
+/// (28 on Linux and macOS) or EDQUOT (122 on Linux, 69 on macOS), and
+/// ERROR_HANDLE_DISK_FULL (39) or ERROR_DISK_FULL (112) on Windows.
+bool isNoSpace(Object e) {
+  if (e is! FileSystemException) return false;
+  final code = e.osError?.errorCode;
+  if (code == null) return false;
+  if (Platform.isWindows) return code == 39 || code == 112;
+  if (Platform.isMacOS) return code == 28 || code == 69;
+  return code == 28 || code == 122;
+}
+
 /// chmod(2) of the file [path]; no-op on Windows.
 void chmodSync(String path, int mode) {
   final fn = _chmod;

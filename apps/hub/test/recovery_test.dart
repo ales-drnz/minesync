@@ -145,7 +145,7 @@ void main() {
 
     test('B-ATOMIC-02 deleting a space with an upload in progress does not recreate it', () async {
       final tok = await t.lock(space);
-      final big = noise(3 << 20);
+      final big = noise(2 << 20);
       final r = await t.req(
         'POST',
         '/spaces/$space/pushes',
@@ -271,7 +271,11 @@ void main() {
 
   group('upload', () {
     test('200 MiB blob generated on the fly: streamed, without holding it in memory', () async {
-      final t = await TestHub.start();
+      // real clients never declare a blob above chunkMax: lift the cap to
+      // test streaming on its own
+      final t = await TestHub.start(
+        options: const StoreOptions(maintenanceDelay: Duration(days: 1), blobMax: 1 << 30),
+      );
       addTearDown(t.close);
       final space = await t.createSpace('Big');
       const size = 200 << 20;

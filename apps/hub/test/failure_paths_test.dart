@@ -289,6 +289,46 @@ void main() {
     });
   });
 
+  group('H5', () {
+    test('a write that fills the volume halfway answers 507 disk_full, not 500', () async {
+      // /dev/full fails every write with ENOSPC, like a volume that fills
+      // up during an upload after checkDisk let it start
+      t.hub.apiRoutes.add((req, who, admin, segs) async {
+        if (segs.firstOrNull != 'fill') return false;
+        final f = await File('/dev/full').open(mode: FileMode.writeOnly);
+        try {
+          await f.writeFrom(List.filled(4096, 1));
+          await f.flush();
+        } finally {
+          await f.close();
+        }
+        return true;
+      });
+      final r = await t.req('POST', '/fill');
+      expect(r.status, 507);
+      expect(r.code, 'disk_full');
+      expect(t.logs.last, contains('disk full'));
+    }, testOn: 'linux');
+
+    test('a push declaring a blob above chunkMax is refused at begin', () async {
+      final tok = await t.lock(space);
+      final r = await t.req(
+        'POST',
+        '/spaces/$space/pushes',
+        body: PushBegin(
+          parent: 0,
+          parentDigest: emptyDigest,
+          lockToken: tok,
+          manifest: Manifest({'huge.bin': FileEntry(size: (2 << 20) + 1, h: 'a' * 64)}),
+        ).toJson(),
+      );
+      expect(r.status, 413);
+      expect(r.code, 'too_large');
+      expect(r.details['path'], 'huge.bin');
+      expect(t.store.blobs.uploads.active, 0);
+    });
+  });
+
   group('SPACE', () {
     test('creation failed after space.json: the space does not reappear on restart', () async {
       obstruct('${t.data}/spaces/survival/head.json');

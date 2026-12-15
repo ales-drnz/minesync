@@ -443,6 +443,17 @@ final class Hub {
         // already closed
       }
     } catch (e, st) {
+      if (isNoSpace(e)) {
+        // The volume filled up halfway through a write (an upload, a
+        // generation): the threshold of checkDisk was not enough. Clients
+        // know disk_full and do not retry it, unlike a 500 internal.
+        _log('hub: [$rid] ${req.method} ${req.uri.path}: disk full ($e)');
+        await _error(
+          req,
+          const ApiError(ErrorCode.diskFull, 'hub storage is full: no space left on the device'),
+        );
+        return;
+      }
       _log('hub: [$rid] ${req.method} ${req.uri.path}: $e\n$st');
       await _error(req, const ApiError(ErrorCode.internal, 'internal error'));
     }

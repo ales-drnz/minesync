@@ -113,12 +113,12 @@ transfers (`application/octet-stream`).
 | 409 | `from_config` | a `MINESYNC_ADMINS` admin cannot be demoted from the UI |
 | 409 | `last_admin` | the change would leave the hub without any admin |
 | 410 | `push_expired` | the push session timed out |
-| 413 | `too_large` | body above the limit for that call |
+| 413 | `too_large` | body above the limit for that call, or a push declaring a blob above `chunkMax` (2 MiB, `details.path`) |
 | 422 | `bad_hash` | uploaded bytes do not match the hash or size |
 | 429 | `rate_limited` | called again too soon (`details.retryMs`) |
 | 500 | `internal` | unexpected error, or an unreadable generation blocks the operation |
 | 502 | `upstream` | Telegram or ZTNET answered with an error (`details.error`, never a secret) |
-| 507 | `disk_full` | free space below the configured minimum |
+| 507 | `disk_full` | free space below the configured minimum, or the volume filled up during a write (ENOSPC) |
 
 Validation errors on settings and bodies use `bad_request` with
 `details.field` (`section.field`, or `topics.<spaceId>`).
