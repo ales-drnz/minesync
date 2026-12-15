@@ -284,6 +284,34 @@ void main() {
     expect(hub.lockOwnerOf(space), isNotNull);
   });
 
+  test('S5 an outbox file that cannot be deleted does not skip the final upload', () async {
+    final s = session();
+    final events = <SessionEvent>[];
+    s.events.listen(events.add);
+    final run = s.run();
+    await until<StateChanged>(
+      s.events,
+      (e) => e is StateChanged && e.state == SessionState.running,
+    );
+    servers.single.play();
+    await until<SavedToHub>(s.events, (e) => e is SavedToHub);
+    // a file the final upload cannot remove from the outbox, as on Windows
+    // when Defender holds one of its blobs: a read-only folder makes the
+    // deletion fail here too
+    final stuck = Directory('${root()}/.minesync/outbox/stuck')..createSync(recursive: true);
+    File('${stuck.path}/held').writeAsStringSync('x');
+    Process.runSync('chmod', ['555', stuck.path]);
+    addTearDown(() => Process.runSync('chmod', ['755', stuck.path]));
+    await s.stop();
+    await run;
+    expect(s.state, SessionState.ended);
+    expect(hubFile('world/level.dat'), 'world 1 saved at stop');
+    expect(
+      events.whereType<SessionWarning>().map((w) => w.code),
+      isNot(contains('finalPushFailed')),
+    );
+  }, testOn: '!windows');
+
   test('B-SESSION-10 the lock says "play", with port and players', () async {
     final s = session();
     final run = s.run();

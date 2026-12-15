@@ -24,6 +24,7 @@ import 'scanner.dart';
 import 'snapshot.dart';
 import 'throttle.dart';
 import 'sync_errors.dart';
+import 'windows_retry.dart';
 
 /// Free-space margin left on the local disk after a pull.
 const int localDiskMargin = 256 << 20;
@@ -984,10 +985,28 @@ final class SyncEngine {
   }
 
   /// Empties the outbox and forgets the pending snapshot.
+  ///
+  /// Never throws: it runs right before the final upload, after a crash and
+  /// after every background upload, and on Windows Defender or the indexer
+  /// can hold a freshly written blob for a moment. Every deletion is retried
+  /// ([retryOnWindowsLock]); what is still left is harmless. Blobs are named
+  /// by their hash and written atomically, so a leftover one is still valid
+  /// for a later snapshot. A leftover `pending.json` is tied to the base it
+  /// was taken from: once the next upload moves the base on,
+  /// [pushSnapshot] finds it stale and drops it; if no upload succeeds, the
+  /// next session uploads it before the newer local files, which only adds a
+  /// generation. Before this an error here skipped the final upload, and the
+  /// session ended with the world only on this PC.
   Future<void> clearOutbox() async {
     await state.clearPending();
     final d = Directory(state.outboxDir);
-    if (d.existsSync()) d.deleteSync(recursive: true);
+    try {
+      await retryOnWindowsLock(() async {
+        if (d.existsSync()) await d.delete(recursive: true);
+      });
+    } on FileSystemException {
+      // left for the next clear, see above
+    }
   }
 
   /// Reads a piece of a file and returns it only if it still has the

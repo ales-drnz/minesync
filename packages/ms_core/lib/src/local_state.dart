@@ -193,11 +193,13 @@ final class LocalState {
     await writeAtomic(_pendingPath, utf8.encode(jsonEncode(s.toJson(space))));
   }
 
+  /// Removes `pending.json`, retrying on Windows while another process holds
+  /// it; if it still cannot go it stays (see [SyncEngine.clearOutbox]).
   Future<void> clearPending() async {
     try {
-      await File(_pendingPath).delete();
+      await retryOnWindowsLock(() => File(_pendingPath).delete());
     } on FileSystemException {
-      // it was not there
+      // it was not there, or it stayed
     }
   }
 
