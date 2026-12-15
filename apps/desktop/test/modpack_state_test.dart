@@ -267,6 +267,35 @@ void main() {
     expect(mp.dirty, isTrue, reason: 'the changes stay ready');
   });
 
+  test('S8 Apply holds the hub lock: nobody starts playing while the mods change', () async {
+    put('mods/create-6.0.6.jar', fakeJar('create-6.0.6.jar'));
+    final mp = app.modpack(id);
+    await mp.load();
+    mp.add(await mp.planAddition(_way));
+    // the downloads wait here, with Apply under way
+    final reached = Completer<void>();
+    final gate = Completer<void>();
+    transport.before = (req) async {
+      if (req.url.host != 'cdn.modrinth.com') return;
+      if (!reached.isCompleted) reached.complete();
+      await gate.future;
+    };
+    final applying = mp.apply();
+    await reached.future;
+    expect(app.prefetching, isNull);
+    final other = HubClient(Uri.parse('http://127.0.0.1:${hub.port}/'));
+    addTearDown(other.close);
+    await expectLater(
+      other.acquireLock(id, const LockInfo(client: 'test', action: 'play')),
+      throwsA(isA<ApiError>().having((e) => e.code, 'code', ErrorCode.locked)),
+    );
+    gate.complete();
+    final r = await applying;
+    expect(r, isA<ApplyDone>(), reason: r is ApplyFailed ? '${r.reason} ${r.error}' : '$r');
+    expect(app.space(id)!.lock, isNull, reason: 'released at the end');
+    expect(mp.locked, isFalse);
+  });
+
   test('while someone plays: apply refused, queued and applied when it frees up', () async {
     put('mods/create-6.0.6.jar', fakeJar('create-6.0.6.jar'));
     final mp = app.modpack(id);

@@ -240,6 +240,56 @@ void main() {
       );
     });
 
+    test('S8 a file that cannot be removed: the folder goes back as it was', () async {
+      final root = tmp.path;
+      final a = modFromVersion(v('aV1', 'aPr', '1.0'));
+      final z = modFromVersion(v('zV1', 'zPr', '1.0')).copyWith(side: PackSide.client);
+      final c = modFromVersion(v('cV1', 'cPr', '1.0'));
+      final t = files({
+        a.downloads.single: fakeJar('aPr-1.0.jar'),
+        z.downloads.single: fakeJar('zPr-1.0.jar'),
+        c.downloads.single: fakeJar('cPr-1.0.jar'),
+      });
+      final dl = Downloader(t, userAgent: 'x');
+      final before = fabricPack([a, z]);
+      await applyInstallPlan(root, planInstall(to: before, files: const []), dl);
+      final zPath = p.join(root, z.location);
+      expect(File(zPath).existsSync(), isTrue);
+      // the next plan removes both and adds c; the jar in mods/ cannot be
+      // removed (on Windows a running server holds it; here a read-only
+      // folder), after the one in client-overrides/ is already gone
+      final plan = planInstall(from: before, to: fabricPack([c]), files: await scanModFiles(root));
+      expect(plan.deletes, [z.location, a.location]);
+      final mods = p.join(root, 'mods');
+      Process.runSync('chmod', ['555', mods]);
+      addTearDown(() => Process.runSync('chmod', ['755', mods]));
+      await expectLater(applyInstallPlan(root, plan, dl), throwsA(isA<FileSystemException>()));
+      expect(File(zPath).existsSync(), isTrue, reason: 'put back');
+      expect(File(p.join(root, a.location)).existsSync(), isTrue);
+      expect(File(p.join(root, c.location)).existsSync(), isFalse);
+      expect(await readPackFile(root), before);
+    }, testOn: '!windows');
+
+    test('S8 the pack file cannot be written: every change is undone', () async {
+      final root = tmp.path;
+      final a = modFromVersion(v('aV1', 'aPr', '1.0'));
+      final c = modFromVersion(v('cV1', 'cPr', '1.0'));
+      final t = files({
+        a.downloads.single: fakeJar('aPr-1.0.jar'),
+        c.downloads.single: fakeJar('cPr-1.0.jar'),
+      });
+      final dl = Downloader(t, userAgent: 'x');
+      final before = fabricPack([a]);
+      await applyInstallPlan(root, planInstall(to: before, files: const []), dl, writePack: false);
+      // a folder where the pack file goes: writing it fails at the very end
+      Directory(p.join(root, packFileName, 'x')).createSync(recursive: true);
+      final plan = planInstall(from: before, to: fabricPack([c]), files: await scanModFiles(root));
+      await expectLater(applyInstallPlan(root, plan, dl), throwsA(isA<FileSystemException>()));
+      expect(File(p.join(root, a.location)).existsSync(), isTrue);
+      expect(File(p.join(root, c.location)).existsSync(), isFalse);
+      expect(Directory(p.join(root, modpackTmpDir)).existsSync(), isFalse);
+    });
+
     test('paths outside the root rejected', () {
       expect(() => insideRoot(tmp.path, '../x'), throwsArgumentError);
       expect(() => insideRoot(tmp.path, '/etc/passwd'), throwsArgumentError);

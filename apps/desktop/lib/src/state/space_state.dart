@@ -438,29 +438,36 @@ final class SpaceState extends ChangeNotifier {
       });
 
   /// Uploads the local copy as a new version, taking the lock for the duration
-  /// of the upload.
-  Future<PushResult?> push({String message = '', bool confirmMassDelete = false}) =>
-      _run(SpaceOp.push, (engine, ct) async {
-        final c = app.client!;
-        final lock = await c.acquireLock(id, const LockInfo(client: desktopClient, action: 'push'));
+  /// of the upload. With [lock] the caller already holds it (the
+  /// modpack's Apply, for its whole run): it is used and not released.
+  Future<PushResult?> push({
+    String message = '',
+    bool confirmMassDelete = false,
+    LockGrant? lock,
+  }) => _run(SpaceOp.push, (engine, ct) async {
+    final c = app.client!;
+    final grant =
+        lock ?? await c.acquireLock(id, const LockInfo(client: desktopClient, action: 'push'));
+    try {
+      final r = await engine.push(
+        lock: grant,
+        message: message,
+        confirmMassDelete: confirmMassDelete,
+        cancel: ct,
+      );
+      _baseN = r.generation?.n ?? _baseN;
+      _outcome = PushDone(r);
+      return r;
+    } finally {
+      if (lock == null) {
         try {
-          final r = await engine.push(
-            lock: lock,
-            message: message,
-            confirmMassDelete: confirmMassDelete,
-            cancel: ct,
-          );
-          _baseN = r.generation?.n ?? _baseN;
-          _outcome = PushDone(r);
-          return r;
-        } finally {
-          try {
-            await c.releaseLock(id, lock.token);
-          } on Object {
-            // the lock expires on its own anyway
-          }
+          await c.releaseLock(id, grant.token);
+        } on Object {
+          // the lock expires on its own anyway
         }
-      });
+      }
+    }
+  });
 
   /// Rereads all files (without cache) and compares them with the last
   /// sync.

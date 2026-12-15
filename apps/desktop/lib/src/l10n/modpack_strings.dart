@@ -632,6 +632,8 @@ final class _It extends ModpackStrings {
   String applyFailedText(String reason, Object? detail) => switch (reason) {
     'locked' =>
       'Qualcuno ha iniziato a giocare: la cartella non è cambiata. Le modifiche restano pronte.',
+    'lock' =>
+      'Impossibile riservare il server sull\'hub: la cartella non è cambiata. Riprova tra qualche istante.',
     'pull' => 'Impossibile scaricare l\'ultima versione. La cartella non è cambiata.',
     'changedMeanwhile' =>
       'Nel frattempo le mod sull\'hub sono cambiate. L\'elenco è stato aggiornato: ripeti le modifiche su quello nuovo.',
@@ -1332,6 +1334,8 @@ final class _En extends ModpackStrings {
   @override
   String applyFailedText(String reason, Object? detail) => switch (reason) {
     'locked' => 'Someone started playing: the folder did not change. The changes stay ready.',
+    'lock' =>
+      'Unable to reserve the server on the hub: the folder did not change. Try again shortly.',
     'pull' => 'Unable to download the latest version. The folder did not change.',
     'changedMeanwhile' =>
       'The mods on the hub changed in the meantime. The list has been reloaded: redo your changes on the new one.',

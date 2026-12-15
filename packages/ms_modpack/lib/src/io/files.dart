@@ -414,7 +414,8 @@ final class ApplyResult {
 /// [modpackTmpDir]; if a download fails, or a downloaded mod asks for a
 /// loader or a Minecraft different from the server's ([ModsIncompatible]),
 /// it touches nothing in the folder (throws the error). Then it deletes,
-/// moves, puts the new files and writes minesync-pack.json ([writePack]).
+/// moves, puts the new files and writes minesync-pack.json ([writePack]);
+/// if any of these fails, the ones done are undone and the error is thrown.
 /// The mods in [InstallPlan.unavailable] cannot be installed: the caller
 /// shows them first.
 Future<ApplyResult> applyInstallPlan(
@@ -448,21 +449,45 @@ Future<ApplyResult> applyInstallPlan(
       if (x != null) bad.add(x);
     }
     if (bad.isNotEmpty) throw ModsIncompatible(bad);
-    for (final rel in plan.deletes) {
-      final f = File(insideRoot(root, rel));
-      if (await f.exists()) await f.delete();
-    }
-    for (final m in plan.moves) {
-      final to = insideRoot(root, m.to);
+    // The folder changes only from here on, and all at once or not at all:
+    // a file that goes away is first moved into the temporary folder (a
+    // rename, like the moves and the new files), and every rename is
+    // recorded. If one fails (on Windows a jar held open by a running server
+    // or by Defender, after the retries) or the pack file cannot be written,
+    // the renames done so far are undone in reverse order and the folder is
+    // as it was. Before, a failed deletion left the old jars half removed
+    // and nothing new in place. Removed files are really deleted with the
+    // temporary folder, at the end.
+    final removed = p.join(tmp.path, 'removed');
+    final done = <(String, String)>[];
+    Future<void> move(String from, String to) async {
       await Directory(p.dirname(to)).create(recursive: true);
-      await renameRetrying(File(insideRoot(root, m.from)), to);
+      await renameRetrying(File(from), to);
+      done.add((from, to));
     }
-    for (final (f, rel) in ready) {
-      final to = insideRoot(root, rel);
-      await Directory(p.dirname(to)).create(recursive: true);
-      await renameRetrying(f, to);
+
+    try {
+      for (final (i, rel) in plan.deletes.indexed) {
+        final f = insideRoot(root, rel);
+        if (await File(f).exists()) await move(f, p.join(removed, '$i'));
+      }
+      for (final m in plan.moves) {
+        await move(insideRoot(root, m.from), insideRoot(root, m.to));
+      }
+      for (final (f, rel) in ready) {
+        await move(f.path, insideRoot(root, rel));
+      }
+      if (writePack) await writePackFile(root, plan.pack);
+    } catch (_) {
+      for (final (from, to) in done.reversed) {
+        try {
+          await renameRetrying(File(to), from);
+        } on FileSystemException {
+          // stays where it is: nothing better to do
+        }
+      }
+      rethrow;
     }
-    if (writePack) await writePackFile(root, plan.pack);
   } finally {
     await tmp.delete(recursive: true).catchError((Object _) => tmp);
   }

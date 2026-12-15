@@ -800,12 +800,12 @@ final class AppState extends ChangeNotifier {
         if (_prefetchTried[sp.id] == head.n) continue;
         final ss = spaceState(sp.id);
         if (ss.busy) continue;
-        if (_sessionUses(sp.id)) continue;
+        if (_folderInUse(sp.id)) continue;
         if (!ss.loaded) await ss.refresh();
         if (ss.baseN == head.n) continue;
         // again after the wait, with nothing awaited before the pull: a
         // session started meanwhile owns the folder
-        if (_sessionUses(sp.id) || ss.busy) continue;
+        if (_folderInUse(sp.id) || ss.busy) continue;
         _prefetchTried[sp.id] = head.n;
         await ss.pull(background: true);
       }
@@ -816,12 +816,15 @@ final class AppState extends ChangeNotifier {
 
   /// True while the session of this PC works on the folder of [space]: from
   /// the sync before the lock (when the hub does not show it as ours yet)
-  /// to the final upload, and while a conflict waits for a choice. The
-  /// prefetch stays off it: two engines on one folder pull and push over
-  /// each other.
-  bool _sessionUses(String space) {
+  /// to the final upload, and while a conflict waits for a choice; or while
+  /// the modpack's Apply changes it. The prefetch stays off it: two engines
+  /// on one folder pull and push over each other.
+  bool _folderInUse(String space) {
     final s = _session;
-    return s != null && s.space == space && (s.active || s.phase == SessionPhase.conflict);
+    if (s != null && s.space == space && (s.active || s.phase == SessionPhase.conflict)) {
+      return true;
+    }
+    return _modpacks[space]?.applying ?? false;
   }
 
   // --- game session (see session_state.dart) ------------------------------

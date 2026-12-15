@@ -29,9 +29,13 @@ final class FakeTransport implements HttpTransport {
   /// Makes every request answer with a network error.
   bool offline = false;
 
+  /// Awaited before each answer: a test holds a request here.
+  Future<void> Function(HttpReq req)? before;
+
   @override
   Future<HttpRes> send(HttpReq req) async {
     requests.add(req);
+    await before?.call(req);
     if (offline) throw HttpUnavailable(req.url, 'offline');
     final key = '${req.method} ${req.url.host}${req.url.path}';
     for (final e in routes.entries) {

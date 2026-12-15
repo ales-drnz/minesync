@@ -12,6 +12,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:ms_minecraft/ms_minecraft.dart' show pickJava, requiredJava;
+import 'package:ms_core/ms_core.dart' show CancelToken, HubUnreachable, LockKeeper;
 import 'package:ms_modpack/io.dart';
 import 'package:ms_modpack/ms_modpack.dart';
 import 'package:ms_modpack/ms_modpack.dart' as mp show checkUpdates;
@@ -101,8 +102,8 @@ final class ApplyDone extends ApplyState {
 final class ApplyFailed extends ApplyState {
   const ApplyFailed(this.reason, [this.error, this.mods = const []]);
 
-  /// `locked`, `pull`, `java`, `install`, `unavailable`, `download`,
-  /// `modrinth`, `push`.
+  /// `locked`, `lock` (the hub lock could not be taken), `pull`, `java`,
+  /// `install`, `unavailable`, `download`, `modrinth`, `push`.
   final String reason;
   final Object? error;
 
@@ -762,7 +763,10 @@ final class ModpackController extends ChangeNotifier {
   }
 
   bool get locked => holder != null;
-  bool get applying => _apply is Applying;
+  bool get applying => _applyRunning || _apply is Applying;
+
+  /// [apply] is running, also in the moments it shows no step.
+  bool _applyRunning = false;
 
   /// Applies when the server becomes free (warning first).
   void queueApply(bool on) {
@@ -791,13 +795,26 @@ final class ModpackController extends ChangeNotifier {
   /// Applies the changes: local copy to the head, new server if version or
   /// loader change, mods downloaded and verified (if anything fails the folder
   /// does not change), pack written, upload to the hub.
+  ///
+  /// The hub lock is held from before the pull to after the upload, kept
+  /// alive like a session's: nobody can start playing (here or on another
+  /// PC) on a folder that is changing, and the upload cannot find the hub
+  /// moved on after the mods were already swapped. Without it a friend
+  /// starting the server in that window left this folder changed but
+  /// impossible to upload.
   Future<ApplyState> apply() async {
     final r = root, d = _draft, b = _base;
     if (r == null || d == null || b == null || applying) return _apply;
     if (locked) return _done(ApplyFailed('locked', holder));
-    final count = changeCount;
-    final diff = PackDiff(b, d);
+    _applyRunning = true;
+    try {
+      return await _applyLocking(r, d, b);
+    } finally {
+      _applyRunning = false;
+    }
+  }
 
+  Future<ApplyState> _applyLocking(String r, Pack d, Pack b) async {
     // 0. the pack on disk changed since it was read (e.g. prefetch)
     if (!_baseIsNew) {
       final now = await readPackFile(r);
@@ -808,6 +825,39 @@ final class ModpackController extends ChangeNotifier {
         return _done(const ApplyFailed('changedMeanwhile'));
       }
     }
+
+    final c = app.client;
+    if (c == null) return _done(const ApplyFailed('lock', HubUnreachable('not connected')));
+    final LockGrant lock;
+    try {
+      lock = await c.acquireLock(id, const LockInfo(client: desktopClient, action: 'push'));
+    } on ApiError catch (e) {
+      if (e.code != ErrorCode.locked) return _done(ApplyFailed('lock', e));
+      // someone started playing since the last refresh
+      await app.refreshSpaces().catchError((Object _) {});
+      return _done(ApplyFailed('locked', holder));
+    } on Object catch (e) {
+      return _done(ApplyFailed('lock', e));
+    }
+    final keeper = LockKeeper(c, id, lock, cancel: CancelToken())..start();
+    try {
+      return await _applyHolding(r, d, b, lock);
+    } finally {
+      keeper.stop();
+      try {
+        await c.releaseLock(id, lock.token);
+      } on Object {
+        // it expires by itself
+      }
+      // the new head and the lock gone at once, without waiting for the
+      // hub's events
+      await app.refreshSpaces().catchError((Object _) {});
+    }
+  }
+
+  Future<ApplyState> _applyHolding(String r, Pack d, Pack b, LockGrant lock) async {
+    final count = changeCount;
+    final diff = PackDiff(b, d);
 
     // 1. the local copy must be at the head, or the upload fails; a prefetch
     // started with the same unlock is left to finish
@@ -887,15 +937,16 @@ final class ModpackController extends ChangeNotifier {
     // 4. normal upload (new generation)
     _set2(const Applying('push'));
     await space.whenIdle();
-    final pushed = await space.push(message: AppStrings(app.lang).modpack.pushMessage(count));
+    final pushed = await space.push(
+      message: AppStrings(app.lang).modpack.pushMessage(count),
+      lock: lock,
+    );
     if (pushed == null) return _done(ApplyFailed('push', _outcomeError()));
     // the updates of the mods that the application did not touch remain
     _updates = [
       for (final u in _updates)
         if (d.byKey(u.mod.key)?.versionId == u.mod.versionId) u,
     ];
-    // the new head immediately, without waiting for the hub event
-    await app.refreshSpaces().catchError((Object _) {});
     _saveDraft();
     return _done(ApplyDone(pushed.generation?.n, count));
   }
