@@ -4,7 +4,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
+import 'package:ms_core/ms_core.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 
 import 'clock.dart';
@@ -17,6 +19,7 @@ final class EventLog {
     this.memory = 1000,
     this.segmentEvents = 10000,
     this.keepSegments = 20,
+    this.seqReserve = 1000,
   }) : _clock = clock;
 
   final String dir;
@@ -31,12 +34,22 @@ final class EventLog {
   /// Files kept (the oldest are deleted).
   final int keepSegments;
 
+  /// How far ahead of the current seq the stored mark is kept (see
+  /// [_reserve]).
+  final int seqReserve;
+
   final _ring = <HubEvent>[];
   final _live = StreamController<HubEvent>.broadcast(sync: true);
   final _io = Mutex();
   int _seq = 0;
   RandomAccessFile? _file;
   int _inSegment = 0;
+
+  /// The seq mark stored on disk: no seq above it has ever been handed out.
+  int _reserved = 0;
+  bool _reserving = false;
+
+  String get _markPath => '$dir/seq';
 
   int get lastSeq => _seq;
 
@@ -62,6 +75,13 @@ final class EventLog {
     for (final e in loaded) {
       if (e.seq > _seq) _seq = e.seq;
     }
+    // Events go out to the streams before they reach the disk, and some
+    // never do (a crash right after publish, a full disk): the newest seq
+    // on disk can be lower than one the clients already saw, and they drop
+    // every event whose seq is not above the last one they have (old
+    // clients included). Start above the stored mark as well.
+    _seq = max(_seq, await _readMark());
+    await _reserve();
     final start = loaded.length > memory ? loaded.length - memory : 0;
     _ring.addAll(loaded.sublist(start));
     if (segs.isNotEmpty && _inSegment < segmentEvents) {
@@ -102,6 +122,28 @@ final class EventLog {
     return last.isNotEmpty && last.first == 0x0a;
   }
 
+  Future<int> _readMark() async {
+    try {
+      return int.tryParse((await File(_markPath).readAsString()).trim()) ?? 0;
+    } on FileSystemException {
+      return 0;
+    }
+  }
+
+  /// Stores a mark [seqReserve] events above the current seq. [publish]
+  /// renews it when half of the reserve is used, so the mark stays ahead of
+  /// every seq handed out without a disk write for each event. If the write
+  /// fails (full disk) the next publish tries again.
+  Future<void> _reserve() async {
+    final mark = _seq + seqReserve;
+    try {
+      await writeAtomic(_markPath, utf8.encode('$mark\n'));
+      if (mark > _reserved) _reserved = mark;
+    } catch (err) {
+      stderr.writeln('events: storing the seq mark failed: $err');
+    }
+  }
+
   static int _firstOf(String path) {
     final name = path.substring(path.lastIndexOf('/') + 1);
     return int.tryParse(name.substring(0, name.length - '.jsonl'.length)) ?? 0;
@@ -133,6 +175,10 @@ final class EventLog {
     );
     _ring.add(e);
     if (_ring.length > memory) _ring.removeRange(0, _ring.length - memory);
+    if (!_reserving && _seq > _reserved - seqReserve ~/ 2) {
+      _reserving = true;
+      _io.run(_reserve).whenComplete(() => _reserving = false).ignore();
+    }
     _io.run(() => _append(e)).ignore();
     if (!_live.isClosed) _live.add(e);
     return e;

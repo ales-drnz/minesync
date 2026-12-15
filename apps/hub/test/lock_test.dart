@@ -423,14 +423,17 @@ void main() {
       expect(t.hub.events.lastSeq, greaterThan(last));
       final r = await t.get('/events?after=$last');
       final seqs = [for (final e in r.obj['events']! as List) (e as Map)['seq'] as int];
-      expect(seqs.first, last + 1);
+      // after a restart seq jumps above the stored mark, then goes on by one
+      expect(seqs.first, greaterThan(last));
       for (var i = 1; i < seqs.length; i++) {
         expect(seqs[i], seqs[i - 1] + 1);
       }
       // on disk: append-only JSON lines
-      final files = Directory('${t.data}/events').listSync().whereType<File>().toList();
+      final files = Directory(
+        '${t.data}/events',
+      ).listSync().whereType<File>().where((f) => f.path.endsWith('.jsonl')).toList();
       final lines = [for (final f in files) ...f.readAsLinesSync()];
-      expect(lines.length, t.hub.events.lastSeq);
+      expect(lines.length, last + seqs.length);
     });
 
     test('G-20 SSE: order, keep-alive, resume with Last-Event-ID', () async {

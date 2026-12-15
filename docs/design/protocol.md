@@ -526,6 +526,10 @@ notifications on). `TelegramStatus` = `settings` (`enabled`, `tokenSet`,
   seq still on disk). Both `after` and `before` accept `space=<id>` and
   `types=a,b` filters; the `after` form also returns `more` (true when
   `limit` was reached).
+- `seq` only grows, across restarts too: the hub keeps a mark in
+  `events/seq` ahead of every seq it handed out and starts above it, so a
+  restart leaves a gap (events that never reached the disk are not reused).
+  Clients must not assume consecutive numbers.
 - Types (`EventType`); `actor` is the member name when a person caused it:
 
 | type | space | data |

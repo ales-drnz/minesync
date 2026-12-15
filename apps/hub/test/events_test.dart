@@ -1,4 +1,5 @@
-// EventLog on its own: reload after a restart, damaged files.
+// EventLog on its own: reload after a restart, damaged files, seq that
+// never goes backwards.
 import 'dart:io';
 
 import 'package:minesync_hub/minesync_hub.dart';
@@ -54,6 +55,72 @@ void main() {
 
     log = await open();
     expect(log.after(0).map((e) => e.type), ['a', 'c']);
+    await log.close();
+  });
+
+  test('seq never goes backwards after a restart, even if events were lost', () async {
+    var log = await open();
+    for (var i = 0; i < 5; i++) {
+      log.publish('e');
+    }
+    final last = log.lastSeq;
+    await log.close();
+    // the last events never reached the disk (crash, full disk): only the
+    // first line is left
+    final f = segments().single;
+    f.writeAsStringSync('${f.readAsLinesSync().first}\n');
+
+    log = await open();
+    final e = log.publish('after');
+    expect(e.seq, greaterThan(last));
+    await log.close();
+  });
+
+  test('seq goes on from the stored mark across many restarts', () async {
+    var prev = 0;
+    for (var round = 0; round < 3; round++) {
+      final log = await open();
+      final e = log.publish('e');
+      expect(e.seq, greaterThan(prev));
+      prev = e.seq;
+      await log.close();
+      // lose every event: only the stored mark is left
+      for (final f in segments()) {
+        f.deleteSync();
+      }
+    }
+  });
+
+  test('the mark is renewed as events go by', () async {
+    var log = EventLog(dir.path, clock: clock, seqReserve: 4);
+    await log.open();
+    for (var i = 0; i < 50; i++) {
+      log.publish('e');
+      // before() queues behind the pending mark write
+      await log.before(0, limit: 0);
+    }
+    final last = log.lastSeq;
+    await log.close();
+    for (final f in segments()) {
+      f.deleteSync();
+    }
+    log = EventLog(dir.path, clock: clock, seqReserve: 4);
+    await log.open();
+    expect(log.publish('after').seq, greaterThan(last));
+    await log.close();
+  });
+
+  test('a damaged seq mark falls back to the events on disk', () async {
+    var log = await open();
+    log.publish('a');
+    log.publish('b');
+    await log.close();
+    for (final f in dir.listSync().whereType<File>()) {
+      if (!f.path.endsWith('.jsonl')) f.writeAsStringSync('not a number');
+    }
+    log = await open();
+    expect(log.publish('c').seq, greaterThan(2));
+    expect(log.after(0), hasLength(3));
     await log.close();
   });
 }
