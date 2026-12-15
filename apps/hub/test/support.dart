@@ -205,6 +205,7 @@ final class TestHub {
     String as = 'alice',
     String? token,
     bool confirmMassDelete = false,
+    bool zstd = false,
   }) async {
     final t = token ?? tokens['$space/$as'] ?? await lock(space, as: as);
     final h = await head(space);
@@ -225,7 +226,14 @@ final class TestHub {
     final id = lastPush = b.obj['pushId']! as String;
     final byHash = {for (final c in files.values) sha256Hex(Uint8List.fromList(c)): c};
     for (final hh in (b.obj['missing']! as List<Object?>).cast<String>()) {
-      final u = await req('PUT', '/pushes/$id/blobs/$hh', as: as, raw: byHash[hh]);
+      final body = byHash[hh]!;
+      final u = await req(
+        'PUT',
+        '/pushes/$id/blobs/$hh',
+        as: as,
+        raw: zstd ? zstdEncode(Uint8List.fromList(body)) : body,
+        headers: zstd ? const {'Content-Encoding': 'zstd'} : const {},
+      );
       if (u.status != 201 && u.status != 200) return u;
     }
     return req('POST', '/pushes/$id/commit', as: as);

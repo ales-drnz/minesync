@@ -88,14 +88,15 @@ final class ZipPlan {
   /// True if the archive uses ZIP64 anywhere.
   bool get usesZip64 => _end64 || _entries.any((l) => l.zip64 || l.offset64);
 
-  /// Writes the archive to [out], reading the blobs from [pathOf]. Throws
-  /// [FileSystemException] or [StateError] if a blob is missing or changes
-  /// size midway (the response stays truncated: Content-Length says so).
+  /// Writes the archive to [out], reading each blob's decoded bytes from
+  /// [open] ([BlobStore.openRaw]). Throws [FileSystemException] or
+  /// [StateError] if a blob is missing or changes size midway (the response
+  /// stays truncated: Content-Length says so).
   /// [progress] is called for every chunk read: with the backpressure of
   /// [out], a client that stops reading also stops the calls.
   Future<void> write(
     IOSink out,
-    String Function(String hash) pathOf, {
+    Stream<List<int>> Function(String hash) open, {
     void Function()? progress,
   }) async {
     for (final l in _entries) {
@@ -109,7 +110,7 @@ final class ZipPlan {
       }
       for (final h in l.item.blobs) {
         await out.addStream(
-          File(pathOf(h)).openRead().map((c) {
+          open(h).map((c) {
             crc.add(c);
             n += c.length;
             progress?.call();

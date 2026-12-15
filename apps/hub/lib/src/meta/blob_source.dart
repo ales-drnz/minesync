@@ -40,15 +40,9 @@ final class ManifestFileSource implements ByteSource {
       if (pEnd <= offset || p.start >= end) continue;
       final from = math.max(offset, p.start) - p.start;
       final to = math.min(end, pEnd) - p.start;
-      final raf = await File(_blobs.pathOf(p.h)).open();
-      try {
-        await raf.setPosition(from);
-        final got = await raf.readInto(out, filled, filled + (to - from));
-        if (got != to - from) throw FileSystemException('blob shorter than expected', p.h);
-        filled += got;
-      } finally {
-        await raf.close();
-      }
+      final piece = await _blobs.readRange(p.h, from, to);
+      out.setRange(filled, filled + piece.length, piece);
+      filled += piece.length;
     }
     return out;
   }

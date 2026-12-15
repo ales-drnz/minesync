@@ -12,7 +12,7 @@ import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:ms_core/ms_core.dart' show gzipIfWorth, gzipMaxBlob, gzipMinBlob;
+import 'package:ms_core/ms_core.dart' show BlobCoding, compressIfWorth, gzipMaxBlob, gzipMinBlob;
 import 'package:ms_protocol/ms_protocol.dart';
 
 import 'blobs.dart';
@@ -517,14 +517,18 @@ final class Hub {
     await res.close();
   }
 
-  static bool _acceptsGzip(HttpRequest req) =>
+  bool _gzip(HttpRequest req) =>
+      req.headers.value(HttpHeaders.contentEncodingHeader)?.toLowerCase().trim() == 'gzip';
+
+  bool _zstd(HttpRequest req) =>
+      req.headers.value(HttpHeaders.contentEncodingHeader)?.toLowerCase().trim() ==
+      BlobCoding.zstd.header;
+
+  static bool _accepts(HttpRequest req, String coding) =>
       (req.headers[HttpHeaders.acceptEncodingHeader] ?? const [])
           .expand((v) => v.split(','))
           .map((v) => v.split(';').first.trim().toLowerCase())
-          .contains('gzip');
-
-  bool _gzip(HttpRequest req) =>
-      req.headers.value(HttpHeaders.contentEncodingHeader)?.toLowerCase().trim() == 'gzip';
+          .contains(coding);
 
   Stream<List<int>> _body(HttpRequest req) {
     return _gzip(req) ? gzip.decoder.bind(req) : req;
@@ -807,7 +811,7 @@ final class Hub {
         moved = false;
       });
       try {
-        await z.plan.write(socket, store.blobs.pathOf, progress: () => moved = true);
+        await z.plan.write(socket, store.blobs.openRaw, progress: () => moved = true);
         await socket.close();
       } catch (e) {
         // headers already sent: the response stays short and the connection
@@ -1017,12 +1021,14 @@ final class Hub {
           status: 201,
         );
       case ('PUT', ['pushes', final pid, 'blobs', final h]):
+        final zstd = _zstd(req);
         final stored = await store.upload(
           who,
           pid,
           _hash(h),
-          _body(req),
-          contentLength: _gzip(req) ? -1 : req.contentLength,
+          zstd ? req : _body(req),
+          contentLength: _gzip(req) || zstd ? -1 : req.contentLength,
+          zstd: zstd,
         );
         return _json(req, {'hash': h, 'stored': stored}, status: stored ? 201 : 200);
       case ('POST', ['pushes', final pid, 'commit']):
@@ -1130,18 +1136,45 @@ final class Hub {
 
   Future<void> _getBlob(HttpRequest req, String h) async {
     final res = req.response;
-    final f = File(store.blobs.pathOf(h));
+    final blobs = store.blobs;
+    final range = req.headers.value(HttpHeaders.rangeHeader);
+    final zstdStored = blobs.isZstd(h);
+    res.headers
+      ..set(HttpHeaders.acceptRangesHeader, 'bytes')
+      ..set(HttpHeaders.varyHeader, 'Accept-Encoding')
+      ..contentType = ContentType.binary;
+    // a zstd blob goes out as it is stored to whoever accepts it: no work
+    if (zstdStored && range == null && _accepts(req, BlobCoding.zstd.header)) {
+      final f = File(blobs.zstPathOf(h));
+      final int zlen;
+      try {
+        zlen = await f.length();
+      } on FileSystemException {
+        throw ApiError(ErrorCode.notFound, 'blob $h: not found');
+      }
+      res
+        ..headers.set(HttpHeaders.contentEncodingHeader, BlobCoding.zstd.header)
+        ..contentLength = zlen;
+      if (req.method == 'HEAD') return res.close();
+      await res.addStream(f.openRead());
+      return res.close();
+    }
+    // otherwise the decoded bytes: from the raw file, or the zstd blob
+    // decoded whole (at most one chunk)
+    final f = File(blobs.pathOf(h));
+    Uint8List? decoded;
     final int len;
     try {
-      len = await f.length();
+      if (zstdStored) {
+        decoded = await blobs.readRaw(h);
+        len = decoded.length;
+      } else {
+        len = await f.length();
+      }
     } on FileSystemException {
       throw ApiError(ErrorCode.notFound, 'blob $h: not found');
     }
     var start = 0, end = len - 1; // inclusive bounds
-    res.headers
-      ..set(HttpHeaders.acceptRangesHeader, 'bytes')
-      ..contentType = ContentType.binary;
-    final range = req.headers.value(HttpHeaders.rangeHeader);
     if (range != null) {
       final m = RegExp(r'^bytes=(\d*)-(\d*)$').firstMatch(range.trim());
       var ok = m != null && (m[1]!.isNotEmpty || m[2]!.isNotEmpty);
@@ -1164,23 +1197,29 @@ final class Hub {
         ..statusCode = HttpStatus.partialContent
         ..headers.set(HttpHeaders.contentRangeHeader, 'bytes $start-$end/$len');
     }
+    // a blob stored raw (before 0.1.8) is compressed on the way out while a
+    // slot is free: zstd for clients from 0.1.8, gzip for older ones
+    final coding = _accepts(req, BlobCoding.zstd.header)
+        ? BlobCoding.zstd
+        : _accepts(req, 'gzip')
+        ? BlobCoding.gzip
+        : null;
     if (req.method == 'GET' &&
         range == null &&
+        coding != null &&
         len >= gzipMinBlob &&
         len <= gzipMaxBlob &&
-        _gzipping < _gzipSlots &&
-        _acceptsGzip(req)) {
+        _gzipping < _gzipSlots) {
       _gzipping++;
       final Uint8List raw;
       final Uint8List? z;
       try {
-        raw = await f.readAsBytes();
-        z = await gzipIfWorth(raw);
+        raw = decoded ?? await f.readAsBytes();
+        z = await compressIfWorth(raw, coding);
       } finally {
         _gzipping--;
       }
-      res.headers.set(HttpHeaders.varyHeader, 'Accept-Encoding');
-      if (z != null) res.headers.set(HttpHeaders.contentEncodingHeader, 'gzip');
+      if (z != null) res.headers.set(HttpHeaders.contentEncodingHeader, coding.header);
       final body = z ?? raw;
       res.contentLength = body.length;
       res.add(body);
@@ -1188,6 +1227,10 @@ final class Hub {
     }
     res.contentLength = end - start + 1;
     if (req.method == 'HEAD' || len == 0) return res.close();
+    if (decoded != null) {
+      res.add(Uint8List.sublistView(decoded, start, end + 1));
+      return res.close();
+    }
     // openRead reads in 64 KiB blocks and addStream respects the socket's
     // backpressure: memory does not grow with the blob
     await res.addStream(f.openRead(start, end + 1));

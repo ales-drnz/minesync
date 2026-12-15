@@ -247,7 +247,7 @@ void main() {
         expect(plan.usesZip64, force);
         final out = File('${dir.path}/out$force.zip');
         final sink = out.openWrite();
-        await plan.write(sink, (h) => '${dir.path}/$h');
+        await plan.write(sink, (h) => File('${dir.path}/$h').openRead());
         await sink.close();
         final raw = out.readAsBytesSync();
         expect(raw.length, plan.length);

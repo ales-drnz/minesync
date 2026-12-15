@@ -136,9 +136,9 @@ Validation errors on settings and bodies use `bad_request` with
 | `GET /spaces/{id}/generations?before=N&limit=M` | history, newest first |
 | `GET /spaces/{id}/generations/{n\|head}` | summary plus manifest; `ETag: "<n>-<digest>"`, `If-None-Match` → 304, gzip when `Accept-Encoding` allows it |
 | `POST /spaces/{id}/restore` | `{generation}` → new generation (admin; refused with any live lock, the caller's own included) |
-| `GET /blobs/{hash}` | blob bytes (`Range` supported; gzip without `Range` when accepted and worth it) |
-| `POST /spaces/{id}/pushes` | begin: `{parent, parentDigest, lockToken, message, manifest, confirmMassDelete?}` → `{pushId, missing[]}` |
-| `PUT /pushes/{pushId}/blobs/{hash}` | upload one missing blob (optionally `Content-Encoding: gzip`), re-hashed by the hub |
+| `GET /blobs/{hash}` | blob bytes (`Range` supported, always in decoded bytes). Without `Range`: a blob stored as zstd goes out as it is to a request accepting `zstd`; otherwise, while one of two slots is free, it is compressed with zstd or gzip, as accepted, when worth it |
+| `POST /spaces/{id}/pushes` | begin: `{parent, parentDigest, lockToken, message, manifest, confirmMassDelete?}` → `{pushId, missing[], encodings[]}` (`encodings`: upload `Content-Encoding` values the hub accepts, `["zstd","gzip"]` from 0.1.8; missing before, meaning gzip) |
+| `PUT /pushes/{pushId}/blobs/{hash}` | upload one missing blob (optionally `Content-Encoding: zstd` or `gzip`, as listed in the push begin's `encodings`), re-hashed by the hub on the decoded bytes. A zstd body is one frame with its content size, at most the blob's size + 1 KiB, and is stored as it arrived |
 | `POST /pushes/{pushId}/commit` | atomic commit → generation summary (idempotent) |
 | `DELETE /pushes/{pushId}` | abort |
 | `POST /spaces/{id}/lock` | acquire: `{info, force?, expect?}` → `{token, ttlMs, heartbeatMs}` |

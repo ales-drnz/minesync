@@ -45,7 +45,7 @@ Concrete values (TTLs, limits, error codes) are part of the rule unless a rule s
 ## STORE — content-addressed blobs and chunking
 
 - **B-STORE-01** `[core]` — A blob uploaded under a declared SHA-256 that does not match its content is rejected (bad request) and nothing is left on disk under that hash.
-- **B-STORE-02** `[core]` — A gzip-compressed upload (`Content-Encoding: gzip`) is verified against the hash and size of the *decompressed* content and stored decompressed, so reads (ranges, mod jars, exports) need no decoding.
+- **B-STORE-02** `[core]` — A compressed upload is verified against the hash and size of the *decompressed* content. A gzip upload (`Content-Encoding: gzip`) is stored decompressed; a zstd upload (`Content-Encoding: zstd`) is stored as its frame, and every reader (ranges, mod jars, exports, world map) gets the decoded bytes.
 - **B-STORE-03** `[core]` — A compressed upload whose decompressed content does not match the declared hash is rejected and no compressed file remains on disk.
 - **B-STORE-04** `[core]` — Identical content is stored once: a push begin whose manifest only references blobs the hub already holds reports zero missing blobs.
 - **B-STORE-05** `[core]` — A file may be described as an ordered list of chunks (`{hash,size}` each); the hub asks for each chunk as a separate blob, never for the whole-file blob, and reading the file reassembles bytes whose SHA-256 equals the declared whole-file hash.
@@ -58,7 +58,7 @@ Concrete values (TTLs, limits, error codes) are part of the rule unless a rule s
 - **B-STORE-12** `[core]` — Region-file integrity check flags as corrupt: a chunk truncated mid-payload, an offset beyond end of file, overlapping chunks, and a declared length larger than the allocated sectors.
 - **B-STORE-13** `[core]` — A sector count of 255 (the Paper/Spigot "see real length in payload" convention) is not treated as corruption even if later chunks fall inside those 255 sectors.
 - **B-STORE-14** `[core]` — Region files are recognised by extension `.mca`/`.mcr` (case-insensitive) under `region/`, `entities/`, `poi/`; `server.properties`, `.jar`, `level.dat` are not region files.
-- **B-STORE-15** `[core]` — Blobs travel compressed when it pays: the client gzips (level 1, in another isolate) each blob it uploads unless it is under 1 KiB, over 4 MiB, already compressed by its magic bytes (zip/jar, gzip, png, jpeg, zstd, xz, 7z, ogg) or saves less than 5%; the hub does the same for `GET /blobs/{h}` when the request accepts gzip and has no `Range`, at most two at a time (otherwise it sends the blob as is). Contents and hashes are unchanged; progress counts the file's bytes.
+- **B-STORE-15** `[core]` — Blobs travel compressed when it pays: the client compresses (level 1, in another isolate) each blob it uploads unless it is under 1 KiB, over 4 MiB, already compressed by its magic bytes (zip/jar, gzip, png, jpeg, zstd, xz, 7z, ogg) or saves less than 5%. It uses zstd when the push begin lists it in `encodings` (hubs from 0.1.8), gzip otherwise. The hub stores a zstd blob as the client's frame and sends it as it is to a `GET /blobs/{h}` that accepts zstd and has no `Range`; for other requests, and for blobs stored raw, it compresses with zstd or gzip as accepted, at most two at a time (otherwise it sends the blob as is). Contents and hashes are unchanged; progress counts the file's bytes.
 
 ## GEN — generations, digest, restore
 

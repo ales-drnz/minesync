@@ -163,6 +163,10 @@ final class _GcPlan {
 /// Generations of a space to keep, given the numbers present.
 typedef _KeepFn = Set<int> Function(SpaceState st, List<int> ns);
 
+/// `Content-Encoding` values accepted for blob uploads, announced at push
+/// begin. zstd blobs are stored as they arrive (see [BlobStore.putZstd]).
+const blobEncodings = ['zstd', 'gzip'];
+
 final class HubStore {
   HubStore({
     required this.root,
@@ -1691,18 +1695,21 @@ final class HubStore {
         rethrow;
       }
       l.name = who.name;
-      return PushStarted(pushId: p.id, missing: missing);
+      return PushStarted(pushId: p.id, missing: missing, encodings: blobEncodings);
     });
   }
 
   /// Receives a blob of a push. True if it was written, false if it was
-  /// already there.
+  /// already there. With [zstd] the body is the client's zstd frame, kept
+  /// as it is ([BlobStore.putZstd]); otherwise the raw (or already
+  /// gunzipped) bytes.
   Future<bool> upload(
     Identity who,
     String pushId,
     String hash,
     Stream<List<int>> body, {
     int contentLength = -1,
+    bool zstd = false,
   }) async {
     final p = _push(who, pushId);
     if (p.status == PushStatus.committed) {
@@ -1728,25 +1735,24 @@ final class HubStore {
     checkDisk();
     p.touch(clock);
     body = _idleLimited(body, hash);
+    // a zstd frame is at most a few bytes longer than its content
+    final cap = zstd ? size + 1024 : size;
     if (blobs.hasSized(hash, size)) {
-      await _drain(body, size);
+      await _drain(body, cap);
       return false;
     }
     await blobs.uploads.acquire();
     try {
       p.touch(clock);
       if (blobs.hasSized(hash, size)) {
-        await _drain(body, size);
+        await _drain(body, cap);
         return false;
       }
-      await blobs.put(
-        hash,
-        size,
-        body.map((c) {
-          p.touch(clock);
-          return c;
-        }),
-      );
+      final touched = body.map((c) {
+        p.touch(clock);
+        return c;
+      });
+      await (zstd ? blobs.putZstd(hash, size, touched) : blobs.put(hash, size, touched));
     } finally {
       blobs.uploads.release();
     }
@@ -2046,13 +2052,7 @@ final class HubStore {
       // check and deletion in the same event-loop turn: a begin cannot slip
       // in between
       if (_pinned.contains(h) || _held.containsKey(h) || _leased(h)) continue;
-      final f = File(blobs.pathOf(h));
-      final int len;
-      try {
-        len = f.lengthSync();
-      } on FileSystemException {
-        continue;
-      }
+      final len = blobs.storedLength(h);
       if (blobs.deleteSync(h)) {
         report
           ..blobsDeleted += 1
@@ -2311,11 +2311,7 @@ final class HubStore {
     var onDisk = 0;
     var i = 0;
     for (final h in await blobs.list()) {
-      try {
-        onDisk += File(blobs.pathOf(h)).lengthSync();
-      } on FileSystemException {
-        // deleted in the meantime
-      }
+      onDisk += blobs.storedLength(h); // 0 if deleted in the meantime
       if (++i % 500 == 0) await Future<void>.delayed(Duration.zero);
     }
     final now = clock.wallMs();

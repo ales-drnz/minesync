@@ -224,7 +224,7 @@ final class PackRoutes {
         moved = false;
       });
       try {
-        await plan.write(socket, _store.blobs.pathOf, progress: () => moved = true);
+        await plan.write(socket, _store.blobs.openRaw, progress: () => moved = true);
         await socket.close();
       } catch (e) {
         // headers already sent: the response stays short (Content-Length
