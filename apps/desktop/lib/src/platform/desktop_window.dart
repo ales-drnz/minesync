@@ -3,6 +3,8 @@
 // the preferences, close intercepted.
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' show max, min;
+import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/widgets.dart';
 import 'package:window_manager/window_manager.dart';
@@ -19,6 +21,9 @@ const defaultWindowSize = Size(1280, 800);
 /// Rectangle saved in the preferences, if still sensible: it must lie at
 /// least partly (a strip of the title bar) inside one of the current
 /// screens, otherwise (monitor unplugged) it starts again from the center.
+/// It is then fitted into the screen that holds most of that strip: a window
+/// saved on a large monitor, reopened on the laptop alone, would otherwise
+/// keep a size larger than the screen, with its edges unreachable.
 Rect? restorableBounds(Object? saved, List<Rect> screens) {
   if (saved is! Map) return null;
   double? n(String k) => switch (saved[k]) {
@@ -35,11 +40,29 @@ Rect? restorableBounds(Object? saved, List<Rect> screens) {
   );
   if (screens.isEmpty) return r; // unknown screens: trust it
   final grip = Rect.fromLTWH(r.left, r.top, r.width, 40);
-  final visible = screens.any((s) {
+  Rect? home;
+  var best = 0.0;
+  for (final s in screens) {
     final i = s.intersect(grip);
-    return i.width >= 120 && i.height >= 20;
-  });
-  return visible ? r : null;
+    if (i.width < 120 || i.height < 20) continue;
+    final area = i.width * i.height;
+    if (area > best) (home, best) = (s, area);
+  }
+  return home == null ? null : fitInto(r, home);
+}
+
+/// [r] moved and shrunk as little as needed to lie inside [screen]; never
+/// below the minimum size, unless the screen itself is smaller.
+Rect fitInto(Rect r, Rect screen) {
+  double clamp(double v, double lo, double hi) => v < lo ? lo : (v > hi ? hi : v);
+  final width = min(max(r.width, minWindowSize.width), screen.width);
+  final height = min(max(r.height, minWindowSize.height), screen.height);
+  return Rect.fromLTWH(
+    clamp(r.left, screen.left, screen.right - width),
+    clamp(r.top, screen.top, screen.bottom - height),
+    width,
+    height,
+  );
 }
 
 /// Preference to save for [bounds].
@@ -54,13 +77,37 @@ Map<String, Object?> boundsPref(Rect bounds, {required bool maximized}) => {
 final class DesktopWindow with WindowListener implements WindowService {
   DesktopWindow._();
 
+  @visibleForTesting
+  DesktopWindow.forTest();
+
   /// Initializes the plugin; throws if it is not available.
   static Future<DesktopWindow> create() async {
     await windowManager.ensureInitialized();
     final w = DesktopWindow._();
     windowManager.addListener(w);
     await windowManager.setPreventClose(true);
+    // macOS: Cmd+Q, Quit in the Dock and logout do not close the window,
+    // they ask the application to terminate (applicationShouldTerminate,
+    // which Flutter turns into this request). Without an answer here the
+    // app quit at once: no confirmation with a session running, no final
+    // upload, the lock left to expire.
+    if (Platform.isMacOS) {
+      w._exitListener = AppLifecycleListener(onExitRequested: w.onExitRequested);
+    }
     return w;
+  }
+
+  AppLifecycleListener? _exitListener;
+
+  /// The system asks the app to terminate: it goes through the same path as
+  /// closing the window, and the system's request is refused. Once that path
+  /// has finished, [quitNow] terminates again (window_manager's destroy is
+  /// NSApp.terminate on macOS), and then the answer is yes.
+  @visibleForTesting
+  Future<AppExitResponse> onExitRequested() async {
+    if (_destroyed) return AppExitResponse.exit;
+    unawaited(requestQuit());
+    return AppExitResponse.cancel;
   }
 
   Future<bool> Function()? _onClose;
@@ -153,7 +200,7 @@ final class DesktopWindow with WindowListener implements WindowService {
   /// One exit at a time: «Quit» in the system tray and Alt+F4 together
   /// would open two dialogs and release the instance twice.
   Future<void> requestQuit() async {
-    if (_quitting) return;
+    if (_quitting || _destroyed) return;
     _quitting = true;
     try {
       final ok = await (_onClose?.call() ?? Future.value(true));
@@ -179,6 +226,7 @@ final class DesktopWindow with WindowListener implements WindowService {
       // process alive without a window
       onQuitError?.call(e, st);
     }
+    _exitListener?.dispose();
     await windowManager.setPreventClose(false);
     await windowManager.destroy();
   }

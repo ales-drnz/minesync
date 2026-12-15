@@ -103,6 +103,28 @@ void main() {
       expect(restorableBounds(null, [screen]), isNull);
     });
 
+    test('saved on a larger monitor: fitted into the screen', () {
+      const laptop = Rect.fromLTWH(0, 0, 1366, 728);
+      final r = restorableBounds({'x': 200, 'y': 100, 'w': 2400, 'h': 1300}, [laptop]);
+      expect(r, laptop);
+    });
+
+    test('partly past the right edge: moved back in, size kept', () {
+      final r = restorableBounds({'x': 1500, 'y': 50, 'w': 1100, 'h': 700}, [screen]);
+      expect(r, Rect.fromLTWH(screen.right - 1100, 50, 1100, 700));
+    });
+
+    test('across two screens: fitted into the one with most of the title bar', () {
+      const left = Rect.fromLTWH(0, 0, 1920, 1080);
+      const right = Rect.fromLTWH(1920, 0, 2560, 1440);
+      final r = restorableBounds({'x': 1500, 'y': 100, 'w': 1300, 'h': 900}, [left, right]);
+      expect(r, const Rect.fromLTWH(1920, 100, 1300, 900));
+      // a monitor left of the primary has negative coordinates
+      const west = Rect.fromLTWH(-1920, 0, 1920, 1080);
+      final w = restorableBounds({'x': -1800, 'y': 30, 'w': 1300, 'h': 900}, [left, west]);
+      expect(w, const Rect.fromLTWH(-1800, 30, 1300, 900));
+    });
+
     test('unknown screens: trust the saved one', () {
       expect(restorableBounds({'x': 4000, 'y': 0, 'w': 1300, 'h': 900}, const []), isNotNull);
     });
@@ -152,6 +174,30 @@ void main() {
       final (_, actions) = trayContent(state, onOpen: () {}, onQuit: () {});
       expect(actions.first.label, 'Open MineSync');
       expect(actions.last.label, 'Quit');
+    });
+  });
+
+  group('system exit request (Cmd+Q on macOS)', () {
+    test('refused and routed through the normal quit', () async {
+      final w = DesktopWindow.forTest();
+      var asked = 0;
+      w.onCloseRequested = () async {
+        asked++;
+        return false; // the user keeps playing
+      };
+      expect(await w.onExitRequested(), AppExitResponse.cancel);
+      await Future<void>.delayed(Duration.zero);
+      expect(asked, 1);
+      // a second Cmd+Q while the dialog is open does not open another one
+      w.onCloseRequested = () async {
+        asked++;
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        return false;
+      };
+      expect(await w.onExitRequested(), AppExitResponse.cancel);
+      expect(await w.onExitRequested(), AppExitResponse.cancel);
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      expect(asked, 2);
     });
   });
 }
