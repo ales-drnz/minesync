@@ -5,6 +5,7 @@
 //   GET /spaces/{id}/pack.mrpack   -> the .mrpack, streamed
 //   GET /spaces/{id}/pack-mods.zip -> only the mods for players, streamed
 // A generation is immutable: the plan is kept per (space, digest).
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -46,12 +47,21 @@ final class _Built {
 
 /// The routes of the player pack.
 final class PackRoutes {
-  PackRoutes(this._store, {void Function(String)? log, this.cacheEntries = 16})
-    : _log = log ?? ((m) => stderr.writeln(m));
+  PackRoutes(
+    this._store, {
+    void Function(String)? log,
+    this.cacheEntries = 16,
+    this.idle = const Duration(minutes: 2),
+  }) : _log = log ?? ((m) => stderr.writeln(m));
 
   final HubStore _store;
   final void Function(String) _log;
   final int cacheEntries;
+
+  /// How long a download may stand still (the client stops reading) before
+  /// the connection is closed and its blobs go back to the GC, like the ZIP
+  /// export (HubConfig.exportIdle).
+  final Duration idle;
   final _lru = <String, _Built>{};
 
   /// Handles the routes; false if [segs] (after /api/v1) are not its own.
@@ -80,7 +90,10 @@ final class PackRoutes {
     return true;
   }
 
-  /// Forgets a space (deleted).
+  /// Plans in the cache (tests and diagnostics).
+  int get cachedPlans => _lru.length;
+
+  /// Forgets a space (deleted): wired to the space.delete event.
   void forget(String space) => _lru.removeWhere((k, _) => k.startsWith('$space/'));
 
   Future<_Built> _build(String id) async {
@@ -165,6 +178,7 @@ final class PackRoutes {
   ) async {
     final need = {for (final i in items) ...i.blobs};
     final release = _store.leaseBlobs(need);
+    Timer? watch;
     try {
       final missing = [
         for (final h in need)
@@ -192,20 +206,35 @@ final class PackRoutes {
       }
       res
         ..statusCode = 200
+        ..persistentConnection = false
         ..headers.contentType = ContentType.parse(mime)
         ..headers.set('Content-Disposition', 'attachment; filename="$fileName"')
         ..contentLength = plan.length;
+      // The body goes straight onto the socket: an HTTP response has no
+      // timeout of its own, so a client that stops reading would hold the
+      // lease, and keep its blobs from the GC, for as long as the
+      // connection lives. A watchdog closes it after [idle] without progress.
+      final socket = await res.detachSocket();
+      var moved = true;
+      watch = Timer.periodic(idle, (_) {
+        if (!moved) {
+          _log('hub: pack $fileName stalled for ${idle.inSeconds} s, closed');
+          socket.destroy();
+        }
+        moved = false;
+      });
       try {
-        await plan.write(res, _store.blobs.pathOf);
+        await plan.write(socket, _store.blobs.pathOf, progress: () => moved = true);
+        await socket.close();
       } catch (e) {
+        // headers already sent: the response stays short (Content-Length
+        // tells the client it is incomplete)
         _log('hub: pack $fileName interrupted: $e');
-      }
-      try {
-        await res.close();
-      } catch (_) {
-        // connection closed or body shorter than declared
+      } finally {
+        socket.destroy();
       }
     } finally {
+      watch?.cancel();
       release();
     }
   }

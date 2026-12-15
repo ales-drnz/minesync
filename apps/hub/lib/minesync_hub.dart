@@ -15,6 +15,7 @@ export 'src/healthcheck.dart';
 export 'src/members.dart';
 export 'src/port_check.dart' show PortChecker, PortConnector, tcpConnect, defaultGamePort;
 export 'src/meta/meta.dart' show WorldExtras, SessionRecorder, WorldMeta;
+export 'src/meta/pack.dart' show PackRoutes;
 export 'src/server.dart';
 export 'src/settings.dart' show Settings;
 export 'src/store.dart' show HubStore, LockChange, LockChangeKind, MaintenanceReport, StoreOptions;

@@ -172,7 +172,13 @@ final class Hub {
     )..start();
     hub._world = world;
     // players' pack from the HEAD's minesync-pack.json
-    hub.apiRoutes.add(PackRoutes(store, log: lg).handle);
+    final pack = hub.packs = PackRoutes(store, log: lg, idle: config.exportIdle);
+    hub.apiRoutes.add(pack.handle);
+    // a deleted space's plans would otherwise stay in the cache until
+    // pushed out by others
+    events.live.where((e) => e.type == EventType.spaceDelete && e.space != null).listen((e) {
+      pack.forget(e.space!);
+    });
     hub._wire();
     hub._listen();
     return hub;
@@ -242,6 +248,9 @@ final class Hub {
   ZtnetResolver? get ztnet => findZtnet(_resolver);
 
   late final WorldExtras _world;
+
+  /// The player pack routes.
+  late final PackRoutes packs;
 
   /// World, players, mods, sessions and statistics.
   WorldExtras get world => _world;

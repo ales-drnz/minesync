@@ -1,10 +1,14 @@
 // Player pack: /pack, /pack.mrpack and /pack-mods.zip built by the hub from
 // the HEAD, without network.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart' as crypto;
+import 'package:minesync_hub/minesync_hub.dart';
+import 'package:ms_core/ms_core.dart' show sha256Hex;
 import 'package:ms_modpack/ms_modpack.dart';
 import 'package:test/test.dart';
 
@@ -190,5 +194,71 @@ void main() {
     final r = await t.get('/spaces/$space/pack.mrpack');
     expect(r.status, 409);
     expect(r.code, 'blobs_missing');
+  });
+
+  test('a deleted space leaves the plan cache', () async {
+    expect((await t.push(space, serverFiles())).status, 200);
+    expect((await t.get('/spaces/$space/pack')).status, 200);
+    expect(t.hub.packs.cachedPlans, 1);
+    expect(
+      (await t.req('DELETE', '/spaces/$space/lock', as: 'carol', body: {'force': true})).status,
+      200,
+    );
+    expect((await t.req('DELETE', '/spaces/$space', as: 'carol')).status, 200);
+    expect(t.hub.packs.cachedPlans, 0);
+  });
+
+  test('a stalled pack download is closed and its blobs go back to the GC', () async {
+    final h = await TestHub.start(
+      config: (data) => HubConfig(
+        dataDir: data,
+        address: InternetAddress.loopbackIPv4,
+        port: 0,
+        admins: const ['carol'],
+        exportIdle: const Duration(milliseconds: 200),
+      ),
+      // whole 4 MiB blobs keep the write on one file when the client stops
+      options: const StoreOptions(maintenanceDelay: Duration(days: 1), blobMax: 1 << 30),
+    );
+    addTearDown(h.close);
+    final sp = await h.createSpace('Big');
+    // more than the kernel buffers on loopback, so the write stalls
+    final big = {for (var i = 0; i < 12; i++) 'client-overrides/big$i.bin': noise(4 << 20, i)};
+    expect((await h.push(sp, {...serverFiles(), ...big})).status, 200);
+    final s = await Socket.connect(
+      InternetAddress.loopbackIPv4,
+      h.hub.port,
+      sourceAddress: InternetAddress(ipOf['alice']!),
+    );
+    addTearDown(s.destroy);
+    var got = 0;
+    final closed = Completer<void>();
+    final sub = s.listen((c) => got += c.length, onDone: closed.complete, onError: (_) {});
+    s.write('GET /api/v1/spaces/$sp/pack.mrpack HTTP/1.1\r\nHost: 127.0.0.1:${h.hub.port}\r\n\r\n');
+    while (got == 0) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    sub.pause();
+    await Future<void>.delayed(const Duration(seconds: 1));
+    expect(h.logs.any((l) => l.contains('stalled')), isTrue, reason: '${h.logs}');
+    // a new HEAD without the big files, the old generation deleted: the GC
+    // can free them only if the download let go of its lease
+    final next = await h.push(
+      sp,
+      serverFiles(),
+      as: 'carol',
+      token: h.tokens['$sp/alice'],
+      confirmMassDelete: true,
+    );
+    expect(next.status, 200, reason: '$next');
+    final del = await h.req('DELETE', '/spaces/$sp/generations/1', as: 'carol');
+    expect(del.status, 200, reason: '$del');
+    await h.store.maintenance();
+    for (final b in big.values) {
+      expect(h.store.blobs.has(sha256Hex(Uint8List.fromList(b))), isFalse);
+    }
+    sub.resume();
+    await closed.future.timeout(const Duration(seconds: 10));
+    expect(got, lessThan(48 << 20));
   });
 }
