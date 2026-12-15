@@ -27,6 +27,21 @@ void main() {
     expect(File('${dir.path}/instance.json').existsSync(), isFalse);
   });
 
+  test('the second lets the primary take the foreground before asking', () async {
+    final primary = await SingleInstance.acquire(dir.path) as PrimaryInstance;
+    final events = <String>[];
+    final sub = primary.showRequests.listen((_) => events.add('shown'));
+    await SingleInstance.acquire(
+      dir.path,
+      lock: _held,
+      allowForeground: (p) => events.add('allow $p'),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(events, ['allow $pid', 'shown']);
+    await sub.cancel();
+    await primary.dispose();
+  });
+
   test('wrong token: the primary does not obey', () async {
     final primary = await SingleInstance.acquire(dir.path) as PrimaryInstance;
     var shown = false;

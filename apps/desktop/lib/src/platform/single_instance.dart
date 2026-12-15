@@ -3,12 +3,15 @@
 // system releases it even if the process dies) and listens on 127.0.0.1 on a
 // port chosen by the system, written with a random token in instance.json.
 // A second instance does not get the lock, reads port and token, asks the
-// first to "show yourself" and exits.
+// first to "show yourself" and exits. On Windows it first lets the first one
+// take the foreground (it may, having just been started by a click; the
+// first may not), or the window would only flash in the taskbar.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:minesync_launcher/minesync_launcher.dart' show allowSetForegroundWindow;
 import 'package:ms_core/ms_core.dart' show renameRetrying;
 
 /// Tries to take the lock of [path]; null if another process holds it.
@@ -80,6 +83,7 @@ abstract final class SingleInstance {
     String dir, {
     InstanceLocker lock = _fileLock,
     Duration wait = const Duration(seconds: 5),
+    void Function(int pid) allowForeground = _allowForeground,
   }) async {
     await Directory(dir).create(recursive: true);
     final sep = Platform.pathSeparator;
@@ -90,7 +94,7 @@ abstract final class SingleInstance {
     // for a few seconds.
     final deadline = DateTime.now().add(wait);
     while (true) {
-      if (await _signal(info)) return const SecondaryInstance(signaled: true);
+      if (await _signal(info, allowForeground)) return const SecondaryInstance(signaled: true);
       if (DateTime.now().isAfter(deadline)) {
         return SecondaryInstance(signaled: false, otherPid: await _pidOf(info));
       }
@@ -166,16 +170,21 @@ abstract final class SingleInstance {
         });
   }
 
-  static Future<bool> _signal(File info) async {
+  static void _allowForeground(int pid) => allowSetForegroundWindow(pid);
+
+  static Future<bool> _signal(File info, void Function(int pid) allowForeground) async {
     final int port;
     final String token;
+    final int? other;
     try {
       final j = jsonDecode(await info.readAsString()) as Map<String, Object?>;
       port = j['port']! as int;
       token = j['token']! as String;
+      other = j['pid'] as int?;
     } on Object {
       return false; // not written yet, or unreadable
     }
+    if (other != null) allowForeground(other);
     Socket? s;
     try {
       s = await Socket.connect(
