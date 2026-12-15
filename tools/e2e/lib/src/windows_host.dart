@@ -64,7 +64,8 @@ final class WindowsHost extends Host {
           "if (\$p.HasExited) { 'exited ' + \$p.ExitCode } else { 'running ' + \$p.Id }",
     ]);
     final out = '${r.stdout}'.trim();
-    if (r.exitCode != 0 || !out.startsWith('running')) {
+    // 76: a second launcher that passed the request to the running app
+    if (r.exitCode != 0 || !(out.startsWith('running') || out == 'exited 76')) {
       throw TestFailureText(
         'launcher started through Start-Process: $out ${r.stderr}\n'
         'launcher.log:\n${launcherLog.sinceMark}',

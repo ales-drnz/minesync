@@ -36,7 +36,6 @@ const _mbIconError = 0x10;
 const _mbSetForeground = 0x10000;
 const _mbTopmost = 0x40000;
 
-/// Shows [message] in a native dialog and waits for the user to close it.
 /// Name of the file [crashNote] writes, in the system temporary folder.
 const crashNoteName = 'minesync-launcher-crash.log';
 
@@ -70,6 +69,7 @@ enum StdoutReader {
 /// it throws when the process has no standard handles (started from a
 /// shortcut). [Stdout.hasTerminal] asks isatty instead.
 StdoutReader stdoutReader() {
+  if (Platform.isWindows) return _windowsStdoutReader();
   try {
     if (stdout.hasTerminal) return StdoutReader.terminal;
     if (stdioType(stdout) == StdioType.pipe) return StdoutReader.pipe;
@@ -79,6 +79,53 @@ StdoutReader stdoutReader() {
   return StdoutReader.nobody;
 }
 
+typedef _GetStdHandleC = IntPtr Function(Uint32);
+typedef _GetStdHandleD = int Function(int);
+typedef _HandleC = Uint32 Function(IntPtr);
+typedef _HandleD = int Function(int);
+typedef _HandleOutC = Int32 Function(IntPtr, Pointer<Uint32>);
+typedef _HandleOutD = int Function(int, Pointer<Uint32>);
+typedef _PipeInfoC =
+    Int32 Function(IntPtr, Pointer<Uint32>, Pointer<Uint32>, Pointer<Uint32>, Pointer<Uint32>);
+typedef _PipeInfoD =
+    int Function(int, Pointer<Uint32>, Pointer<Uint32>, Pointer<Uint32>, Pointer<Uint32>);
+
+/// Windows: Dart calls "pipe" a handle that is not there. A GUI program
+/// started by another one (PowerShell's Start-Process) can get the value
+/// of its parent's handle, which means nothing in its own process: every
+/// write then fails (CI e2e). The handle is asked directly: a console
+/// answers GetConsoleMode, a pipe GetNamedPipeInfo; anything else, no
+/// handle, or a file, is nobody.
+StdoutReader _windowsStdoutReader() {
+  try {
+    final k = DynamicLibrary.open('kernel32.dll');
+    final h = k.lookupFunction<_GetStdHandleC, _GetStdHandleD>('GetStdHandle')(-11 & 0xffffffff);
+    if (h == 0 || h == -1) return StdoutReader.nobody;
+    final type = k.lookupFunction<_HandleC, _HandleD>('GetFileType')(h);
+    final out = calloc<Uint32>();
+    try {
+      if (type == 2) {
+        // FILE_TYPE_CHAR: a console, or NUL
+        final console = k.lookupFunction<_HandleOutC, _HandleOutD>('GetConsoleMode')(h, out);
+        return console != 0 ? StdoutReader.terminal : StdoutReader.nobody;
+      }
+      if (type == 3) {
+        // FILE_TYPE_PIPE
+        final info = k.lookupFunction<_PipeInfoC, _PipeInfoD>('GetNamedPipeInfo');
+        return info(h, out, nullptr, nullptr, nullptr) != 0
+            ? StdoutReader.pipe
+            : StdoutReader.nobody;
+      }
+      return StdoutReader.nobody;
+    } finally {
+      calloc.free(out);
+    }
+  } on Object {
+    return StdoutReader.nobody;
+  }
+}
+
+/// Shows [message] in a native dialog and waits for the user to close it.
 /// For the errors that would otherwise leave nothing on screen: the Windows
 /// launcher has no console, and on macOS it has no Dock icon. Only when
 /// nobody reads stdout (started from a shortcut, the Start menu or the
