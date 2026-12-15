@@ -44,15 +44,21 @@ final class LinuxHost extends Host {
     if (r.exitCode != 0) throw StateError('AppImage extraction failed: ${r.stderr}');
   }
 
+  var _launches = 0;
+
+  /// The launcher's and the app's output go to `launch-<n>.log`: a crash
+  /// before the app log opens (GTK, OpenGL) only says why there.
   @override
   Future<void> launch({List<String> args = const []}) async {
-    await Process.start(
+    final out = File(p.join(cfg.out, 'launch-${++_launches}.log')).openWrite();
+    final proc = await Process.start(
       p.join(appDir, 'AppRun'),
       args,
       environment: env,
       includeParentEnvironment: false,
-      mode: ProcessStartMode.detached,
     );
+    proc.stdout.pipe(out).ignore();
+    proc.stderr.listen(out.add);
   }
 
   Future<List<({int pid, String exe})>> _processes() async => [
