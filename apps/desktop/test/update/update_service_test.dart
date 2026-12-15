@@ -168,4 +168,18 @@ void main() {
     expect(File(f).readAsStringSync(), '0.1.0');
     await markHealthy(const {});
   });
+
+  test('started marker: its own file, so the launcher can tell the two phases apart', () async {
+    final started = p.join(tmp.path, 'run', 'started-0.1.0');
+    final healthy = p.join(tmp.path, 'run', 'healthy-0.1.0');
+    final env = {
+      'MINESYNC_STARTED_FILE': started,
+      'MINESYNC_HEALTH_FILE': healthy,
+      'MINESYNC_VERSION': '0.1.0',
+    };
+    await markStarted(env);
+    expect(File(started).readAsStringSync(), '0.1.0');
+    expect(File(healthy).existsSync(), isFalse);
+    await markStarted(const {'MINESYNC_VERSION': '0.1.0'});
+  });
 }

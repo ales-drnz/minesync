@@ -12,6 +12,7 @@ import 'src/platform/desktop_window.dart';
 import 'src/platform/diagnostics.dart';
 import 'src/platform/single_instance.dart';
 import 'src/state/app_state.dart';
+import 'src/update/update_service.dart' show markStarted;
 
 /// Second instance that cannot reach the first one (hung).
 const exitPrimaryUnresponsive = 77;
@@ -26,6 +27,11 @@ Future<void> main(List<String> args) async {
     'MineSync $appVersion (installed ${env['MINESYNC_VERSION'] ?? '-'}) on '
     '${Platform.operatingSystem} ${Platform.operatingSystemVersion}, pid $pid',
   );
+  try {
+    await markStarted(env);
+  } on Object catch (e) {
+    boot.warning('launcher start marker not written: $e');
+  }
   final dir = configDir(env);
 
   // Single instance: the second one asks the first to show itself and exits.

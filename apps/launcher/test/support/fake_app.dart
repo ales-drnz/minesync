@@ -5,7 +5,7 @@
 //   dart compile exe -DMINESYNC_UPDATE_PUBKEY=<base64> test/support/fake_app.dart
 //
 // From the launcher: MINESYNC_ROOT, MINESYNC_VERSION, MINESYNC_HEALTH_FILE,
-// MINESYNC_SECONDARY. From the test: MINESYNC_HUB (hub URL),
+// MINESYNC_STARTED_FILE, MINESYNC_SECONDARY. From the test: MINESYNC_HUB (hub URL),
 // MINESYNC_APP_MODE = run | update, MINESYNC_TEST_HOOK = phase to stop at.
 import 'dart:async';
 import 'dart:io';
@@ -24,6 +24,12 @@ Future<void> main(List<String> args) async {
   final version = (await File(p.join(dir, 'data', 'version.txt')).readAsString()).trim();
   final behavior = (await File(p.join(dir, 'data', 'behavior.txt')).readAsString()).trim();
   void log(String s) => stdout.writeln('[app $version] $s');
+  if (behavior == 'slowscan') {
+    // Antivirus scanning the new exe: nothing of the app runs yet.
+    await Future<void>.delayed(const Duration(seconds: 4));
+  }
+  final started = env['MINESYNC_STARTED_FILE'];
+  if (started != null) await File(started).writeAsString(version, flush: true);
   log('started pid=$pid (behavior=$behavior, trial=${env['MINESYNC_TRIAL']})');
 
   if (env['MINESYNC_SECONDARY'] == '1') {

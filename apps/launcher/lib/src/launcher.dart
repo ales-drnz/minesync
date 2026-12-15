@@ -4,11 +4,15 @@
 // Rules:
 //  - if there is a "pending", try it: before starting it, increment and
 //    PERSIST pendingAttempts (so a launcher crash or a blackout counts too);
-//  - the pending is promoted to current when it writes run/healthy-<v> with
-//    its own version number (the app does so after the first frame is drawn);
-//  - if it exits before the marker it is retried up to maxTrialAttempts; if
-//    it does not write the marker within the timeout (60 s) it is killed: in
-//    both cases rollback = it is put in "bad" and current is started;
+//  - a trial has two phases. The app writes run/started-<v> as soon as its
+//    code runs (past the loader and the antivirus scan, which on Windows can
+//    take minutes for a new exe), then run/healthy-<v> after the first frame;
+//    both hold its own version number. The pending is promoted to current
+//    when healthy appears;
+//  - the start timeout (180 s) runs until started appears, then the health
+//    timeout (60 s) runs from that moment. A timeout kills the app and counts
+//    as one attempt, like an exit before healthy: the pending is retried up
+//    to maxTrialAttempts and only then goes to "bad" (rollback to current);
 //  - exit code 75 from the app = "restart me" (it prepared an update);
 //  - after a promotion: cleanup (current + previous are kept) and possibly
 //    an update of the launcher itself;
@@ -34,13 +38,23 @@ const launcherProtocol = 1;
 String get selftestLine => 'minesync-launcher build=$launcherBuild protocol=$launcherProtocol';
 
 final class Launcher {
-  Launcher(this.layout, {required this.healthTimeout, void Function(String)? log})
-    : inst = Install(layout.root),
-      _log = log;
+  Launcher(
+    this.layout, {
+    required this.healthTimeout,
+    Duration? startTimeout,
+    void Function(String)? log,
+  }) : inst = Install(layout.root),
+       startTimeout = startTimeout ?? healthTimeout * 3,
+       _log = log;
 
   final LauncherLayout layout;
   final Install inst;
+
+  /// From the started marker to the healthy one.
   final Duration healthTimeout;
+
+  /// From the process start to the started marker.
+  final Duration startTimeout;
   final void Function(String)? _log;
   IOSink? _logFile;
 
@@ -262,13 +276,16 @@ final class Launcher {
   /// rollback and what to start must be chosen again.
   Future<int?> _runVersion(String v, bool trial, List<String> args) async {
     final health = inst.healthFile(v);
+    final started = inst.startedFile(v);
     await Directory(inst.runDir).create(recursive: true);
     await rmrf(health);
+    await rmrf(started);
     final Process proc;
     try {
       proc = await _start(await inst.entrypoint(v), args, v, {
         ..._appEnv(v, args),
         'MINESYNC_HEALTH_FILE': health,
+        'MINESYNC_STARTED_FILE': started,
         'MINESYNC_TRIAL': trial ? '1' : '0',
       });
     } on Object catch (e) {
@@ -295,9 +312,17 @@ final class Launcher {
 
     int? exit;
     unawaited(exitFuture.then((c) => exit = c));
-    final deadline = DateTime.now().add(healthTimeout);
+    // An app older than the started marker never writes it: it just gets
+    // the start timeout as a whole.
+    var deadline = DateTime.now().add(startTimeout);
+    var phase = 'start';
     while (true) {
-      if (await _healthy(health, v)) break;
+      if (await _marked(health, v)) break;
+      if (phase == 'start' && await _marked(started, v)) {
+        phase = 'health';
+        deadline = DateTime.now().add(healthTimeout);
+        log('$v started, waiting for the first frame');
+      }
       if (exit != null) {
         if (exit == exitSecondary) {
           // there was already another instance: the trial did not really
@@ -315,13 +340,15 @@ final class Launcher {
         return null;
       }
       if (DateTime.now().isAfter(deadline)) {
-        log('ROLLBACK: $v did not confirm the start within ${healthTimeout.inSeconds} s');
+        // Counts as an attempt (already persisted by _pick): a slow scan of
+        // the new exe must not mark it bad at the first try.
+        final limit = phase == 'start' ? startTimeout : healthTimeout;
+        log(
+          'TIMEOUT: $v did not confirm the ${phase == 'start' ? 'start' : 'first frame'} '
+          'within ${limit.inSeconds} s: killed, the next round retries or rolls back',
+        );
         proc.kill(ProcessSignal.sigkill);
         await exitFuture;
-        await inst.withState((s) async {
-          _markBad(s, v);
-          await inst.writeState(s);
-        });
         return null;
       }
       await Future<void>.delayed(const Duration(milliseconds: 100));
@@ -330,7 +357,7 @@ final class Launcher {
     return exitFuture;
   }
 
-  Future<bool> _healthy(String path, String v) async {
+  Future<bool> _marked(String path, String v) async {
     try {
       return (await File(path).readAsString()).trim() == v;
     } on FileSystemException {

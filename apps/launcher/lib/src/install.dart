@@ -121,6 +121,10 @@ final class Install {
   String versionDir(String v) => p.join(versionsDir, v);
   String healthFile(String v) => p.join(runDir, 'healthy-$v');
 
+  /// Written by the app as soon as its code runs: the process is past the
+  /// loader and the antivirus scan, the first phase of a trial.
+  String startedFile(String v) => p.join(runDir, 'started-$v');
+
   /// State on disk. An unreadable file (should not happen: it is written
   /// atomically) counts as an empty state: the launcher readopts the versions
   /// present instead of being left unstartable.

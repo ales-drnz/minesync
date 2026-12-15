@@ -179,16 +179,61 @@ void main() {
     expect(out2, isNot(contains('trying')));
   });
 
-  test('hang_rollback: no healthy marker within the timeout', () async {
+  test('hang_rollback: a timeout is one attempt, rollback after the last one', () async {
     final inst = await h.install('hang');
     await h.serve(hub, '1.6.0-hang');
     final (code, out) = await launch(inst, mode: 'update', env: {'MINESYNC_HEALTH_TIMEOUT_S': '3'});
     expect(code, 0, reason: out);
-    expect(out, contains('did not confirm the start within 3 s'));
+    expect(out, contains('1.6.0 started, waiting for the first frame'));
+    expect(
+      RegExp('TIMEOUT: 1.6.0 did not confirm the first frame within 3 s').allMatches(out).length,
+      maxTrialAttempts,
+      reason: out,
+    );
+    expect(out, contains('trying 1.6.0 (attempt 2/$maxTrialAttempts)'));
+    expect(out, contains('ROLLBACK: 1.6.0 ran out of attempts'));
     expect(out, contains('[app 1.0.0] healthy'));
     final s = await inst.readState();
     expect(s.current, '1.0.0');
     expect(s.bad, ['1.6.0']);
+  });
+
+  test('slow_scan: the health timeout runs from the started marker', () async {
+    // The exe takes 4 s to start (antivirus), longer than the 3 s health
+    // timeout: before 0.1.8 this rolled back at the first try.
+    final inst = await h.install('slowscan');
+    await h.serve(hub, '1.7.0-slowscan');
+    final (code, out) = await launch(
+      inst,
+      mode: 'update',
+      env: {'MINESYNC_HEALTH_TIMEOUT_S': '3', 'MINESYNC_START_TIMEOUT_S': '20'},
+    );
+    expect(code, 0, reason: out);
+    expect(out, contains('PROMOTED 1.7.0'));
+    expect(out, isNot(contains('TIMEOUT')));
+    final s = await inst.readState();
+    expect((s.current, s.previous), ('1.7.0', '1.0.0'));
+    expect(s.bad, isEmpty);
+  });
+
+  test('slow_scan past the start timeout: retried, then rolled back', () async {
+    final inst = await h.install('slowscan_timeout');
+    await h.serve(hub, '1.7.0-slowscan');
+    final (code, out) = await launch(
+      inst,
+      mode: 'update',
+      env: {'MINESYNC_HEALTH_TIMEOUT_S': '3', 'MINESYNC_START_TIMEOUT_S': '2'},
+    );
+    expect(code, 0, reason: out);
+    expect(
+      RegExp('TIMEOUT: 1.7.0 did not confirm the start within 2 s').allMatches(out).length,
+      maxTrialAttempts,
+      reason: out,
+    );
+    expect(out, contains('ROLLBACK: 1.7.0 ran out of attempts'));
+    final s = await inst.readState();
+    expect(s.current, '1.0.0');
+    expect(s.bad, ['1.7.0']);
   });
 
   test('launcher_killed_during_trial: the counter persists, rollback at the third start', () async {

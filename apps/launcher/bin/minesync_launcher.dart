@@ -12,7 +12,11 @@ Future<void> main(List<String> args) async {
   }
   final env = Platform.environment;
   final layout = LauncherLayout.detect(env, Platform.resolvedExecutable);
-  final timeout = int.tryParse(env['MINESYNC_HEALTH_TIMEOUT_S'] ?? '') ?? 60;
-  final l = Launcher(layout, healthTimeout: Duration(seconds: timeout));
+  int seconds(String key, int fallback) => int.tryParse(env[key] ?? '') ?? fallback;
+  final l = Launcher(
+    layout,
+    healthTimeout: Duration(seconds: seconds('MINESYNC_HEALTH_TIMEOUT_S', 60)),
+    startTimeout: Duration(seconds: seconds('MINESYNC_START_TIMEOUT_S', 180)),
+  );
   exit(await l.run(args));
 }

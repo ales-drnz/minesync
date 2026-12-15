@@ -162,9 +162,16 @@ final class HubUpdateService extends ChangeNotifier implements UpdateService {
 /// Writes the "started fine" marker for the launcher: to be called after the
 /// first frame is drawn. It does not depend on the hub: someone offline must
 /// not go back to the previous version.
-Future<void> markHealthy(Map<String, String> env) async {
-  final path = env['MINESYNC_HEALTH_FILE'];
-  final v = env['MINESYNC_VERSION'];
+Future<void> markHealthy(Map<String, String> env) =>
+    _writeMarker(env['MINESYNC_HEALTH_FILE'], env['MINESYNC_VERSION']);
+
+/// First phase of a trial: the app's code is running, so the loader and the
+/// antivirus scan of the new exe are over. To be called first thing in
+/// main(); from here the launcher gives the app 60 s to draw a frame.
+Future<void> markStarted(Map<String, String> env) =>
+    _writeMarker(env['MINESYNC_STARTED_FILE'], env['MINESYNC_VERSION']);
+
+Future<void> _writeMarker(String? path, String? v) async {
   if (path == null || v == null) return;
   final f = File(path);
   await f.parent.create(recursive: true);

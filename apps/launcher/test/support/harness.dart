@@ -128,6 +128,7 @@ final class Harness {
     await publish('0.9.0', '0.9.0', 'ok');
     await publish('1.5.0-crash', '1.5.0', 'crash');
     await publish('1.6.0-hang', '1.6.0', 'hang');
+    await publish('1.7.0-slowscan', '1.7.0', 'slowscan');
     await publish('1.1.0-evil', '1.1.0', 'ok', key: evilKey);
 
     // Manifest tampered with after signing (version changed, original
