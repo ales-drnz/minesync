@@ -1,5 +1,6 @@
 # MineSync CI: checks on Linux, tests on Windows, macOS and Linux arm64,
-# builds for the three systems and packages. Runs on main and on pull requests.
+# builds for the three systems, packages and the end-to-end checks of the
+# packages. Runs on main and on pull requests.
 name: CI
 
 on:
@@ -190,3 +191,55 @@ jobs:
           path: dist
           retention-days: 7
           if-no-files-found: error
+
+  # The installed packages driven as a user would: install, start, second
+  # start, update promoted and rolled back, windows, tray, installer over a
+  # running app (tools/e2e). Only here: they open windows.
+  e2e:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: linux-x64, os: ubuntu-24.04 }
+          - { platform: windows-x64, os: windows-latest }
+          - { platform: macos-arm64, os: macos-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      MINESYNC_E2E_DIST: ${{ github.workspace }}/dist
+      MINESYNC_E2E_OUT: ${{ github.workspace }}/e2e-out
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: minesync-${{ matrix.platform }}
+          path: dist
+      - run: flutter pub get --enforce-lockfile
+      - name: Display (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq xvfb libgtk-3-0t64
+          # artifacts do not keep the executable bit
+          chmod +x dist/*.AppImage
+      - name: End-to-end checks
+        working-directory: tools/e2e
+        run: |
+          run=()
+          [ "$RUNNER_OS" = Linux ] && run=(xvfb-run -a)
+          "${run[@]}" dart test --concurrency=1 --reporter=github
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-${{ matrix.platform }}
+          path: e2e-out
+          retention-days: 7
+          if-no-files-found: ignore

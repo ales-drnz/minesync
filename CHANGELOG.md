@@ -48,6 +48,16 @@
 - Replacing the launcher's own executable no longer leaves it missing if the second step fails, and permanent file errors are not retried.
 - The installer writes `state.json` under the same lock as the launcher.
 
+### Tests and CI
+- End-to-end checks of the built packages on Windows, macOS and Linux (`tools/e2e`, CI job `e2e`). They install the package and start it. They also check:
+  - a second start, and an update promoted or rolled back;
+  - the error shown when nothing can start;
+  - on Windows, the installer over a running app and the launcher replacing itself;
+  - start at login with and without a tray, and a window saved off screen;
+  - closing the window and Cmd+Q.
+
+  `docs/manual-test-0.1.8.md` marks what CI now covers.
+
 ## [0.1.7] - 14-12-2026
 
 ### Desktop app

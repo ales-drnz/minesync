@@ -77,6 +77,41 @@ How to read the logs while testing:
   on. Only if a friend forced the takeover meanwhile does the session stop
   and says the lock was lost.
 
+## Checks that run in CI
+
+Since the `e2e` job (`tools/e2e`, see its README), CI checks part of the
+list below on every push to main. It runs the built packages on
+windows-latest, macos-latest and Ubuntu with Xvfb. The items marked
+**(CI)** are covered there; on a real machine they only need a second look
+if CI cannot reproduce something.
+
+| Check | Windows | macOS | Linux |
+|---|---|---|---|
+| First start from the package; window shown and on screen | ✔ | ✔ | ✔ (no window probe) |
+| Quarantine not carried into `versions/` | | ✔ | |
+| Second start shows the hidden window, one app process | ✔ | ✔ (Finder `open`) | ✔ |
+| Update tried, started, confirmed, `PROMOTED` | ✔ | ✔ | ✔ |
+| Update that cannot start: two attempts, `ROLLBACK`, marked bad | ✔ | ✔ | ✔ |
+| Nothing to start: native error dialog | ✔ | ✔ | log only |
+| Installer over a running app, no `state.lock busy` | ✔ | | |
+| Launcher self-update, `.old` removed at the next start | ✔ | | |
+| Start at login: window kept in the tray / menu bar | ✔ | ✔ | |
+| No taskbar: `tray unavailable`, window stays visible | ✔ | | |
+| Window saved off screen opens on a screen | ✔ | ✔ | |
+| Close button / Cmd+Q quits, exit 0 | ✔ | ✔ | |
+
+CI cannot cover:
+
+- Gatekeeper and SmartScreen at the first open;
+- App Translocation;
+- suspend, reboot and logout;
+- a real second monitor;
+- a session running while quitting, which needs a hub and a Minecraft
+  server;
+- how the tray or menu bar icon looks (CI saves screenshots for that);
+- whether the window really gets the foreground, which a runner with no
+  user does not decide like a desktop (CI only notes it).
+
 ## Checks that need a real machine
 
 Tick each one; for a failure, «Settings › Info › Logs › Export bundle»
@@ -96,19 +131,19 @@ and the time it happened are enough.
    not just flash in the taskbar. Same after «Restart now» for an update.
 3. [ ] **Quit from the tray with a session.** Confirmation dialog shown,
    final upload done, app gone; reopening works at the first try.
-4. [ ] **Launcher self-update.** After an update that changes the launcher,
+4. [ ] **(CI)** **Launcher self-update.** After an update that changes the launcher,
    `launcher.log` says `launcher updated`. `MineSync.exe.old` disappears at
    the next start.
-5. [ ] **Installer over an open app.** Run the new installer with MineSync
+5. [ ] **(CI)** **Installer over an open app.** Run the new installer with MineSync
    open. It closes the app, installs, and restarts it. `state.json` names
    the new version. With `/LOG`, the setup log has no `state.lock busy`
    line.
 6. [ ] **Tray at login.** Enable «Start with the system» and reboot. The
    icon is in the tray and closing the window hides it there. Kill
    `explorer.exe` and start it again: the icon comes back.
-7. [ ] **No tray.** Hard to provoke. If `app.log` ever says `tray
+7. [ ] **(CI)** **No tray.** Hard to provoke. If `app.log` ever says `tray
    unavailable, falling back`, closing the window must minimize it.
-8. [ ] **Nothing to start.** Rename `%LOCALAPPDATA%\MineSync\versions` and
+8. [ ] **(CI)** **Nothing to start.** Rename `%LOCALAPPDATA%\MineSync\versions` and
    start MineSync. An error dialog names `launcher.log`. Rename the folder
    back afterwards.
 9. [ ] **Suspend during a session.** Suspend for 3 minutes, then resume.
@@ -129,10 +164,10 @@ and the time it happened are enough.
    - Open `~/Library/LaunchAgents/io.github.alesdrnz.minesync.plist`. If
      `/Applications/MineSync.app` exists it must point there, never to
      `/private/var/folders/…/AppTranslocation/…`.
-3. [ ] **Reopen from the Finder.** Hide the window in the menu bar, then
+3. [ ] **(CI)** **Reopen from the Finder.** Hide the window in the menu bar, then
    double-click MineSync.app in Applications. The window comes back.
    - `launcher.log` shows a second launcher saying `already running`.
-4. [ ] **Dock.** With the window hidden, click the Dock icon. The window
+4. [ ] **(CI)** **Dock.** With the window hidden, click the Dock icon. The window
    comes back.
 5. [ ] **Cmd+Q.**
    - [ ] With a session running: confirmation dialog, final upload, then
@@ -151,7 +186,7 @@ and the time it happened are enough.
    it looks acceptable.
 9. [ ] **Multiple screens.** Same as Windows check 10, with an external
    display.
-10. [ ] **Nothing to start.** Rename
+10. [ ] **(CI)** **Nothing to start.** Rename
     `~/Library/Application Support/MineSync/versions` and the bootstrap
     copy is installed again, so this one is hard to provoke. Skip it unless
     it happens on its own.

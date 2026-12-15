@@ -1,4 +1,4 @@
-# Workspace Dart di MineSync 0.1.0: un solo lockfile per tutti i pacchetti.
+# MineSync Dart workspace: one lockfile for every package.
 name: minesync_workspace
 publish_to: none
 
@@ -20,6 +20,7 @@ workspace:
   - apps/cli
   - apps/guard
   - apps/launcher
+  - tools/e2e
 
 dev_dependencies:
   lints: ^6.0.0

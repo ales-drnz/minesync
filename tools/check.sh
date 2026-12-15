@@ -21,10 +21,10 @@ for m in $(sed -n 's/^  - //p' pubspec.yaml); do
 	}
 done
 dart format --output=none --set-exit-if-changed packages apps tools
-dart analyze --fatal-infos packages apps
+dart analyze --fatal-infos packages apps tools/e2e
 
 # Flutter packages are tested with flutter test, the others with dart test.
-for pubspec in packages/*/pubspec.yaml apps/*/pubspec.yaml; do
+for pubspec in packages/*/pubspec.yaml apps/*/pubspec.yaml tools/e2e/pubspec.yaml; do
 	dir=$(dirname "$pubspec")
 	[ -d "$dir/test" ] || continue
 	echo "== $dir"

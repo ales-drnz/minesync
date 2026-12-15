@@ -67,6 +67,7 @@ COPY apps/desktop/pubspec.yaml apps/desktop/
 COPY apps/cli/pubspec.yaml apps/cli/
 COPY apps/guard/pubspec.yaml apps/guard/
 COPY apps/launcher/pubspec.yaml apps/launcher/
+COPY tools/e2e/pubspec.yaml tools/e2e/
 RUN flutter pub get --enforce-lockfile
 COPY VERSION ./
 COPY packages packages
