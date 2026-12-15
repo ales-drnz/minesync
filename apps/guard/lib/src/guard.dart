@@ -496,6 +496,8 @@ final class Guard {
       'reason': reason,
       'trigger': _trigger,
       'forced': _forced,
+      // processes still alive: the app stops what is left of the group
+      if (_gaveUp) 'gaveUp': true,
     });
     unawaited(_flushAndExit(GuardExitCode.ok));
   }

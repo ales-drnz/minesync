@@ -422,6 +422,15 @@ final class GuardClient {
     final m = _exitMsg;
     final GuardExit result;
     if (m != null) {
+      if (m['gaveUp'] == true) {
+        // the guard stopped killing the tree after 10 s and exited: on POSIX
+        // what is left is still in its process group, and is stopped from
+        // here as if the guard had died, straight with SIGKILL (the clean
+        // stop was already asked)
+        _diagLine('the guard gave up killing the server\'s processes');
+        _killRequested = true;
+        await _fallback();
+      }
       final reason = switch (m['reason']) {
         ExitReason.startFailed || ExitReason.parentDeadAtStart => GuardExit.startFailed,
         final String r => r,

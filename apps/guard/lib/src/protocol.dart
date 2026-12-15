@@ -21,8 +21,10 @@
 //   {"t":"nack","id":N,"why":"timeout"|"closed"|"full"}
 //   {"t":"state","s":"stopping","trigger":"..."}
 //   {"t":"diag","m":"..."}        plain-text diagnostics
-//   {"t":"exit","code":N|null,"reason":"...","trigger":"..."|null,"forced":bool}
-//       last message: the server and its whole tree are gone.
+//   {"t":"exit","code":N|null,"reason":"...","trigger":"..."|null,"forced":bool,
+//    "gaveUp":true (only if so)}
+//       last message: the server and its whole tree are gone; with "gaveUp"
+//       the guard stopped trying to kill what is left of it.
 //       reason: exited | stopped | killed | start-failed | parent-dead-at-start
 //
 // Stop triggers: app, app-kill, stdin-eof, stdin-error, parent-dead,
