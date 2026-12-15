@@ -335,7 +335,10 @@ final class _It implements HomeStrings {
           false,
         ),
       ],
-      EventType.gcError => [('Pulizia dell\'hub non riuscita su ', false), (sp, true)],
+      EventType.gcError =>
+        space == null
+            ? [('Pulizia dell\'hub non riuscita', false)]
+            : [('Pulizia dell\'hub non riuscita su ', false), (sp, true)],
       EventType.spaceCreate => [(a, true), (' ha creato ', false), ('${data['name'] ?? sp}', true)],
       EventType.spaceDelete => [(a, true), (' ha eliminato ', false), (sp, true)],
       EventType.spaceUpdate => [(a, true), (' ha modificato ', false), (sp, true)],
@@ -631,7 +634,10 @@ final class _En implements HomeStrings {
           false,
         ),
       ],
-      EventType.gcError => [('Hub cleanup failed on ', false), (sp, true)],
+      EventType.gcError =>
+        space == null
+            ? [('Hub cleanup failed', false)]
+            : [('Hub cleanup failed on ', false), (sp, true)],
       EventType.spaceCreate => [(a, true), (' created ', false), ('${data['name'] ?? sp}', true)],
       EventType.spaceDelete => [(a, true), (' deleted ', false), (sp, true)],
       EventType.spaceUpdate => [(a, true), (' changed ', false), (sp, true)],

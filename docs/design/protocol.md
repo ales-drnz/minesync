@@ -545,7 +545,7 @@ notifications on). `TelegramStatus` = `settings` (`enabled`, `tokenSet`,
 | `generation.delete` | ✓ | `n`, `bytes` |
 | `space.create` / `space.update` / `space.delete` | ✓ | `name` / `fields` / — |
 | `gc` | opt. | `generations`, `blobs`, `bytes`, `keep?` (manual: `actor` set) |
-| `gc.error` | ✓ | `generation` |
+| `gc.error` | ✓ / — | `generation` (an unreadable generation blocks the GC), or `error` with no space (an automatic retention + GC failed; at most once an hour) |
 | `disk` | — | `free`, `total`, `minFree`, `level` (`warn` below 2 × minFree, at most every 6 h; `full` on refusal, at most hourly) |
 | `settings` | — | `section`, `fields`, `values?` (new values; never for `telegram` or `exclusions`) |
 | `member.role` | — | `memberId`, `member`, `role` |

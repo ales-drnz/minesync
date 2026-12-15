@@ -137,9 +137,10 @@ final class _It implements EventStrings {
           false,
         ),
       ],
-      EventType.gcError => [
-        ('Pulizia non riuscita: versione ${_v(d, 'generation')} illeggibile', false),
-      ],
+      EventType.gcError =>
+        d['generation'] == null
+            ? [('Pulizia automatica non riuscita: i dettagli sono nel log dell\'hub', false)]
+            : [('Pulizia non riuscita: versione ${_v(d, 'generation')} illeggibile', false)],
       EventType.disk =>
         d['level'] == 'full'
             ? [
@@ -298,7 +299,10 @@ final class _En implements EventStrings {
           false,
         ),
       ],
-      EventType.gcError => [('Cleanup failed: version ${_v(d, 'generation')} unreadable', false)],
+      EventType.gcError =>
+        d['generation'] == null
+            ? [('Automatic cleanup failed: the details are in the hub log', false)]
+            : [('Cleanup failed: version ${_v(d, 'generation')} unreadable', false)],
       EventType.disk =>
         d['level'] == 'full'
             ? [

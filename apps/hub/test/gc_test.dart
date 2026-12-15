@@ -365,4 +365,32 @@ void main() {
       expect((await t.store.maintenance()).error, contains('generation 1'));
     },
   );
+
+  test('an automatic GC that fails is logged and announced with gc.error, once an hour', () async {
+    await boot(options: const StoreOptions(maintenanceDelay: Duration(milliseconds: 10)));
+    expect((await t.push(space, {'f': bytes('a')})).status, 200);
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    // the generations folder can no longer be listed: retention throws
+    final gens = '${t.data}/spaces/$space/generations';
+    Directory(gens).renameSync('$gens.aside');
+    File(gens).writeAsStringSync('');
+    addTearDown(() {
+      File(gens).deleteSync();
+      Directory('$gens.aside').renameSync(gens);
+    });
+    List<HubEvent> errors() =>
+        t.hub.events.after(0).where((e) => e.type == EventType.gcError).toList();
+    t.store.scheduleMaintenance();
+    await eventually(() => errors().isNotEmpty);
+    expect(errors().single.data['error'], contains('generations'));
+    expect(errors().single.data['generation'], isNull);
+    expect(t.logs.any((l) => l.contains('retention/GC failed')), isTrue);
+    // a second failure within the hour is only logged
+    t.store.scheduleMaintenance();
+    await eventually(() => t.logs.where((l) => l.contains('retention/GC failed')).length == 2);
+    expect(errors(), hasLength(1));
+    t.clock.advance(const Duration(hours: 1));
+    t.store.scheduleMaintenance();
+    await eventually(() => errors().length == 2);
+  });
 }

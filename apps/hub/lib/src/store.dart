@@ -252,6 +252,7 @@ final class HubStore {
   Timer? _staleTimer;
   int _lastDiskFull = -1 << 62;
   int _lastDiskWarn = -1 << 62;
+  int _lastGcError = -1 << 62;
 
   HubUsage? _usage;
   Future<HubUsage>? _usageRunning;
@@ -1861,10 +1862,28 @@ final class HubStore {
     _maintTimer?.cancel();
     _maintTimer = Timer(options.maintenanceDelay, () {
       _maintTimer = null;
-      final f = maintenance();
+      final f = maintenance().catchError(_maintenanceFailed);
       _maintRunning = f;
       f.whenComplete(() => _maintRunning = null).ignore();
     });
+  }
+
+  /// An automatic retention + GC that failed with an unexpected error (an
+  /// I/O error while deleting, a full disk while writing head.json): it is
+  /// logged and announced, at most once an hour, with a `gc.error` event
+  /// carrying `error` instead of `generation`. The next commit tries again.
+  MaintenanceReport _maintenanceFailed(Object e, StackTrace st) {
+    _log('hub: retention/GC failed: $e\n$st');
+    final now = clock.monoMs();
+    if (now - _lastGcError >= const Duration(hours: 1).inMilliseconds) {
+      _lastGcError = now;
+      final msg = '$e';
+      events.publish(
+        EventType.gcError,
+        data: {'error': msg.length > 300 ? '${msg.substring(0, 300)}…' : msg},
+      );
+    }
+    return MaintenanceReport(error: '$e');
   }
 
   /// Generations to keep (retention): the head, the last keepLast, all those
