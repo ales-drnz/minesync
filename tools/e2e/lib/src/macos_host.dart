@@ -131,7 +131,7 @@ a.terminate;
   /// Whether a launcher alert (osascript `display alert`) is up.
   Future<int?> fatalDialog() async {
     for (final x in await _processes()) {
-      if (x.path.endsWith('/osascript')) {
+      if (x.path == 'osascript' || x.path.endsWith('/osascript')) {
         final r = await Process.run('ps', ['-o', 'args=', '-p', '${x.pid}']);
         if ((r.stdout as String).contains('display alert')) return x.pid;
       }

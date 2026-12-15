@@ -167,6 +167,10 @@ and the time it happened are enough.
 3. [ ] **(CI)** **Reopen from the Finder.** Hide the window in the menu bar, then
    double-click MineSync.app in Applications. The window comes back.
    - `launcher.log` shows a second launcher saying `already running`.
+   - **Known bug (CI e2e, macOS 26):** while the detached launcher runs,
+     the second open starts no launcher at all: LaunchServices still
+     counts the app as running and sends the reopen event to the detached
+     launcher, which ignores it. The Dock click (check 4) works.
 4. [ ] **(CI)** **Dock.** With the window hidden, click the Dock icon. The window
    comes back.
 5. [ ] **Cmd+Q.**

@@ -3,8 +3,12 @@ import FlutterMacOS
 
 @main
 class AppDelegate: FlutterAppDelegate {
+  // A menu bar app: hiding the window at login (or into the menu bar)
+  // leaves no window, and AppKit then quit the app on the spot, past the
+  // Dart quit path (CI e2e). Quitting is the Dart side's decision: closing
+  // the window goes through it and ends with NSApp.terminate.
   override func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-    return true
+    return false
   }
 
   override func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
