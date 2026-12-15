@@ -330,6 +330,38 @@ void main() {
   });
 
   group('SPACE', () {
+    test(
+      'H8 a failure after the point of no return still answers 200 and announces the deletion',
+      () async {
+        // a folder the hub cannot empty: deleting the trash fails
+        final stuck = Directory('${t.data}/spaces/$space/stuck')..createSync();
+        File('${stuck.path}/f').writeAsStringSync('x');
+        Process.runSync('chmod', ['0500', stuck.path]);
+        final r = await t.req('DELETE', '/spaces/$space', as: 'carol');
+        final trash = Directory('${t.data}/spaces')
+            .listSync()
+            .whereType<Directory>()
+            .where((d) => d.path.contains('.deleted-$space-'))
+            .toList();
+        for (final d in trash) {
+          Process.runSync('chmod', ['-R', '0700', d.path]);
+        }
+        expect(r.status, 200, reason: '$r');
+        expect(t.store.spaceIds, isNot(contains(space)));
+        expect(t.hub.events.after(0).last.type, EventType.spaceDelete);
+        expect(t.logs.any((l) => l.contains('left behind')), isTrue);
+        expect((await t.get('/spaces/$space')).status, anyOf(404, 410));
+        // the next start finishes the job
+        await t.restart();
+        expect(trash.any((d) => d.existsSync()), isFalse);
+        expect(t.store.spaceIds, isNot(contains(space)));
+      },
+      // root ignores the permission
+      skip: Platform.isWindows || Platform.environment['USER'] == 'root'
+          ? 'needs POSIX permissions and a non-root user'
+          : false,
+    );
+
     test('creation failed after space.json: the space does not reappear on restart', () async {
       obstruct('${t.data}/spaces/survival/head.json');
       final r = await t.req(

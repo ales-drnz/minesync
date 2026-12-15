@@ -847,17 +847,29 @@ final class HubStore {
       _sweepNeeded = true;
       final trash = '$spacesDir/.deleted-$id-${_randomId(4)}';
       await Directory(st.dir).rename(trash);
-      await fsyncDir(spacesDir);
+      // Point of no return: the space is gone from disk, and a restart
+      // finishes deleting any .deleted-* folder. Memory follows at once,
+      // and the cleanup below is best effort: an error there must not
+      // answer 500 for a deletion that happened, nor skip the event.
       st
         ..deleted = true
         ..lock = null;
       _spaces.remove(id);
       _gone.add(id);
+      try {
+        await fsyncDir(spacesDir);
+      } catch (e) {
+        _log('hub: deleting space $id: fsync of spaces/ failed: $e');
+      }
       await _saveGone();
       for (final p in _pushes.values.where((p) => p.space == id).toList()) {
         await _dropPush(p, expired: false);
       }
-      await Directory(trash).delete(recursive: true);
+      try {
+        await Directory(trash).delete(recursive: true);
+      } catch (e) {
+        _log('hub: deleting space $id: $trash left behind, removed at the next start: $e');
+      }
       events.publish(EventType.spaceDelete, space: id, actor: who.name);
       scheduleMaintenance();
     });
