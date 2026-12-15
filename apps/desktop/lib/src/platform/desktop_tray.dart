@@ -6,14 +6,31 @@ import 'dart:io';
 import 'package:tray_manager/tray_manager.dart';
 
 import 'platform.dart';
+import 'tray_check.dart';
 
 final class DesktopTray with TrayListener implements TrayService {
   DesktopTray._(this._onOpen);
 
-  /// Creates the icon; throws if the plugin or the system tray is missing.
-  static Future<DesktopTray> create({required void Function() onOpen}) async {
+  /// Creates the icon; throws if the plugin or the system tray is missing,
+  /// or if the icon did not really appear (see tray_check.dart).
+  static Future<DesktopTray> create({required void Function() onOpen, TrayProbes? probes}) async {
     final t = DesktopTray._(onOpen);
-    await trayManager.setIcon(Platform.isWindows ? 'assets/tray/tray.ico' : 'assets/tray/tray.png');
+    final icon = Platform.isWindows ? 'assets/tray/tray.ico' : 'assets/tray/tray.png';
+    try {
+      await checkTray(
+        probes ?? TrayProbes.forPlatform(icon),
+        () => trayManager.setIcon(icon),
+        // at login the taskbar may come a few seconds after the app
+        areaWait: Platform.isWindows ? const Duration(seconds: 10) : Duration.zero,
+      );
+    } on Object {
+      try {
+        await trayManager.destroy();
+      } on Object {
+        // no plugin, or nothing to remove
+      }
+      rethrow;
+    }
     trayManager.addListener(t);
     return t;
   }

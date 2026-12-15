@@ -20,6 +20,8 @@ dependencies:
   ms_session: ^0.1.0
   ms_ui: any
   minesync_launcher: ^0.1.0
+  # FFI for the Win32 calls of the platform layer (BSD-3, Dart team)
+  ffi: ^2.2.0
   path: ^1.9.1
   # System integration (MIT licence, Linux/Windows/macOS). We stay on the
   # method-channel 0.5.x/0.1.x: newer versions need Flutter >= 3.50 and a
