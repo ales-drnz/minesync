@@ -51,6 +51,6 @@ void main() {
       cfg('127.0.0.1:${s.port}'),
       timeout: const Duration(milliseconds: 300),
     );
-    expect(r, contains('nessuna risposta'));
+    expect(r, contains('no answer from'));
   });
 }

@@ -33,7 +33,7 @@ Future<String?> healthCheck(
     await res.drain<void>().timeout(timeout);
     return res.statusCode < 500 ? null : 'HTTP ${res.statusCode}';
   } on TimeoutException {
-    return 'nessuna risposta da $host:${config.port} entro ${timeout.inSeconds} s';
+    return 'no answer from $host:${config.port} within ${timeout.inSeconds} s';
   } on Object catch (e) {
     return '$host:${config.port}: $e';
   } finally {

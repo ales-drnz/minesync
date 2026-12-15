@@ -198,7 +198,7 @@ final class ZtnetResolver implements IdentityResolver {
       final bytes = <int>[];
       await for (final c in res.timeout(const Duration(seconds: 8))) {
         bytes.addAll(c);
-        if (bytes.length > 8 << 20) throw const HttpException('ZTNET: risposta troppo grande');
+        if (bytes.length > 8 << 20) throw const HttpException('ZTNET: response too large');
       }
       return parseZtnetRoster(jsonDecode(utf8.decode(bytes)));
     }
@@ -318,7 +318,7 @@ ZtnetResolver? findZtnet(IdentityResolver r) => switch (r) {
 
 /// Decodes the ZTNET member list, including unauthorized members.
 List<ZtMember> parseZtnetRoster(Object? json) {
-  if (json is! List<Object?>) throw const FormatException('ZTNET: attesa una lista di membri');
+  if (json is! List<Object?>) throw const FormatException('ZTNET: expected a list of members');
   final out = <ZtMember>[];
   for (final m in json) {
     if (m is! Map<String, Object?>) continue;

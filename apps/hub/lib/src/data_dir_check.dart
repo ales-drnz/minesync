@@ -16,12 +16,12 @@ String? dataDirProblem(String dir, {String? uid, String? gid}) {
     return null;
   } on FileSystemException catch (e) {
     final ids = uid != null ? (uid, gid ?? uid) : _processIds();
-    final who = ids == null ? "l'utente del processo" : "l'utente ${ids.$1}:${ids.$2}";
-    final chown = ids == null ? '' : '\n  sudo chown -R ${ids.$1}:${ids.$2} <cartella sul NAS>';
-    return 'hub: la cartella dei dati $dir non è accessibile in scrittura per $who '
+    final who = ids == null ? 'the process user' : 'user ${ids.$1}:${ids.$2}';
+    final chown = ids == null ? '' : '\n  sudo chown -R ${ids.$1}:${ids.$2} <folder on the NAS>';
+    return 'hub: the data folder $dir is not writable by $who '
         '(${e.osError?.message ?? e.message}).\n'
-        'Dai la cartella montata su $dir a quell\'utente, per esempio:$chown\n'
-        "oppure imposta nel compose `user:` con uid:gid del proprietario della cartella.";
+        'Give the folder mounted on $dir to that user, for example:$chown\n'
+        'or set `user:` in the compose file to the uid:gid that owns the folder.';
   }
 }
 

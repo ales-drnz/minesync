@@ -54,7 +54,7 @@ final _sizeRe = RegExp(r'^\s*([0-9]+(?:\.[0-9]+)?)\s*([a-zA-Z]*)\s*$');
 /// Throws [FormatException] if the number is missing or the unit is unknown.
 int parseBytes(String v) {
   final m = _sizeRe.firstMatch(v);
-  if (m == null) throw FormatException('dimensione non valida: "$v"');
+  if (m == null) throw FormatException('invalid size: "$v"');
   final n = double.parse(m[1]!);
   final mult = switch (m[2]!.toLowerCase()) {
     '' || 'b' => 1,
