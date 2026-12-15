@@ -9,6 +9,7 @@
 **/test
 docs
 tools
+!tools/e2e/pubspec.yaml
 *.md
 *.key
 *.log
