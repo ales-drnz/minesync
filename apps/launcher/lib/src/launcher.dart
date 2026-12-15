@@ -61,7 +61,10 @@ final class Launcher {
   /// From the process start to the started marker.
   final Duration startTimeout;
   final void Function(String)? _log;
-  IOSink? _logFile;
+
+  /// Written synchronously, line by line: a launcher that dies (an
+  /// uncaught error, a kill) keeps every line logged before.
+  RandomAccessFile? _logFile;
   RandomAccessFile? _instLock;
 
   String get selfPath => layout.selfPath;
@@ -86,7 +89,11 @@ final class Launcher {
         // stdout closed: the file remains
       }
     }
-    _logFile?.writeln('${DateTime.now().toIso8601String()} $line');
+    try {
+      _logFile?.writeStringSync('${DateTime.now().toIso8601String()} $line\n');
+    } on FileSystemException {
+      // disk full or file gone: nothing else to do
+    }
   }
 
   Future<int> run(List<String> args) async {
@@ -101,7 +108,6 @@ final class Launcher {
       return 1;
     } finally {
       await _instLock?.close();
-      await _logFile?.flush();
       await _logFile?.close();
     }
   }
@@ -111,7 +117,7 @@ final class Launcher {
     final f = File(p.join(inst.root, 'launcher.log'));
     try {
       if (f.existsSync() && f.lengthSync() > 1 << 20) f.renameSync('${f.path}.1');
-      _logFile = f.openWrite(mode: FileMode.append);
+      _logFile = f.openSync(mode: FileMode.append);
     } on FileSystemException {
       _logFile = null;
     }

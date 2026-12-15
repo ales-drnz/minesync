@@ -46,19 +46,19 @@ final class LinuxHost extends Host {
 
   var _launches = 0;
 
-  /// The launcher's and the app's output go to `launch-<n>.log`: a crash
+  /// The launcher's and the app's output go to `launch-<n>.{out,err}.log`: a crash
   /// before the app log opens (GTK, OpenGL) only says why there.
   @override
   Future<void> launch({List<String> args = const []}) async {
-    final out = File(p.join(cfg.out, 'launch-${++_launches}.log')).openWrite();
+    final n = ++_launches;
     final proc = await Process.start(
       p.join(appDir, 'AppRun'),
       args,
       environment: env,
       includeParentEnvironment: false,
     );
-    proc.stdout.pipe(out).ignore();
-    proc.stderr.listen(out.add);
+    proc.stdout.pipe(File(p.join(cfg.out, 'launch-$n.out.log')).openWrite()).ignore();
+    proc.stderr.pipe(File(p.join(cfg.out, 'launch-$n.err.log')).openWrite()).ignore();
   }
 
   Future<List<({int pid, String exe})>> _processes() async => [

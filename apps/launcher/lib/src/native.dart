@@ -37,6 +37,21 @@ const _mbSetForeground = 0x10000;
 const _mbTopmost = 0x40000;
 
 /// Shows [message] in a native dialog and waits for the user to close it.
+/// Name of the file [crashNote] writes, in the system temporary folder.
+const crashNoteName = 'minesync-launcher-crash.log';
+
+/// Last resort for an error before the launcher knows its folder (and its
+/// log): appended to [crashNoteName] in the temporary folder. Never throws.
+void crashNote(String text) {
+  try {
+    File(
+      '${Directory.systemTemp.path}${Platform.pathSeparator}$crashNoteName',
+    ).writeAsStringSync('${DateTime.now().toIso8601String()} $text\n', mode: FileMode.append);
+  } on Object {
+    // nowhere to write
+  }
+}
+
 /// Who reads the launcher's stdout.
 enum StdoutReader {
   /// A real terminal: someone started it from a shell.

@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:minesync_launcher/minesync_launcher.dart' show crashNoteName;
 import 'package:minesync_launcher/update.dart';
 import 'package:ms_log/ms_log.dart' show logDir;
 import 'package:path/path.dart' as p;
@@ -110,6 +111,7 @@ abstract class Host {
       p.join(root, 'state.json'),
       p.join(appLogDir, 'app.log'),
       p.join(configDir, 'config.json'),
+      p.join(Directory.systemTemp.path, crashNoteName),
     ]) {
       if (File(f).existsSync()) File(f).copySync(p.join(dir.path, p.basename(f)));
     }

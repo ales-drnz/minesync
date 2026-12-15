@@ -127,7 +127,15 @@ final class FakeHub {
   final putCounts = <String, int>{};
   final missingHeader = <String>[];
 
-  Future<void> close() => _server.close(force: true);
+  /// Force-closes the server. A request still being read or answered (a
+  /// heartbeat in flight) then fails inside the handler: that is the close,
+  /// not a test failure.
+  Future<void> close() {
+    _closed = true;
+    return _server.close(force: true);
+  }
+
+  bool _closed = false;
 
   // --- convenience API to set up scenarios ---
 
@@ -225,6 +233,14 @@ final class FakeHub {
   // --- HTTP ---
 
   Future<void> _handle(HttpRequest req) async {
+    try {
+      await _serve(req);
+    } on Object {
+      if (!_closed) rethrow;
+    }
+  }
+
+  Future<void> _serve(HttpRequest req) async {
     if (down) {
       (await req.response.detachSocket(writeHeaders: false)).destroy();
       return;

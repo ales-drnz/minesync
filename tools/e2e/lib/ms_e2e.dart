@@ -11,6 +11,7 @@ import 'src/macos_host.dart';
 import 'src/windows_host.dart';
 
 export 'package:minesync_launcher/update.dart' show Install, InstallState, versionManifestName;
+export 'package:minesync_launcher/minesync_launcher.dart' show crashNoteName;
 
 export 'src/config.dart';
 export 'src/host.dart';
