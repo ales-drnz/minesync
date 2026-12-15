@@ -22,6 +22,7 @@ import 'disk.dart';
 import 'downloads.dart';
 import 'events.dart';
 import 'members.dart';
+import 'mutex.dart';
 import 'port_check.dart';
 import 'settings.dart';
 import 'meta/meta.dart';
@@ -509,8 +510,9 @@ final class Hub {
     return _gzip(req) ? gzip.decoder.bind(req) : req;
   }
 
-  /// JSON body within [limit] bytes (after gzip decompression).
-  Future<Object?> _readJson(HttpRequest req, {int limit = _smallJson}) async {
+  /// JSON body within [limit] bytes (after gzip decompression). With
+  /// [idle], a body that sends nothing for that long fails with 400.
+  Future<Object?> _readJson(HttpRequest req, {int limit = _smallJson, Duration? idle}) async {
     if (!_gzip(req) && req.contentLength > limit) {
       throw ApiError(
         ErrorCode.tooLarge,
@@ -521,7 +523,16 @@ final class Hub {
     final b = BytesBuilder(copy: false);
     var n = 0;
     try {
-      await for (final c in _body(req)) {
+      var body = _body(req);
+      if (idle != null) {
+        body = body.timeout(
+          idle,
+          onTimeout: (sink) => sink
+            ..addError(ApiError(ErrorCode.badRequest, 'body stalled for ${idle.inSeconds} s'))
+            ..close(),
+        );
+      }
+      await for (final c in body) {
         n += c.length;
         if (n > limit) {
           throw ApiError(
@@ -689,6 +700,9 @@ final class Hub {
   /// Each space's head already encoded in JSON (and in gzip when
   /// needed): after every new head all connected clients request it.
   final _headBody = <String, _EncodedGen>{};
+
+  /// Push begin bodies read and decoded at the same time.
+  final _beginGate = Semaphore(2);
 
   /// `GET /spaces/{id}/generations/{n|head}`: ETag = number and digest (a
   /// generation never changes again), If-None-Match -> 304, gzip if the
@@ -943,7 +957,20 @@ final class Hub {
         return _getBlob(req, _hash(h));
 
       case ('POST', ['spaces', final id, 'pushes']):
-        final b = PushBegin.fromJson(await _readJson(req, limit: config.jsonLimit));
+        // A manifest body costs about four times its size in heap while it
+        // is decoded (bytes, string, JSON maps, model): only [_beginGate]
+        // bodies are read and decoded at once, so a few members pushing
+        // together cannot exhaust the capped heap (see HubConfig.jsonLimit).
+        // The idle timeout keeps a stalled client from holding a permit.
+        final PushBegin b;
+        await _beginGate.acquire();
+        try {
+          b = PushBegin.fromJson(
+            await _readJson(req, limit: config.jsonLimit, idle: store.options.uploadIdle),
+          );
+        } finally {
+          _beginGate.release();
+        }
         return _json(
           req,
           (await store.begin(who, admin: admin, id: id, b: b)).toJson(),

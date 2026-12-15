@@ -658,7 +658,7 @@ void main() {
         headers: {'Content-Encoding': 'gzip'},
       );
       expect(bad.status, 400);
-      // 80 MiB of compressed spaces: beyond 64 MiB after decompression
+      // 80 MiB of compressed spaces: beyond 16 MiB after decompression
       final bomb = gzip.encode(Uint8List(80 << 20)..fillRange(0, 80 << 20, 0x20));
       final big = await t.req(
         'POST',

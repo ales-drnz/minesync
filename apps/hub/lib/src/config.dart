@@ -6,6 +6,16 @@ import 'disk.dart';
 /// Hub version (aligned with the repository's VERSION).
 const String hubVersion = '0.1.7';
 
+/// Limit of a push begin body, decompressed. The Docker image caps the
+/// Dart old space at 256 MB (deploy/Dockerfile). Measured with an AOT
+/// binary under that cap, a manifest body costs about four times its size
+/// while decoded: 16 MiB peaks at ~155 MB, two of them at once at ~190 MB,
+/// while 32 MiB already runs out of memory with two at once and 48 MiB
+/// with one. 16 MiB, with at most two bodies decoded at once, leaves room
+/// for the rest of the hub. It still fits ~150 000 small files, or ~80 GB
+/// of chunked region files (an 8 GB world is ~2 MiB).
+const int defaultJsonLimit = 16 << 20;
+
 final class HubConfig {
   HubConfig({
     required this.dataDir,
@@ -23,7 +33,7 @@ final class HubConfig {
     this.ztnetToken,
     this.ztnetNetwork,
     this.keepAlive = const Duration(seconds: 15),
-    this.jsonLimit = 64 << 20,
+    this.jsonLimit = defaultJsonLimit,
     this.exportIdle = const Duration(minutes: 2),
     this.receiveBuffer = 1 << 20,
     String? http,
@@ -139,7 +149,7 @@ final class HubConfig {
   /// Keep-alive comments on the SSE streams.
   final Duration keepAlive;
 
-  /// Limit of the JSON bodies (decompressed).
+  /// Limit of the JSON bodies (decompressed). See [defaultJsonLimit].
   final int jsonLimit;
 
   /// How long a ZIP export may stall (the client stops reading) before the

@@ -221,6 +221,74 @@ void main() {
     });
   });
 
+  group('H4', () {
+    test('a push begin body above 16 MiB is refused before it is read', () async {
+      await t.lock(space);
+      expect(t.hub.config.jsonLimit, 16 << 20);
+      final r = await t.req(
+        'POST',
+        '/spaces/$space/pushes',
+        raw: List.filled((16 << 20) + 1, 0x20),
+        headers: {'Content-Type': 'application/json'},
+      );
+      expect(r.status, 413);
+      expect(r.code, 'too_large');
+    });
+
+    test('stalled push begin bodies free their slot after uploadIdle', () async {
+      await t.close();
+      t = await TestHub.start(
+        options: const StoreOptions(
+          maintenanceDelay: Duration(days: 1),
+          uploadIdle: Duration(milliseconds: 300),
+        ),
+      );
+      space = await t.createSpace('World A');
+      final tok = await t.lock(space);
+      final h = await t.head(space);
+      // two clients start a begin body and then go silent: both slots taken
+      final stalled = <Future<void>>[];
+      final sockets = <Socket>[];
+      for (final who in ['bob', 'carol']) {
+        final so = await Socket.connect(
+          InternetAddress.loopbackIPv4,
+          t.hub.port,
+          sourceAddress: InternetAddress(ipOf[who]!),
+        );
+        so.write(
+          'POST /api/v1/spaces/$space/pushes HTTP/1.1\r\n'
+          'Host: 127.0.0.1:${t.hub.port}\r\n'
+          '$csrfHeader: 1\r\n'
+          'Content-Type: application/json\r\n'
+          'Content-Length: 1000\r\n\r\n'
+          '{"parent":',
+        );
+        await so.flush();
+        sockets.add(so);
+        stalled.add(so.drain<void>());
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      final sw = Stopwatch()..start();
+      final ok = await t.req(
+        'POST',
+        '/spaces/$space/pushes',
+        body: PushBegin(
+          parent: h.n,
+          parentDigest: h.digest,
+          lockToken: tok,
+          manifest: manifestOf({'a.txt': bytes('abc')}),
+        ).toJson(),
+      );
+      expect(ok.status, 201);
+      expect(sw.elapsed, greaterThanOrEqualTo(const Duration(milliseconds: 250)));
+      // the hub gives up on them and drops the connections
+      await Future.wait(stalled).timeout(const Duration(seconds: 5));
+      for (final so in sockets) {
+        so.destroy();
+      }
+    });
+  });
+
   group('SPACE', () {
     test('creation failed after space.json: the space does not reappear on restart', () async {
       obstruct('${t.data}/spaces/survival/head.json');

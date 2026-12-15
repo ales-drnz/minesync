@@ -146,6 +146,8 @@ ENV MINESYNC_DATA=/data \
 # kicks in sooner. 256 rather than 128: with an 8 GB world the head and a
 # generation read from disk (GC, metadata) sit in memory together and 128
 # left little headroom.
+# The push begin limit (16 MiB, defaultJsonLimit in apps/hub config.dart) and
+# its two-at-a-time gate are sized against this cap: change them together.
 ENV DART_VM_OPTIONS=--old_gen_heap_size=256
 # No shell: the hub queries itself (GET / on MINESYNC_ADDR).
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --start-interval=2s --retries=3 \
