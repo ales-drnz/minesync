@@ -53,13 +53,23 @@ final class WindowsHost extends Host {
   @override
   Future<void> launch({List<String> args = const []}) async {
     String q(String s) => "'${s.replaceAll("'", "''")}'";
+    final argList = args.isEmpty ? '' : ' -ArgumentList ${args.map(q).join(',')}';
+    // a launcher gone within seconds never got to start the app: say why
+    // here instead of timing out later
     final r = await Process.run('powershell', [
       '-NoProfile',
       '-Command',
-      'Start-Process -FilePath ${q(launcherExe)}'
-          '${args.isEmpty ? '' : ' -ArgumentList ${args.map(q).join(',')}'}',
+      '\$p = Start-Process -FilePath ${q(launcherExe)}$argList -PassThru; '
+          'Start-Sleep -Seconds 3; '
+          "if (\$p.HasExited) { 'exited ' + \$p.ExitCode } else { 'running ' + \$p.Id }",
     ]);
-    if (r.exitCode != 0) throw TestFailureText('Start-Process failed: ${r.stderr}');
+    final out = '${r.stdout}'.trim();
+    if (r.exitCode != 0 || !out.startsWith('running')) {
+      throw TestFailureText(
+        'launcher started through Start-Process: $out ${r.stderr}\n'
+        'launcher.log:\n${launcherLog.sinceMark}',
+      );
+    }
   }
 
   @override
@@ -67,7 +77,7 @@ final class WindowsHost extends Host {
     final r = await Process.run('powershell', [
       '-NoProfile',
       '-Command',
-      'Get-CimInstance Win32_Process | Where-Object { \$_.ExecutablePath -like "*MineSync*" } | '
+      "Get-CimInstance Win32_Process | Where-Object { \$_.ExecutablePath -like '*MineSync*' } | "
           'Format-Table -AutoSize ProcessId,ParentProcessId,CommandLine | Out-String -Width 400',
     ]);
     return '${r.stdout}';

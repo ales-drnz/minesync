@@ -70,7 +70,11 @@ final class MacosHost extends Host {
   }
 
   @override
+  /// Finder starts apps with stdio on /dev/null; plain `open` on a CI
+  /// runner hands them its terminal, and the launcher then behaves as
+  /// started from a shell (no detaching, no dialogs).
   Future<void> launch({List<String> args = const []}) => _run('open', [
+    ...['--stdin', '/dev/null', '--stdout', '/dev/null', '--stderr', '/dev/null'],
     bundle,
     if (args.isNotEmpty) ...['--args', ...args],
   ]);

@@ -89,6 +89,30 @@ final class LinuxHost extends Host {
     ];
   }
 
+  /// The processes, and the libraries the app cannot find (an app that
+  /// exits with 127 at once is missing one).
+  @override
+  Future<String> processDump() async {
+    final out = StringBuffer();
+    for (final x in await _processes()) {
+      if (x.exe.contains('MineSync') || x.exe.contains('squashfs-root')) {
+        out.writeln('${x.pid} ${x.exe}');
+      }
+    }
+    final versions = Directory(p.join(root, 'versions'));
+    if (versions.existsSync()) {
+      for (final d in versions.listSync().whereType<Directory>()) {
+        final exe = p.join(d.path, 'minesync_desktop');
+        if (!File(exe).existsSync()) continue;
+        final r = await Process.run('ldd', [exe]);
+        out
+          ..writeln('ldd $exe:')
+          ..writeln('${r.stdout}${r.stderr}');
+      }
+    }
+    return out.toString();
+  }
+
   @override
   Future<void> kill(int pid) async {
     Process.killPid(pid, ProcessSignal.sigkill);

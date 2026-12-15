@@ -227,7 +227,9 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -q
-          sudo apt-get install -yq xvfb libgtk-3-0t64
+          # the AppImage does not bundle the tray and notification
+          # libraries: a desktop has them, a bare runner does not
+          sudo apt-get install -yq xvfb libgtk-3-0t64 libayatana-appindicator3-1 libnotify4
           # artifacts do not keep the executable bit
           chmod +x dist/*.AppImage
       - name: End-to-end checks
