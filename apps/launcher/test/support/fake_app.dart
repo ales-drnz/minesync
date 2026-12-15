@@ -34,6 +34,14 @@ Future<void> main(List<String> args) async {
 
   if (env['MINESYNC_SECONDARY'] == '1') {
     // The real app here asks the active instance to show itself and exits.
+    // MINESYNC_SECONDARY_EXIT: the app became the active instance after
+    // all and exits with this code (75 = restart for an update).
+    final code = int.tryParse(env['MINESYNC_SECONDARY_EXIT'] ?? '');
+    if (code != null) {
+      log('secondary: exiting with $code in 1 s');
+      await Future<void>.delayed(const Duration(seconds: 1));
+      exit(code);
+    }
     log('secondary: exiting');
     exit(0);
   }

@@ -18,7 +18,11 @@
 //    an update of the launcher itself;
 //  - if another launcher already supervises the app, this one starts the
 //    current version without touching the state: the app finds the active
-//    instance, asks it to show itself and exits at once.
+//    instance, asks it to show itself and exits at once. If the app became
+//    the active instance after all (the other one just closed) and exits
+//    with 75, this launcher tries again to become the supervisor;
+//  - when nothing can start, the user gets a native dialog pointing to
+//    launcher.log instead of nothing at all.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -29,6 +33,7 @@ import 'package:path/path.dart' as p;
 import 'fsutil.dart';
 import 'install.dart';
 import 'layout.dart';
+import 'native.dart';
 import 'semver.dart';
 
 const launcherBuild = int.fromEnvironment('LAUNCHER_BUILD', defaultValue: 1);
@@ -57,6 +62,7 @@ final class Launcher {
   final Duration startTimeout;
   final void Function(String)? _log;
   IOSink? _logFile;
+  RandomAccessFile? _instLock;
 
   String get selfPath => layout.selfPath;
 
@@ -91,8 +97,10 @@ final class Launcher {
     } on Object catch (e, st) {
       // GUI exe on Windows: without this line an error here vanishes entirely
       log('ERROR: $e\n$st');
+      await _fatal('$e');
       return 1;
     } finally {
+      await _instLock?.close();
       await _logFile?.flush();
       await _logFile?.close();
     }
@@ -111,12 +119,23 @@ final class Launcher {
 
   Future<int> _run(List<String> args) async {
     // A single supervising instance: the lock lasts as long as the process.
-    final instLock = await File(p.join(inst.root, 'launcher.lock')).open(mode: FileMode.append);
-    try {
-      await instLock.lock(FileLock.exclusive);
-    } on FileSystemException {
-      await instLock.close();
-      return _runSecondary(args);
+    final lockPath = p.join(inst.root, 'launcher.lock');
+    for (var round = 1; ; round++) {
+      final instLock = await File(lockPath).open(mode: FileMode.append);
+      try {
+        await instLock.lock(FileLock.exclusive);
+        _instLock = instLock; // held, open, until the process exits
+        break;
+      } on FileSystemException {
+        await instLock.close();
+      }
+      final code = await _runSecondary(args);
+      // 75 from here: the app was the active instance after all and prepared
+      // an update. Nobody else restarts it: become the supervisor if the
+      // other launcher is gone, otherwise start it again as before.
+      if (code != exitRestart || round >= 3) return code;
+      log('the app asks for a restart while another launcher held the lock: retrying');
+      await Future<void>.delayed(const Duration(milliseconds: 500));
     }
     // Leftovers of a launcher update (on Windows the old exe cannot be
     // deleted while it runs: it is done on the next round).
@@ -126,6 +145,7 @@ final class Launcher {
       final pick = await _pick();
       if (pick == null) {
         log('no startable version: installation needs repair');
+        await _fatal('no startable version');
         return 1;
       }
       final (v, trial) = pick;
@@ -236,6 +256,21 @@ final class Launcher {
     s.pendingAttempts = 0;
   }
 
+  /// Native dialog for the errors that leave no window: the user must know
+  /// MineSync did not start and where the details are.
+  Future<void> _fatal(String detail) async {
+    final it = Platform.localeName.toLowerCase().startsWith('it');
+    final logPath = p.join(inst.root, 'launcher.log');
+    await showFatalError(
+      'MineSync',
+      it
+          ? 'MineSync non è riuscito ad avviarsi ($detail).\n\n'
+                'Reinstallalo dal sito; i dettagli sono in $logPath.'
+          : 'MineSync could not start ($detail).\n\n'
+                'Reinstall it from the website; the details are in $logPath.',
+    );
+  }
+
   /// Environment for the app: where the installation is, which version it
   /// is, which command to register for startup with the system (the AppImage
   /// itself, not the launcher mounted inside it). Arguments also go through
@@ -249,6 +284,10 @@ final class Launcher {
   };
 
   Future<Process> _start(String exe, List<String> args, String v, Map<String, String> env) async {
+    // Started by a click, this process may bring windows to the front; the
+    // app (a new window, or the running one a second instance asks to show
+    // itself) may not. Pass the right on, or Windows only flashes the button.
+    allowSetForegroundWindow(asfwAny);
     try {
       return await Process.start(
         exe,
@@ -302,7 +341,13 @@ final class Launcher {
         await inst.writeState(s);
         return true;
       });
-      return moved ? null : 1;
+      if (moved) return null;
+      // No version to fall back to: it stays current (marking the only one
+      // bad would leave nothing to start even once the cause is gone, e.g. an
+      // antivirus holding the exe) and the user is told.
+      log('$v does not start and there is no previous version to fall back to');
+      await _fatal('$e');
+      return 1;
     }
     final exitFuture = proc.exitCode.then((c) {
       log('$v exited: ${describeExit(c)}');
@@ -411,9 +456,31 @@ final class Launcher {
     }
     var old = '$selfPath.old';
     if (!await rmrf(old)) old = '$selfPath.old-${DateTime.now().millisecondsSinceEpoch}';
-    await renameRetry(selfPath, old);
-    await renameRetry(tmp, selfPath);
+    await swapExecutable(selfPath, tmp, old, log: log);
     fsyncDir(p.dirname(selfPath));
     log('launcher updated: ${(r.stdout as String).trim()}');
+  }
+}
+
+/// Puts [fresh] in place of the running executable [self], which moves to
+/// [old] (a running file can be renamed, even on Windows, not overwritten).
+/// If the second rename fails the first is undone: otherwise the
+/// installation has no launcher at all and every shortcut points to a file
+/// that no longer exists.
+Future<void> swapExecutable(
+  String self,
+  String fresh,
+  String old, {
+  void Function(String)? log,
+  Future<void> Function(String from, String to) rename = renameRetry,
+}) async {
+  await rename(self, old);
+  try {
+    await rename(fresh, self);
+  } on Object catch (e) {
+    log?.call('new launcher not moved into place ($e): restoring the old one');
+    await rename(old, self);
+    await rmrf(fresh);
+    rethrow;
   }
 }

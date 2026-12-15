@@ -251,13 +251,15 @@ final class Stager {
 
     // A final folder not referenced by the state is a leftover (kill between
     // rename and state commit): we redo it.
+    // Check and rename under the state lock: a launcher adopting versions
+    // in the meantime must not see a folder that is about to be replaced.
     final finalDir = inst.versionDir(v);
     await inst.withState((s) async {
       if (s.current == v || s.previous == v) throw UpdateException('$v is already installed');
+      await rmrf(finalDir);
+      await renameRetry(partial, finalDir, dir: true); // commit 1: complete folder
+      fsyncDir(inst.versionsDir);
     });
-    await rmrf(finalDir);
-    await renameRetry(partial, finalDir, dir: true); // commit 1: complete folder
-    fsyncDir(inst.versionsDir);
     await hook?.call('commit');
     await inst.withState((s) async {
       s.pending = v;

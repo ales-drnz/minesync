@@ -304,4 +304,38 @@ void main() {
     final pid = RegExp(r'started pid=(\d+)').firstMatch(first.out.toString())![1]!;
     Process.killPid(int.parse(pid), ProcessSignal.sigkill);
   });
+
+  test('second_launcher_restart: an exit 75 from the secondary path is not lost', () async {
+    final inst = await h.install('second_restart');
+    await h.serve(hub, null);
+    final dir = await h.bundle('1.0.0', 'wait', launcher: h.launcherB1);
+    await rmDir(inst.versionDir('1.0.0'));
+    await copyDir(dir, inst.versionDir('1.0.0'));
+    await File(
+      p.join(h.rel('1.0.0'), 'manifest.json'),
+    ).copy(p.join(inst.versionDir('1.0.0'), versionManifestName));
+    final first = await start(inst);
+    await first.waitLine(RegExp(r'\[app 1\.0\.0\] waiting'));
+    final firstApp = RegExp(r'started pid=(\d+)').firstMatch(first.out.toString())![1]!;
+
+    // The second launcher's app becomes active and asks for a restart while
+    // the first launcher goes away.
+    final second = await start(inst, env: {'MINESYNC_SECONDARY_EXIT': '$exitRestart'});
+    await second.waitLine(RegExp(r'secondary: exiting with 75'));
+    first.proc.kill(ProcessSignal.sigkill);
+    await first.proc.exitCode;
+    Process.killPid(int.parse(firstApp), ProcessSignal.sigkill);
+
+    await second.waitLine(RegExp('retrying'));
+    // now it supervises: the app starts as the primary
+    await second.waitLine(RegExp(r'\[app 1\.0\.0\] waiting'));
+    final out = second.out.toString();
+    expect(out, contains('the app asks for a restart while another launcher held the lock'));
+    second.proc.kill(ProcessSignal.sigkill);
+    await second.proc.exitCode;
+    final pids = RegExp(r'started pid=(\d+)').allMatches(out).map((m) => int.parse(m[1]!));
+    for (final pid in pids) {
+      Process.killPid(pid, ProcessSignal.sigkill);
+    }
+  });
 }

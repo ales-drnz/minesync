@@ -1,0 +1,73 @@
+// Small native calls the launcher and the app need, through FFI. Every
+// function is a no-op where it does not apply, and never throws: they only
+// improve what the user sees, they are not needed to start.
+import 'dart:ffi';
+import 'dart:io';
+
+import 'package:ffi/ffi.dart';
+
+/// ASFW_ANY: any process may take the foreground.
+const asfwAny = -1;
+
+typedef _AllowC = Int32 Function(Uint32);
+typedef _AllowD = int Function(int);
+
+/// Windows lets only the process the user is interacting with bring a window
+/// to the front: everyone else gets a flashing taskbar button. A launcher or
+/// a second instance started by a click holds that right for a moment and
+/// passes it on with this, before asking the running app to show itself.
+/// [processId] is the process to allow, or [asfwAny].
+bool allowSetForegroundWindow(int processId) {
+  if (!Platform.isWindows) return false;
+  try {
+    final f = DynamicLibrary.open(
+      'user32.dll',
+    ).lookupFunction<_AllowC, _AllowD>('AllowSetForegroundWindow');
+    return f(processId & 0xffffffff) != 0;
+  } on Object {
+    return false;
+  }
+}
+
+typedef _MessageBoxC = Int32 Function(IntPtr, Pointer<Utf16>, Pointer<Utf16>, Uint32);
+typedef _MessageBoxD = int Function(int, Pointer<Utf16>, Pointer<Utf16>, int);
+
+const _mbIconError = 0x10;
+const _mbSetForeground = 0x10000;
+const _mbTopmost = 0x40000;
+
+/// Shows [message] in a native dialog and waits for the user to close it.
+/// For the errors that would otherwise leave nothing on screen: the Windows
+/// launcher has no console, and on macOS it has no Dock icon. Only when
+/// nobody reads stdout (started from a shortcut, the Start menu or the
+/// Finder): from a terminal or a pipe (tests, CI) the line printed there is
+/// enough and a dialog would block. Nothing on Linux, where the launcher runs
+/// from a terminal or the AppImage and the log has the details.
+Future<void> showFatalError(String title, String message) async {
+  try {
+    final out = stdioType(stdout);
+    if (out == StdioType.terminal || out == StdioType.pipe) return;
+    if (Platform.isWindows) {
+      final box = DynamicLibrary.open(
+        'user32.dll',
+      ).lookupFunction<_MessageBoxC, _MessageBoxD>('MessageBoxW');
+      final t = title.toNativeUtf16();
+      final m = message.toNativeUtf16();
+      try {
+        box(0, m, t, _mbIconError | _mbSetForeground | _mbTopmost);
+      } finally {
+        malloc
+          ..free(t)
+          ..free(m);
+      }
+    } else if (Platform.isMacOS) {
+      String q(String s) => '"${s.replaceAll(r'\', r'\\').replaceAll('"', r'\"')}"';
+      await Process.run('osascript', [
+        '-e',
+        'display alert ${q(title)} message ${q(message)} as critical',
+      ]);
+    }
+  } on Object {
+    // nothing else to try: the log has the details
+  }
+}

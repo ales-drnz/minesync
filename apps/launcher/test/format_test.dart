@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:minesync_launcher/minesync_launcher.dart';
+import 'package:minesync_launcher/src/fsutil.dart' show isTransientWindowsError;
 import 'package:minesync_launcher/src/tar.dart';
 import 'package:minesync_launcher/update.dart';
 import 'package:path/path.dart' as p;
@@ -242,5 +243,41 @@ void describeExitTests() {
     expect(describeExit(exitRestart), contains('update'));
     expect(describeExit(exitSecondary), contains('already running'));
     expect(describeExit(42), '42');
+  });
+
+  group('launcher files', () {
+    test('only transient Windows errors are retried', () {
+      expect([5, 32, 33, null].every(isTransientWindowsError), isTrue);
+      // missing, path missing, exists, already exists, disk full, other drive
+      expect([2, 3, 80, 183, 112, 17].any(isTransientWindowsError), isFalse);
+    });
+
+    test('a failed swap puts the old launcher back', () async {
+      final d = await Directory.systemTemp.createTemp('swap');
+      addTearDown(() => d.delete(recursive: true));
+      final self = p.join(d.path, 'MineSync.exe');
+      final fresh = '$self.new';
+      final old = '$self.old';
+      await File(self).writeAsString('old launcher');
+      await File(fresh).writeAsString('new launcher');
+      var calls = 0;
+      Future<void> rename(String from, String to) async {
+        if (++calls == 2) throw FileSystemException('denied', from);
+        await File(from).rename(to);
+      }
+
+      await expectLater(
+        swapExecutable(self, fresh, old, rename: rename),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(await File(self).readAsString(), 'old launcher');
+      expect(await File(old).exists(), isFalse);
+      expect(await File(fresh).exists(), isFalse);
+
+      await File(fresh).writeAsString('new launcher');
+      await swapExecutable(self, fresh, old);
+      expect(await File(self).readAsString(), 'new launcher');
+      expect(await File(old).readAsString(), 'old launcher');
+    });
   });
 }

@@ -4,4 +4,5 @@ library;
 
 export 'src/launcher.dart';
 export 'src/layout.dart';
+export 'src/native.dart';
 export 'src/pe.dart';

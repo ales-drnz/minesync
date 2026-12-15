@@ -24,7 +24,9 @@ Future<void> writeAtomic(String path, List<int> bytes) async {
 
 /// Rename with a few retries: on Windows antivirus/indexer keep freshly
 /// written files open for a few hundred ms (transient ERROR_ACCESS_DENIED /
-/// SHARING_VIOLATION). On POSIX the first attempt is enough.
+/// SHARING_VIOLATION). Only those are retried: a missing source, a target
+/// that exists or a full disk fail at once instead of after 20 s. On POSIX
+/// the first attempt is enough.
 Future<void> renameRetry(String from, String to, {bool dir = false}) async {
   for (var i = 0; ; i++) {
     try {
@@ -34,12 +36,20 @@ Future<void> renameRetry(String from, String to, {bool dir = false}) async {
         await File(from).rename(to);
       }
       return;
-    } on FileSystemException {
-      if (!Platform.isWindows || i >= 20) rethrow;
+    } on FileSystemException catch (e) {
+      if (!Platform.isWindows || i >= 20 || !isTransientWindowsError(e.osError?.errorCode)) {
+        rethrow;
+      }
       await Future<void>.delayed(Duration(milliseconds: 100 * (i + 1)));
     }
   }
 }
+
+/// Windows errors that another process holding the file causes and that go
+/// away by themselves: ERROR_ACCESS_DENIED (5, also what Defender gives while
+/// it scans), ERROR_SHARING_VIOLATION (32), ERROR_LOCK_VIOLATION (33). An
+/// unknown code counts as transient, as before.
+bool isTransientWindowsError(int? code) => code == null || code == 5 || code == 32 || code == 33;
 
 /// Deletes recursively, without errors if it does not exist. Returns false if
 /// it did not succeed (Windows: an exe in the folder is still running).
