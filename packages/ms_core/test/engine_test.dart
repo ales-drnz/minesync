@@ -62,6 +62,24 @@ void main() {
   TypeMatcher<SyncException> kind(SyncErrorKind k) =>
       isA<SyncException>().having((e) => e.kind, 'kind', k);
 
+  test('uploaded blobs are not kept waiting on the cancel token', () async {
+    // every blob used to add a listener to the token's future, which does
+    // not complete in a normal push: each one kept its request and body
+    // alive until the push ended (about 1 GB of memory per GB pushed)
+    for (var i = 0; i < 12; i++) {
+      put('a', 'f$i.txt', 'content $i ' * 200);
+    }
+    final ct = CancelToken();
+    final lock = await client.acquireLock(space, const LockInfo());
+    try {
+      final r = await engine('a').push(lock: lock, cancel: ct);
+      expect(r.uploaded, greaterThan(0));
+    } finally {
+      await client.releaseLock(space, lock.token);
+    }
+    expect(HubClient.debugAbortWaiters(ct.whenCancelled), 0);
+  });
+
   test('B-PUSH-01 B-PUSH-16 push and pull between two folders', () async {
     put('a', 'server.properties', 'motd=1');
     put('a', 'world/level.dat', 'L1');

@@ -261,12 +261,10 @@ final class HubClient {
     final req = await _open('GET', _u('spaces/${_seg(id)}/generations/${n ?? 'head'}/zip'));
     final watch = _Watchdog(idleTimeout, () => req.abort(TransferStalled(what)));
     Object? aborted;
-    unawaited(
-      abort?.then((reason) {
-        aborted = reason;
-        req.abort(reason);
-      }),
-    );
+    final detach = _onAbort(abort, (reason) {
+      aborted = reason;
+      req.abort(reason);
+    });
     final part = File('$path.part');
     IOSink? out;
     var done = false;
@@ -311,6 +309,7 @@ final class HubClient {
           // nothing to be done
         }
       }
+      detach();
     }
   }
 
@@ -381,6 +380,36 @@ final class HubClient {
     return out.stream;
   }
 
+  /// Callbacks waiting on each abort future, behind a single listener per
+  /// future. A future's listener cannot be removed, and the cancel token's
+  /// future does not complete during a normal push: one `then` per blob kept
+  /// every request, and through the progress callback every blob body, alive
+  /// until the push ended (about 1 GB of memory per GB pushed).
+  static final _abortWaiters = Expando<Set<void Function(Object)>>();
+
+  /// How many transfers still wait on [abort]: for tests only.
+  static int debugAbortWaiters(Future<Object> abort) => _abortWaiters[abort]?.length ?? 0;
+
+  /// Calls [onAbort] if [abort] completes before the returned function is
+  /// called; after that call nothing of [onAbort] stays referenced.
+  static void Function() _onAbort(Future<Object>? abort, void Function(Object) onAbort) {
+    if (abort == null) return () {};
+    var waiters = _abortWaiters[abort];
+    if (waiters == null) {
+      final w = waiters = _abortWaiters[abort] = <void Function(Object)>{};
+      unawaited(
+        abort.then((reason) {
+          for (final f in List.of(w)) {
+            f(reason);
+          }
+          w.clear();
+        }),
+      );
+    }
+    waiters.add(onAbort);
+    return () => waiters!.remove(onAbort);
+  }
+
   // --- blob -------------------------------------------------------------------
 
   /// Uploads a blob. [data] produces exactly [size] bytes; [onProgress]
@@ -403,12 +432,10 @@ final class HubClient {
     if (gzipped) req.headers.set(HttpHeaders.contentEncodingHeader, 'gzip');
     final watch = _Watchdog(idleTimeout, () => req.abort(TransferStalled('upload $hash')));
     Object? aborted;
-    unawaited(
-      abort?.then((reason) {
-        aborted = reason;
-        req.abort(reason);
-      }),
-    );
+    final detach = _onAbort(abort, (reason) {
+      aborted = reason;
+      req.abort(reason);
+    });
     try {
       await req.addStream(
         data.map((b) {
@@ -429,6 +456,7 @@ final class HubClient {
       throw watch.fired ? TransferStalled('upload $hash') : HubUnreachable(e);
     } finally {
       watch.stop();
+      detach();
     }
   }
 
