@@ -258,6 +258,38 @@ void main() {
       expect(await c.stopAndWait(), isTrue);
       expect(c.notices.map((n) => n.code), contains('keptMine'));
     });
+
+    test('S7 the prefetch leaves alone the folder of the session being started', () async {
+      final app = AppState(
+        AppDeps(
+          configDir: dir('config'),
+          platform: PlatformServices.inert(),
+          pollEvery: const Duration(seconds: 30),
+          session: env(),
+        ),
+      );
+      addTearDown(app.dispose);
+      await app.connectTo('127.0.0.1:${hub.port}');
+      await app.link(space, mine);
+      final s = await app.play(space);
+      await until(() => s.phase == SessionPhase.conflict);
+      // while the choice waits (and later while the session syncs) a new
+      // version arrives: the prefetch must not start a second engine on
+      // the same folder
+      final ss = app.spaceState(space);
+      var background = false;
+      void watch() => background |= ss.transfer?.background ?? false;
+      ss.addListener(watch);
+      addTearDown(() => ss.removeListener(watch));
+      put(other, 'world/level.dat', 'v3 from bob');
+      await pushFrom(other); // #3
+      await app.refreshSpaces();
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      await ss.whenIdle();
+      expect(background, isFalse);
+      expect(File('$mine/world/level.dat').readAsStringSync(), 'v1 + mie modifiche');
+      await s.resolveConflict(ConflictChoice.cancel);
+    });
   });
 
   test('AppState.play: session exposed, session route, closing after the end', () async {

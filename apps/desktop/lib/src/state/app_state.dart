@@ -800,14 +800,28 @@ final class AppState extends ChangeNotifier {
         if (_prefetchTried[sp.id] == head.n) continue;
         final ss = spaceState(sp.id);
         if (ss.busy) continue;
+        if (_sessionUses(sp.id)) continue;
         if (!ss.loaded) await ss.refresh();
         if (ss.baseN == head.n) continue;
+        // again after the wait, with nothing awaited before the pull: a
+        // session started meanwhile owns the folder
+        if (_sessionUses(sp.id) || ss.busy) continue;
         _prefetchTried[sp.id] = head.n;
         await ss.pull(background: true);
       }
     } finally {
       _prefetchRunning = false;
     }
+  }
+
+  /// True while the session of this PC works on the folder of [space]: from
+  /// the sync before the lock (when the hub does not show it as ours yet)
+  /// to the final upload, and while a conflict waits for a choice. The
+  /// prefetch stays off it: two engines on one folder pull and push over
+  /// each other.
+  bool _sessionUses(String space) {
+    final s = _session;
+    return s != null && s.space == space && (s.active || s.phase == SessionPhase.conflict);
   }
 
   // --- game session (see session_state.dart) ------------------------------
@@ -849,6 +863,10 @@ final class AppState extends ChangeNotifier {
     _sessionSignals = s.signals.listen(_onSessionSignal);
     _route = ServerRoute(space);
     _notify();
+    // a prefetch already running on this folder stops first (the screens
+    // do it too, but not every path into here does); a new one sees the
+    // session and skips it
+    await spaceState(space).settle();
     unawaited(s.start(force: force, expect: expect));
     return s;
   }
