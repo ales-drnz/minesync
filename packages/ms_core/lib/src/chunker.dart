@@ -79,11 +79,6 @@ final class FastCdc {
     _gear = gear;
     return -1;
   }
-
-  void reset() {
-    _n = 0;
-    _gear = 0;
-  }
 }
 
 /// Chunk boundaries of [data] (exclusive end indices); handy for tests and

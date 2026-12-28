@@ -59,9 +59,6 @@ final class GuardServerProcess implements ServerProcess {
   Future<void> stop() => _g.stop();
 
   @override
-  Future<void> kill() => _g.kill();
-
-  @override
   Future<ServerEnd> get exit async {
     final e = await _g.exit;
     return ServerEnd(exitCode: e.exitCode, reason: e.reason);

@@ -8,6 +8,7 @@ import 'package:minesync_hub/minesync_hub.dart';
 import 'package:minesync_hub/src/meta/blob_source.dart';
 import 'package:ms_core/ms_core.dart';
 import 'package:ms_minecraft/ms_minecraft.dart';
+import 'package:ms_minecraft/testing/nbt_writer.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:test/test.dart';
 
@@ -570,7 +571,7 @@ void main() {
         final s = await stats();
         final alice = s.sessions.firstWhere((x) => x.name == 'alice');
         expect(alice.ended, SessionEnd.stale);
-        expect(alice.end! - alice.start, 0, reason: 'nessun battito dopo la presa');
+        expect(alice.end! - alice.start, 0, reason: 'no heartbeat after the takeover');
         expect(s.hosting.firstWhere((h) => h.name == 'alice').ms, lessThan(60000));
       },
     );

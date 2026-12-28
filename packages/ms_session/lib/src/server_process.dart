@@ -28,9 +28,6 @@ abstract interface class ServerProcess {
   /// Clean stop: `stop` on the console, kill after the grace period.
   Future<void> stop();
 
-  /// Immediate kill of the whole process tree.
-  Future<void> kill();
-
   Future<ServerEnd> get exit;
   bool get running;
 }

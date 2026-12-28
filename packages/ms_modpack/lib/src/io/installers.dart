@@ -178,14 +178,6 @@ final class ServerInstaller {
     ];
   }
 
-  /// Latest Minecraft release.
-  Future<String> latestRelease() async {
-    final j = _o(await dl.fetchJson(mojangManifestUrl), 'manifest');
-    final l = j['latest'];
-    if (l is Map<String, Object?> && l['release'] is String) return l['release']! as String;
-    throw const InstallFailed('version', 'manifest without latest.release');
-  }
-
   /// Loader versions for [mcVersion], most recent first; `stable` if the
   /// source says so.
   Future<List<(String, bool)>> loaderVersions(Loader loader, String mcVersion) async {
@@ -253,7 +245,7 @@ final class ServerInstaller {
       final vs = await loaderVersions(r.loader, r.mcVersion);
       lv = (vs.where((v) => v.$2).firstOrNull ?? vs.firstOrNull)?.$1;
       if (lv == null) {
-        throw InstallFailed('version', '${r.loader.name}: nessuna versione per ${r.mcVersion}');
+        throw InstallFailed('version', '${r.loader.name}: no version for ${r.mcVersion}');
       }
     }
     final launch = switch (r.loader) {
@@ -308,7 +300,7 @@ final class ServerInstaller {
               .map((e) => e['version']! as String)
               .firstOrNull
         : null;
-    if (installer == null) throw const InstallFailed('version', 'nessun installer Fabric');
+    if (installer == null) throw const InstallFailed('version', 'no Fabric installer');
     final url =
         '$fabricMeta/versions/loader/${Uri.encodeComponent(mc)}/'
         '${Uri.encodeComponent(loader)}/${Uri.encodeComponent(installer)}/server/jar';
@@ -330,7 +322,7 @@ final class ServerInstaller {
               .whereType<String>()
               .firstOrNull
         : null;
-    if (v == null) throw const InstallFailed('version', 'nessun installer Quilt');
+    if (v == null) throw const InstallFailed('version', 'no Quilt installer');
     final base = '$quiltMaven/org/quiltmc/quilt-installer/$v/quilt-installer-$v.jar';
     final jar = await _installerJar(r.dir, base, 'quilt-installer.jar');
     try {

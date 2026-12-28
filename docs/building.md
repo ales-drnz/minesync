@@ -1,6 +1,6 @@
 # Building from source
 
-You need [Flutter](https://docs.flutter.dev/get-started) 3.47.5, the version
+You need [Flutter](https://docs.flutter.dev/get-started) 3.50.4, the version
 the checks run on. The repository is a pub workspace with one lockfile.
 
 ## Try it on one PC

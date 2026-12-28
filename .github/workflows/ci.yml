@@ -1,6 +1,6 @@
 # MineSync CI: checks on Linux, tests on Windows, macOS and Linux arm64,
-# builds for the three systems, packages and the end-to-end checks of the
-# packages. Runs on main and on pull requests.
+# then builds for the three systems on pull requests, or the packages and
+# their end-to-end checks on main. Flutter: .github/actions/flutter.
 name: CI
 
 on:
@@ -16,19 +16,13 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  FLUTTER_VERSION: "3.47.5"
-
 jobs:
   check:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
+      - uses: ./.github/actions/flutter
       - run: tools/check.sh
 
   # Packages with native code (hashing, disk, permissions, file system) must
@@ -46,17 +40,7 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v5
-      - uses: subosito/flutter-action@v2
-        if: runner.arch != 'ARM64' || runner.os != 'Linux'
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
-      # flutter-action has no SDK for Linux arm64: it is taken from the git tag
-      - name: Flutter (Linux arm64)
-        if: runner.arch == 'ARM64' && runner.os == 'Linux'
-        run: |
-          git clone --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$HOME/flutter"
-          echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
+      - uses: ./.github/actions/flutter
       - run: flutter pub get --enforce-lockfile
       - name: Dart package tests
         run: |
@@ -65,8 +49,11 @@ jobs:
             (cd "$p" && dart test -r expanded)
           done
 
+  # Only on pull requests: elsewhere `package` builds the apps and
+  # hub-image.yml the hub and its web UI.
   build:
     needs: check
+    if: github.event_name == 'pull_request'
     strategy:
       fail-fast: false
       matrix:
@@ -86,10 +73,7 @@ jobs:
           # libnotify: notifications (local_notifier)
           sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev \
             libayatana-appindicator3-dev libnotify-dev
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
+      - uses: ./.github/actions/flutter
       - run: flutter pub get --enforce-lockfile
       - name: Desktop app
         working-directory: apps/desktop
@@ -154,16 +138,7 @@ jobs:
       # Flutter on the host: builds Windows and macOS; on Linux it is only
       # needed for the checks (the Linux build runs in the Ubuntu 20.04
       # container).
-      - uses: subosito/flutter-action@v2
-        if: runner.arch != 'ARM64' || runner.os != 'Linux'
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
-      - name: Flutter (Linux arm64)
-        if: runner.arch == 'ARM64' && runner.os == 'Linux'
-        run: |
-          git clone --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$HOME/flutter"
-          echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
+      - uses: ./.github/actions/flutter
       - name: Package
         env:
           MINESYNC_UPDATE_PUBKEY: ${{ vars.MINESYNC_UPDATE_PUBKEY }}
@@ -213,10 +188,7 @@ jobs:
       MINESYNC_E2E_OUT: ${{ github.workspace }}/e2e-out
     steps:
       - uses: actions/checkout@v5
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
+      - uses: ./.github/actions/flutter
       - uses: actions/download-artifact@v4
         with:
           name: minesync-${{ matrix.platform }}

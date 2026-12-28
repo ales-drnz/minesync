@@ -60,6 +60,3 @@ T retryOnWindowsLockSync<T>(
 
 /// Renames [f] to [to], retrying on Windows (see [retryOnWindowsLock]).
 Future<File> renameRetrying(File f, String to) => retryOnWindowsLock(() => f.rename(to));
-
-/// Synchronous version of [renameRetrying].
-File renameRetryingSync(File f, String to) => retryOnWindowsLockSync(() => f.renameSync(to));

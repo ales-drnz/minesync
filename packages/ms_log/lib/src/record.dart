@@ -1,8 +1,7 @@
 // A record on disk: one JSON line (JSON Lines). It is easy to read, it
 // merges across processes by sorting on time, and a line truncated by a
 // crash does not ruin the others. For people it is shown as text
-// ("09:31:02.123 SEVERE sync.push  Push fallito [rid=7f3e9c01]").
-import 'dart:async';
+// ("09:31:02.123 SEVERE sync.push  Push failed [rid=7f3e9c01]").
 import 'dart:convert';
 
 import 'package:logging/logging.dart';
@@ -10,9 +9,6 @@ import 'package:logging/logging.dart';
 /// Zone key holding the id of the current request (hub: every record of the
 /// request carries it without it being passed by hand).
 const requestIdKey = #msLogRequestId;
-
-/// Id of the request in the current zone, if any.
-String? get currentRequestId => Zone.current[requestIdKey] as String?;
 
 /// A record read from a log file.
 final class LogLine {

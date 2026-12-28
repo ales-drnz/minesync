@@ -84,12 +84,12 @@ String detailsText({
   final red = redactor ?? Redactor();
   final b = StringBuffer('```\n');
   if (title != null) b.writeln(title);
-  if (errorId != null) b.writeln('rif. $errorId');
+  if (errorId != null) b.writeln('ref. $errorId');
   b.writeln(headerText(header));
   if (error != null) {
     b
       ..writeln()
-      ..writeln('errore: $error');
+      ..writeln('error: $error');
     final st = stack?.toString().trimRight();
     if (st != null && st.isNotEmpty) {
       for (final l in st.split('\n').take(25)) {
@@ -100,7 +100,7 @@ String detailsText({
   if (recent.isNotEmpty) {
     b
       ..writeln()
-      ..writeln('ultime righe del log:');
+      ..writeln('last log lines:');
     for (final l in recent) {
       b.writeln(l.human(withStack: l.isError));
     }
@@ -109,7 +109,7 @@ String detailsText({
   return red(b.toString());
 }
 
-/// Writes the diagnostics bundle to [out]: `diagnostica.txt` (header and
+/// Writes the diagnostics bundle to [out]: `diagnostics.txt` (header and
 /// last 500 readable lines), the JSON logs in [dir] and the [extra] files
 /// (e.g. the installation's `launcher.log`), all redacted.
 Future<File> exportBundle({
@@ -128,7 +128,7 @@ Future<File> exportBundle({
 
   final recent = readRecent(dir, max: 500);
   addText(
-    'diagnostica.txt',
+    'diagnostics.txt',
     '${headerText(header)}\n\n${[for (final l in recent) l.human()].join('\n')}\n',
   );
   final d = Directory(dir);

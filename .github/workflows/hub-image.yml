@@ -2,7 +2,8 @@
 # with buildx and a smoke test of the amd64 image (deploy/smoke-test.sh).
 #
 # - push to main, pull request, workflow_dispatch: build and test only,
-#   nothing published; the image's /dl is empty.
+#   nothing published; the image's /dl is empty. A push that also starts
+#   release.yml is left to it, so the image is not built twice.
 # - workflow_call from release.yml: /dl from the release's signed artifact
 #   and, only if `push` is true (v* tag), publication to ghcr.io. The image
 #   is published only from here, called by release.yml: this workflow has
@@ -17,11 +18,11 @@ on:
   workflow_call:
     inputs:
       push:
-        description: Pubblica su ghcr.io (solo dai tag v*)
+        description: Publish to ghcr.io (v* tags only)
         type: boolean
         default: false
       dl-artifact:
-        description: Artefatto con i download firmati da mettere in /dl
+        description: Artifact with the signed downloads for /dl
         type: string
         default: ''
 
@@ -35,7 +36,37 @@ permissions:
   contents: read
 
 jobs:
+  # Does release.yml build the image for this push? Same paths as its push
+  # trigger: change them together. When in doubt the answer is no.
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Who builds the image
+        id: plan
+        env:
+          CALLED: ${{ inputs.dl-artifact != '' }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          build=true
+          if [ "$CALLED" = false ] && [ "$GITHUB_EVENT_NAME" = push ] &&
+            git fetch -q --depth 1 origin "$BEFORE" &&
+            files=$(git diff --name-only --no-renames "$BEFORE" HEAD) &&
+            # beyond 300 files GitHub may not apply release.yml's paths
+            [ "$(wc -l <<<"$files")" -le 300 ] &&
+            grep -qE '^(\.github/workflows/(release|hub-image)\.yml$|tools/package/|deploy/)' <<<"$files"
+          then
+            build=false
+            echo "release.yml builds the image for this push"
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:

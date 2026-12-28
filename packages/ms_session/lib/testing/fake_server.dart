@@ -112,22 +112,4 @@ final class FakeServer implements ServerProcess {
     write('world/level.dat', 'world $world saved at stop');
     Timer(const Duration(milliseconds: 20), () => _end(0, 'exited'));
   }
-
-  @override
-  Future<void> kill() async => _end(null, 'killed');
-}
-
-/// Minimal parser for the fake server (the real one is in ms_minecraft).
-ServerFact? fakeParse(String line) {
-  final m = RegExp(r'\[Server thread/INFO\]: (.*)$').firstMatch(line);
-  if (m == null) return null;
-  final body = m[1]!;
-  if (body.startsWith('Done (')) return const FactStarted();
-  if (body == 'Saved the game') return const FactSaved();
-  if (body == 'Stopping server') return const FactStopping();
-  final j = RegExp(r'^(\.?\w+) joined the game$').firstMatch(body);
-  if (j != null) return FactJoined(j[1]!);
-  final l = RegExp(r'^(\.?\w+) left the game$').firstMatch(body);
-  if (l != null) return FactLeft(l[1]!);
-  return null;
 }

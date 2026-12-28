@@ -5,6 +5,7 @@ import 'dart:collection';
 import 'dart:io';
 
 import 'package:minesync_hub/minesync_hub.dart';
+import 'package:minesync_hub/testing/fake_clock.dart';
 import 'package:minesync_hub/src/telegram/transport.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 

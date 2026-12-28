@@ -7,6 +7,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:ms_minecraft/ms_minecraft.dart';
+import 'package:ms_minecraft/testing/nbt_writer.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:test/test.dart';
 

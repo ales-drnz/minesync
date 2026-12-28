@@ -54,7 +54,7 @@ void main() {
       for (final m in t) {
         expect(m, isNot(contains('198.51.100.77')));
         for (final l in m.split('\n')) {
-          expect(l.runes.first, greaterThan(0x2000), reason: 'riga senza emoji: $l');
+          expect(l.runes.first, greaterThan(0x2000), reason: 'line without an emoji: $l');
         }
       }
       expect(t[0], contains('<code>192.0.2.10</code>'));
@@ -161,7 +161,7 @@ void main() {
       }
       // the periodic watch (every 5 s) sees the last save
       await r.after(const Duration(seconds: 5));
-      expect(await r.texts(), hasLength(1), reason: 'solo «è aperto»');
+      expect(await r.texts(), hasLength(1), reason: 'only «è aperto»');
       // saves really stop: the warning arrives
       await r.after(const Duration(minutes: 31));
       final t = await r.texts();
@@ -187,7 +187,7 @@ void main() {
       // «Play» pressed: lock taken, the host downloads updates for 40 minutes
       r.world.play('survival', 'alice', ready: false);
       await r.after(const Duration(minutes: 40));
-      expect(await r.texts(), isEmpty, reason: 'né aperto né «non salva»');
+      expect(await r.texts(), isEmpty, reason: 'neither open nor «not saving»');
       r.world.setReady('survival', true);
       var t = await r.texts();
       expect(t, hasLength(1));

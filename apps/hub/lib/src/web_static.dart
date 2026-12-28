@@ -66,7 +66,7 @@ String webExt(String path) {
 
 /// A build file, with its compressed variants.
 final class WebAsset {
-  WebAsset._(this.path, this.bytes, this.mime, this.gzip, this.br, this.etag);
+  WebAsset._(this.bytes, this.mime, this.gzip, this.br, this.etag);
 
   factory WebAsset._of(String path, Uint8List bytes, {Uint8List? br}) {
     final ext = webExt(path);
@@ -77,11 +77,9 @@ final class WebAsset {
       if (g.length < bytes.length) gz = g;
     }
     final h = sha256.convert(bytes).toString().substring(0, 20);
-    return WebAsset._(path, bytes, mime, gz, gz == null ? null : br, '"$h"');
+    return WebAsset._(bytes, mime, gz, gz == null ? null : br, '"$h"');
   }
 
-  /// Path relative to the build root, '/' separator.
-  final String path;
   final Uint8List bytes;
   final String mime;
   final Uint8List? gzip;
@@ -98,7 +96,7 @@ typedef WebSkipped = ({String path, String reason});
 
 /// The hub_web build loaded in memory.
 final class WebStatic {
-  WebStatic._(this.dir, this.buildId, this._assets, this.index, this.skipped, this.bytes);
+  WebStatic._(this.buildId, this._assets, this.index, this.skipped, this.bytes);
 
   /// Maximum total of uncompressed bytes kept in memory.
   static const maxTotal = 256 << 20;
@@ -169,7 +167,7 @@ final class WebStatic {
       'index.html',
       Uint8List.fromList(utf8.encode(utf8.decode(rawIndex).replaceAll('__BUILD__', buildId))),
     );
-    return WebStatic._(root.path, buildId, assets, index, skipped, sum);
+    return WebStatic._(buildId, assets, index, skipped, sum);
   }
 
   /// Build id: first 12 hex of the SHA-256 over (path, bytes) in path order.
@@ -191,7 +189,6 @@ final class WebStatic {
     return out.value.toString().substring(0, 12);
   }
 
-  final String dir;
   final String buildId;
   final Map<String, WebAsset> _assets;
   final WebAsset index;

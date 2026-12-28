@@ -18,7 +18,20 @@ export 'src/meta/meta.dart' show WorldExtras, SessionRecorder, WorldMeta;
 export 'src/meta/pack.dart' show PackRoutes;
 export 'src/server.dart';
 export 'src/settings.dart' show Settings;
-export 'src/store.dart' show HubStore, LockChange, LockChangeKind, MaintenanceReport, StoreOptions;
+export 'src/store.dart'
+    show
+        HubStore,
+        LockChange,
+        LockChangeKind,
+        MaintenanceReport,
+        StoreDisk,
+        StoreGenerations,
+        StoreLocks,
+        StoreMaintenance,
+        StoreOptions,
+        StorePush,
+        StoreSettings,
+        StoreSpaces;
 export 'src/system.dart';
 export 'src/zip.dart' show Crc32, ZipItem, ZipPlan;
 export 'src/web_static.dart' show WebAsset, WebStatic, webCsp, webMimes;

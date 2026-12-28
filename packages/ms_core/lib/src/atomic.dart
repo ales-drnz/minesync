@@ -71,29 +71,6 @@ Future<void> writeAtomic(String path, List<int> bytes) async {
   await commitTemp(tmp, path);
 }
 
-/// Synchronous version of [writeAtomic].
-void writeAtomicSync(String path, List<int> bytes) {
-  final tmp = tempPathFor(path);
-  final raf = File(tmp).openSync(mode: FileMode.writeOnly);
-  try {
-    raf
-      ..writeFromSync(bytes)
-      ..flushSync();
-  } catch (_) {
-    raf.closeSync();
-    _deleteQuietlySync(tmp);
-    rethrow;
-  }
-  raf.closeSync();
-  try {
-    renameRetryingSync(File(tmp), path);
-  } catch (_) {
-    _deleteQuietlySync(tmp);
-    rethrow;
-  }
-  fsyncDirSync(File(path).parent.path);
-}
-
 /// Brings an already synced temporary file to the final name and makes the
 /// rename durable.
 Future<void> commitTemp(String tmp, String path) async {
@@ -123,14 +100,6 @@ Future<String> writeTemp(String path, Uint8List bytes) async {
 Future<void> _deleteQuietly(String p) async {
   try {
     await File(p).delete();
-  } on FileSystemException {
-    // already gone
-  }
-}
-
-void _deleteQuietlySync(String p) {
-  try {
-    File(p).deleteSync();
   } on FileSystemException {
     // already gone
   }

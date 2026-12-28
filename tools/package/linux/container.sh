@@ -7,7 +7,7 @@
 #
 # Called by desktop.sh when MINESYNC_PKG_CONTAINER is set (the value is the
 # base image; the Dockerfile next to it uses ubuntu:20.04).
-# FLUTTER_VERSION: Flutter tag; by default the one in .github/workflows/ci.yml.
+# FLUTTER_VERSION: Flutter tag; by default the one in deploy/Dockerfile.
 set -euo pipefail
 source "$(dirname "$0")/../lib.sh"
 
@@ -19,7 +19,7 @@ command -v docker >/dev/null || die "docker is needed"
 
 base=${MINESYNC_PKG_CONTAINER:-ubuntu:20.04}
 [[ $base == ubuntu:20.04 ]] || die "the Dockerfile is for ubuntu:20.04, not $base"
-flutter_version=${FLUTTER_VERSION:-$(sed -n 's/^ *FLUTTER_VERSION: *"\(.*\)"/\1/p' "$REPO/.github/workflows/ci.yml" | head -1)}
+flutter_version=${FLUTTER_VERSION:-$(sed -n 's/^ARG FLUTTER_VERSION=//p' "$REPO/deploy/Dockerfile")}
 [[ -n $flutter_version ]] || die "FLUTTER_VERSION unknown"
 image=minesync-pkg-linux:$flutter_version
 

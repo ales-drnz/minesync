@@ -2,6 +2,7 @@
 // the fields MineSync needs. Tolerant decoding of the descriptive fields (a
 // new enum value becomes `unknown`), strict on those needed to download and
 // verify (id, URL, hash, size).
+import 'json.dart';
 import 'pack.dart';
 
 /// `client_side` / `server_side` of a project.
@@ -59,65 +60,43 @@ final class MrProject {
     required this.id,
     required this.slug,
     required this.title,
-    this.description = '',
     this.projectType = 'mod',
     this.clientSide = MrEnv.unknown,
     this.serverSide = MrEnv.unknown,
-    this.categories = const [],
-    this.loaders = const [],
-    this.gameVersions = const [],
-    this.downloads = 0,
     this.iconUrl,
-    this.license,
     this.sourceUrl,
     this.body = '',
     this.issuesUrl,
     this.wikiUrl,
     this.discordUrl,
-    this.updated = 0,
   });
 
   factory MrProject.fromJson(Object? j) {
-    final m = _obj(j, 'project');
-    final lic = m['license'];
+    final m = jsonObject(j, 'project');
     return MrProject(
       id: _id(m, 'id'),
       slug: _optStr(m, 'slug') ?? _id(m, 'id'),
       title: _optStr(m, 'title') ?? '',
-      description: _optStr(m, 'description') ?? '',
       projectType: _optStr(m, 'project_type') ?? 'mod',
       clientSide: MrEnv.parse(m['client_side']),
       serverSide: MrEnv.parse(m['server_side']),
-      categories: _strings(m, 'categories'),
-      loaders: _strings(m, 'loaders'),
-      gameVersions: _strings(m, 'game_versions'),
-      downloads: _optInt(m, 'downloads') ?? 0,
       iconUrl: _url(m['icon_url']),
-      license: lic is Map<String, Object?> ? _optStr(lic, 'id') : null,
       sourceUrl: _url(m['source_url']),
       body: _optStr(m, 'body') ?? '',
       issuesUrl: _url(m['issues_url']),
       wikiUrl: _url(m['wiki_url']),
       discordUrl: _url(m['discord_url']),
-      updated: _date(m['updated']),
     );
   }
 
   final String id;
   final String slug;
   final String title;
-  final String description;
   final String projectType;
   final MrEnv clientSide;
   final MrEnv serverSide;
-  final List<String> categories;
-  final List<String> loaders;
-  final List<String> gameVersions;
-  final int downloads;
   final String? iconUrl;
 
-  /// SPDX id of the license.
-  final String? license;
   final String? sourceUrl;
 
   /// Long description in Markdown (may contain HTML: whoever shows it
@@ -126,9 +105,6 @@ final class MrProject {
   final String? issuesUrl;
   final String? wikiUrl;
   final String? discordUrl;
-
-  /// Last update (ms since the epoch, 0 if unknown).
-  final int updated;
 
   /// Project page on Modrinth.
   String get pageUrl => 'https://modrinth.com/$projectType/$slug';
@@ -149,15 +125,11 @@ final class MrSearchHit {
     this.gameVersions = const [],
     this.downloads = 0,
     this.iconUrl,
-    this.clientSide = MrEnv.unknown,
     this.serverSide = MrEnv.unknown,
-    this.latestVersion,
-    this.license,
-    this.dateModified = 0,
   });
 
   factory MrSearchHit.fromJson(Object? j) {
-    final m = _obj(j, 'hit');
+    final m = jsonObject(j, 'hit');
     return MrSearchHit(
       projectId: _id(m, 'project_id'),
       slug: _optStr(m, 'slug') ?? _id(m, 'project_id'),
@@ -169,11 +141,7 @@ final class MrSearchHit {
       gameVersions: _strings(m, 'versions'),
       downloads: _optInt(m, 'downloads') ?? 0,
       iconUrl: _url(m['icon_url']),
-      clientSide: MrEnv.parse(m['client_side']),
       serverSide: MrEnv.parse(m['server_side']),
-      latestVersion: _optStr(m, 'latest_version'),
-      license: _optStr(m, 'license'),
-      dateModified: _date(m['date_modified']),
     );
   }
 
@@ -189,38 +157,26 @@ final class MrSearchHit {
   final List<String> gameVersions;
   final int downloads;
   final String? iconUrl;
-  final MrEnv clientSide;
   final MrEnv serverSide;
-  final String? latestVersion;
-  final String? license;
-
-  /// Last modification (ms since the epoch, 0 if unknown).
-  final int dateModified;
 
   String get pageUrl => 'https://modrinth.com/$projectType/$slug';
-
-  (PackSide, bool) get side => sideFromEnv(clientSide, serverSide);
 }
 
 /// A page of results.
 final class MrSearchResult {
-  const MrSearchResult({required this.hits, this.offset = 0, this.limit = 0, this.total = 0});
+  const MrSearchResult({required this.hits, this.total = 0});
 
   factory MrSearchResult.fromJson(Object? j) {
-    final m = _obj(j, 'search');
+    final m = jsonObject(j, 'search');
     final hits = m['hits'];
     if (hits is! List<Object?>) throw const FormatException('hits: expected a list');
     return MrSearchResult(
       hits: [for (final h in hits) MrSearchHit.fromJson(h)],
-      offset: _optInt(m, 'offset') ?? 0,
-      limit: _optInt(m, 'limit') ?? 0,
       total: _optInt(m, 'total_hits') ?? hits.length,
     );
   }
 
   final List<MrSearchHit> hits;
-  final int offset;
-  final int limit;
   final int total;
 }
 
@@ -236,13 +192,14 @@ final class MrFile {
   });
 
   factory MrFile.fromJson(Object? j) {
-    final m = _obj(j, 'file');
-    final h = _obj(m['hashes'], 'hashes');
-    final url = _str(m, 'url');
+    final m = jsonObject(j, 'file');
+    final h = jsonObject(m['hashes'], 'hashes');
+    final url = jsonString(m, 'url');
     if (!isHttpsUrl(url)) throw FormatException('invalid url: $url');
-    final sha1 = _str(h, 'sha1').toLowerCase(), sha512 = _str(h, 'sha512').toLowerCase();
+    final sha1 = jsonString(h, 'sha1').toLowerCase(),
+        sha512 = jsonString(h, 'sha512').toLowerCase();
     if (!isSha1(sha1) || !isSha512(sha512)) throw const FormatException('invalid hashes');
-    final name = _str(m, 'filename');
+    final name = jsonString(m, 'filename');
     if (name.isEmpty || name.contains('/') || name.contains(r'\')) {
       throw FormatException('invalid file name: $name');
     }
@@ -266,15 +223,14 @@ final class MrFile {
 
 /// A dependency of a version.
 final class MrDependency {
-  const MrDependency({required this.type, this.projectId, this.versionId, this.fileName});
+  const MrDependency({required this.type, this.projectId, this.versionId});
 
   factory MrDependency.fromJson(Object? j) {
-    final m = _obj(j, 'dependency');
+    final m = jsonObject(j, 'dependency');
     return MrDependency(
       type: MrDependencyType.parse(m['dependency_type']),
       projectId: _optStr(m, 'project_id'),
       versionId: _optStr(m, 'version_id'),
-      fileName: _optStr(m, 'file_name'),
     );
   }
 
@@ -283,7 +239,6 @@ final class MrDependency {
 
   /// Exact version required, if the author specified it.
   final String? versionId;
-  final String? fileName;
 }
 
 /// A version of a project.
@@ -300,11 +255,10 @@ final class MrVersion {
     this.featured = false,
     this.datePublished = 0,
     this.dependencies = const [],
-    this.changelog,
   });
 
   factory MrVersion.fromJson(Object? j) {
-    final m = _obj(j, 'version');
+    final m = jsonObject(j, 'version');
     final files = m['files'];
     if (files is! List<Object?>) throw const FormatException('files: expected a list');
     final deps = m['dependencies'];
@@ -324,7 +278,6 @@ final class MrVersion {
                 (throw FormatException('invalid date_published: $date'))),
       files: [for (final f in files) MrFile.fromJson(f)],
       dependencies: deps is List<Object?> ? [for (final d in deps) MrDependency.fromJson(d)] : [],
-      changelog: _optStr(m, 'changelog'),
     );
   }
 
@@ -341,7 +294,6 @@ final class MrVersion {
   final int datePublished;
   final List<MrFile> files;
   final List<MrDependency> dependencies;
-  final String? changelog;
 
   /// The main file (the `primary` one, otherwise the first).
   MrFile? get primaryFile => files.where((f) => f.primary).firstOrNull ?? files.firstOrNull;
@@ -351,21 +303,13 @@ final class MrVersion {
 
 /// A version of the game (`GET /tag/game_version`).
 final class MrGameVersion {
-  const MrGameVersion({
-    required this.version,
-    required this.versionType,
-    this.date = 0,
-    this.major = false,
-  });
+  const MrGameVersion({required this.version, required this.versionType});
 
   factory MrGameVersion.fromJson(Object? j) {
-    final m = _obj(j, 'game_version');
-    final d = _optStr(m, 'date');
+    final m = jsonObject(j, 'game_version');
     return MrGameVersion(
-      version: _str(m, 'version'),
+      version: jsonString(m, 'version'),
       versionType: _optStr(m, 'version_type') ?? 'release',
-      date: d == null ? 0 : (DateTime.tryParse(d)?.millisecondsSinceEpoch ?? 0),
-      major: m['major'] == true,
     );
   }
 
@@ -373,24 +317,14 @@ final class MrGameVersion {
 
   /// `release`, `snapshot`, `alpha` or `beta`.
   final String versionType;
-  final int date;
-  final bool major;
 }
 
 // ---------------------------------------------------------------- helper
 
 final _idRe = RegExp(r'^[A-Za-z0-9_-]{1,64}$');
 
-Map<String, Object?> _obj(Object? v, String what) =>
-    v is Map<String, Object?> ? v : throw FormatException('$what: expected an object');
-
-String _str(Map<String, Object?> m, String k) {
-  final v = m[k];
-  return v is String ? v : throw FormatException('$k: expected a string');
-}
-
 String _id(Map<String, Object?> m, String k) {
-  final v = _str(m, k);
+  final v = jsonString(m, k);
   return _idRe.hasMatch(v) ? v : throw FormatException('$k: invalid id');
 }
 
@@ -409,7 +343,5 @@ List<String> _strings(Map<String, Object?> m, String k) {
   if (v is! List<Object?>) return const [];
   return [for (final s in v) ?(s is String ? s : null)];
 }
-
-int _date(Object? v) => v is String ? (DateTime.tryParse(v)?.millisecondsSinceEpoch ?? 0) : 0;
 
 String? _url(Object? v) => v is String && isHttpsUrl(v, allowHttp: true) ? v : null;

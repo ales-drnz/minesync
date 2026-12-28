@@ -1,7 +1,5 @@
-// Client calls (lock, history, cleanup, world) against the fake hub: paths,
-// queries, bodies and response decoding; ZIP downloaded streaming to a file.
-import 'dart:io';
-
+// Client calls (events, port probe, cleanup) against the fake hub: paths,
+// queries, bodies and response decoding.
 import 'package:ms_core/ms_core.dart';
 import 'package:ms_core/testing/fake_hub.dart';
 import 'package:ms_protocol/ms_protocol.dart';
@@ -10,18 +8,15 @@ import 'package:test/test.dart';
 void main() {
   late FakeHub hub;
   late HubClient client;
-  late Directory tmp;
 
   setUp(() async {
     hub = await FakeHub.start();
     client = HubClient(hub.uri, idleTimeout: const Duration(seconds: 2));
-    tmp = Directory.systemTemp.createTempSync('ms_client');
   });
 
   tearDown(() async {
     client.close(force: true);
     await hub.close();
-    tmp.deleteSync(recursive: true);
   });
 
   Map<String, Object?> ev(int seq, String type) => {
@@ -56,11 +51,8 @@ void main() {
     expect(p.last, 90);
 
     hub.stubbed.clear();
-    final a = await client.eventsAfter(7);
+    expect(await client.events(after: 7), hasLength(2));
     expect(hub.stubbed.single.query, {'after': '7'});
-    expect(a.events, hasLength(2));
-    // the usual shape stays a list
-    expect(await client.events(), hasLength(2));
   });
 
   test('B-PORT port probe: response and hub refusals', () async {
@@ -116,125 +108,5 @@ void main() {
         <String, Object?>{},
       ],
     );
-  });
-
-  test('disk usage and world of the HEAD', () async {
-    hub.stubs['GET usage'] = (_, _) => {
-      'disk': {'free': 10, 'total': 100, 'minFree': 1},
-      'blobs': 50,
-      'dl': 5,
-      'spaces': {
-        'survival': {
-          'generations': 3,
-          'logical': 90,
-          'referenced': 40,
-          'exclusive': 30,
-          'computedAt': 1,
-        },
-      },
-      'computedAt': 1,
-    };
-    hub.stubs['GET spaces/survival/world'] = (_, _) => {
-      'n': 4,
-      'chip': {'mcVersion': '1.21.1', 'loader': 'fabric', 'mods': 42},
-      'modsBytes': 0,
-      'players': 3,
-      'icon': false,
-    };
-    final u = await client.usage();
-    expect(u.spaces['survival']!.exclusive, 30);
-    expect(u.blobs, 50);
-    final w = await client.world('survival');
-    expect(w.chip.loader, Loader.fabric);
-    expect(w.chip.mods, 42);
-  });
-
-  test('B-GEN-12 B-GEN-15 differences, restored file, deleted generation', () async {
-    hub.stubs['GET spaces/survival/generations/7/diff'] = (_, _) => {
-      'n': 7,
-      'parent': 6,
-      'added': {
-        'total': 1,
-        'items': [
-          {'path': 'world/a', 'size': 3},
-        ],
-      },
-      'changed': {'total': 0, 'items': <Object?>[]},
-      'removed': {'total': 0, 'items': <Object?>[]},
-    };
-    hub.stubs['POST spaces/survival/restore-file'] = (_, _) => {
-      'n': 8,
-      'parent': 7,
-      'digest': '0' * 64,
-      'authorId': 'a',
-      'author': 'alice',
-      'message': '',
-      'ts': 1,
-      'kind': 'restore',
-      'stats': {'files': 1, 'size': 3, 'added': 0, 'changed': 1, 'removed': 0},
-      'restoredFrom': 5,
-      'restoredPath': 'world/region/r.0.0.mca',
-    };
-    hub.stubs['GET spaces/survival/generations/3/freed'] = (_, _) => {'n': 3, 'bytes': 1234};
-    hub.stubs['DELETE spaces/survival/generations/3'] = (_, _) => {'deleted': 3, 'bytes': 1234};
-
-    final d = await client.diff('survival', 7, limit: 50);
-    expect(hub.stubbed.last.query, {'limit': '50'});
-    expect(d.added.items.single.path, 'world/a');
-    final g = await client.restoreFile(
-      'survival',
-      const RestoreFileRequest(path: 'world/region/r.0.0.mca', from: 5),
-    );
-    expect(hub.stubbed.last.body, {'path': 'world/region/r.0.0.mca', 'from': 5});
-    expect(g.restoredPath, 'world/region/r.0.0.mca');
-    expect(await client.freedBy('survival', 3), 1234);
-    final del = await client.deleteGeneration('survival', 3);
-    expect(del.deleted, 3);
-    expect(del.bytes, 1234);
-  });
-
-  group('B-SPACE-03 ZIP', () {
-    test('streamed into the file, with progress', () async {
-      final bytes = List<int>.generate(300000, (i) => i & 0xff);
-      hub.stubs['GET spaces/survival/generations/head/zip'] = (_, _) =>
-          FakeBytes(bytes, contentType: ContentType('application', 'zip'));
-      final path = '${tmp.path}/survival.zip';
-      int? lastGot;
-      int? lastTotal;
-      final n = await client.exportZip(
-        'survival',
-        path,
-        onProgress: (got, total) {
-          lastGot = got;
-          lastTotal = total;
-        },
-      );
-      expect(n, bytes.length);
-      expect(lastGot, bytes.length);
-      expect(lastTotal, bytes.length);
-      expect(File(path).readAsBytesSync(), bytes);
-      expect(File('$path.part').existsSync(), isFalse);
-    });
-
-    test('missing blobs: hub error, no file', () async {
-      hub.stubs['GET spaces/survival/generations/3/zip'] = (_, _) =>
-          throw const ApiError(ErrorCode.blobsMissing, 'missing');
-      final path = '${tmp.path}/x.zip';
-      await expectLater(
-        client.exportZip('survival', path, n: 3),
-        throwsA(isA<ApiError>().having((e) => e.code, 'code', ErrorCode.blobsMissing)),
-      );
-      expect(File(path).existsSync(), isFalse);
-      expect(File('$path.part').existsSync(), isFalse);
-    });
-
-    test('truncated response: no half file', () async {
-      hub.stubs['GET spaces/survival/generations/head/zip'] = (_, _) =>
-          FakeBytes(List<int>.filled(1000, 1), declaredLength: 5000);
-      final path = '${tmp.path}/short.zip';
-      await expectLater(client.exportZip('survival', path), throwsA(isA<HubUnreachable>()));
-      expect(File(path).existsSync(), isFalse);
-      expect(File('$path.part').existsSync(), isFalse);
-    });
   });
 }

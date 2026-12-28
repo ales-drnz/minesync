@@ -26,10 +26,3 @@ final class Throttle {
     });
   }
 }
-
-/// Returns [s] limited to [bytesPerSecond] (0 or less = no limit).
-Stream<List<int>> throttle(
-  Stream<List<int>> s,
-  int bytesPerSecond, {
-  Duration burst = const Duration(milliseconds: 250),
-}) => Throttle(bytesPerSecond, burst: burst).apply(s);

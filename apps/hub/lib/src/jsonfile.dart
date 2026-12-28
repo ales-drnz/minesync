@@ -6,8 +6,6 @@ import 'dart:typed_data';
 
 import 'package:ms_core/ms_core.dart';
 
-import 'disk.dart';
-
 /// Reads and decodes [path]. Throws [FileSystemException] if it is missing
 /// and [FormatException] if the content is not valid JSON.
 Future<Object?> readJsonFile(String path) async {

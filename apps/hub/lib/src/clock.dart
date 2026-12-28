@@ -1,5 +1,5 @@
 // Hub clock: wall time for timestamps and a monotonic clock for deadlines
-// (lock, push). Tests use [FakeClock] to travel in time.
+// (lock, push). Tests use the FakeClock of testing/ to travel in time.
 
 /// Time source.
 abstract interface class Clock {
@@ -27,28 +27,4 @@ final class SystemClock implements Clock {
 
   @override
   DateTime now() => DateTime.now();
-}
-
-/// Manual clock for tests: starts at [start] and only advances with
-/// [advance]. [setWall] moves only the wall time (clock changed).
-final class FakeClock implements Clock {
-  FakeClock([DateTime? start]) : _wall = (start ?? DateTime.now()).millisecondsSinceEpoch;
-  int _wall;
-  int _mono = 0;
-
-  void advance(Duration d) {
-    _wall += d.inMilliseconds;
-    _mono += d.inMilliseconds;
-  }
-
-  void setWall(DateTime t) => _wall = t.millisecondsSinceEpoch;
-
-  @override
-  int wallMs() => _wall;
-
-  @override
-  int monoMs() => _mono;
-
-  @override
-  DateTime now() => DateTime.fromMillisecondsSinceEpoch(_wall);
 }

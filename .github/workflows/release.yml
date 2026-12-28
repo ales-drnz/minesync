@@ -15,6 +15,7 @@ on:
   push:
     tags: ['v*']
     branches: [main]
+    # the same paths are in the plan job of hub-image.yml
     paths:
       - '.github/workflows/release.yml'
       - '.github/workflows/hub-image.yml'
@@ -28,9 +29,6 @@ concurrency:
 
 permissions:
   contents: read
-
-env:
-  FLUTTER_VERSION: "3.47.5"
 
 jobs:
   version:
@@ -53,11 +51,8 @@ jobs:
             echo "release=false" >> "$GITHUB_OUTPUT"
           fi
           echo "version=$(cat VERSION)" >> "$GITHUB_OUTPUT"
-      - uses: subosito/flutter-action@v2
+      - uses: ./.github/actions/flutter
         if: steps.v.outputs.release != 'true'
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
       - name: Signing key
         id: key
         env:
@@ -85,8 +80,6 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-  # Desktop packages: tools/package/desktop.sh <platform> <folder>
-  # writes the user download and update/<platform>/ (unsigned).
   # Are the real signing keys (repo secret and variable) a pair?
   # Also runs in the dry run, so a mistake shows up before the tag.
   keys:
@@ -111,6 +104,8 @@ jobs:
           fi
           tools/check_keys.sh
 
+  # Desktop packages: tools/package/desktop.sh <platform> <folder>
+  # writes the user download and update/<platform>/ (unsigned).
   desktop:
     needs: version
     strategy:
@@ -135,17 +130,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev \
             libayatana-appindicator3-dev libnotify-dev
-      - uses: subosito/flutter-action@v2
-        if: runner.arch != 'ARM64' || runner.os != 'Linux'
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
-      # flutter-action has no SDK for Linux arm64: it is taken from the git tag
-      - name: Flutter (Linux arm64)
-        if: runner.arch == 'ARM64' && runner.os == 'Linux'
-        run: |
-          git clone --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$HOME/flutter"
-          echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
+      - uses: ./.github/actions/flutter
       - run: flutter pub get --enforce-lockfile
       - name: Package ${{ matrix.platform }}
         env:
@@ -166,10 +151,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
+      - uses: ./.github/actions/flutter
       - run: flutter pub get --enforce-lockfile
       - name: Hub linux x64 and arm64
         env:
@@ -205,10 +187,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
+      - uses: ./.github/actions/flutter
       - run: flutter pub get --enforce-lockfile
       - uses: actions/download-artifact@v5
         with:

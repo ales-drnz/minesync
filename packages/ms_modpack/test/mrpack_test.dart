@@ -240,10 +240,11 @@ void main() {
         mr('mods/minimap.jar', side: PackSide.client, id: 'mapPr').copyWith(disabled: true),
         manual('mods/tweaks.jar', side: PackSide.both),
         manual('mods/lost.jar', side: PackSide.client),
-        curseForgeEntry(
-          LocalFile(path: 'mods/towers.jar', size: 1, sha1: sha1Of([1]), sha512: sha512Of([1])),
-          pageUrl: 'https://www.curseforge.com/minecraft/mc-mods/towers',
-          side: PackSide.both,
+        manual('mods/towers.jar', side: PackSide.both).copyWith(
+          source: PackSource.curseforge,
+          curseforge: const CurseForgeRef(
+            pageUrl: 'https://www.curseforge.com/minecraft/mc-mods/towers',
+          ),
         ),
       ]).copyWith(shared: ['config/**', 'options.txt']);
       serverFiles = [

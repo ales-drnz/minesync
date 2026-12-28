@@ -839,6 +839,95 @@ void main() {
     expect(File('${root()}/a.txt').readAsStringSync(), 'mio');
   });
 
+  test('B-SESSION-15 a save confirmation counts only for the pending flush, once', () async {
+    final s = session(
+      config: const SessionConfig(
+        autosaveEvery: Duration(hours: 1),
+        emptyStopAfter: null,
+        maxRestarts: 0,
+        flushWait: Duration(milliseconds: 300),
+        quietStable: Duration(milliseconds: 100),
+      ),
+    );
+    final run = s.run();
+    await until<StateChanged>(
+      s.events,
+      (e) => e is StateChanged && e.state == SessionState.running,
+    );
+    final server = servers.single;
+    Future<SessionEvent> outcome() async {
+      final e = await until<SessionEvent>(s.events, (e) => e is SavedToHub || e is SessionWarning);
+      // the cycle closes (save-on) right after its event
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      return e;
+    }
+
+    Matcher notConfirmed() =>
+        isA<SessionWarning>().having((w) => w.code, 'code', 'saveNotConfirmed');
+
+    // nobody asked: an operator's /save-all is not ours
+    server
+      ..play()
+      ..say('[Server thread/INFO]: Saved the game');
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(s.state, SessionState.running);
+    expect(hub.head(space), isNull);
+    // and that confirmation does not stand for the next flush
+    server.confirmSaves = false;
+    expect(s.saveNow(), SaveRequest.started);
+    expect(await outcome(), notConfirmed());
+    expect(hub.head(space), isNull);
+
+    server.confirmSaves = true;
+    expect(s.saveNow(), SaveRequest.started);
+    expect(await outcome(), isA<SavedToHub>());
+    // used up: the following flush needs its own
+    server
+      ..play()
+      ..confirmSaves = false;
+    expect(s.saveNow(), SaveRequest.started);
+    expect(await outcome(), notConfirmed());
+
+    await s.stop();
+    await run;
+  });
+
+  test('B-SESSION-17 facts count even if nobody follows the session, chat never', () async {
+    // no listener on s.events, and the noise of a modpack start around "Done"
+    final s = session(
+      setup: (server) {
+        for (var i = 0; i < 5000; i++) {
+          server.say('[Server thread/INFO]: Loading mod $i');
+        }
+      },
+    );
+    Future<void> eventually(bool Function() test) async {
+      final end = DateTime.now().add(const Duration(seconds: 10));
+      while (!test()) {
+        if (DateTime.now().isAfter(end)) fail('timed out in state ${s.state}');
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+    }
+
+    final run = s.run();
+    await eventually(() => s.state == SessionState.running);
+    servers.single
+      ..join('alice')
+      ..say('[Server thread/INFO]: <alice> bob joined the game')
+      ..say('[Server thread/INFO]: <alice> Stopping server')
+      ..play();
+    await eventually(() => s.players.isNotEmpty);
+    expect(s.players, {'alice'});
+    await eventually(() => hub.head(space) != null);
+    expect(hubFile('world/level.dat'), 'world 1');
+    expect(s.state, isNot(SessionState.stopping));
+    // the lines kept for whoever opens the console later stay bounded
+    expect(s.console, hasLength(s.config.consoleLines));
+    await s.stop();
+    await run;
+    expect(s.state, SessionState.ended);
+  });
+
   test('the real parser recognises the fake server lines and ignores chat', () {
     expect(minecraftParse('[12:00:00] [Server thread/INFO]: Saved the game'), isA<FactSaved>());
     expect(minecraftParse('[12:00:00] [Server thread/INFO]: <bob> Saved the game'), isNull);

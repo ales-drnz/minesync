@@ -110,9 +110,6 @@ final class ChainResolver implements IdentityResolver {
   }
 }
 
-/// Member list: IP address -> identity.
-typedef MemberFetch = Future<Map<String, Identity>> Function();
-
 /// A member as ZTNET lists it (even if not authorized).
 final class ZtMember {
   const ZtMember({
@@ -140,33 +137,6 @@ final class ZtMember {
 /// disappears only after a successful refresh. [ttl] and [grace] can be
 /// changed while running (Admin > Members).
 final class ZtnetResolver implements IdentityResolver {
-  /// Resolver from an address -> identity list (all authorized).
-  factory ZtnetResolver(
-    MemberFetch fetch, {
-    required Clock clock,
-    Duration ttl = const Duration(seconds: 30),
-    Duration grace = const Duration(hours: 24),
-    Duration retryEvery = const Duration(seconds: 5),
-    void Function(String)? log,
-  }) => ZtnetResolver.roster(
-    () async {
-      final byId = <String, (Identity, List<String>)>{};
-      for (final e in (await fetch()).entries) {
-        final cur = byId[e.value.id];
-        byId[e.value.id] = (e.value, [...?cur?.$2, e.key]);
-      }
-      return [
-        for (final v in byId.values)
-          ZtMember(id: v.$1.id, name: v.$1.name, authorized: true, ips: v.$2),
-      ];
-    },
-    clock: clock,
-    ttl: ttl,
-    grace: grace,
-    retryEvery: retryEvery,
-    log: log,
-  );
-
   /// Resolver from the full list of ZTNET members.
   ZtnetResolver.roster(
     this._fetch, {
@@ -340,14 +310,6 @@ List<ZtMember> parseZtnetRoster(Object? json) {
   return out;
 }
 
-/// Decodes the ZTNET member list: only authorized members, each assigned
-/// address leads to the identity (node id, name or id if nameless).
-Map<String, Identity> parseZtnetMembers(Object? json) => {
-  for (final m in parseZtnetRoster(json))
-    if (m.authorized)
-      for (final ip in m.ips) ip: m.identity,
-};
-
 /// Role of a member.
 enum Role { member, admin }
 
@@ -396,9 +358,6 @@ final class Members {
   /// Admins from MINESYNC_ADMINS (name or node id, case-insensitive).
   bool fromConfig(String id, String name) =>
       _admins.contains(name.toLowerCase()) || _admins.contains(id.toLowerCase());
-
-  /// MINESYNC_ADMINS as configured (lowercase).
-  List<String> get configAdmins => _admins.toList();
 
   /// Changes the role of [id] and saves it right away. A member listed by
   /// ZTNET but never seen by the hub is registered with [name].

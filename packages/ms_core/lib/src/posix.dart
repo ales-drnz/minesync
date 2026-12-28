@@ -15,20 +15,30 @@ final _ChmodD? _chmod = Platform.isWindows
     ? DynamicLibrary.process().lookupFunction<_ChmodMacC, _ChmodD>('chmod')
     : DynamicLibrary.process().lookupFunction<_ChmodLinuxC, _ChmodD>('chmod');
 
+/// 0 if the mode was set (or on Windows, where there is nothing to do).
+int _setMode(String path, int mode) {
+  final f = _chmod;
+  if (f == null) return 0;
+  final p = path.toNativeUtf8();
+  try {
+    return f(p, mode);
+  } finally {
+    malloc.free(p);
+  }
+}
+
+/// chmod(2) of the file [path]; no-op on Windows.
+void chmodSync(String path, int mode) {
+  if (_setMode(path, mode) != 0) throw FileSystemException('chmod failed', path);
+}
+
 /// Sets the execute bit of [path] where the read one is set (like a
 /// considerate `chmod +x`), or clears it. It does nothing on Windows.
 /// Returns false if the file system refuses (e.g. EPERM on a USB stick).
 bool setExecutable(String path, bool x) {
-  final f = _chmod;
-  if (f == null) return true;
+  if (_chmod == null) return true;
   final mode = FileStat.statSync(path).mode & 0x1ff; // 0o777
   final read = mode & 0x124; // 0o444
   final next = x ? mode | (read >> 2) : mode & ~0x49; // 0o111
-  if (next == mode) return true;
-  final p = path.toNativeUtf8();
-  try {
-    return f(p, next) == 0;
-  } finally {
-    malloc.free(p);
-  }
+  return next == mode || _setMode(path, next) == 0;
 }

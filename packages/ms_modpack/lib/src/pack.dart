@@ -12,6 +12,8 @@ import 'dart:convert';
 
 import 'package:ms_protocol/ms_protocol.dart';
 
+import 'json.dart';
+
 /// Name of the pack file at the server root.
 const String packFileName = 'minesync-pack.json';
 
@@ -77,7 +79,7 @@ final class CurseForgeRef {
   const CurseForgeRef({this.projectId, this.fileId, this.pageUrl, this.allowDistribution = false});
 
   factory CurseForgeRef.fromJson(Object? j) {
-    final m = _obj(j, 'curseforge');
+    final m = jsonObject(j, 'curseforge');
     final page = _optStr(m, 'pageUrl');
     if (page != null && !isHttpsUrl(page, allowHttp: true)) {
       throw FormatException('invalid curseforge.pageUrl: $page');
@@ -184,13 +186,13 @@ final class PackMod {
   }
 
   factory PackMod.fromJson(Object? j) {
-    final m = _obj(j, 'mod');
+    final m = jsonObject(j, 'mod');
     final cf = m['curseforge'];
     return PackMod(
-      path: _str(m, 'path'),
+      path: jsonString(m, 'path'),
       name: _optStr(m, 'name'),
-      sha1: _str(m, 'sha1'),
-      sha512: _str(m, 'sha512'),
+      sha1: jsonString(m, 'sha1'),
+      sha512: jsonString(m, 'sha512'),
       size: _int(m, 'size'),
       side: PackSide.parse(m['side'] ?? 'both'),
       optional: m['optional'] == true,
@@ -393,7 +395,7 @@ final class Pack {
   }
 
   factory Pack.fromJson(Object? j) {
-    final m = _obj(j, 'pack');
+    final m = jsonObject(j, 'pack');
     final f = m['format'];
     if (f != packFormat) throw FormatException('unsupported pack format: $f');
     final mods = m['mods'];
@@ -402,7 +404,7 @@ final class Pack {
     }
     return Pack(
       name: _optStr(m, 'name'),
-      mcVersion: _str(m, 'minecraft'),
+      mcVersion: jsonString(m, 'minecraft'),
       loader: Loader.parse(m['loader']),
       loaderVersion: _optStr(m, 'loaderVersion'),
       mods: [for (final x in (mods as List<Object?>?) ?? const []) PackMod.fromJson(x)],
@@ -450,25 +452,6 @@ final class Pack {
   PackMod? byProject(String projectId) => _mods.where((m) => m.projectId == projectId).firstOrNull;
 
   PackMod? byKey(String key) => _mods.where((m) => m.key == key).firstOrNull;
-
-  /// The mod at [location] of the server folder (even if disabled).
-  PackMod? byLocation(String location) {
-    final k = caseFoldKey(location);
-    return _mods
-        .where((m) => caseFoldKey(m.location) == k || caseFoldKey(m.diskLocation) == k)
-        .firstOrNull;
-  }
-
-  /// The active mods for a side.
-  Iterable<PackMod> active(PackSide side) => _mods.where(
-    (m) =>
-        !m.disabled &&
-        switch (side) {
-          PackSide.client => m.side.onClient,
-          PackSide.server => m.side.onServer,
-          PackSide.both => true,
-        },
-  );
 
   Pack copyWith({
     String? name,
@@ -625,22 +608,6 @@ final class LocalFile {
   final String? sha512;
 }
 
-/// Comparison between the pack and the jars actually present.
-final class PackCheck {
-  const PackCheck({required this.missing, required this.mismatched, required this.untracked});
-
-  /// Pack mods whose file is missing (in [PackMod.diskLocation]).
-  final List<PackMod> missing;
-
-  /// Pack mods whose file is there but with another SHA-1 (replaced by hand).
-  final List<(PackMod, LocalFile)> mismatched;
-
-  /// Present jars that the pack does not know.
-  final List<LocalFile> untracked;
-
-  bool get isClean => missing.isEmpty && mismatched.isEmpty && untracked.isEmpty;
-}
-
 /// True if [path] (relative to the server root) is a file the pack should
 /// know: a jar in `mods/` or `client-overrides/mods/` (even disabled), at
 /// the first level.
@@ -651,30 +618,6 @@ bool isModLocation(String path) {
   final parts = file.split('/');
   return (parts.length == 2 && parts[0] == 'mods') ||
       (parts.length == 3 && parts[0] == clientOverridesDir && parts[1] == 'mods');
-}
-
-/// Compares [pack] with the files [files] of the server folder (at least
-/// those for which [isModLocation] is true are needed).
-PackCheck checkPack(Pack pack, Iterable<LocalFile> files) {
-  final byLoc = <String, LocalFile>{for (final f in files) caseFoldKey(f.path): f};
-  final missing = <PackMod>[];
-  final mismatched = <(PackMod, LocalFile)>[];
-  final known = <String>{};
-  for (final m in pack.mods) {
-    final k = caseFoldKey(m.diskLocation);
-    known.add(k);
-    final f = byLoc[k];
-    if (f == null) {
-      missing.add(m);
-    } else if (f.sha1 != m.sha1 || f.size != m.size) {
-      mismatched.add((m, f));
-    }
-  }
-  final untracked = [
-    for (final f in files)
-      if (isModLocation(f.path) && !known.contains(caseFoldKey(f.path))) f,
-  ]..sort((a, b) => comparePaths(a.path, b.path));
-  return PackCheck(missing: missing, mismatched: mismatched, untracked: untracked);
 }
 
 /// [p] with also the mods required (even indirectly) by a mod that is on the
@@ -731,14 +674,6 @@ PackMod manualEntry(LocalFile f, {PackSide? side, String? name}) {
 }
 
 // ---------------------------------------------------------------- JSON helper
-
-Map<String, Object?> _obj(Object? v, String what) =>
-    v is Map<String, Object?> ? v : throw FormatException('$what: expected an object');
-
-String _str(Map<String, Object?> m, String k) {
-  final v = m[k];
-  return v is String ? v : throw FormatException('$k: expected a string');
-}
 
 String? _optStr(Map<String, Object?> m, String k) {
   final v = m[k];

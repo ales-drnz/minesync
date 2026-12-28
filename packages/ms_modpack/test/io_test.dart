@@ -159,10 +159,7 @@ void main() {
 
       final scan = await scanModFiles(root);
       expect([for (final f in scan) f.path], ['mods/aPr-1.0.jar', 'mods/other.jar']);
-      final check = checkPack(pack, scan);
-      expect(check.isClean, isFalse);
-      expect(check.untracked.single.path, 'mods/other.jar');
-      expect(manualEntry(check.untracked.single).sha512, isNotNull);
+      expect(manualEntry(scan.last).sha512, isNotNull);
 
       // disabling it: a rename, no network
       final off = fabricPack([a.copyWith(disabled: true)]);
@@ -391,7 +388,6 @@ void main() {
       );
       expect(r2.eulaWritten, isTrue);
       expect(await File(p.join(dir, 'eula.txt')).readAsString(), contains('eula=true'));
-      expect(await inst.latestRelease(), '1.21.1');
       await expectLater(
         inst.install(ServerInstallRequest(dir: dir, mcVersion: '9.9', loader: Loader.vanilla)),
         throwsA(isA<InstallFailed>()),

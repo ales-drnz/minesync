@@ -25,6 +25,7 @@
 //   fake:join NAME / fake:leave NAME   "NAME joined the game" / "NAME left the game"
 //   fake:burst N [R]  N lines "BURST <seq> <epoch µs>" at R lines/s (0 or
 //                   absent: full speed), then "BURST-END N <ms>"
+//   fake:flood N    one line of N MiB of "x", then "FLOOD-END"
 //   fake:stderr MSG one line on stderr
 //   fake:crash [C]  fake stack trace on stderr and exit C (default 1)
 //   fake:freeze     stops reading stdin forever (console blocked)
@@ -235,6 +236,8 @@ final class _FakeServer {
       case 'fake:burst':
         final f = rest.split(' ');
         unawaited(_burst(int.parse(f[0]), f.length > 1 ? int.parse(f[1]) : 0));
+      case 'fake:flood':
+        unawaited(_flood(int.parse(rest)));
       case 'fake:stderr':
         _err(rest);
       case 'fake:crash':
@@ -313,6 +316,16 @@ final class _FakeServer {
       }
     }
     _write(stdout, 'BURST-END $n ${sw.elapsedMilliseconds}\n');
+  }
+
+  Future<void> _flood(int mib) async {
+    final piece = 'x' * (1 << 20);
+    for (var i = 0; i < mib; i++) {
+      _write(stdout, piece);
+      await stdout.flush();
+    }
+    _write(stdout, '\n');
+    _info('FLOOD-END');
   }
 
   void _writeState(String name, String content) {

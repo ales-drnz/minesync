@@ -1,5 +1,5 @@
-# Analisi statica comune a tutto il workspace: lints raccomandati più
-# controlli di tipo stretti e qualche regola di stile.
+# Static analysis shared by the whole workspace: the recommended lints plus
+# strict type checks and a few style rules.
 include: package:lints/recommended.yaml
 
 analyzer:

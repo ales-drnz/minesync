@@ -1,5 +1,5 @@
 tags:
-  # scenari con processi veri (launcher e app finta compilati): lenti, ma
-  # girano comunque con un semplice `dart test`
+  # scenarios with real processes (compiled launcher and fake app): slow, but
+  # a plain `dart test` still runs them
   scenario:
     timeout: 5m

@@ -58,9 +58,8 @@ final class ModrinthUnavailable implements Exception {
 
 /// Rate limit state read from the last response.
 final class RateLimit {
-  const RateLimit({required this.limit, required this.remaining, required this.resetMs});
+  const RateLimit({required this.remaining, required this.resetMs});
 
-  final int limit;
   final int remaining;
 
   /// When it resets (ms since the epoch, client clock).
@@ -160,10 +159,8 @@ final class ModrinthClient {
   final Future<void> Function(Duration) _sleep;
   final int Function() _now;
 
-  RateLimit? _rate;
-
   /// The limits from the last response, if Modrinth sent them.
-  RateLimit? get rateLimit => _rate;
+  RateLimit? _rate;
 
   // ---------------------------------------------------------------- API
 
@@ -229,12 +226,6 @@ final class ModrinthClient {
     return _decode(() => [for (final v in _list(j)) MrVersion.fromJson(v)]);
   }
 
-  /// A version by id.
-  Future<MrVersion> version(String id) async {
-    final j = await _get('version/${Uri.encodeComponent(id)}');
-    return _decode(() => MrVersion.fromJson(j));
-  }
-
   /// Several versions by id.
   Future<List<MrVersion>> versionsByIds(Iterable<String> ids) async {
     final l = ids.toSet().toList()..sort();
@@ -255,25 +246,6 @@ final class ModrinthClient {
       'hashes': l,
       'algorithm': algorithm.name,
     }, ttl: hashCacheTtl);
-    return _decode(() => _versionMap(j));
-  }
-
-  /// Latest compatible version for each file: hash → version (the same one
-  /// too, if it is already the latest).
-  Future<Map<String, MrVersion>> updates(
-    Iterable<String> hashes, {
-    MrHash algorithm = MrHash.sha1,
-    required Iterable<String> loaders,
-    required Iterable<String> gameVersions,
-  }) async {
-    final l = hashes.map((h) => h.toLowerCase()).toSet().toList()..sort();
-    if (l.isEmpty) return const {};
-    final j = await _post('version_files/update', {
-      'hashes': l,
-      'algorithm': algorithm.name,
-      'loaders': loaders.toList(),
-      'game_versions': gameVersions.toList(),
-    }, ttl: cacheTtl);
     return _decode(() => _versionMap(j));
   }
 
@@ -362,11 +334,10 @@ final class ModrinthClient {
   }
 
   void _readLimit(Map<String, String> h) {
-    final limit = int.tryParse(h['x-ratelimit-limit'] ?? '');
     final rem = int.tryParse(h['x-ratelimit-remaining'] ?? '');
     final reset = int.tryParse(h['x-ratelimit-reset'] ?? '');
-    if (limit == null || rem == null || reset == null) return;
-    _rate = RateLimit(limit: limit, remaining: rem, resetMs: _now() + reset * 1000);
+    if (rem == null || reset == null) return;
+    _rate = RateLimit(remaining: rem, resetMs: _now() + reset * 1000);
   }
 
   /// With the limit exhausted it waits for the reset (at most [maxWait]).

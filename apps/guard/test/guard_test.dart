@@ -8,6 +8,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:minesync_guard/minesync_guard.dart';
+import 'package:minesync_guard/src/lines.dart';
 import 'package:test/test.dart';
 
 import 'support/harness.dart';
@@ -257,6 +258,24 @@ void main() {
     await c.kill();
     expect((await c.exit).reason, GuardExit.killed);
     await expectLater(c.send('list'), throwsA(isA<NotRunning>()));
+  });
+
+  test('B-SESSION-16 a huge line without a newline does not grow the guard', () async {
+    final s = scenario('flood');
+    final (c, log) = await startServer(s);
+    await log.waitFor('Done (');
+    await c.send('fake:flood 200');
+    await log.waitFor('FLOOD-END', const Duration(seconds: 60));
+    // compared by length: a failure must not print the line
+    expect(log.lines.singleWhere((l) => l.startsWith('xxx')).length, maxLineLength);
+    if (Platform.isLinux) {
+      final peak = RegExp(
+        r'VmHWM:\s+(\d+) kB',
+      ).firstMatch(File('/proc/${c.guardPid}/status').readAsStringSync())!;
+      expect(int.parse(peak[1]!), lessThan(120 << 10), reason: 'peak memory of the guard, KiB');
+    }
+    await c.stop();
+    expect((await c.exit).reason, GuardExit.stopped);
   });
 
   test('burst of lines: none lost, in order', () async {

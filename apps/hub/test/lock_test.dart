@@ -91,8 +91,13 @@ void main() {
         body: PushBegin(parent: 0, parentDigest: emptyDigest, lockToken: tok, manifest: m).toJson(),
       );
       final pid = beg.obj['pushId']! as String;
-      for (final e in files.values) {
-        await t.req('PUT', '/pushes/$pid/blobs/${sha256Hex(Uint8List.fromList(e))}', raw: e);
+      // in groups: one by one they take too long on a busy machine
+      final all = files.values.toList();
+      for (var i = 0; i < all.length; i += 40) {
+        await Future.wait([
+          for (final e in all.skip(i).take(40))
+            t.req('PUT', '/pushes/$pid/blobs/${sha256Hex(Uint8List.fromList(e))}', raw: e),
+        ]);
       }
       final c = t.store.commit(alice, pid);
       await t.store.acquire(carol, admin: true, id: space, info: const LockInfo(), force: true);

@@ -10,7 +10,6 @@ import 'dart:typed_data';
 import 'package:ms_protocol/ms_protocol.dart';
 
 import 'compress.dart';
-import 'windows_retry.dart';
 
 /// The hub does not answer (network, DNS, connection refused, timeout).
 final class HubUnreachable implements Exception {
@@ -133,23 +132,10 @@ final class HubClient {
   Future<GenerationSummary> commitPush(String pushId) async =>
       GenerationSummary.fromJson(await _json('POST', 'pushes/${_seg(pushId)}/commit'));
 
-  Future<void> abortPush(String pushId) => _json('DELETE', 'pushes/${_seg(pushId)}');
-
-  Future<List<HubEvent>> events({int? after}) async => (await eventsAfter(after ?? 0)).events;
-
-  /// Events with seq > [after], oldest first, filterable by space and type.
-  Future<EventPage> eventsAfter(
-    int after, {
-    int? limit,
-    String? space,
-    List<String>? types,
-  }) async => EventPage.fromJson(
-    await _json(
-      'GET',
-      'events',
-      query: {if (after > 0) 'after': '$after', ..._eventFilters(limit, space, types)},
-    ),
-  );
+  /// Events with seq > [after], oldest first.
+  Future<List<HubEvent>> events({int after = 0}) async => EventPage.fromJson(
+    await _json('GET', 'events', query: {if (after > 0) 'after': '$after'}),
+  ).events;
 
   /// Events older than [before], **most recent first** (also those already
   /// out of the hub's memory, read from disk): to browse the activity
@@ -163,17 +149,16 @@ final class HubClient {
     await _json(
       'GET',
       'events',
-      query: {'before': '$before', ..._eventFilters(limit, space, types)},
+      query: {
+        'before': '$before',
+        'limit': ?limit?.toString(),
+        'space': ?space,
+        if (types != null && types.isNotEmpty) 'types': types.join(','),
+      },
     ),
   );
 
-  static Map<String, String> _eventFilters(int? limit, String? space, List<String>? types) => {
-    'limit': ?limit?.toString(),
-    'space': ?space,
-    if (types != null && types.isNotEmpty) 'types': types.join(','),
-  };
-
-  // --- lock, history, cleanup, world ------------------------------------------
+  // --- port probe, cleanup ----------------------------------------------------
 
   /// Restarts the game lock's port probe. 409 `not_locked` without a live
   /// game lock, 409 `feature_off` with the probe switched off, 429
@@ -198,121 +183,6 @@ final class HubClient {
   Future<GcReport> gc({int? keep, String? space}) async => GcReport.fromJson(
     await _json('POST', space == null ? 'gc' : 'spaces/${_seg(space)}/gc', body: {'keep': ?keep}),
   );
-
-  /// Space used on the hub, per space.
-  Future<HubUsage> usage() async => HubUsage.fromJson(await _json('GET', 'usage'));
-
-  /// level.dat, server.properties and world summary of the HEAD.
-  Future<WorldInfo> world(String id) async =>
-      WorldInfo.fromJson(await _json('GET', 'spaces/${_seg(id)}/world'));
-
-  Future<PlayerList> players(String id) async =>
-      PlayerList.fromJson(await _json('GET', 'spaces/${_seg(id)}/players'));
-
-  Future<ModList> mods(String id) async =>
-      ModList.fromJson(await _json('GET', 'spaces/${_seg(id)}/mods'));
-
-  /// Sessions and leaderboards.
-  Future<SpaceStats> stats(String id) async =>
-      SpaceStats.fromJson(await _json('GET', 'spaces/${_seg(id)}/stats'));
-
-  /// What generation [n] changes compared to the previous one; at most
-  /// [limit] rows per group (hub default: [diffDefaultLimit]).
-  Future<GenerationChanges> diff(String id, int n, {int? limit}) async =>
-      GenerationChanges.fromJson(
-        await _json(
-          'GET',
-          'spaces/${_seg(id)}/generations/$n/diff',
-          query: {'limit': ?limit?.toString()},
-        ),
-      );
-
-  /// New head equal to the current one with a single file taken from an
-  /// earlier generation (admin, no live lock).
-  Future<GenerationSummary> restoreFile(String id, RestoreFileRequest r) async =>
-      GenerationSummary.fromJson(
-        await _json('POST', 'spaces/${_seg(id)}/restore-file', body: r.toJson()),
-      );
-
-  /// Bytes that would be freed by deleting generation [n] (admin).
-  Future<int> freedBy(String id, int n) async {
-    final j = await _json('GET', 'spaces/${_seg(id)}/generations/$n/freed') as Map<String, Object?>;
-    return j['bytes'] as int? ?? 0;
-  }
-
-  /// Deletes generation [n], not the head (admin, irreversible).
-  Future<({int deleted, int bytes})> deleteGeneration(String id, int n) async {
-    final j = await _json('DELETE', 'spaces/${_seg(id)}/generations/$n') as Map<String, Object?>;
-    return (deleted: j['deleted'] as int? ?? n, bytes: j['bytes'] as int? ?? 0);
-  }
-
-  /// Downloads generation [n] (the head if null) as a ZIP into the file
-  /// [path]. The file appears only complete: it is written to
-  /// `<path>.part` and renamed at the end; on an error the partial is
-  /// deleted. [onProgress] receives the bytes arrived and the total (if the
-  /// hub says it). Returns the bytes written.
-  Future<int> exportZip(
-    String id,
-    String path, {
-    int? n,
-    void Function(int received, int? total)? onProgress,
-    Future<Object>? abort,
-  }) async {
-    final what = 'zip $id';
-    final req = await _open('GET', _u('spaces/${_seg(id)}/generations/${n ?? 'head'}/zip'));
-    final watch = _Watchdog(idleTimeout, () => req.abort(TransferStalled(what)));
-    Object? aborted;
-    final detach = _onAbort(abort, (reason) {
-      aborted = reason;
-      req.abort(reason);
-    });
-    final part = File('$path.part');
-    IOSink? out;
-    var done = false;
-    try {
-      final res = await _close(req);
-      watch.kick();
-      if (res.statusCode != 200) await _drainOrThrow(res);
-      watch.stop();
-      final total = res.contentLength >= 0 ? res.contentLength : null;
-      final sink = out = part.openWrite();
-      var got = 0;
-      await for (final b in _idle(res, what)) {
-        sink.add(b);
-        got += b.length;
-        onProgress?.call(got, total);
-      }
-      out = null;
-      await sink.close();
-      if (total != null && got != total) {
-        throw HubUnreachable('incomplete ZIP: $got of $total bytes');
-      }
-      await renameRetrying(part, path);
-      done = true;
-      return got;
-    } on FileSystemException {
-      // local disk (full, permissions): not the hub's fault
-      rethrow;
-    } on IOException catch (e) {
-      if (aborted != null) throw aborted!;
-      throw watch.fired ? TransferStalled(what) : HubUnreachable(e);
-    } finally {
-      watch.stop();
-      if (!done) {
-        try {
-          await out?.close();
-        } on Object {
-          // the partial is deleted anyway
-        }
-        try {
-          if (part.existsSync()) part.deleteSync();
-        } on FileSystemException {
-          // nothing to be done
-        }
-      }
-      detach();
-    }
-  }
 
   /// Real-time events (Server-Sent Events). The stream ends when the
   /// connection drops: whoever uses it reconnects passing the last `seq`

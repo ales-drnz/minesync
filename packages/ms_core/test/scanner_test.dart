@@ -268,8 +268,7 @@ void main() {
       final p = '${root.path}/state.json';
       await writeAtomic(p, utf8.encode('uno'));
       await writeAtomic(p, utf8.encode('due'));
-      writeAtomicSync(p, utf8.encode('tre'));
-      expect(File(p).readAsStringSync(), 'tre');
+      expect(File(p).readAsStringSync(), 'due');
       expect(root.listSync().map((e) => e.path).where((p) => p.endsWith(partSuffix)), isEmpty);
     });
 

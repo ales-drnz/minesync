@@ -127,27 +127,23 @@ void main() {
     });
   });
 
-  group('comparison with the files', () {
-    test('missing, replaced by hand, unknown', () {
-      final c = installed(create);
-      final s = installed(sodium);
-      final pack = fabricPack([c, s]);
-      final files = [
-        LocalFile(path: c.location, size: c.size, sha1: c.sha1),
-        LocalFile(path: s.location, size: 3, sha1: 'f' * 40),
-        const LocalFile(path: 'mods/unknown.jar', size: 4, sha1: 'aaaa'),
-        const LocalFile(path: 'mods/sub/deep.jar', size: 4, sha1: 'bbbb'),
-        const LocalFile(path: 'config/x.toml', size: 4, sha1: 'cccc'),
-        const LocalFile(path: 'client-overrides/mods/cl.jar.disabled', size: 4, sha1: 'dddd'),
-      ];
-      final r = checkPack(pack, files);
-      expect(r.missing, isEmpty);
-      expect(r.mismatched.single.$1.projectId, 'sodiumPr');
-      expect(
-        [for (final f in r.untracked) f.path],
-        ['client-overrides/mods/cl.jar.disabled', 'mods/unknown.jar'],
-      );
-      expect(checkPack(pack, const []).missing.length, 2);
+  test('a CurseForge reference survives JSON, distribution forbidden by default', () {
+    final m = manual('mods/towers.jar').copyWith(
+      source: PackSource.curseforge,
+      curseforge: const CurseForgeRef(
+        pageUrl: 'https://www.curseforge.com/minecraft/mc-mods/towers',
+      ),
+    );
+    expect(m.curseforge!.allowDistribution, isFalse);
+    expect(PackMod.fromJson(m.toJson()), m);
+  });
+
+  group('unknown jars', () {
+    test('only first-level jars are mods, even disabled', () {
+      expect(isModLocation('mods/a.jar'), isTrue);
+      expect(isModLocation('client-overrides/mods/a.jar.disabled'), isTrue);
+      expect(isModLocation('mods/sub/deep.jar'), isFalse);
+      expect(isModLocation('config/x.toml'), isFalse);
     });
 
     test('an unknown jar becomes manual, by default server only', () {
@@ -173,19 +169,6 @@ void main() {
         () => manualEntry(const LocalFile(path: 'mods/z.jar', size: 1, sha1: 'a')),
         throwsArgumentError,
       );
-    });
-
-    test('CurseForge by hand: page, no URL, distribution forbidden', () {
-      final b = fakeJar('towers');
-      final m = curseForgeEntry(
-        LocalFile(path: 'mods/towers.jar', size: b.length, sha1: sha1Of(b), sha512: sha512Of(b)),
-        pageUrl: curseForgeProjectUrl('ancient-towers'),
-        side: PackSide.both,
-      );
-      expect(m.source, PackSource.curseforge);
-      expect(m.downloads, isEmpty);
-      expect(m.curseforge!.allowDistribution, isFalse);
-      expect(PackMod.fromJson(m.toJson()), m);
     });
   });
 

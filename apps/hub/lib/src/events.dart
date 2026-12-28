@@ -204,7 +204,7 @@ final class EventLog {
       await _file!.writeString('${jsonEncode(e.toJson())}\n');
       _inSegment++;
     } catch (err) {
-      stderr.writeln('eventi: scrittura fallita: $err');
+      stderr.writeln('events: write failed: $err');
     }
   }
 
