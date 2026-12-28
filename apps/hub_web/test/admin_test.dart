@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minesync_hub_web/src/pages/admin/sections/system_section.dart';
 import 'package:minesync_hub_web/src/pages/server/server_page.dart';
+import 'package:minesync_hub_web/src/router.dart';
 import 'package:minesync_hub_web/src/state/hub_state.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
@@ -39,6 +40,13 @@ Future<void> autosave(WidgetTester t) async {
 /// Button with the screen reader label [label].
 Finder semButton(String label) =>
     find.byWidgetPredicate((w) => w is MsButton && (w.semanticLabel ?? w.label) == label);
+
+/// Texts of the row of [server] in the cleanup preview.
+List<String> previewRow(WidgetTester t, String server) {
+  final table = t.widget<MsTable>(find.byType(MsTable));
+  final row = table.rows.firstWhere((r) => (r.first as MsText).text!.startsWith(server));
+  return [for (final c in row) (c as MsText).text!];
+}
 
 /// A PATCH of [section] with exactly [fields].
 void expectPatch((String, Map<String, Object?>) p, String section, Map<String, Object?> fields) {
@@ -157,24 +165,24 @@ void main() {
       final (s, api) = adminState();
       await openAdmin(t, s, 'history');
       expect(api.calls, contains('gcPreview keep=null history=30/24/14'));
-      expect(msText('soglia di blocco: 1,0 GB'), findsOneWidget);
-      expect(msText('Creativo: da 128 a 44 versioni'), findsOneWidget);
-      expect(msText('regole proprie'), findsOneWidget);
+      expect(msTextContaining('soglia di blocco: 1,0 GB'), findsOneWidget);
+      expect(previewRow(t, 'Creativo'), ['Creativo', '128', '44', 'circa 3,9 GB']);
+      expect(previewRow(t, 'Avventura').first, 'Avventura, regole proprie');
       await t.enterText(msInput('Conserva sempre le ultime'), '10');
       await t.pump(const Duration(milliseconds: 500));
       await settle(t);
       expect(api.calls, contains('gcPreview keep=null history=10/24/14'));
-      expect(msText('Survival: da 41 a 24 versioni'), findsOneWidget);
+      expect(previewRow(t, 'Survival').sublist(0, 3), ['Survival', '41', '24']);
     });
 
     testWidgets('minimum space: the higher of the two applies, with today\'s value', (t) async {
       final (s, api) = adminState();
       await openAdmin(t, s, 'history');
       // 2 % of 2 TB = 40 GB > 1 GB
-      expect(msText('attualmente 40 GB (il 2 % di 2,0 TB)'), findsOneWidget);
+      expect(msText('Attualmente 40 GB (il 2 % di 2,0 TB)'), findsOneWidget);
       await t.enterText(msInput('Spazio libero minimo GB'), '100');
       await t.pump();
-      expect(msText('attualmente 100 GB (i 100 GB)'), findsOneWidget);
+      expect(msText('Attualmente 100 GB (i 100 GB)'), findsOneWidget);
       await autosave(t);
       expectPatch(api.patches.single, 'disk', {'minFreeGiB': 100});
     });
@@ -219,10 +227,10 @@ void main() {
         ),
         findsNWidgets(3),
       );
-      expect(msText('Tu'), findsOneWidget);
+      expect(msText('Tu, admin da configurazione'), findsOneWidget);
       expect(msText('Non rimovibile'), findsOneWidget);
       expect(msText('Non autorizzato'), findsOneWidget);
-      expect(msText('senza nome'), findsOneWidget);
+      expect(msText('Senza nome'), findsOneWidget);
       expect(semButton('Rendi membro alice'), findsNothing);
     });
 
@@ -246,7 +254,7 @@ void main() {
       expect(api.calls.where((c) => c.startsWith('setRole')), isEmpty);
       await t.tap(semButton('Rendi admin bob'));
       await settle(t);
-      await t.tap(msButton('Rendi admin').last);
+      await t.tap(msButton('Rendi admin'));
       await settle(t);
       expect(api.calls, contains('setRole ${bob.id} admin'));
       expect(toastTitled('bob ora è admin'), findsOneWidget);
@@ -259,13 +267,13 @@ void main() {
       await openAdmin(t, s, 'members');
       await t.tap(semButton('Rendi membro carol'));
       await settle(t);
-      await t.tap(msButton('Rendi membro').last);
+      await t.tap(msButton('Rendi membro'));
       await settle(t);
       expect(toastTitled('Serve almeno un admin'), findsOneWidget);
       api.roleError = const ApiError(ErrorCode.fromConfig, 'from config');
       await t.tap(semButton('Rendi membro carol'));
       await settle(t);
-      await t.tap(msButton('Rendi membro').last);
+      await t.tap(msButton('Rendi membro'));
       await settle(t);
       expect(toastTitled('Questo admin è fissato nella configurazione dell\'hub'), findsOneWidget);
     });
@@ -340,16 +348,19 @@ void main() {
       await openAdmin(t, s, 'exclusions');
       expect(
         find.byWidgetPredicate(
-          (w) => w is MsSegmented<Profile> && w.segments.first.label == 'Minecraft (3 server)',
+          (w) =>
+              w is MsSegmented<Profile> &&
+              w.segments.first.label == 'Minecraft' &&
+              w.segments.first.count == '3',
         ),
         findsOneWidget,
       );
-      expect(semButton('Rimuovi .minesync*'), findsNothing);
+      expect(find.bySemanticsLabel('Rimuovi .minesync*'), findsNothing);
       await t.enterText(msInput('Nuovo pattern'), 'bluemap/**');
       await t.tap(msButton('Aggiungi'));
       // the page scrolls to keep the box in view above the bar
       await settle(t);
-      await t.tap(semButton('Rimuovi logs/**'));
+      await t.tap(find.bySemanticsLabel('Rimuovi logs/**'));
       await autosave(t);
       final (sec, f) = api.patches.single;
       expect(sec, 'exclusions');
@@ -366,15 +377,19 @@ void main() {
       final (s, api) = adminState();
       await openAdmin(t, s, 'exclusions');
       await t.enterText(msInput('Verifica un percorso'), 'logs/latest.log');
-      await t.tap(msButton('Verifica'));
       await settle(t);
       expect(api.calls, contains('testExclusion logs/latest.log ${minecraftExclusions.length}'));
       expect(msState('Escluso'), findsOneWidget);
       expect(msText('logs/**'), findsWidgets);
       await t.enterText(msInput('Verifica un percorso'), 'world/region/r.0.0.mca');
-      await t.tap(msButton('Verifica'));
       await settle(t);
       expect(msState('Inviato all\'hub'), findsOneWidget);
+      // the answer follows the patterns
+      await t.enterText(msInput('Nuovo pattern'), 'world/**');
+      await t.tap(msButton('Aggiungi'));
+      await settle(t);
+      expect(msState('Escluso'), findsOneWidget);
+      await autosave(t);
     });
   });
 
@@ -421,7 +436,7 @@ void main() {
     testWidgets('test of a row\'s topic', (t) async {
       final (s, api) = adminState();
       await openAdmin(t, s, 'telegram');
-      expect(msText('chat principale'), findsNWidgets(2));
+      expect(msText('Chat principale'), findsNWidgets(2));
       await t.tap(semButton('Verifica il topic di Creativo'));
       await settle(t);
       expect(api.calls, contains('testTelegram space=creativo topic=null chat=null'));
@@ -431,8 +446,6 @@ void main() {
     testWidgets('Trova chat and Usa questa: the chat is saved', (t) async {
       final (s, api) = adminState();
       await openAdmin(t, s, 'telegram');
-      await t.tap(msButton('Come trovare l\'ID della chat'));
-      await t.pump();
       await t.tap(msButton('Trova chat'));
       await settle(t);
       expect(msText('Gruppo di prova'), findsOneWidget);
@@ -456,7 +469,7 @@ void main() {
     testWidgets('Sostituisci and Rimuovi the token', (t) async {
       final (s, api) = adminState();
       await openAdmin(t, s, 'telegram');
-      await t.tap(msButton('Sostituisci'));
+      await t.tap(msButton('Sostituisci…'));
       await settle(t);
       await t.enterText(
         find.descendant(of: find.byType(MsDialog), matching: find.byType(MsTextInput)),
@@ -466,7 +479,7 @@ void main() {
       await settle(t);
       expect(api.telegramPatches.single, {'token': '123:${'a' * 35}'});
       expect(msText('•••••••••••• aaaa'), findsOneWidget);
-      await t.tap(msButton('Rimuovi'));
+      await t.tap(msButton('Rimuovi…'));
       await settle(t);
       await t.tap(msButton('Rimuovi il token'));
       await settle(t);
@@ -534,7 +547,7 @@ void main() {
         find.byWidgetPredicate((w) => w is MsListRow && w.title == 'Salvataggio automatico ogni'),
       );
       await settle(t);
-      expect(documentTitle(t), 'Sessioni di gioco (Homelab)');
+      expect(documentTitle(t), 'Sessioni (Homelab)');
       expect(msText('1 server ha valori propri'), findsOneWidget);
     });
 
@@ -546,6 +559,99 @@ void main() {
       await t.tap(find.bySemanticsLabel('Generale').first);
       await settle(t);
       expectPatch(api.patches.single, 'stats', {'sessionsKept': 60});
+    });
+
+    testWidgets('a value to correct stays, with the bar, in every section', (t) async {
+      final (s, api) = adminState();
+      await openAdmin(t, s, 'stats');
+      final box = msInput('Sessioni conservate per server');
+      await t.enterText(box, '5000');
+      await t.pump();
+      await t.tap(find.bySemanticsLabel('Generale').first);
+      await settle(t);
+      expect(find.byType(MsChangeBar), findsOneWidget);
+      await t.tap(find.bySemanticsLabel('Statistiche').first);
+      await settle(t);
+      expect(t.widget<MsTextInput>(box).controller!.text, '5000');
+      expect(msText('Scrivi un numero da 1 a 1.000'), findsOneWidget);
+      await t.tap(msButton('Annulla'));
+      await settle(t);
+      expect(find.byType(MsChangeBar), findsNothing);
+      expect(t.widget<MsTextInput>(box).controller!.text, isNot('5000'));
+      expect(api.patches, isEmpty);
+    });
+
+    testWidgets('leaving the area with a value to correct says it is not saved', (t) async {
+      final (s, _) = adminState();
+      await openAdmin(t, s, 'stats');
+      await t.enterText(msInput('Sessioni conservate per server'), '5000');
+      await t.pump();
+      await t.tap(find.bySemanticsLabel('Download').first);
+      await settle(t);
+      expect(toastTitled('Modifiche di Admin non salvate'), findsOneWidget);
+    });
+
+    testWidgets('leaving the area saves, and a failure is still told', (t) async {
+      final (s, api) = adminState();
+      api.patchError = offline;
+      await openAdmin(t, s, 'stats');
+      await t.enterText(msInput('Sessioni conservate per server'), '60');
+      await t.pump();
+      await t.tap(find.bySemanticsLabel('Download').first);
+      await settle(t);
+      expectPatch(api.patches.single, 'stats', {'sessionsKept': 60});
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is MsToast && w.data.error && w.data.detail == 'Modifiche di Admin non salvate',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a failed save keeps the bar and says so', (t) async {
+      final (s, api) = adminState();
+      api.patchError = offline;
+      await openAdmin(t, s, 'stats');
+      await t.enterText(msInput('Sessioni conservate per server'), '60');
+      await autosave(t);
+      expect(msText('Salvataggio non riuscito.'), findsOneWidget);
+      api.patchError = null;
+      await t.tap(msButton('Salva e applica'));
+      await settle(t);
+      expect(find.byType(MsChangeBar), findsNothing);
+      expectPatch(api.patches.last, 'stats', {'sessionsKept': 60});
+    });
+
+    testWidgets('phone: while searching the select names the results', (t) async {
+      final (s, _) = adminState();
+      await openAdmin(t, s, 'general', size: const Size(390, 2400));
+      await t.enterText(msInput('Cerca un\'impostazione'), 'token');
+      await t.pump();
+      final select = t.widget<MsSelect<AdminSection?>>(find.byType(MsSelect<AdminSection?>));
+      expect(select.options.singleWhere((o) => o.value == select.value).label, 'Risultati');
+      await t.tap(find.byWidgetPredicate((w) => w is MsListRow && w.title == 'Token del bot'));
+      await settle(t);
+      expect(documentTitle(t), 'Telegram (Homelab)');
+    });
+
+    testWidgets('nothing overflows: narrow, 200 % text, long names', (t) async {
+      final names = {'survival': 'Il server della compagnia con un nome lunghissimo'};
+      for (final (w, scale) in [(390.0, 1.0), (320.0, 1.0), (390.0, 2.0), (1000.0, 2.0)]) {
+        for (final sec in AdminSection.values) {
+          final (s, _) = adminState();
+          s.debugSet(
+            spaces: [
+              for (final sp in sampleSpaces())
+                SpaceSummary.fromJson({...sp.toJson(), 'name': names[sp.id] ?? sp.name}),
+            ],
+          );
+          t.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+          await openAdmin(t, s, sec.slug, size: Size(w, 1400));
+          expect(t.takeException(), isNull, reason: '${sec.slug} at $w, text $scale');
+          await t.pumpWidget(const SizedBox());
+        }
+      }
     });
 
     testWidgets('unreadable settings: error with Riprova', (t) async {
@@ -608,7 +714,7 @@ void main() {
         'admin_phone_menu',
         s,
         location: '/admin/general',
-        size: const Size(375, 2000),
+        size: const Size(390, 2000),
         prepare: settle,
       );
     });
@@ -620,7 +726,7 @@ void main() {
         'admin_phone_telegram',
         s,
         location: '/admin/telegram',
-        size: const Size(375, 4200),
+        size: const Size(390, 4200),
         prepare: settle,
       );
     });

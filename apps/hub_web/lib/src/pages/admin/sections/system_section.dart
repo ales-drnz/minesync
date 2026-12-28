@@ -5,11 +5,11 @@
 import 'package:flutter/widgets.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
+import 'package:ms_views/ms_views.dart' show DiskLevel;
 
 import '../../../l10n/l10n.dart';
 import '../../../widgets/feedback.dart';
 import '../admin_data.dart';
-import '../widgets/disk_level.dart';
 import '../widgets/section_load.dart';
 
 /// Signature state of the published updates.
@@ -54,18 +54,8 @@ class SystemSection extends StatelessWidget {
     final dns = sys.dns;
     return MsStack(
       children: [
-        MsSplitRow(
-          start: Align(
-            alignment: Alignment.centerLeft,
-            child: MsChip(a.readOnly, icon: MsIcons.lock),
-          ),
-          end: MsButton(
-            label: a.copyDiag,
-            icon: MsIcons.copy,
-            onPressed: () => copyToClipboard(context, diagnostics(sys)),
-          ),
-        ),
         MsList(
+          dense: true,
           children: [
             row(
               a.version,
@@ -80,7 +70,7 @@ class SystemSection extends StatelessWidget {
                 flat: true,
                 semanticLabel: a.disk,
                 valueLabel: s.fmt.percentSpaced(diskUsed(sys.disk)),
-                tone: diskTone(sys.disk),
+                tone: DiskLevel.of(sys.disk).tone,
               ),
             ),
             row(a.http, mono(sys.http), env: 'MINESYNC_ADDR'),
@@ -147,6 +137,15 @@ class SystemSection extends StatelessWidget {
               a.web,
               sys.webBuild == null ? none('—') : mono(a.webValue(sys.webBuild!)),
               env: 'MINESYNC_WEB',
+            ),
+          ],
+        ),
+        MsWrap(
+          children: [
+            MsButton(
+              label: a.copyDiag,
+              icon: MsIcons.copy,
+              onPressed: () => copyToClipboard(context, diagnostics(sys)),
             ),
           ],
         ),

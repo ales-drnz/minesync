@@ -1,6 +1,9 @@
 // Default exclusions per profile (minecraft/generic, with how many servers use
-// them): locked system patterns, add/remove, «Test a path» with `POST
-// /exclusions/test` on the draft list.
+// them): locked system patterns, add/remove, how a pattern is written, and what
+// becomes of a path, asked with `POST /exclusions/test` while one types and
+// again at every change of the patterns.
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
@@ -23,12 +26,23 @@ class _ExclusionsSectionState extends State<ExclusionsSection> {
   final _add = TextEditingController();
   final _path = TextEditingController();
   String? _addError;
+
+  /// What the preview was last asked for.
+  (String, Profile, List<String>)? _asked;
+  Timer? _timer;
   ExclusionTest? _result;
   Object? _testError;
-  bool _testing = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    AdminScope.of(context);
+    _preview();
+  }
 
   @override
   void dispose() {
+    _timer?.cancel();
     _add.dispose();
     _path.dispose();
     super.dispose();
@@ -62,158 +76,178 @@ class _ExclusionsSectionState extends State<ExclusionsSection> {
     d.set('exclusions', _field, _list(d)..remove(p));
   }
 
-  Future<void> _test() async {
-    final path = _path.text.trim();
-    if (path.isEmpty) return;
+  /// Asks again if the path, the profile or the patterns are not those of the
+  /// last answer.
+  void _preview() {
     final d = AdminScope.read(context);
-    setState(() => _testing = true);
-    try {
-      final r = await d.app.api.testExclusion(path: path, profile: _profile, patterns: _list(d));
-      if (mounted) {
-        setState(() {
-          _result = r;
-          _testError = null;
-        });
-      }
-    } on Object catch (e) {
-      if (mounted) setState(() => _testError = e);
-    } finally {
-      if (mounted) setState(() => _testing = false);
+    final ask = (_path.text.trim(), _profile, _list(d));
+    final last = _asked;
+    if (last != null && last.$1 == ask.$1 && last.$2 == ask.$2 && sameValue(last.$3, ask.$3)) {
+      return;
     }
+    _asked = ask;
+    _timer?.cancel();
+    if (ask.$1.isEmpty) {
+      _result = null;
+      _testError = null;
+      return;
+    }
+    _timer = Timer(const Duration(milliseconds: 300), () async {
+      ExclusionTest? result;
+      Object? error;
+      try {
+        result = await d.app.api.testExclusion(path: ask.$1, profile: ask.$2, patterns: ask.$3);
+      } on Object catch (e) {
+        error = e;
+      }
+      if (!mounted || _asked != ask) return;
+      setState(() {
+        _result = result;
+        _testError = error;
+      });
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final d = AdminScope.of(context);
     final app = HubStateScope.of(context);
-    final s = context.s;
-    final b = s.admin.bot;
+    final b = context.s.admin.bot;
     int count(Profile p) => app.spaces.where((sp) => sp.profile == p).length;
-    final list = _list(d);
-    MsText small(String t) => MsText(t, role: MsTextRole.bodyS, tone: MsTextTone.secondary);
-    final listPart = MsStack(
+    return MsStack(
+      gap: 32,
       children: [
-        MsFieldNotes(
-          label: b.profile,
-          child: MsSegmented<Profile>(
-            semanticLabel: b.profile,
-            value: _profile,
-            segments: [
-              MsSegment(
-                value: Profile.minecraft,
-                label: b.profileCount(b.minecraft, count(Profile.minecraft)),
-              ),
-              MsSegment(
-                value: Profile.generic,
-                label: b.profileCount(b.generic, count(Profile.generic)),
-              ),
-            ],
-            onChanged: (p) => setState(() {
-              _profile = p;
-              _result = null;
-              _addError = null;
-            }),
-          ),
-        ),
-        MsList(
-          dense: true,
-          semanticLabel: b.exTitle,
+        MsStack(
           children: [
-            for (final p in systemExclusions)
-              MsListRow(
-                title: p,
-                mono: true,
-                trailing: MsChip(b.system, icon: MsIcons.lock),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: MsSegmented<Profile>(
+                semanticLabel: b.profile,
+                value: _profile,
+                segments: [
+                  for (final (p, name) in [
+                    (Profile.minecraft, b.minecraft),
+                    (Profile.generic, b.generic),
+                  ])
+                    MsSegment(value: p, label: name, count: '${count(p)}'),
+                ],
+                onChanged: (p) => setState(() {
+                  _profile = p;
+                  _addError = null;
+                  _preview();
+                }),
               ),
-            for (final p in list)
-              MsListRow(
-                title: p,
-                mono: true,
-                trailing: MsButton.icon(
-                  icon: MsIcons.x,
-                  label: b.removePattern(p),
-                  size: MsButtonSize.small,
-                  onPressed: () => _remove(p),
-                ),
+            ),
+            MsPane(
+              child: MsStack(
+                children: [
+                  Semantics(
+                    container: true,
+                    explicitChildNodes: true,
+                    label: b.exTitle,
+                    child: MsWrap(
+                      children: [
+                        for (final p in systemExclusions) MsChip.pattern(p),
+                        for (final p in _list(d))
+                          MsChip.pattern(
+                            p,
+                            removeLabel: b.removePattern(p),
+                            onRemove: () => _remove(p),
+                          ),
+                      ],
+                    ),
+                  ),
+                  MsFieldNotes(
+                    error: _addError,
+                    child: MsSplitRow(
+                      gap: 8,
+                      runGap: 8,
+                      start: MsTextInput(
+                        controller: _add,
+                        semanticLabel: b.newPattern,
+                        placeholder: b.newPatternHint,
+                        failed: _addError != null,
+                        onSubmitted: (_) => _addPattern(),
+                      ),
+                      end: MsButton(label: b.add, icon: MsIcons.plus, onPressed: _addPattern),
+                    ),
+                  ),
+                  ?fieldFoot(
+                    context,
+                    section: 'exclusions',
+                    field: _field,
+                    text: (v) => b.patterns((v! as List).length),
+                  ),
+                  MsText(b.exNote, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
+                ],
               ),
-          ],
-        ),
-        MsTextInput(
-          controller: _add,
-          label: b.newPattern,
-          mono: true,
-          placeholder: b.newPatternHint,
-          error: _addError,
-          onSubmitted: (_) => _addPattern(),
-          actions: [MsButton(label: b.add, icon: MsIcons.plus, onPressed: _addPattern)],
-        ),
-        ?fieldFoot(
-          context,
-          section: 'exclusions',
-          field: _field,
-          text: (v) => '${(v! as List).length} pattern',
-        ),
-      ],
-    );
-    final r = _result;
-    final testPart = MsStack(
-      children: [
-        MsTextInput(
-          controller: _path,
-          label: b.testTitle,
-          help: b.testHint,
-          error: _testError == null ? null : errorText(s, _testError!),
-          mono: true,
-          placeholder: b.testPlaceholder,
-          onSubmitted: (_) => _test(),
-          actions: [
-            MsButton(
-              label: b.testButton,
-              icon: MsIcons.search,
-              loading: _testing,
-              onPressed: _testing ? null : _test,
             ),
           ],
         ),
-        if (_testError == null && r != null)
-          MsStack(
-            gap: 4,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              r.excluded
-                  ? MsStateMark(icon: MsIcons.filter, label: b.excluded, tone: MsTone.play)
-                  : MsStateMark(icon: MsIcons.upload, label: b.goesToHub, tone: MsTone.free),
-              MsText(r.path, role: MsTextRole.mono),
-              if (r.excluded)
-                MsWrap(
-                  children: [
-                    small(r.source == ExclusionSource.system ? b.bySystem : b.byRule),
-                    if (r.pattern != null) MsText(r.pattern!, role: MsTextRole.mono),
-                  ],
-                ),
-            ],
-          ),
-        small(b.exNote),
-      ],
-    );
-    return MsStack(
-      children: [
-        MsWrap(
-          gap: 16,
+        MsStack(
           children: [
-            for (final (code, what) in b.exSyntax)
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: PixelScope.of(context).d(8),
-                children: [
-                  MsText(code, role: MsTextRole.mono),
-                  Flexible(child: small(what)),
-                ],
-              ),
+            MsSectionHead(b.howTitle),
+            MsList(
+              dense: true,
+              children: [
+                for (final (code, what) in b.exSyntax)
+                  MsRowBox(
+                    child: Row(
+                      spacing: PixelScope.of(context).d(16),
+                      children: [
+                        SizedBox(
+                          width: PixelScope.of(
+                            context,
+                          ).d(MediaQuery.textScalerOf(context).scale(80)),
+                          child: MsText(code, role: MsTextRole.mono),
+                        ),
+                        Expanded(child: MsText(what, role: MsTextRole.label)),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
           ],
         ),
-        MsColumns(minWidth: 300, children: [(3, listPart), (2, testPart)]),
+        MsStack(
+          children: [
+            MsSectionHead(b.testTitle),
+            MsPane(
+              child: MsStack(
+                children: [
+                  MsTextInput(
+                    controller: _path,
+                    semanticLabel: b.testTitle,
+                    placeholder: b.testPlaceholder,
+                    error: _testError == null ? null : errorText(context.s, _testError!),
+                    onChanged: (_) => setState(_preview),
+                  ),
+                  if (_result case final r?) _outcome(context, r),
+                ],
+              ),
+            ),
+          ],
+        ),
       ],
+    );
+  }
+
+  Widget _outcome(BuildContext context, ExclusionTest r) {
+    final b = context.s.admin.bot;
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: MsWrap(
+        children: [
+          r.excluded
+              ? MsStateMark(icon: MsIcons.filter, label: b.excluded, tone: MsTone.play)
+              : MsStateMark(icon: MsIcons.upload, label: b.goesToHub, tone: MsTone.free),
+          if (r.excluded) ...[
+            MsText(r.source == ExclusionSource.system ? b.bySystem : b.byRule),
+            if (r.pattern != null) MsText(r.pattern!, role: MsTextRole.mono),
+          ],
+        ],
+      ),
     );
   }
 }

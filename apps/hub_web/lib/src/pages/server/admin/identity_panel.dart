@@ -1,4 +1,4 @@
-// Name and profile of the server.
+// Icon, name, profile and id of the server.
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -8,6 +8,7 @@ import 'package:ms_ui/ms_ui.dart';
 import '../../../api/hub_api.dart';
 import '../../../l10n/l10n.dart';
 import '../../../widgets/feedback.dart';
+import '../../../widgets/page.dart';
 import 'patch.dart';
 
 class IdentityPanel extends StatefulWidget {
@@ -62,35 +63,47 @@ class _IdentityPanelState extends State<IdentityPanel> {
     final sp = widget.space;
     final changed = _name.text.trim() != sp.name && _name.text.trim().isNotEmpty;
     return MsStack(
+      gap: 0,
       children: [
         MsSectionHead(a.identityTitle),
-        MsTextInput(
-          controller: _name,
-          label: a.name,
-          help: a.nameHint,
-          error: _error,
-          maxLength: 40,
-          onSubmitted: (_) => _rename(),
-          actions: [
-            MsButton(
-              label: a.rename,
-              loading: _busy,
-              onPressed: _busy || !changed ? null : _rename,
-            ),
-          ],
-        ),
         MsList(
           children: [
             MsSettingRow(
-              title: a.idLabel,
-              description: sp.dnsName,
-              control: MsText(sp.id, role: MsTextRole.mono),
+              title: a.icon,
+              description: a.iconHint,
+              control: SpaceIcon(id: sp.id),
+            ),
+            MsSettingRow(
+              title: a.name,
+              description: a.nameHint,
+              wideControl: true,
+              control: SizedBox(
+                width: PixelScope.of(context).d(400),
+                child: MsTextInput(
+                  controller: _name,
+                  semanticLabel: a.name,
+                  error: _error,
+                  maxLength: 40,
+                  onSubmitted: (_) => _rename(),
+                  actions: [
+                    MsButton(
+                      label: a.rename,
+                      loading: _busy,
+                      onPressed: _busy || !changed ? null : _rename,
+                    ),
+                  ],
+                ),
+              ),
             ),
             MsSettingRow(
               title: a.profile,
               description: a.profileHint,
-              value: context.s.world.profile(sp.profile),
-              control: MsChip(a.readOnly, icon: MsIcons.lock),
+              control: MsText(s.world.profile(sp.profile), role: MsTextRole.label),
+            ),
+            MsSettingRow(
+              title: a.idLabel,
+              description: a.idHint,
+              control: MsText(sp.id, role: MsTextRole.mono),
             ),
           ],
         ),

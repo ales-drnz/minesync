@@ -1,22 +1,24 @@
-// Mods tab: summary (how many, how much they weigh, loader, without metadata),
-// list with the jar icon (or the default icon), search, sorting and filters,
-// detail with version, loader, authors, description, site (http/https only,
-// opened in a new tab), license; or "nessun metadato".
+// Mods tab: what is on the server, with the detail of a mod beside the list
+// (version, loader, authors, site opened in a new tab, license), or what the
+// players need to join.
 import 'package:flutter/widgets.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
+import 'package:ms_views/ms_views.dart' show ModRow, modTitle;
 
 import '../../../api/pack_file.dart';
 import '../../../l10n/l10n.dart';
 import '../../../state/hub_state.dart';
 import '../../../widgets/lazy_rows.dart';
+import '../widgets/list_detail.dart';
 import '../widgets/load_state.dart';
+import '../widgets/tab_head.dart';
 import 'mod_detail.dart';
-import 'pack_card.dart';
+import 'pack_view.dart';
 
 enum ModSort { name, size, recent }
 
-enum ModFilter { all, meta, bare, changed }
+enum ModFilter { all, server, client, disabled, bare, changed }
 
 class ModsTab extends StatefulWidget {
   const ModsTab({super.key, required this.space});
@@ -34,6 +36,7 @@ class _ModsTabState extends State<ModsTab> {
   var _filter = ModFilter.all;
   String? _selected;
   bool _closed = false;
+  bool _packView = false;
 
   @override
   void initState() {
@@ -68,31 +71,65 @@ class _ModsTabState extends State<ModsTab> {
   }
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<(ClientPack, PackFile?)>(
-    future: _pack,
-    builder: (context, pack) => FutureBuilder<ModList>(
-      future: _list,
-      builder: (context, snap) {
-        if (!snap.hasData) return LoadState(error: snap.error, onRetry: () => setState(_load));
-        return MsStack(
-          gap: 32,
-          children: [
-            if (pack.data case (final p, _)) PackCard(space: widget.space, pack: p),
-            if (pack.hasError) MsText(context.s.pack.loadError, tone: MsTextTone.secondary),
-            _body(context, snap.data!, pack.data?.$2),
-          ],
-        );
-      },
-    ),
+  Widget build(BuildContext context) => MsStack(
+    gap: 24,
+    children: [
+      TabHead(space: widget.space, title: context.s.server.tabMods),
+      FutureBuilder<(ClientPack, PackFile?)>(
+        future: _pack,
+        builder: (context, pack) => FutureBuilder<ModList>(
+          future: _list,
+          builder: (context, list) {
+            if (!list.hasData) {
+              return LoadState(error: list.error, onRetry: () => setState(_load));
+            }
+            return _views(context, list.data!, pack);
+          },
+        ),
+      ),
+    ],
   );
 
-  bool _matches(ModInfo m, String q) =>
-      q.isEmpty ||
-      m.file.toLowerCase().contains(q) ||
-      (m.name?.toLowerCase().contains(q) ?? false) ||
-      m.authors.any((a) => a.toLowerCase().contains(q));
+  Widget _views(BuildContext context, ModList list, AsyncSnapshot<(ClientPack, PackFile?)> pack) {
+    final s = context.s;
+    final v = s.server;
+    final w = widget.space.world;
+    // without the icons both fit
+    final phone = MsTheme.phoneOf(context);
+    if (list.mods.isEmpty &&
+        widget.space.profile == Profile.minecraft &&
+        w != null &&
+        (w.loader == null || w.loader == Loader.vanilla)) {
+      return VanillaState(space: widget.space);
+    }
+    return MsStack(
+      gap: 24,
+      children: [
+        MsSegmented<bool>(
+          semanticLabel: v.viewLabel,
+          value: _packView,
+          segments: [
+            MsSegment(value: false, label: v.viewMods, icon: phone ? null : MsIcons.server),
+            MsSegment(value: true, label: s.pack.title, icon: phone ? null : MsIcons.players),
+          ],
+          onChanged: (p) => setState(() => _packView = p),
+        ),
+        if (!_packView)
+          _installed(context, list, pack.data?.$2?.byFile ?? const {})
+        else if (pack.data case (final p, _))
+          PackView(space: widget.space, pack: p)
+        else
+          LoadState(title: s.pack.loadError, error: pack.error, onRetry: () => setState(_load)),
+      ],
+    );
+  }
 
-  Widget _body(BuildContext context, ModList list, PackFile? packFile) {
+  static String _title(ModInfo m) => modTitle(m.name ?? m.file);
+
+  static bool _found(ModInfo m, String q) =>
+      [m.file, ?m.name, ...m.authors].any((t) => t.toLowerCase().contains(q));
+
+  Widget _installed(BuildContext context, ModList list, Map<String, PackEntry> byFile) {
     final s = context.s;
     final v = s.server;
     final f = s.fmt;
@@ -100,153 +137,152 @@ class _ModsTabState extends State<ModsTab> {
     if (mods.isEmpty) {
       return MsEmptyState(icon: MsIcons.mods, title: v.noModsTitle, text: v.noModsText);
     }
-    final byFile = packFile?.byFile ?? const <String, PackEntry>{};
-    final bare = mods.where((m) => m.bare).length;
-    final changed = mods.where((m) => m.changed).length;
+    PackEntry? entry(ModInfo m) => byFile[m.file.toLowerCase()];
+    bool keep(ModFilter k, ModInfo m) => switch (k) {
+      ModFilter.all => true,
+      ModFilter.server => entry(m)?.side == 'server',
+      ModFilter.client => entry(m)?.side == 'client',
+      ModFilter.disabled => entry(m)?.disabled ?? false,
+      ModFilter.bare => m.bare,
+      ModFilter.changed => m.changed,
+    };
+    final filters = [
+      for (final k in ModFilter.values)
+        if (mods.where((m) => keep(k, m)).length case final n when n > 0) (k, n),
+    ];
+    final filter = filters.any((e) => e.$1 == _filter) ? _filter : ModFilter.all;
     final q = _query.text.trim().toLowerCase();
-    final shown =
-        mods
-            .where((m) => _matches(m, q))
-            .where(
-              (m) => switch (_filter) {
-                ModFilter.all => true,
-                ModFilter.meta => !m.bare,
-                ModFilter.bare => m.bare,
-                ModFilter.changed => m.changed,
-              },
-            )
-            .toList()
-          ..sort(
-            (a, b) => switch (_sort) {
-              ModSort.name => modTitle(a).toLowerCase().compareTo(modTitle(b).toLowerCase()),
-              ModSort.size => b.size.compareTo(a.size),
-              ModSort.recent => (b.since ?? 0).compareTo(a.since ?? 0),
-            },
-          );
+    final shown = mods.where((m) => keep(filter, m) && _found(m, q)).toList()
+      ..sort(
+        (a, b) => switch (_sort) {
+          ModSort.name => _title(a).toLowerCase().compareTo(_title(b).toLowerCase()),
+          ModSort.size => b.size.compareTo(a.size),
+          ModSort.recent => (b.since ?? 0).compareTo(a.since ?? 0),
+        },
+      );
+    final phone = MsTheme.phoneOf(context);
     final sel = _closed
         ? null
         : mods.where((m) => m.file == _selected).firstOrNull ?? shown.firstOrNull;
-    final lo = list.chip.loader;
-    final summary = MsStats(
-      children: [
-        MsStat(value: '${mods.length}', label: v.modsLabel),
-        MsStat(value: f.size(list.bytes), label: v.modsTotal),
-        MsStat(
-          value: lo == null ? '—' : s.world.loader(lo.name),
-          label: v.loaderLabel(list.chip.loaderVersion),
-        ),
-        MsStat(value: '$bare', label: v.bareLabel),
-      ],
-    );
-    final listPart = MsStack(
-      gap: 12,
-      children: [
-        MsSplitRow(
-          start: MsTextInput(
-            controller: _query,
-            icon: MsIcons.search,
-            placeholder: v.searchMods,
-            semanticLabel: v.searchModsLabel,
-          ),
-          end: MsSelect<ModSort>(
-            semanticLabel: v.sortMods,
-            width: 216,
-            value: _sort,
-            options: [
-              for (final k in ModSort.values)
-                MsSelectOption(
-                  value: k,
-                  label: switch (k) {
-                    ModSort.name => v.sortName,
-                    ModSort.size => v.sortSize,
-                    ModSort.recent => v.sortRecent,
-                  },
-                ),
-            ],
-            onChanged: (k) => setState(() => _sort = k),
-          ),
-        ),
-        MsSegmented<ModFilter>(
-          semanticLabel: v.filterMods,
-          value: _filter,
-          segments: [
-            for (final (k, n) in [
-              (ModFilter.all, mods.length),
-              (ModFilter.meta, mods.length - bare),
-              (ModFilter.bare, bare),
-              if (changed > 0) (ModFilter.changed, changed),
-            ])
-              MsSegment(
-                value: k,
-                label: switch (k) {
-                  ModFilter.all => v.filterAll(n),
-                  ModFilter.meta => v.filterMeta(n),
-                  ModFilter.bare => v.filterBare(n),
-                  ModFilter.changed => v.filterChanged(s.fmt.gen(list.n), n),
-                },
-              ),
-          ],
-          onChanged: (k) => setState(() => _filter = k),
-        ),
-        if (shown.isEmpty)
-          MsText(v.noMatch, tone: MsTextTone.secondary)
-        else
-          LazyRows(
+    final rows = shown.isEmpty
+        ? MsText(v.noMatch, tone: MsTextTone.secondary)
+        : LazyRows(
             count: shown.length,
             row: (context, i) {
               final m = shown[i];
-              final e = byFile[m.file.toLowerCase()];
-              return MsListRow(
-                leading: ModIcon(space: widget.space.id, mod: m),
-                title: modTitle(m),
-                meta: [
-                  if (m.bare) ...[m.file, v.noMetaShort] else ...[?m.version, m.file],
-                  if (e?.disabled ?? false)
-                    s.pack.disabled
-                  else if (e?.optional ?? false)
-                    s.pack.optional,
-                ],
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: PixelScope.of(context).d(8),
-                  children: [
-                    // exceptions at a glance: the side has an icon, explained by
-                    // its tooltip
-                    if (e != null && !e.disabled && e.side == 'server')
-                      MsTooltip(message: s.pack.sideServerTip, child: const MsIcon(MsIcons.server))
-                    else if (e != null && !e.disabled && e.side == 'client')
-                      MsTooltip(message: s.pack.sideClientTip, child: const MsIcon(MsIcons.user)),
-                    MsText(f.size(m.size), role: MsTextRole.mono, tone: MsTextTone.secondary),
+              final e = entry(m);
+              final here = !phone && sel?.file == m.file;
+              return Semantics(
+                selected: here ? true : null,
+                child: ModRow(
+                  name: _title(m),
+                  version: m.version,
+                  side: e?.side,
+                  notes: [
+                    m.file,
+                    if (m.bare) v.noMetaShort,
+                    if (e?.optional ?? false) s.pack.optional,
                   ],
+                  enabled: !(e?.disabled ?? false),
+                  leading: ModIcon(space: widget.space.id, mod: m),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: PixelScope.of(context).d(8),
+                    children: [
+                      MsText(f.size(m.size), role: MsTextRole.mono, tone: MsTextTone.secondary),
+                      if (here) const MsIcon(MsIcons.chev, size: 16),
+                    ],
+                  ),
+                  onPressed: () => setState(() {
+                    _selected = m.file;
+                    _closed = false;
+                  }),
                 ),
-                selected: sel?.file == m.file,
-                semanticLabel: modTitle(m),
-                onPressed: () => setState(() {
-                  _selected = m.file;
-                  _closed = false;
-                }),
               );
             },
             builder: (context, rows, {required all}) =>
                 MsList(semanticLabel: v.modsListLabel, children: rows),
-          ),
-        if (shown.length != mods.length)
-          MsText(v.shownOf(shown.length, mods.length), tone: MsTextTone.secondary),
-      ],
-    );
-    final detail = sel == null
-        ? null
-        : ModDetail(
-            key: ValueKey(sel.file),
-            space: widget.space.id,
-            mod: sel,
-            onClose: () => setState(() => _closed = true),
           );
     return MsStack(
-      gap: 24,
+      gap: 0,
       children: [
-        summary,
-        MsColumns(children: [(3, listPart), if (detail != null) (2, detail)]),
+        MsSectionHead(
+          v.installed,
+          trailing: MsText(
+            '${s.world.mods(mods.length)}, ${f.size(list.bytes)}',
+            tone: MsTextTone.secondary,
+          ),
+        ),
+        ListDetail(
+          flex: const (3, 2),
+          back: v.installed,
+          open: _selected != null,
+          onBack: () => setState(() => _selected = null),
+          list: MsStack(
+            gap: 12,
+            children: [
+              MsSplitRow(
+                gap: 8,
+                runGap: 8,
+                start: MsTextInput(
+                  controller: _query,
+                  icon: MsIcons.search,
+                  placeholder: v.searchMods,
+                  semanticLabel: v.searchModsLabel,
+                ),
+                end: MsSelect<ModSort>(
+                  semanticLabel: v.sortMods,
+                  width: phone ? null : 216,
+                  value: _sort,
+                  options: [
+                    for (final k in ModSort.values)
+                      MsSelectOption(
+                        value: k,
+                        label: switch (k) {
+                          ModSort.name => v.sortName,
+                          ModSort.size => v.sortSize,
+                          ModSort.recent => v.sortRecent,
+                        },
+                      ),
+                  ],
+                  onChanged: (k) => setState(() => _sort = k),
+                ),
+              ),
+              MsSegmented<ModFilter>(
+                semanticLabel: v.filterMods,
+                value: filter,
+                segments: [
+                  for (final (k, n) in filters)
+                    MsSegment(
+                      value: k,
+                      count: '$n',
+                      label: switch (k) {
+                        ModFilter.all => v.filterAll,
+                        ModFilter.server => s.world.serverOnly,
+                        ModFilter.client => s.world.playersOnly,
+                        ModFilter.disabled => v.filterDisabled,
+                        ModFilter.bare => v.filterBare,
+                        ModFilter.changed => v.filterChanged(f.gen(list.n)),
+                      },
+                    ),
+                ],
+                onChanged: (k) => setState(() => _filter = k),
+              ),
+              rows,
+              if (shown.length != mods.length)
+                MsText(v.shownOf(shown.length, mods.length), tone: MsTextTone.secondary),
+              MsText(v.modsReadOnly, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
+            ],
+          ),
+          detail: sel == null
+              ? null
+              : ModDetail(
+                  key: ValueKey(sel.file),
+                  space: widget.space.id,
+                  mod: sel,
+                  onClose: phone ? null : () => setState(() => _closed = true),
+                ),
+        ),
       ],
     );
   }

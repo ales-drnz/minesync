@@ -1,7 +1,7 @@
-// «Players pack» card of the Mods tab: download of the .mrpack and
+// «Players pack» view of the Mods tab: download of the .mrpack and
 // of the mods only from the hub endpoints, generation, instructions for the
 // app, Prism and official launcher, CurseForge mods to download by hand, side
-// of each mod, vanilla server, member and admin view, golden.
+// of each mod, vanilla server, golden.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minesync_hub_web/src/api/pack_file.dart';
@@ -46,24 +46,27 @@ void _withPack(FakeHubApi api, {ClientPack pack = survivalPack}) {
   api.packFiles['survival'] = _packFile;
 }
 
+/// From the mods of the server to what the players need.
+Future<void> _open(WidgetTester t) async {
+  await settle(t);
+  await tapOn(t, find.bySemanticsLabel('Pacchetto per i giocatori'));
+}
+
 void main() {
   setUpAll(loadFonts);
 
   testWidgets('member: downloads .mrpack and mods only from the hub endpoints', (t) async {
     final s = serverState(me: bob, setup: _withPack);
     await pumpHub(t, s, location: '/server/survival/mods', size: _tall);
-    await settle(t);
-    expect(msText('Pacchetto per i giocatori'), findsOneWidget);
-    expect(msText('Aggiornato alla versione 41'), findsOneWidget);
+    await _open(t);
+    expect(msTextContaining('Aggiornato alla versione 41'), findsOneWidget);
     expect(msTextContaining('Fabric 0.16.14 per Minecraft 1.21.1 e le 3 mod'), findsOneWidget);
-    await tapOn(t, msButton('Scarica Survival-41.mrpack'));
-    await tapOn(t, msButton('Solo le mod (.zip, 148 MB)'));
+    await tapOn(t, msButton('Scarica il .mrpack (31 KB)'));
+    await tapOn(t, msButton('Scarica le mod (.zip, 148 MB)'));
     expect(fakePlatform(s).downloads.map((u) => u.path), [
       '/api/v1/spaces/survival/pack.mrpack',
       '/api/v1/spaces/survival/pack-mods.zip',
     ]);
-    // the note for admins is not there
-    expect(msTextContaining('Le mod si modificano dalla scheda Mod'), findsNothing);
   });
 
   testWidgets('side of each mod from minesync-pack.json', (t) async {
@@ -74,13 +77,13 @@ void main() {
       size: _tall,
     );
     await settle(t);
-    // as in the app: exceptions with an icon (the meaning in the tooltip),
-    // «client and server» with nothing, the state in words
-    Finder tag(String tip) => find.byWidgetPredicate((w) => w is MsTooltip && w.message == tip);
-    expect(tag('Solo sul server: i giocatori non la scaricano'), findsWidgets);
-    expect(tag('Solo per i giocatori: il server non la carica'), findsWidgets);
-    expect(msText('client e server'), findsNothing);
-    expect(msTextContaining('facoltativa per i giocatori'), findsWidgets);
+    // as in the app: only the exceptions, in words
+    final meta = {
+      for (final r in t.widgetList<MsListRow>(find.byType(MsListRow))) r.title: r.meta.join(', '),
+    };
+    expect(meta['server-tweak-local'], contains('Solo server'));
+    expect(meta['Turbo Render'], allOf(contains('Solo giocatori'), contains('facoltativa')));
+    expect(meta['Biomi Lontani'], isNot(contains('Solo')));
     expect(msTextContaining('Le mod si modificano dalla scheda Mod'), findsOneWidget);
   });
 
@@ -110,7 +113,7 @@ void main() {
       ),
     );
     await pumpHub(t, s, location: '/server/survival/mods', size: _tall);
-    await settle(t);
+    await _open(t);
     expect(msText('1 mod non è nel file'), findsOneWidget);
     await tapOn(t, msButton('Pagina di Torri Antiche'));
     expect(fakePlatform(s).opened.single.host, 'www.curseforge.com');
@@ -119,29 +122,18 @@ void main() {
   testWidgets('vanilla server: nothing to download', (t) async {
     await pumpHub(t, serverState(me: bob), location: '/server/creativo/mods');
     await settle(t);
-    expect(msText('Nessun pacchetto da scaricare'), findsOneWidget);
-    expect(msButton('Scarica Survival-41.mrpack'), findsNothing);
+    expect(msText('Server vanilla'), findsOneWidget);
+    expect(msButton('Scarica il .mrpack (31 KB)'), findsNothing);
   });
 
-  testWidgets('golden: pack, member view', (t) async {
+  testWidgets('golden: pack', (t) async {
     await expectHubGolden(
       t,
-      'server_pack_member',
+      'server_pack',
       serverState(me: bob, setup: _withPack),
       location: '/server/survival/mods',
-      size: _tall,
-      prepare: settle,
-    );
-  });
-
-  testWidgets('golden: pack, admin view', (t) async {
-    await expectHubGolden(
-      t,
-      'server_pack_admin',
-      serverState(setup: _withPack),
-      location: '/server/survival/mods',
-      size: _tall,
-      prepare: settle,
+      size: const Size(1280, 900),
+      prepare: _open,
     );
   });
 

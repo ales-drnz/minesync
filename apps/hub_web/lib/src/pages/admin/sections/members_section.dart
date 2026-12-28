@@ -1,7 +1,6 @@
-// Access and members: ZTNET state with «Check now», read-only
-// URL/token/network (masked, from environment variables), members table with
-// search and role change (admins from configuration cannot be touched), trust
-// and refresh times.
+// Access and members: ZTNET state with «Check now», members with search and
+// role change (admins from configuration cannot be touched), trust and refresh
+// times, read-only URL/token/network (masked, from environment variables).
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -120,9 +119,38 @@ class _MembersSectionState extends State<MembersSection> {
         if (ml == null)
           SectionLoad(error: d.membersError, title: a.colMember, onRetry: d.reloadMembers)
         else ...[
+          _ZtnetCard(status: z!, checking: _checking, onCheck: _check),
+          _members(context, ml),
+        ],
+        MsStack(
+          children: [
+            MsSectionHead(a.recognition),
+            MsList(
+              children: [
+                NumberSetting(
+                  section: 'members',
+                  field: 'trustHours',
+                  label: a.trust,
+                  hint: a.trustHint,
+                  unit: s.unitHours,
+                  text: (v) => s.hours(v! as int),
+                ),
+                NumberSetting(
+                  section: 'members',
+                  field: 'refreshSeconds',
+                  label: a.refresh,
+                  hint: a.refreshHint,
+                  unit: s.unitSeconds,
+                  text: (v) => s.seconds(v! as int),
+                ),
+              ],
+            ),
+          ],
+        ),
+        if (z != null)
           MsStack(
             children: [
-              _ZtnetCard(status: z!, checking: _checking, onCheck: _check),
+              MsSectionHead(s.statusZtnet, text: a.secretsNote),
               MsList(
                 children: [
                   env(a.ztUrl, z.url, 'ZTNET_URL'),
@@ -130,37 +158,13 @@ class _MembersSectionState extends State<MembersSection> {
                   env(a.ztNetwork, secret(z.networkHint), 'ZTNET_NETWORK_ID'),
                 ],
               ),
-              MsText(a.secretsNote, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
             ],
           ),
-          _membersTable(context, ml),
-        ],
-        MsList(
-          children: [
-            NumberSetting(
-              section: 'members',
-              field: 'trustHours',
-              label: a.trust,
-              hint: a.trustHint,
-              unit: s.unitHours,
-              text: (v) => s.hours(v! as int),
-            ),
-            NumberSetting(
-              section: 'members',
-              field: 'refreshSeconds',
-              label: a.refresh,
-              hint: a.refreshHint,
-              unit: s.unitSeconds,
-              text: (v) => s.seconds(v! as int),
-              defaultText: a.refreshDefault(d.defaultOf('members', 'refreshSeconds')! as int, 10),
-            ),
-          ],
-        ),
       ],
     );
   }
 
-  Widget _membersTable(BuildContext context, MemberList ml) {
+  Widget _members(BuildContext context, MemberList ml) {
     final s = context.s;
     final a = s.admin.access;
     final app = HubStateScope.of(context);
@@ -173,59 +177,15 @@ class _MembersSectionState extends State<MembersSection> {
             (m.ip ?? '').contains(q))
           m,
     ];
-    MsText small(String t) => MsText(t, role: MsTextRole.bodyS, tone: MsTextTone.secondary);
-    Widget last(MemberInfo m) {
-      final t = m.lastSeen;
-      if (t == null) return small(a.never);
-      final when = app.localTime(t);
-      return MsText(
-        app.now().difference(when).inMinutes < 2 ? a.now : s.fmt.ago(when, app.now()),
-        role: MsTextRole.bodyS,
-      );
-    }
-
-    Widget role(MemberInfo m) => MsStack(
-      gap: 4,
-      children: [
-        Row(
-          spacing: PixelScope.of(context).d(8),
-          children: [
-            MsIcon(m.role == MemberRole.admin ? MsIcons.crown : MsIcons.user, size: 16),
-            Flexible(child: MsText(m.role == MemberRole.admin ? a.roleAdmin : a.roleMember)),
-          ],
-        ),
-        if (m.fromConfig) small(a.fromConfig),
-      ],
-    );
-
-    Widget action(MemberInfo m) {
-      final name = m.name.isEmpty ? m.id : m.name;
-      if (!m.authorized) {
-        return MsStack(
-          gap: 4,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            MsChip(a.notAuthorized, tone: MsChipTone.warning, icon: MsIcons.warn),
-            small(a.authorizeInZtnet),
-          ],
-        );
-      }
-      if (m.fromConfig) return small(a.notRemovable);
-      final admin = m.role == MemberRole.admin;
-      return MsButton(
-        label: admin ? a.makeMember : a.makeAdmin,
-        size: MsButtonSize.small,
-        loading: _busy == m.id,
-        semanticLabel: admin ? a.makeMemberFor(name) : a.makeAdminFor(name),
-        onPressed: _busy != null
-            ? null
-            : () => _setRole(m, admin ? MemberRole.member : MemberRole.admin),
-      );
+    String last(MemberInfo m) {
+      if (m.lastSeen == null) return a.never;
+      final when = app.localTime(m.lastSeen!);
+      return app.now().difference(when).inMinutes < 2 ? a.now : s.fmt.ago(when, app.now());
     }
 
     return MsStack(
       children: [
-        MsSectionHead(a.seenTitle(ml.members.length)),
+        MsSectionHead('${a.membersTitle} (${ml.members.length})'),
         MsTextInput(
           controller: _q,
           icon: MsIcons.search,
@@ -235,52 +195,133 @@ class _MembersSectionState extends State<MembersSection> {
         if (shown.isEmpty)
           MsText(a.noMatch, tone: MsTextTone.secondary)
         else
-          MsTable(
-            semanticLabel: a.seenTitle(ml.members.length),
-            minWidth: 784,
-            columns: [
-              MsTableColumn(a.colMemberNode, width: 248),
-              MsTableColumn(a.colIp, flex: 2, end: false),
-              MsTableColumn(a.colLast, flex: 2, end: false),
-              MsTableColumn(a.colRole, width: 144, end: false),
-              MsTableColumn(a.colActions, flex: 3),
-            ],
-            rows: [
-              for (final m in shown)
-                [
-                  Row(
-                    spacing: PixelScope.of(context).d(12),
-                    children: [
-                      MsAvatar(m.name.isEmpty ? m.id : m.name, cell: 4, decorative: true),
-                      Expanded(
-                        child: MsStack(
-                          gap: 0,
-                          children: [
-                            MsText(
-                              m.name.isEmpty ? a.noName : m.name,
-                              role: MsTextRole.label,
-                              tone: m.name.isEmpty ? MsTextTone.secondary : MsTextTone.primary,
+          LayoutBuilder(
+            builder: (context, box) {
+              // the columns grow with the text; without room they go below
+              double w(double dp) =>
+                  PixelScope.of(context).d(MediaQuery.textScalerOf(context).scale(dp));
+              final wide = box.maxWidth >= w(720);
+              return MsList(
+                semanticLabel: a.membersTitle,
+                children: [
+                  for (final m in shown)
+                    MsRowBox(
+                      child: wide
+                          ? Row(
+                              spacing: PixelScope.of(context).d(16),
+                              children: [
+                                Expanded(child: _who(context, m)),
+                                SizedBox(
+                                  width: w(136),
+                                  child: _figure(a.colIp, m.ip ?? '—', mono: true),
+                                ),
+                                SizedBox(width: w(136), child: _figure(a.colLast, last(m))),
+                                SizedBox(
+                                  width: w(168),
+                                  child: Align(
+                                    alignment: AlignmentDirectional.centerEnd,
+                                    heightFactor: 1,
+                                    child: _action(context, m, end: true),
+                                  ),
+                                ),
+                              ],
+                            )
+                          : MsStack(
+                              gap: 12,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _who(context, m),
+                                MsWrap(
+                                  gap: 16,
+                                  children: [
+                                    _figure(a.colIp, m.ip ?? '—', mono: true),
+                                    _figure(a.colLast, last(m)),
+                                  ],
+                                ),
+                                _action(context, m),
+                              ],
                             ),
-                            MsText(m.id, role: MsTextRole.mono, tone: MsTextTone.secondary),
-                          ],
-                        ),
-                      ),
-                      if (m.id == app.me?.id) MsChip(a.you),
-                    ],
-                  ),
-                  MsText(m.ip ?? '—', role: MsTextRole.mono),
-                  last(m),
-                  role(m),
-                  action(m),
+                    ),
                 ],
+              );
+            },
+          ),
+        MsText(a.membersNote, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
+      ],
+    );
+  }
+
+  Widget _figure(String label, String value, {bool mono = false}) => MergeSemantics(
+    child: MsStack(
+      gap: 0,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        MsText(label, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
+        MsText(value, role: mono ? MsTextRole.mono : MsTextRole.label),
+      ],
+    ),
+  );
+
+  Widget _who(BuildContext context, MemberInfo m) {
+    final a = context.s.admin.access;
+    return Row(
+      spacing: PixelScope.of(context).d(16),
+      children: [
+        MsAvatar(m.name.isEmpty ? m.id : m.name, cell: 5, decorative: true),
+        Expanded(
+          child: MsStack(
+            gap: 0,
+            children: [
+              MsText(m.name.isEmpty ? a.noName : m.name, role: MsTextRole.label),
+              MsText(
+                a.roleLine(
+                  admin: m.role == MemberRole.admin,
+                  fromConfig: m.fromConfig,
+                  me: m.id == HubStateScope.of(context).me?.id,
+                ),
+                role: MsTextRole.bodyS,
+                tone: MsTextTone.secondary,
+              ),
+              MsText(m.id, role: MsTextRole.mono, tone: MsTextTone.secondary),
             ],
           ),
-        MsText.rich(
-          [for (final (t, b) in a.membersNote) MsSpan(t, strong: b)],
-          role: MsTextRole.bodyS,
-          tone: MsTextTone.secondary,
         ),
       ],
+    );
+  }
+
+  Widget _action(BuildContext context, MemberInfo m, {bool end = false}) {
+    final a = context.s.admin.access;
+    MsText small(String t) => MsText(t, role: MsTextRole.bodyS, tone: MsTextTone.secondary);
+    if (!m.authorized) {
+      return MsWrap(
+        end: end,
+        gap: 4,
+        children: [
+          MsChip(a.notAuthorized, tone: MsChipTone.warning, icon: MsIcons.warn),
+          small(a.authorizeInZtnet),
+        ],
+      );
+    }
+    if (m.fromConfig) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: PixelScope.of(context).d(8),
+        children: [
+          MsIcon(MsIcons.lock, size: 16, color: msToneColor(context, MsTextTone.secondary)),
+          Flexible(child: small(a.notRemovable)),
+        ],
+      );
+    }
+    final name = m.name.isEmpty ? m.id : m.name;
+    final admin = m.role == MemberRole.admin;
+    return MsButton(
+      label: '${admin ? a.makeMember : a.makeAdmin}…',
+      loading: _busy == m.id,
+      semanticLabel: admin ? a.makeMemberFor(name) : a.makeAdminFor(name),
+      onPressed: _busy != null
+          ? null
+          : () => _setRole(m, admin ? MemberRole.member : MemberRole.admin),
     );
   }
 }

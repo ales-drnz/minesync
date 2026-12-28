@@ -7,10 +7,12 @@ void main() {
   test('IT and EN differ in every area of the Server page', () {
     final it = WebStrings(Lang.it).server;
     final en = WebStrings(Lang.en).server;
-    expect(it.lockTitle, isNot(en.lockTitle));
+    expect(it.statsTitle, isNot(en.statsTitle));
     expect(it.history.emptyTitle, isNot(en.history.emptyTitle));
     expect(it.admin.dangerTitle, isNot(en.admin.dangerTitle));
-    expect(en.playersCount(2), '2 players');
+    String lead(int n) => en.playersLead(n, 0, 0, null, whitelist: false);
+    expect(lead(1), startsWith('1 player,'));
+    expect(lead(2), startsWith('2 players,'));
   });
 
   test('retention rules in a sentence', () {

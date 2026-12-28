@@ -1,4 +1,4 @@
-// A server's Administration tab: rename, own or inherited values, exclusions
+// A server's Admin tab: rename, own or inherited values, exclusions
 // (system and profile ones locked, own editable), cleanup with preview,
 // deletion (by typing the name; blocked with a live lock), golden. Admin only.
 import 'package:flutter/widgets.dart';
@@ -41,7 +41,7 @@ void main() {
     await tapOn(t, msButton('Rinomina'));
     expect(lastPatch(fakeApi(s), 'survival'), contains('name: Survival 2'));
     expect(toasts(t), contains('Nome cambiato in Survival 2'));
-    expect(msText('Survival 2'), findsWidgets);
+    expect(msTextContaining('Survival 2, Minecraft'), findsOneWidget);
   });
 
   testWidgets('values: inherit or customize, saving with the sections', (t) async {
@@ -49,8 +49,8 @@ void main() {
     await pumpHub(t, s, location: _loc, size: _tall);
     await settle(t);
     // retention is already customized (20 · 24 · 3)
-    expect(msText('Globale: ultime 30, 24 h, 7 giorni'), findsOneWidget);
-    expect(msText('ogni 5 min'), findsOneWidget);
+    expect(msText('Sull\'hub: ultime 30, 24 h, 7 giorni'), findsOneWidget);
+    expect(msText('Dall\'hub: ogni 5 min'), findsOneWidget);
     await tapOn(
       t,
       find.descendant(
@@ -113,13 +113,12 @@ void main() {
     await pumpHub(t, s, location: _loc, size: _tall);
     await settle(t);
     for (final p in systemExclusions) {
-      expect(msText(p), findsOneWidget);
+      expect(msChip(p), findsOneWidget);
     }
-    expect(msChip('Di sistema'), findsNWidgets(3));
-    expect(msButton('… altre 2 dal profilo Minecraft'), findsOneWidget);
-    await tapOn(t, msButton('… altre 2 dal profilo Minecraft'));
-    expect(msText('*.lock'), findsOneWidget);
-    expect(msButtonSem('Rimuovi logs/**'), findsNothing);
+    expect(msButton('Mostra altre 2'), findsOneWidget);
+    await tapOn(t, msButton('Mostra altre 2'));
+    expect(msChip('*.lock'), findsOneWidget);
+    expect(find.bySemanticsLabel('Rimuovi logs/**'), findsNothing);
 
     await t.enterText(_input('Nuovo pattern'), 'bluemap/**');
     await tapOn(t, msButton('Aggiungi'));
@@ -131,7 +130,7 @@ void main() {
       lastPatch(fakeApi(s), 'survival'),
       contains('exclusions: [bluemap/**, world/backups/**]'),
     );
-    await tapOn(t, msButtonSem('Rimuovi bluemap/**'));
+    await tapOn(t, find.bySemanticsLabel('Rimuovi bluemap/**'));
     expect(lastPatch(fakeApi(s), 'survival'), contains('exclusions: [world/backups/**]'));
     expect(toasts(t), contains('bluemap/** di nuovo sincronizzato'));
   });
@@ -207,7 +206,7 @@ void main() {
     expect(toasts(t), contains('bob sta giocando su questo server'));
   });
 
-  testWidgets('golden: Administration', (t) async {
+  testWidgets('golden: Admin', (t) async {
     await expectHubGolden(
       t,
       'server_admin',

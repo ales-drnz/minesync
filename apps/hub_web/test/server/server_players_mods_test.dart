@@ -1,5 +1,5 @@
-// Players and Mods tabs: cards with generated avatar (never a skin), search and
-// sorting, rankings; mods list with filters and detail (site only http/https
+// Players and Mods tabs: rows with generated avatar (never a skin), search and
+// sorting; mods list with filters and detail (site only http/https
 // opened in a new tab, "nessun metadato"), empty states, golden.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,8 +14,8 @@ import '../support/server_helpers.dart';
 
 const _tall = Size(1280, 2000);
 
-List<String> _cardOrder(WidgetTester t) => [
-  for (final c in t.widgetList<PlayerCard>(find.byType(PlayerCard))) playerName(c.player),
+List<String> _order(WidgetTester t) => [
+  for (final c in t.widgetList<PlayerRow>(find.byType(PlayerRow))) playerName(c.player),
 ];
 
 Finder _row(String title) =>
@@ -25,12 +25,11 @@ void main() {
   setUpAll(loadFonts);
 
   group('Players', () {
-    testWidgets('card: generated avatar, OP, whitelist, statistics', (t) async {
+    testWidgets('row: generated avatar, OP, whitelist, statistics', (t) async {
       await pumpHub(t, serverState(), location: '/server/survival/players', size: _tall);
       await settle(t);
-      expect(msText('4 giocatori'), findsOneWidget);
-      expect(msTextContaining('3 online, 2 OP, whitelist attiva'), findsOneWidget);
-      expect(find.byType(PlayerCard), findsNWidgets(4));
+      expect(msTextContaining('4 giocatori, 3 online, 2 OP, whitelist attiva'), findsOneWidget);
+      expect(find.byType(PlayerRow), findsNWidgets(4));
       // avatars generated from the name: no network image
       expect(find.byType(Image), findsNothing);
       expect(find.byWidgetPredicate((w) => w is MsAvatar && w.name == 'bob'), findsWidgets);
@@ -38,22 +37,20 @@ void main() {
       expect(msText('1.842'), findsWidgets);
       expect(msText('412 km'), findsWidgets);
       expect(msText('800 m'), findsWidgets);
-      // a single «Online» pill and one data row (host, OP, whitelist)
-      expect(msState('Online'), findsNWidgets(3));
-      expect(msText('in gioco ora'), findsNothing);
-      expect(msTextContaining('host'), findsWidgets);
-      expect(msTextContaining('Fuori whitelist'), findsOneWidget);
+      expect(msTextContaining('in gioco ora'), findsNWidgets(3));
+      expect(msTextContaining('host'), findsOneWidget);
+      expect(msTextContaining('fuori whitelist'), findsOneWidget);
     });
 
     testWidgets('search and sorting', (t) async {
       await pumpHub(t, serverState(), location: '/server/survival/players', size: _tall);
       await settle(t);
-      expect(_cardOrder(t), ['bob', 'carol', 'alice', 'dave']);
+      expect(_order(t), ['bob', 'carol', 'alice', 'dave']);
       await tapOn(t, find.bySemanticsLabel('Morti').first);
-      expect(_cardOrder(t), ['carol', 'bob', 'alice', 'dave']);
+      expect(_order(t), ['carol', 'bob', 'alice', 'dave']);
       await t.enterText(find.byType(EditableText).first, 'CAR');
       await settle(t);
-      expect(_cardOrder(t), ['carol']);
+      expect(_order(t), ['carol']);
       await t.enterText(find.byType(EditableText).first, 'zzz');
       await settle(t);
       expect(msText('Nessun risultato con questi filtri.'), findsOneWidget);
@@ -72,7 +69,7 @@ void main() {
       expect(msText('Non trovato: potrebbe essere stato eliminato'), findsOneWidget);
       fakeApi(s).playerLists['survival'] = samplePlayers();
       await tapOn(t, msButton('Riprova'));
-      expect(find.byType(PlayerCard), findsNWidgets(4));
+      expect(find.byType(PlayerRow), findsNWidgets(4));
     });
 
     testWidgets('golden: Players', (t) async {
@@ -145,17 +142,34 @@ void main() {
       await t.enterText(find.byType(EditableText).first, '');
       await settle(t);
       // segmented filters, as in the app
-      Finder segment(String label) => find.text(label);
-      await tapOn(t, segment('Senza metadati 1'));
+      Finder segment(String label) => find.bySemanticsLabel('$label (1)');
+      await tapOn(t, segment('Senza metadati'));
       expect(find.byType(MsListRow), findsOneWidget);
-      await tapOn(t, segment('Cambiate nell\'ultima versione 1'));
+      await tapOn(t, segment('Cambiate in #41'));
       expect(t.widget<MsListRow>(find.byType(MsListRow)).title, 'Forziere Plus');
+    });
+
+    testWidgets('phone: the detail takes the place of the list and gives it back', (t) async {
+      await pumpHub(
+        t,
+        serverState(),
+        location: '/server/survival/mods',
+        size: const Size(390, 844),
+      );
+      await settle(t);
+      expect(find.byType(ModDetail), findsNothing);
+      await tapOn(t, _row('Turbo Render'));
+      expect(find.byType(ModDetail), findsOneWidget);
+      expect(_row('Biomi Lontani'), findsNothing);
+      await tapOn(t, msButton('Installate'));
+      expect(find.byType(ModDetail), findsNothing);
+      expect(_row('Biomi Lontani'), findsOneWidget);
     });
 
     testWidgets('no mods: empty state', (t) async {
       await pumpHub(t, serverState(), location: '/server/creativo/mods');
       await settle(t);
-      expect(msText('Nessuna mod'), findsOneWidget);
+      expect(msText('Server vanilla'), findsOneWidget);
     });
 
     testWidgets('golden: Mods with detail', (t) async {

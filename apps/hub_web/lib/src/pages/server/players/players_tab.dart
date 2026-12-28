@@ -1,17 +1,18 @@
-// Players tab: one card per player (avatar generated from the name, never the
-// Mojang skin; OP, whitelist, online; play time, deaths, mobs killed,
-// distance), search, sorting and rankings per game.
+// Players tab: one row per player (avatar generated from the name, never the
+// Mojang skin; host, online or last seen, OP, whitelist; play time, deaths,
+// mobs killed, distance), with search and sorting.
 import 'package:flutter/widgets.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../../state/hub_state.dart';
+import '../../../widgets/lazy_rows.dart';
 import '../server_data.dart';
 import '../widgets/load_state.dart';
-import '../widgets/rank_row.dart';
+import '../widgets/tab_head.dart';
 
-/// Sort criterion of the cards.
+/// Sort criterion of the rows.
 enum PlayerSort { time, deaths, mobs, distance }
 
 int _metric(PlayerInfo p, PlayerSort k) => switch (k) {
@@ -68,41 +69,54 @@ class _PlayersTabState extends State<PlayersTab> {
   Widget build(BuildContext context) => FutureBuilder<PlayerList>(
     future: _list,
     builder: (context, snap) {
-      if (!snap.hasData) return LoadState(error: snap.error, onRetry: () => setState(_load));
-      return _body(context, snap.data!);
+      final list = snap.data;
+      final v = context.s.server;
+      return MsStack(
+        gap: 24,
+        children: [
+          TabHead(
+            space: widget.space,
+            title: v.tabPlayers,
+            more: list == null || list.players.isEmpty ? null : _lead(context, list),
+          ),
+          if (list == null)
+            LoadState(error: snap.error, onRetry: () => setState(_load))
+          else if (list.players.isEmpty)
+            MsEmptyState(icon: MsIcons.players, title: v.noPlayersTitle, text: v.noPlayersText)
+          else
+            _body(context, list.players),
+        ],
+      );
     },
   );
 
-  Widget _body(BuildContext context, PlayerList list) {
+  bool get _whitelist => ServerDataScope.of(context).world.value?.properties?.whitelist ?? false;
+
+  String _lead(BuildContext context, PlayerList list) {
     final app = HubStateScope.of(context);
-    final s = context.s;
-    final v = s.server;
     final all = list.players;
-    if (all.isEmpty) {
-      return MsEmptyState(icon: MsIcons.players, title: v.noPlayersTitle, text: v.noPlayersText);
-    }
-    final whitelistOn = ServerDataScope.of(context).world.value?.properties?.whitelist ?? false;
+    return context.s.server.playersLead(
+      all.length,
+      all.where((p) => p.online).length,
+      all.where((p) => p.op).length,
+      list.ts > 0 ? context.s.fmt.when(app.localTime(list.ts), app.now()) : null,
+      whitelist: _whitelist,
+    );
+  }
+
+  Widget _body(BuildContext context, List<PlayerInfo> all) {
+    final v = context.s.server;
     final q = _query.text.trim().toLowerCase();
-    final shown = all.where((p) => q.isEmpty || playerName(p).toLowerCase().contains(q)).toList()
+    final shown = all.where((p) => playerName(p).toLowerCase().contains(q)).toList()
       ..sort((a, b) => _metric(b, _sort).compareTo(_metric(a, _sort)));
-    final online = all.where((p) => p.online).length;
-    final ops = all.where((p) => p.op).length;
-    final when = list.ts > 0 ? s.fmt.clock(app.localTime(list.ts)) : null;
-    final host = widget.space.lock?.stale == false ? widget.space.lock!.name : null;
+    final lock = widget.space.lock;
+    final host = lock == null || lock.stale ? null : lock.name;
     return MsStack(
-      gap: 16,
       children: [
-        MsSectionHead(
-          v.playersCount(all.length),
-          text: v.playersLead(online, ops, whitelistOn, s.fmt.gen(list.n), when),
-        ),
         MsSplitRow(
-          start: MsTextInput(
-            controller: _query,
-            icon: MsIcons.search,
-            placeholder: v.searchPlayer,
-            semanticLabel: v.searchPlayer,
-          ),
+          gap: 8,
+          runGap: 8,
+          start: MsTextInput(controller: _query, icon: MsIcons.search, placeholder: v.searchPlayer),
           end: MsSegmented<PlayerSort>(
             semanticLabel: v.sortBy,
             value: _sort,
@@ -124,27 +138,36 @@ class _PlayersTabState extends State<PlayersTab> {
         if (shown.isEmpty)
           MsText(v.noMatch, tone: MsTextTone.secondary)
         else
-          MsAutoGrid(
-            minWidth: 280,
-            children: [
-              for (final p in shown)
-                PlayerCard(player: p, whitelistOn: whitelistOn, host: playerName(p) == host),
-            ],
+          LazyRows(
+            count: shown.length,
+            row: (context, i) => PlayerRow(
+              player: shown[i],
+              whitelistOn: _whitelist,
+              host: playerName(shown[i]) == host,
+              sort: _sort,
+            ),
+            builder: (context, rows, {required all}) =>
+                MsList(semanticLabel: v.tabPlayers, children: rows),
           ),
-        Padding(
-          padding: EdgeInsets.only(top: PixelScope.of(context).d(16)),
-          child: _Leaderboards(players: all),
-        ),
       ],
     );
   }
 }
 
-class PlayerCard extends StatelessWidget {
-  const PlayerCard({super.key, required this.player, required this.whitelistOn, this.host = false});
+class PlayerRow extends StatelessWidget {
+  const PlayerRow({
+    super.key,
+    required this.player,
+    required this.whitelistOn,
+    required this.sort,
+    this.host = false,
+  });
 
   final PlayerInfo player;
   final bool whitelistOn;
+
+  /// The figure that decides the order stands out.
+  final PlayerSort sort;
   final bool host;
 
   @override
@@ -154,112 +177,83 @@ class PlayerCard extends StatelessWidget {
     final v = s.server;
     final p = player;
     final name = playerName(p);
-    final outside = whitelistOn && !p.whitelisted;
-    // a single data row: last time (or the host), OP, whitelist; «Online» is
-    // the only pill
     final status = [
-      if (p.online && host) v.hostShort,
-      if (!p.online && p.lastSeen != null) s.fmt.when(app.localTime(p.lastSeen!), app.now()),
+      if (host) v.hostShort,
+      if (p.online)
+        v.playingNow
+      else if (p.lastSeen != null)
+        v.lastSeen(s.fmt.when(app.localTime(p.lastSeen!), app.now())),
       if (p.op) v.op,
-      if (p.whitelisted) v.whitelist,
-      if (outside) v.outsideWhitelist,
+      if (p.whitelisted) v.whitelisted else if (whitelistOn) v.outsideWhitelist,
     ];
-    return Semantics(
-      container: true,
-      explicitChildNodes: true,
-      label: name,
-      child: MsPane(
-        padding: 16,
-        child: MsStack(
-          children: [
-            Row(
-              spacing: PixelScope.of(context).d(16),
+    final figures = [
+      (PlayerSort.time, v.playTime, v.playTimeValue(s.fmt, p.playTicks)),
+      (PlayerSort.deaths, v.deaths, s.fmt.number(p.deaths)),
+      (PlayerSort.mobs, v.mobKills, s.fmt.number(p.mobKills)),
+      (PlayerSort.distance, v.distance, v.distanceValue(s.lang, p.distanceCm)),
+    ];
+    return MsRowBox(
+      child: Builder(
+        builder: (context) {
+          final d = PixelScope.of(context).d;
+          final large = MediaQuery.textScalerOf(context).scale(1);
+          Widget figure((PlayerSort, String, String) f) => MergeSemantics(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                MsAvatar(name, cell: 6, decorative: true),
-                Expanded(
-                  child: MsStack(
-                    gap: 4,
-                    children: [
-                      MsWrap(
-                        children: [
-                          MsText(name, role: MsTextRole.titleS),
-                          if (p.online)
-                            MsStateMark(icon: MsIcons.play, label: v.online, tone: MsTone.play),
-                        ],
-                      ),
-                      if (status.isNotEmpty)
-                        MsText(
-                          status.join(', '),
-                          role: MsTextRole.bodyS,
-                          tone: MsTextTone.secondary,
-                        ),
-                    ],
-                  ),
-                ),
+                MsText(f.$2, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
+                MsText(f.$3, role: f.$1 == sort ? MsTextRole.titleS : MsTextRole.label),
               ],
             ),
-            MsFacts([
-              MsFact(v.playTime, v.playTimeValue(s.fmt, p.playTicks)),
-              MsFact(v.deaths, s.fmt.number(p.deaths)),
-              MsFact(v.mobKills, s.fmt.number(p.mobKills)),
-              MsFact(v.distance, v.distanceValue(s.lang, p.distanceCm)),
-            ]),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Leaderboards extends StatelessWidget {
-  const _Leaderboards({required this.players});
-  final List<PlayerInfo> players;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = context.s;
-    final v = s.server;
-    Widget board(PlayerSort k, String title, String Function(PlayerInfo) value) {
-      final top = [...players.where((p) => _metric(p, k) > 0)]
-        ..sort((a, b) => _metric(b, k).compareTo(_metric(a, k)));
-      final best = top.isEmpty ? 1 : _metric(top.first, k);
-      return MsStack(
-        gap: 12,
-        children: [
-          MsText(title, role: MsTextRole.label),
-          if (top.isEmpty)
-            MsText(v.noRanking, tone: MsTextTone.secondary)
-          else
-            for (final (i, p) in top.take(5).indexed)
-              RankRow(
-                rank: i + 1,
-                name: playerName(p),
-                value: value(p),
-                fraction: _metric(p, k) / best,
+          );
+          final who = Row(
+            spacing: d(16),
+            children: [
+              MsAvatar(name, cell: 6, decorative: true),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    MsText(name, role: MsTextRole.label),
+                    if (status.isNotEmpty)
+                      MsText(status.join(', '), role: MsTextRole.bodyS, tone: MsTextTone.secondary),
+                  ],
+                ),
               ),
-        ],
-      );
-    }
-
-    return MsStack(
-      gap: 16,
-      children: [
-        MsSectionHead(v.boardsTitle, text: v.boardsNote),
-        MsAutoGrid(
-          minWidth: 300,
-          gap: 32,
-          children: [
-            board(PlayerSort.time, v.playTime, (p) => v.hoursValue(s.fmt, p.playTicks)),
-            board(PlayerSort.mobs, v.mobKills, (p) => s.fmt.number(p.mobKills)),
-            board(
-              PlayerSort.distance,
-              v.distanceWalked,
-              (p) => v.distanceValue(s.lang, p.distanceCm),
-            ),
-            board(PlayerSort.deaths, v.deaths, (p) => s.fmt.number(p.deaths)),
-          ],
-        ),
-      ],
+            ],
+          );
+          return LayoutBuilder(
+            builder: (context, box) {
+              final column = d(112 * large);
+              if (box.maxWidth < d(240) + 4 * (column + d(16))) {
+                return MsStack(
+                  gap: 12,
+                  children: [
+                    who,
+                    for (var i = 0; i < 4; i += 2)
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: d(16),
+                        children: [
+                          for (final f in figures.skip(i).take(2)) Expanded(child: figure(f)),
+                        ],
+                      ),
+                  ],
+                );
+              }
+              return Row(
+                spacing: d(16),
+                children: [
+                  Expanded(child: who),
+                  for (final f in figures) SizedBox(width: column, child: figure(f)),
+                ],
+              );
+            },
+          );
+        },
+      ),
     );
   }
 }

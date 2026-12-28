@@ -1,12 +1,12 @@
-// History tab: rows (HEAD, restore of, damaged files, +~−), zip for everyone,
+// History tab: rows (HEAD, restore of, damaged files), zip for everyone,
 // differences with the previous one and damaged files, restore and deletion
-// (admin, confirmations, blocked by a live lock), «Restore intact», search
+// (admin, confirmations, blocked by a live lock), a single file restored, search
 // and filters, previous pages, empty state, golden.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:minesync_hub_web/src/widgets/generation.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
+import 'package:ms_views/ms_views.dart';
 
 import '../support/harness.dart';
 import '../support/server_fixtures.dart';
@@ -34,8 +34,13 @@ void _free(FakeHubApi a) => a.spaceList = [
 Finder _dialogButton(String label) =>
     find.descendant(of: find.byType(MsDialog), matching: msButton(label));
 
-/// Version number at the start of a row.
-Finder level(String n) => find.byWidgetPredicate((w) => w is GenLevel && w.text == n);
+/// Numbers of the versions listed.
+List<int> _rows(WidgetTester t) => [
+  for (final r in t.widgetList<VersionRow>(find.byType(VersionRow))) r.version.n,
+];
+
+/// Row of a version.
+Finder _row(int n) => find.byWidgetPredicate((w) => w is VersionRow && w.version.n == n);
 
 void main() {
   setUpAll(loadFonts);
@@ -44,17 +49,18 @@ void main() {
     final s = serverState(me: bob);
     await pumpHub(t, s, location: _loc, size: _tall);
     await settle(t);
-    expect(msText('41 versioni'), findsOneWidget);
+    expect(msTextContaining('41 versioni'), findsOneWidget);
     expect(msTextContaining('18 GB in totale, 6,0 GB occupati sull\'hub'), findsOneWidget);
     expect(msChip('Attuale'), findsOneWidget);
     expect(msText('Ripristino della versione 37'), findsOneWidget);
-    expect(msChip('2 region danneggiati'), findsOneWidget);
+    expect(msChip('2 regioni danneggiate'), findsOneWidget);
     expect(msText('Prima del drago'), findsOneWidget);
     expect(msTextContaining('oggi 17:56'), findsWidgets);
     expect(msTextContaining('1.284 file'), findsWidgets);
-    expect(find.bySemanticsLabel('0 aggiunti, 48 modificati, 3 rimossi'), findsOneWidget);
+    expect(msTextContaining('51 file cambiati'), findsOneWidget);
     // a member downloads but neither restores nor deletes
-    expect(msButton('Ripristina'), findsNothing);
+    await tapOn(t, _row(39));
+    expect(msButton('Ripristina #39…'), findsNothing);
     expect(msButtonSem('Elimina la versione #39'), findsNothing);
     await tapOn(t, msButtonSem('Scarica lo zip di #39'));
     expect(
@@ -66,30 +72,31 @@ void main() {
   testWidgets('admin: no restore or deletion on the HEAD', (t) async {
     await pumpHub(t, serverState(), location: _loc, size: _tall);
     await settle(t);
-    expect(msButtonSem('Ripristina #41'), findsNothing);
+    expect(msButtonSem('Scarica lo zip di #41'), findsOneWidget);
+    expect(msButtonSem('Ripristina #41…'), findsNothing);
     expect(msButtonSem('Elimina la versione #41'), findsNothing);
-    expect(msButtonSem('Ripristina #40'), findsOneWidget);
+    await tapOn(t, _row(40));
+    expect(msButtonSem('Ripristina #40…'), findsOneWidget);
     expect(msButtonSem('Elimina la versione #40'), findsOneWidget);
   });
 
-  testWidgets('differences: groups with totals, at most 120 rows, damaged files', (t) async {
+  testWidgets('differences: groups with totals and what is not shown, damaged files', (t) async {
     final s = serverState();
     await pumpHub(t, s, location: _loc, size: _tall);
     await settle(t);
-    await tapOn(t, msButtonSem('Mostra le differenze di #40'));
+    await tapOn(t, _row(40));
     expect(fakeApi(s).calls, contains('diff survival 40'));
     expect(msText('Differenze con la #39'), findsOneWidget);
-    expect(msText('fino a 120 file per gruppo'), findsOneWidget);
-    expect(msText('Nessun file aggiunto'), findsOneWidget);
-    expect(msText('mostrati 2 di 48'), findsOneWidget);
+    expect(msText('Mostrati 2 file su 48'), findsOneWidget);
+    await tapOn(t, find.bySemanticsLabel(RegExp('^Rimossi')));
     expect(msText('world/data/raids.dat'), findsOneWidget);
+    await tapOn(t, find.bySemanticsLabel(RegExp('^Aggiunti')));
+    expect(msText('Nessun file'), findsOneWidget);
     expect(msText('2 file danneggiati in questa versione'), findsOneWidget);
-    expect(msText('3 su 1.024'), findsOneWidget);
+    expect(msText('3 su 1.024 chunk illeggibili, ultima integra: #39'), findsOneWidget);
     // without an intact generation the button is disabled
-    expect(disabled(t, msButtonSem('Ripristina world/region/r.-1.2.mca da #39')), isFalse);
-    expect(disabled(t, msButtonSem('Ripristina integro')), isTrue);
-    await tapOn(t, msButtonSem('Nascondi le differenze di #40'));
-    expect(msText('Differenze con la #39'), findsNothing);
+    final files = find.byWidgetPredicate((w) => w is MsButton && w.label == 'Ripristina il file…');
+    expect([for (final b in t.widgetList<MsButton>(files)) b.onPressed == null], [false, true]);
   });
 
   testWidgets('member: damaged files ask for an admin', (t) async {
@@ -100,19 +107,20 @@ void main() {
       size: _tall,
     );
     await settle(t);
-    await tapOn(t, msButtonSem('Mostra le differenze di #40'));
-    expect(msText('richiede un admin'), findsNWidgets(2));
-    expect(msButton('Ripristina integro'), findsNothing);
+    await tapOn(t, _row(40));
+    expect(msText('Richiede un admin'), findsNWidgets(2));
+    expect(msButton('Ripristina il file…'), findsNothing);
   });
 
   testWidgets('restore: blocked while someone plays', (t) async {
     final s = serverState();
     await pumpHub(t, s, location: _loc, size: _tall);
     await settle(t);
-    await tapOn(t, msButtonSem('Ripristina #39'));
+    await tapOn(t, _row(39));
+    await tapOn(t, msButtonSem('Ripristina #39…'));
     expect(msText('Ripristinare la #39?'), findsOneWidget);
     expect(msText('Operazione non disponibile'), findsOneWidget);
-    expect(disabled(t, _dialogButton('Ripristina')), isTrue);
+    expect(disabled(t, _dialogButton('Ripristina come #42')), isTrue);
     await tapOn(t, _dialogButton('Annulla'));
     expect(fakeApi(s).calls.where((c) => c.startsWith('restore ')), isEmpty);
   });
@@ -121,10 +129,11 @@ void main() {
     final s = serverState(setup: _free);
     await pumpHub(t, s, location: _loc, size: _tall);
     await settle(t);
-    await tapOn(t, msButtonSem('Ripristina #37'));
+    await tapOn(t, _row(37));
+    await tapOn(t, msButtonSem('Ripristina #37…'));
     expect(msTextContaining('diventa la nuova versione #42'), findsOneWidget);
     expect(msTextContaining('dalla #38 alla #41 restano nella storia'), findsOneWidget);
-    await tapOn(t, _dialogButton('Ripristina'));
+    await tapOn(t, _dialogButton('Ripristina come #42'));
     expect(fakeApi(s).calls, contains('restore survival 37'));
     expect(toasts(t), contains('#37 ripristinata come #42'));
     // the history is reread
@@ -140,8 +149,9 @@ void main() {
     );
     await pumpHub(t, s, location: _loc, size: _tall);
     await settle(t);
-    await tapOn(t, msButtonSem('Ripristina #39'));
-    await tapOn(t, _dialogButton('Ripristina'));
+    await tapOn(t, _row(39));
+    await tapOn(t, msButtonSem('Ripristina #39…'));
+    await tapOn(t, _dialogButton('Ripristina come #42'));
     expect(toasts(t), contains('bob sta giocando su questo server'));
   });
 
@@ -149,6 +159,7 @@ void main() {
     final s = serverState();
     await pumpHub(t, s, location: _loc, size: _tall);
     await settle(t);
+    await tapOn(t, _row(39));
     await tapOn(t, msButtonSem('Elimina la versione #39'));
     expect(msText('Eliminare #39?'), findsOneWidget);
     expect(msTextContaining('si liberano circa 120 MB'), findsOneWidget);
@@ -159,12 +170,12 @@ void main() {
     expect(toastTexts(t), contains('Liberati 120 MB'));
   });
 
-  testWidgets('"Ripristina integro" restores a single file', (t) async {
+  testWidgets('a single file is restored from the version where it was intact', (t) async {
     final s = serverState(setup: _free);
     await pumpHub(t, s, location: _loc, size: _tall);
     await settle(t);
-    await tapOn(t, msButtonSem('Mostra le differenze di #40'));
-    await tapOn(t, msButtonSem('Ripristina world/region/r.-1.2.mca da #39'));
+    await tapOn(t, _row(40));
+    await tapOn(t, msButtonSem('Ripristina world/region/r.-1.2.mca'));
     expect(msText('Ripristinare il file integro?'), findsOneWidget);
     await tapOn(t, _dialogButton('Ripristina il file'));
     expect(fakeApi(s).calls, contains('restoreFile survival world/region/r.-1.2.mca 39'));
@@ -176,15 +187,13 @@ void main() {
     await settle(t);
     await t.enterText(find.byType(EditableText).first, '#37');
     await settle(t);
-    expect(msText('Prima del drago'), findsOneWidget);
-    expect(msText('Autosave'), findsNothing);
+    expect(_rows(t), [37]);
     await t.enterText(find.byType(EditableText).first, '');
     await settle(t);
     await tapOn(t, find.bySemanticsLabel('Ripristini'));
-    expect(msText('Ripristino della versione 37'), findsOneWidget);
-    expect(msText('Prima del drago'), findsNothing);
+    expect(_rows(t), [40]);
     await tapOn(t, find.bySemanticsLabel('Con problemi'));
-    expect(level('#40'), findsOneWidget);
+    expect(_rows(t), [40]);
   });
 
   testWidgets('previous pages with before', (t) async {
@@ -194,11 +203,57 @@ void main() {
     );
     await pumpHub(t, s, location: _loc, size: const Size(1280, 6000));
     await settle(t);
-    expect(level('#22'), findsOneWidget);
-    expect(level('#21'), findsNothing);
-    await tapOn(t, msButton('Carica le precedenti (21)'));
+    expect(_row(22), findsOneWidget);
+    expect(_row(21), findsNothing);
+    await tapOn(t, msButton('Mostra le precedenti (21)'));
     expect(fakeApi(s).calls, contains('generations survival 22'));
-    expect(level('#21'), findsOneWidget);
+    expect(_row(21), findsOneWidget);
+  });
+
+  testWidgets('newer and older go through the history', (t) async {
+    await pumpHub(t, serverState(), location: _loc, size: _tall);
+    await settle(t);
+    expect(disabled(t, msButtonSem('Versione successiva')), isTrue);
+    await tapOn(t, msButtonSem('Versione precedente'));
+    expect(t.widget<VersionRow>(_row(40)).selected, isTrue);
+    await tapOn(t, _row(37));
+    expect(disabled(t, msButtonSem('Versione precedente')), isTrue);
+  });
+
+  testWidgets('long list: the version stays on the screen beside its row', (t) async {
+    final s = serverState(
+      setup: (a) =>
+          a.history['survival'] = [for (var n = 41; n >= 1; n--) sampleGen(n, ts: at(10, 0))],
+    );
+    const window = Size(1440, 900);
+    await pumpHub(t, s, location: _loc, size: window);
+    await settle(t);
+    await tapOn(t, _row(25));
+    final zip = msButtonSem('Scarica lo zip di #25');
+    expect(Offset.zero & window, predicate<Rect>((w) => w.contains(t.getCenter(zip))));
+    // and works where it is seen
+    await t.tap(zip);
+    expect(fakePlatform(s).downloads.single.path, endsWith('/generations/25/zip'));
+  });
+
+  testWidgets('phone: the version over the list, then back where it was', (t) async {
+    final s = serverState(
+      setup: (a) =>
+          a.history['survival'] = [for (var n = 41; n >= 1; n--) sampleGen(n, ts: at(10, 0))],
+    );
+    await pumpHub(t, s, location: _loc, size: const Size(390, 844));
+    await settle(t);
+    // nothing is read before a version is opened
+    expect(fakeApi(s).calls.where((c) => c.startsWith('diff')), isEmpty);
+    await t.ensureVisible(_row(30));
+    await t.pump();
+    final y = t.getTopLeft(_row(30)).dy;
+    await tapOn(t, _row(30));
+    expect(_row(30), findsNothing);
+    final back = find.descendant(of: find.byType(MsBackButton), matching: msButton('Storia'));
+    expect(t.getTopLeft(back).dy, greaterThanOrEqualTo(0));
+    await tapOn(t, back);
+    expect(t.getTopLeft(_row(30)).dy, moreOrLessEquals(y, epsilon: 1));
   });
 
   testWidgets('no generation: empty state', (t) async {
@@ -213,10 +268,10 @@ void main() {
       'server_history_admin',
       serverState(),
       location: _loc,
-      size: const Size(1280, 1500),
+      size: const Size(1280, 1100),
       prepare: (t) async {
         await settle(t);
-        await t.tap(msButtonSem('Mostra le differenze di #40'));
+        await t.tap(_row(40));
         await settle(t);
       },
     );
@@ -233,14 +288,17 @@ void main() {
     );
   });
 
-  testWidgets('golden: History, phone', (t) async {
+  testWidgets('golden: History, a version on a phone', (t) async {
     await expectHubGolden(
       t,
       'server_history_phone',
       serverState(),
       location: _loc,
-      size: const Size(375, 2200),
-      prepare: settle,
+      size: const Size(390, 1700),
+      prepare: (t) async {
+        await settle(t);
+        await tapOn(t, _row(40));
+      },
     );
   });
 
@@ -263,6 +321,8 @@ void main() {
       location: _loc,
       size: const Size(1280, 900),
       prepare: (t) async {
+        await settle(t);
+        await t.tap(_row(39));
         await settle(t);
         await t.tap(msButtonSem('Elimina la versione #39'));
         await settle(t);

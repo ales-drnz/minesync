@@ -4,13 +4,13 @@ import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
+import 'package:ms_views/ms_views.dart' show DiskLevel;
 
 import '../../l10n/l10n.dart';
 import '../../router.dart';
 import '../../state/hub_state.dart';
 import 'admin_data.dart';
 import 'sections/system_section.dart';
-import 'widgets/disk_level.dart';
 
 /// Four boxes: ZTNET, disk, Telegram, updates.
 class StatusStrip extends StatelessWidget {
@@ -22,25 +22,43 @@ class StatusStrip extends StatelessWidget {
     final d = AdminScope.of(context);
     final s = context.s;
     final a = s.admin;
-    Widget card(
-      AdminSection sec,
-      MsIconData icon,
-      (String, MsTone) state,
-      String title,
-      String text,
-    ) => MsSlab(
-      colors: MsSlabColors.quiet(MsTheme.colorsOf(context), state.$2),
-      semanticLabel: '$title, ${state.$1}: $text',
-      onPressed: () => context.go(HubRoutes.adminSection(sec)),
-      child: MsStack(
-        gap: 4,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          MsStateMark(icon: icon, label: '$title: ${state.$1}', tone: state.$2),
-          MsText(text, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
-        ],
-      ),
-    );
+    Widget card(AdminSection sec, (String, MsTone) state, String title, String text) {
+      final tone = switch (state.$2) {
+        MsTone.free => MsTextTone.free,
+        MsTone.stale => MsTextTone.stale,
+        MsTone.error => MsTextTone.error,
+        _ => MsTextTone.secondary,
+      };
+      return MsRowBox(
+        semanticLabel: '$title, ${state.$1}: $text',
+        onPressed: () => context.go(HubRoutes.adminSection(sec)),
+        child: ExcludeSemantics(
+          child: MsStack(
+            gap: 4,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              MsText(title, role: MsTextRole.label),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: PixelScope.of(context).d(8),
+                children: [
+                  MsIcon(switch (state.$2) {
+                    MsTone.free => MsIcons.check,
+                    MsTone.stale || MsTone.error => MsIcons.warn,
+                    _ => MsIcons.info,
+                  }, color: msToneColor(context, tone)),
+                  Flexible(
+                    child: MsText(state.$1, role: MsTextRole.titleM, tone: tone),
+                  ),
+                ],
+              ),
+              MsText(text, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
+            ],
+          ),
+        ),
+      );
+    }
+
     final z = d.members?.ztnet;
     final admins = d.members?.members.where((m) => m.role == MemberRole.admin && m.authorized);
     final disk = d.usage?.disk ?? app.hub?.disk;
@@ -49,7 +67,6 @@ class StatusStrip extends StatelessWidget {
     final cards = <Widget>[
       card(
         AdminSection.members,
-        MsIcons.signal,
         switch (z?.state) {
           ZtnetState.ok => (a.pillOk, MsTone.free),
           ZtnetState.error => (a.pillError, MsTone.error),
@@ -61,14 +78,12 @@ class StatusStrip extends StatelessWidget {
       if (disk != null)
         card(
           AdminSection.history,
-          MsIcons.disk,
-          (s.fmt.percentSpaced(diskUsed(disk)), diskTone(disk)),
+          (s.fmt.percentSpaced(diskUsed(disk)), DiskLevel.of(disk).tone),
           a.statusDisk,
           a.diskFree(s.fmt.size(disk.free)),
         ),
       card(
         AdminSection.telegram,
-        MsIcons.bell,
         switch (t?.state) {
           TelegramState.active => (a.pillOk, MsTone.free),
           TelegramState.error => (a.pillError, MsTone.error),
@@ -87,7 +102,6 @@ class StatusStrip extends StatelessWidget {
       ),
       card(
         AdminSection.system,
-        MsIcons.download,
         switch (sys == null ? null : signingOf(sys.updates)) {
           SigningState.all => (a.pillOk, MsTone.free),
           SigningState.some || SigningState.unsigned => (a.pillError, MsTone.stale),
@@ -106,7 +120,12 @@ class StatusStrip extends StatelessWidget {
       container: true,
       explicitChildNodes: true,
       label: a.statusLabel,
-      child: MsAutoGrid(minWidth: 240, children: cards),
+      child: MsAutoGrid(
+        // four in the pane of a narrow window, two on a phone
+        minWidth: MediaQuery.textScalerOf(context).scale(144),
+        gap: 4,
+        children: cards,
+      ),
     );
   }
 }
