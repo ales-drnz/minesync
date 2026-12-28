@@ -8,8 +8,8 @@ environment:
 
 dependencies:
   ffi: ^2.2.0
-  minesync_launcher: ^0.1.0
-  ms_log: ^0.1.0
+  minesync_launcher: ^0.2.0
+  ms_log: ^0.2.0
   path: ^1.9.1
 
 dev_dependencies:

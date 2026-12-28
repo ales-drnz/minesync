@@ -37,7 +37,8 @@ user must install the next version by hand.
 
 1. **Version.** Set the new version in `VERSION`, in `minesyncVersion`
    (`packages/ms_protocol/lib/src/version.dart`, the only constant in the
-   code) and in the `version:` of every workspace `pubspec.yaml`. Run the
+   code) and in the `version:` of every workspace `pubspec.yaml`. For a new minor
+   version, also in what those files ask of each other (`^0.2.0`). Run the
    check until it says the version is consistent; it also rejects a version
    typed by hand anywhere else in the code:
 

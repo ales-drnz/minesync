@@ -11,8 +11,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  ms_l10n: ^0.1.0
-  ms_protocol: ^0.1.0
+  ms_l10n: ^0.2.0
+  ms_protocol: ^0.2.0
   ms_ui: any
 
 dev_dependencies:

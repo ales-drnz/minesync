@@ -12,10 +12,10 @@ dependencies:
   archive: ^4.7.1
   crypto: ^3.0.8
   # renames that retry on Windows (antivirus holding a freshly written file open)
-  ms_core: ^0.1.0
+  ms_core: ^0.2.0
   # only for lib/io.dart (EULA, required Java): the models library does not import it
-  ms_minecraft: ^0.1.0
-  ms_protocol: ^0.1.0
+  ms_minecraft: ^0.2.0
+  ms_protocol: ^0.2.0
   path: ^1.9.0
 
 dev_dependencies:

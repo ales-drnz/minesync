@@ -11,7 +11,7 @@ dev_dependencies:
   test: ^1.26.0
 dependencies:
   logging: ^1.3.0
-  minesync_guard: ^0.1.0
-  ms_core: ^0.1.0
-  ms_minecraft: ^0.1.0
-  ms_protocol: ^0.1.0
+  minesync_guard: ^0.2.0
+  ms_core: ^0.2.0
+  ms_minecraft: ^0.2.0
+  ms_protocol: ^0.2.0

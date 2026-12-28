@@ -30,6 +30,13 @@ const=packages/ms_protocol/lib/src/version.dart
 found=$(sed -nE "s/^const String minesyncVersion = '([^']*)';/\1/p" "$const")
 [ "$found" = "$version" ] || bad "$const: ${found:-constant not found}"
 
+# What the packages of the workspace ask of each other: another minor version
+# here and `pub get` finds no solution
+while IFS= read -r line; do
+	bad "constraint of a workspace package: $line"
+done < <(grep -rnE --include=pubspec.yaml '^  (ms_[a-z0-9_]+|minesync[a-z_]*): \^' apps packages tools |
+	grep -vF "^${version%.*}." || true)
+
 # Versions typed by hand: the current one in quotes, a user agent
 # (minesync/<v>, minesync-cli/<v>, minesync-desktop/<v>) or anything called
 # "version" set to a literal. Test doubles (lib/testing) are excluded.

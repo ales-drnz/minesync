@@ -15,8 +15,8 @@ dependencies:
     sdk: flutter
   # Routing with real URLs and the browser back button (BSD-3).
   go_router: ^18.1.4
-  ms_l10n: ^0.1.0
-  ms_protocol: ^0.1.0
+  ms_l10n: ^0.2.0
+  ms_protocol: ^0.2.0
   ms_ui: any
   ms_views: any
   # fetch, EventSource, localStorage of the browser (BSD-3); only in main.dart
@@ -31,6 +31,6 @@ dev_dependencies:
     sdk: flutter
   # only for the contract test: a real in-process hub on the VM (BSD-3,
   # workspace)
-  minesync_hub: ^0.1.0
+  minesync_hub: ^0.2.0
   # SHA-256 of the blobs in the contract test (BSD-3, already in the workspace)
   crypto: ^3.0.8

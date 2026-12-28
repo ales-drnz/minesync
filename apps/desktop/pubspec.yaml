@@ -11,16 +11,16 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  ms_core: ^0.1.0
-  ms_l10n: ^0.1.0
-  ms_log: ^0.1.0
-  ms_minecraft: ^0.1.0
-  ms_modpack: ^0.1.0
-  ms_protocol: ^0.1.0
-  ms_session: ^0.1.0
+  ms_core: ^0.2.0
+  ms_l10n: ^0.2.0
+  ms_log: ^0.2.0
+  ms_minecraft: ^0.2.0
+  ms_modpack: ^0.2.0
+  ms_protocol: ^0.2.0
+  ms_session: ^0.2.0
   ms_ui: any
   ms_views: any
-  minesync_launcher: ^0.1.0
+  minesync_launcher: ^0.2.0
   # FFI for the Win32 calls of the platform layer (BSD-3, Dart team)
   ffi: ^2.2.0
   path: ^1.9.1
@@ -37,7 +37,7 @@ dev_dependencies:
     sdk: flutter
   # SHA of the fake jars in the modpack tests (BSD-3, already in the workspace)
   crypto: ^3.0.8
-  minesync_hub: ^0.1.0
+  minesync_hub: ^0.2.0
 
 flutter:
   assets:
