@@ -17,6 +17,7 @@ import 'package:minesync_hub_web/src/state/hub_state.dart';
 import 'package:ms_l10n/ms_l10n.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
+import 'package:ms_views/ms_views.dart' show OfflineNotice;
 
 import 'support/harness.dart';
 
@@ -159,10 +160,36 @@ void main() {
     s.debugSet(connection: HubConnection.offline);
     await t.pump();
     expect(
-      find.byWidgetPredicate((w) => w is MsConnection && w.label == 'Offline' && !w.online),
+      find.byWidgetPredicate(
+        (w) => w is MsConnection && w.label == 'Hub non raggiungibile' && !w.online,
+      ),
       findsOneWidget,
     );
-    expect(msText('Hub non raggiungibile'), findsOneWidget);
+    expect(find.byType(OfflineNotice), findsOneWidget);
+  });
+
+  testWidgets('phone: the connection is an icon that says how it is', (t) async {
+    final s = testState();
+    await pumpHub(t, s, size: const Size(390, 844));
+    expect(find.byType(MsConnection), findsNothing);
+    expect(find.bySemanticsLabel('18 ms'), findsOneWidget);
+    s.debugSet(connection: HubConnection.offline);
+    await t.pump();
+    expect(find.bySemanticsLabel('18 ms'), findsNothing);
+    final header = find.byType(HubHeader);
+    expect(
+      find.descendant(of: header, matching: find.bySemanticsLabel('Hub non raggiungibile')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('text at 200 %: every place stays in the header', (t) async {
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.platformDispatcher.clearAllTestValues);
+    await pumpHub(t, testState(), size: const Size(1440, 900));
+    final tabs = t.getRect(find.byType(MsTabs<HubNav>));
+    final admin = find.descendant(of: find.byType(HubHeader), matching: msText('Admin'));
+    expect(t.getRect(admin).right, lessThan(tabs.right));
   });
 
   testWidgets('golden: access denied', (t) async {

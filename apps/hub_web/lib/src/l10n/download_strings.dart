@@ -11,8 +11,8 @@ abstract final class DownloadStrings {
   String get pageTitle;
   String get title;
   String get lead;
-  String forThisPc(String os);
-  String appFor(String os);
+  String get forThisPc;
+  String appFor(String os, String? version);
   String osName(DlOs os);
   String osDetail(DlOs os);
   String downloadFor(String os);
@@ -48,9 +48,9 @@ final class _It implements DownloadStrings {
       'Con Gioca l\'app scarica l\'ultima versione del mondo dall\'hub, avvia il server '
       'e al termine salva le modifiche sull\'hub.';
   @override
-  String forThisPc(String os) => 'Per questo PC: $os';
+  String get forThisPc => 'Per questo PC';
   @override
-  String appFor(String os) => 'MineSync per $os';
+  String appFor(String os, String? version) => '${['MineSync', ?version].join(' ')} per $os';
   @override
   String osName(DlOs os) => switch (os) {
     DlOs.windows => 'Windows',
@@ -68,7 +68,7 @@ final class _It implements DownloadStrings {
   @override
   String get download => 'Scarica';
   @override
-  String get signedSums => 'Checksum firmati';
+  String get signedSums => 'checksum firmati';
   @override
   String get stepsTitle => 'Primi passi';
   @override
@@ -120,9 +120,9 @@ final class _En implements DownloadStrings {
       'With Play the app downloads the latest version of the world from the hub, starts the '
       'server and saves the changes to the hub when it stops.';
   @override
-  String forThisPc(String os) => 'For this PC: $os';
+  String get forThisPc => 'For this PC';
   @override
-  String appFor(String os) => 'MineSync for $os';
+  String appFor(String os, String? version) => '${['MineSync', ?version].join(' ')} for $os';
   @override
   String osName(DlOs os) => switch (os) {
     DlOs.windows => 'Windows',
@@ -140,7 +140,7 @@ final class _En implements DownloadStrings {
   @override
   String get download => 'Download';
   @override
-  String get signedSums => 'Signed checksums';
+  String get signedSums => 'signed checksums';
   @override
   String get stepsTitle => 'Getting started';
   @override

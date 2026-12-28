@@ -41,9 +41,9 @@ void main() {
     final s = testState();
     await pumpHub(t, s, location: '/dl', size: const Size(1280, 1800));
     await t.pump();
-    expect(msText('Per questo PC: Windows'), findsWidgets);
-    expect(msText('MineSync per Windows'), findsOneWidget);
-    await t.tap(msButton('Scarica per Windows'));
+    expect(msText('Per questo PC'), findsOneWidget);
+    expect(msText('MineSync 0.1.0 per Windows'), findsOneWidget);
+    await t.tap(find.byType(MsKey));
     expect(fakePlatform(s).downloads, [Uri.parse('http://192.0.2.1/dl/MineSync-0.1.0-setup.exe')]);
     expect(documentTitle(t), 'Download (Homelab)');
   });
@@ -52,7 +52,7 @@ void main() {
     final s = testState(platform: FakePlatform(userAgent: uaLinux));
     await pumpHub(t, s, location: '/dl', size: const Size(1280, 2000));
     await t.pump();
-    expect(msText('MineSync per Linux'), findsOneWidget);
+    expect(msText('MineSync 0.1.0 per Linux'), findsOneWidget);
     expect(msText('MineSync-0.1.0.dmg'), findsOneWidget);
     await t.tap(msButton('Verifica l\'integrità (SHA-256)'));
     await t.pump();
@@ -106,7 +106,7 @@ void main() {
     await t.tap(msButton('Riprova'));
     await settle(t);
     expect(api.calls.where((c) => c == 'downloads').length, 2);
-    expect(msText('MineSync per Windows'), findsOneWidget);
+    expect(msText('MineSync 0.1.0 per Windows'), findsOneWidget);
   });
 
   testWidgets('golden: download', (t) async {
