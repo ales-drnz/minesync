@@ -7,39 +7,41 @@ import 'package:ms_ui/ms_ui.dart';
 import '../../l10n/l10n.dart';
 import '../../state/app_state.dart';
 
-/// The server is not on this PC: a single notice with «Download the server».
-class NoFolderAlert extends StatelessWidget {
-  const NoFolderAlert({super.key, required this.space, required this.mp});
+/// The server is not on this PC: «Download the server» instead of the mods.
+class NoFolder extends StatelessWidget {
+  const NoFolder({super.key, required this.space, required this.mp});
   final SpaceSummary space;
   final ModpackController mp;
 
   @override
   Widget build(BuildContext context) {
     final s = context.s.modpack;
-    final app = AppStateScope.of(context);
-    return MsAlert(
-      title: s.noFolder,
-      tone: MsTone.play,
-      actions: [
-        MsButton(
+    final ss = AppStateScope.of(context).spaceState(space.id);
+    return ListenableBuilder(
+      listenable: ss,
+      builder: (context, _) => MsEmptyState(
+        icon: MsIcons.folder,
+        title: s.noFolder,
+        action: MsButton(
           label: s.getServer,
           variant: MsButtonVariant.primary,
-          size: MsButtonSize.medium,
           icon: MsIcons.download,
-          onPressed: () async {
-            final ss = app.spaceState(space.id);
-            await ss.linkTo(ss.suggestedFolder);
-            await ss.pull();
-            await mp.load(force: true);
-          },
+          loading: ss.busy,
+          onPressed: ss.busy
+              ? null
+              : () async {
+                  await ss.linkTo(ss.suggestedFolder);
+                  await ss.pull();
+                  await mp.load(force: true);
+                },
         ),
-      ],
+      ),
     );
   }
 }
 
 class LockedAlert extends StatelessWidget {
-  const LockedAlert({required this.space, required this.mp});
+  const LockedAlert({super.key, required this.space, required this.mp});
   final SpaceSummary space;
   final ModpackController mp;
 
@@ -48,17 +50,17 @@ class LockedAlert extends StatelessWidget {
     final s = context.s.modpack;
     final app = AppStateScope.of(context);
     final on = app.notifyWhenFree(space.id);
-    final l = space.lock;
-    final saving = l?.info.action == 'push';
+    final uploading = space.lock?.info.action == 'push';
     return MsAlert(
-      title: s.lockedTitle(mp.holder ?? '', saving: saving),
-      text: s.lockedText(saving: saving),
+      title: s.lockedTitle(mp.holder ?? '', uploading: uploading),
+      text: s.lockedText(uploading: uploading),
       icon: MsIcons.lock,
-      tone: MsTone.stale,
+      tone: MsTone.play,
       actions: [
         MsButton(
           label: on ? s.notifyFreeOn : s.notifyFree,
           icon: MsIcons.bell,
+          variant: MsButtonVariant.primary,
           onPressed: on ? null : () => app.setNotifyWhenFree(space.id, true),
         ),
       ],
@@ -67,7 +69,7 @@ class LockedAlert extends StatelessWidget {
 }
 
 class ModrinthDownAlert extends StatelessWidget {
-  const ModrinthDownAlert({required this.mp});
+  const ModrinthDownAlert({super.key, required this.mp});
   final ModpackController mp;
 
   @override

@@ -1,6 +1,4 @@
 // The bar with the changes to apply.
-import 'dart:async';
-
 import 'package:flutter/widgets.dart';
 import 'package:ms_modpack/ms_modpack.dart';
 import 'package:ms_protocol/ms_protocol.dart';
@@ -12,6 +10,9 @@ import '../common.dart';
 import 'apply_dialogs.dart';
 import 'mod_dialogs.dart';
 import 'mod_labels.dart';
+
+/// Changes named in the bar; the others are counted.
+const _barLines = 2;
 
 class PendingBar extends StatelessWidget {
   const PendingBar({super.key, required this.space, required this.mp});
@@ -35,7 +36,7 @@ class PendingBar extends StatelessWidget {
           app.now().difference(DateTime.fromMillisecondsSinceEpoch(l.since)),
         ),
         online: l.info.players.length,
-        saving: l.info.action == 'push',
+        uploading: l.info.action == 'push',
       );
       if (queue) mp.queueApply(true);
       return;
@@ -60,24 +61,21 @@ class PendingBar extends StatelessWidget {
         ? const <String>[]
         : changeLines(context, diff, packIsNew: mp.firstSetup);
     final who = mp.holder;
-    final saving = space.lock?.info.action == 'push';
+    final uploading = space.lock?.info.action == 'push';
     switch (st) {
       case Applying(:final step, :final done, :final total, :final current):
+        final size = context.s.fmt.size;
         return Semantics(
           container: true,
           label: s.changesLabel,
-          child: MsStack(
-            gap: 8,
-            children: [
-              if (total > 0)
-                MsProgress(
-                  value: (done / total).clamp(0.0, 1.0),
-                  label: s.applyStep(step),
-                  detail: current == null ? null : s.downloading(current),
-                )
-              else
-                LoadingNote(s.applyStep(step)),
-            ],
+          child: MsPane(
+            child: total > 0
+                ? MsProgress(
+                    value: done / total,
+                    label: s.applyStep(step),
+                    detail: [?current, s.progress(size(done), size(total))].join(', '),
+                  )
+                : LoadingNote(s.applyStep(step)),
           ),
         );
       case ApplyDone(:final n):
@@ -125,13 +123,15 @@ class PendingBar extends StatelessWidget {
     }
     if (!mp.dirty) return const SizedBox.shrink();
     final waiting = mp.modrinthDown && (diff?.added.isNotEmpty ?? false);
-    final note = mp.queued && who != null
-        ? s.queuedText(who, saving: saving)
-        : who != null
-        ? s.lockedBar(who, space.name, saving: saving)
-        : waiting
-        ? s.waitingModrinthText
-        : s.appliesNext;
+    final notes = [
+      if (who != null)
+        mp.queued
+            ? s.queuedText(who, uploading: uploading)
+            : s.lockedBar(who, uploading: uploading),
+      if (waiting) s.waitingModrinthText,
+    ];
+    final more = lines.length - _barLines;
+    final which = [lines.take(_barLines).join(', '), if (more > 0) s.andMore(more)].join(' ');
     return Semantics(
       container: true,
       explicitChildNodes: true,
@@ -139,31 +139,27 @@ class PendingBar extends StatelessWidget {
       child: MsChangeBar(
         count: mp.changeCount,
         title: s.changes(mp.changeCount),
-        text: '${[if (waiting) s.waitingModrinth, ...lines].join(', ')}. $note',
-        // «Cancel» then the main action, as in the dialogs
+        text: notes.isEmpty ? which : ['$which.', ...notes].join(' '),
         actions: [
-          MsButton(label: s.discard, size: MsButtonSize.medium, onPressed: mp.discard),
-          if (who != null)
-            mp.queued
-                ? MsButton(
-                    label: s.unqueue,
-                    size: MsButtonSize.medium,
-                    onPressed: () => mp.queueApply(false),
-                  )
-                : MsButton(
-                    label: s.applyWhen(who, saving: saving),
-                    size: MsButtonSize.medium,
-                    variant: MsButtonVariant.primary,
-                    icon: MsIcons.clock,
-                    onPressed: () => mp.queueApply(true),
-                  ),
           MsButton(
-            label: s.apply,
-            size: MsButtonSize.medium,
-            variant: who == null ? MsButtonVariant.primary : MsButtonVariant.tonal,
-            icon: MsIcons.upload,
-            onPressed: waiting || mp.queued ? null : () => _apply(context),
+            label: s.discard,
+            size: MsButtonSize.large,
+            variant: MsButtonVariant.text,
+            onPressed: mp.discard,
           ),
+          if (mp.queued)
+            MsButton(
+              label: s.unqueue,
+              size: MsButtonSize.large,
+              onPressed: () => mp.queueApply(false),
+            )
+          else
+            MsButton(
+              label: s.apply,
+              variant: MsButtonVariant.primary,
+              icon: MsIcons.upload,
+              onPressed: waiting ? null : () => _apply(context),
+            ),
         ],
       ),
     );
