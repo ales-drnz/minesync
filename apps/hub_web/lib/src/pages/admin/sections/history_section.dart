@@ -1,18 +1,17 @@
 // History and disk: hub disk with the space per server (`/usage`), retention
 // rules with the live preview (`POST /gc/preview` with the draft rules), free
-// space threshold (the higher of the two values applies), manual cleanup
-// «keep the last» N with confirmation.
+// space threshold (the higher of the two values applies), cleanup now.
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
+import 'package:ms_views/ms_views.dart' show CleanupForm, DiskLevel, confirmCleanup;
 
 import '../../../l10n/l10n.dart';
 import '../../../state/hub_state.dart';
 import '../../../widgets/feedback.dart';
 import '../admin_data.dart';
-import '../widgets/disk_level.dart';
 import '../widgets/setting_inputs.dart';
 import '../widgets/setting_row.dart';
 
@@ -28,13 +27,13 @@ class HistorySection extends StatefulWidget {
 
 class _HistorySectionState extends State<HistorySection> {
   final _keep = TextEditingController(text: '${CleanupKeep.preset}');
-  String? _keepError;
   Timer? _rulesTimer;
   Timer? _keepTimer;
   (int, int, int)? _rulesAsked;
   GcPreview? _rules;
   Object? _rulesError;
   GcPreview? _manual;
+  Object? _manualError;
   bool _cleaning = false;
 
   @override
@@ -89,53 +88,37 @@ class _HistorySectionState extends State<HistorySection> {
     }
   }
 
-  int? get _keepN => CleanupKeep.parse(_keep.text);
-
-  void _keepChanged(String _) {
-    final s = context.s.cleanup;
-    setState(() => _keepError = _keepN == null ? s.keepInvalid : null);
+  void _keepChanged(int? n) {
     _keepTimer?.cancel();
-    if (_keepN != null) _keepTimer = Timer(widget.previewDelay, _askManual);
+    if (n != null) _keepTimer = Timer(widget.previewDelay, _askManual);
   }
 
   Future<void> _askManual() async {
-    final n = _keepN;
+    final n = CleanupKeep.parse(_keep.text);
     if (n == null) return;
     final api = HubStateScope.read(context).api;
+    GcPreview? preview;
+    Object? error;
     try {
-      final p = await api.gcPreview(keep: n);
-      if (mounted && _keepN == n) setState(() => _manual = p);
-    } on Object {
-      if (mounted) setState(() => _manual = null);
+      preview = await api.gcPreview(keep: n);
+    } on Object catch (e) {
+      error = e;
     }
+    // an answer for a number that is no longer there does not count
+    if (!mounted || CleanupKeep.parse(_keep.text) != n) return;
+    setState(() {
+      _manual = preview;
+      _manualError = error;
+    });
   }
 
   Future<void> _clean() async {
-    final n = _keepN;
-    if (n == null) return;
+    final n = CleanupKeep.parse(_keep.text);
+    final p = _manual;
+    if (n == null || p == null) return;
     final s = context.s;
     final d = AdminScope.read(context);
-    final p = _manual;
-    final ok = await showMsConfirm(
-      context: context,
-      steps: [
-        MsConfirmStep(
-          title: s.cleanup.confirmTitle(null),
-          body: MsText(
-            s.cleanup.confirmBody(
-              null,
-              keep: n,
-              versions: p == null ? 0 : p.now - p.after,
-              size: s.fmt.size(p?.bytes ?? 0),
-            ),
-          ),
-          cancelLabel: s.actions.cancel,
-          confirmLabel: s.cleanup.run,
-          icon: MsIcons.trash,
-        ),
-      ],
-    );
-    if (!ok || !mounted) return;
+    if (!await confirmCleanup(context, keep: n, preview: p) || !mounted) return;
     setState(() => _cleaning = true);
     try {
       final r = await d.app.api.gc(keep: n);
@@ -153,85 +136,63 @@ class _HistorySectionState extends State<HistorySection> {
   @override
   Widget build(BuildContext context) {
     final s = context.s.admin;
-    String gens(Object? v) => '$v';
     return MsStack(
       gap: 32,
       children: [
         const _Disk(),
-        MsList(
+        MsStack(
           children: [
-            NumberSetting(
-              section: 'history',
-              field: 'keepLast',
-              label: s.keepLast,
-              hint: s.keepLastHint,
-              unit: s.unitGenerations,
-              text: gens,
-            ),
-            NumberSetting(
-              section: 'history',
-              field: 'keepHours',
-              label: s.keepHours,
-              hint: s.keepHoursHint,
-              unit: s.unitHours,
-              text: (v) => s.hours(v! as int),
-            ),
-            NumberSetting(
-              section: 'history',
-              field: 'keepDays',
-              label: s.keepDays,
-              hint: s.keepDaysHint,
-              unit: s.unitDays,
-              text: (v) => s.days(v! as int),
+            MsSectionHead(s.retention),
+            MsList(
+              children: [
+                NumberSetting(
+                  section: 'history',
+                  field: 'keepLast',
+                  label: s.keepLast,
+                  hint: s.keepLastHint,
+                  unit: s.unitGenerations,
+                  text: (v) => '$v',
+                ),
+                NumberSetting(
+                  section: 'history',
+                  field: 'keepHours',
+                  label: s.keepHours,
+                  hint: s.keepHoursHint,
+                  unit: s.unitHours,
+                  text: (v) => s.hours(v! as int),
+                ),
+                NumberSetting(
+                  section: 'history',
+                  field: 'keepDays',
+                  label: s.keepDays,
+                  hint: s.keepDaysHint,
+                  unit: s.unitDays,
+                  text: (v) => s.days(v! as int),
+                ),
+              ],
             ),
           ],
         ),
         _RulesPreview(preview: _rules, error: _rulesError),
-        MsList(children: [const _MinFreeRow(), _manualRow(context)]),
-      ],
-    );
-  }
-
-  Widget _manualRow(BuildContext context) {
-    final s = context.s;
-    final a = s.admin;
-    final p = _manual;
-    return MsSettingRow(
-      title: a.manual,
-      description: a.manualHint,
-      below: MsStack(
-        gap: 12,
-        children: [
-          MsTextInput(
-            controller: _keep,
-            width: 88,
-            unit: s.cleanup.unit,
-            error: _keepError,
-            help: a.defaultIs('${CleanupKeep.preset}'),
-            keyboardType: TextInputType.number,
-            semanticLabel: s.cleanup.keepLabel,
-            onChanged: _keepChanged,
-          ),
-          MsWrap(
-            gap: 12,
-            children: [
-              MsButton(
-                label: a.manualButton,
-                icon: MsIcons.trash,
-                loading: _cleaning,
-                onPressed: _cleaning || _keepN == null ? null : _clean,
-              ),
-              if (p != null)
-                MsText(
-                  p.bytes > 0 || p.now > p.after
-                      ? s.cleanup.wouldFree(p.now - p.after, s.fmt.size(p.bytes))
-                      : s.cleanup.nothing,
-                  tone: MsTextTone.secondary,
+        MsStack(
+          children: [
+            MsSectionHead(s.space),
+            MsList(
+              children: [
+                const _MinFreeRow(),
+                CleanupForm(
+                  controller: _keep,
+                  preview: _manual,
+                  busy: _cleaning,
+                  error: _manualError == null ? null : errorText(context.s, _manualError!),
+                  onKeep: _keepChanged,
+                  onClean: _clean,
                 ),
-            ],
-          ),
-        ],
-      ),
+              ],
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -248,82 +209,72 @@ class _Disk extends StatelessWidget {
     final a = s.admin;
     final u = d.usage;
     final disk = u?.disk ?? app.hub?.disk;
-    MsText small(String t) => MsText(t, role: MsTextRole.bodyS, tone: MsTextTone.secondary);
-    return MsColumns(
-      minWidth: 300,
-      children: [
-        if (disk != null)
-          (
-            1,
-            MsStack(
-              gap: 8,
+    final level = disk == null ? DiskLevel.fine : DiskLevel.of(disk);
+    MsText quiet(String t) => MsText(t, tone: MsTextTone.secondary);
+    return MsPane(
+      child: MsStack(
+        children: [
+          if (disk != null) ...[
+            MsWrap(
+              gap: 12,
               children: [
-                MsProgress(
-                  value: diskUsed(disk),
-                  label: a.diskCard,
-                  valueLabel: s.fmt.percentSpaced(diskUsed(disk)),
-                  tone: diskTone(disk),
-                  detail: switch (diskTone(disk)) {
-                    MsTone.error => a.diskFull,
-                    MsTone.stale => a.diskAlmostFull,
-                    _ => a.diskOk,
-                  },
+                MsText(s.fmt.size(disk.free), role: MsTextRole.headline),
+                MsStack(
+                  gap: 0,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    MsText(a.diskFreeOf(s.fmt.size(disk.total))),
+                    MsText(
+                      [
+                        switch (level) {
+                          DiskLevel.full => a.diskFull,
+                          DiskLevel.low => a.diskAlmostFull,
+                          DiskLevel.fine => a.diskOk,
+                        },
+                        a.diskThreshold(s.fmt.size(disk.minFree)),
+                      ].join(', '),
+                      tone: switch (level) {
+                        DiskLevel.full => MsTextTone.error,
+                        DiskLevel.low => MsTextTone.stale,
+                        DiskLevel.fine => MsTextTone.secondary,
+                      },
+                    ),
+                  ],
                 ),
-                MsText.rich([
-                  for (final (t, b) in a.diskFreeOf(s.fmt.size(disk.free), s.fmt.size(disk.total)))
-                    MsSpan(t, strong: b),
-                ], role: MsTextRole.bodyS),
-                small(a.diskThreshold(s.fmt.size(disk.minFree))),
-                if (u != null) small(a.hubUses(s.fmt.size(u.blobs + u.dl))),
               ],
             ),
-          ),
-        (
-          1,
-          u == null
-              ? small(d.usageError == null ? a.usagePending : errorText(s, d.usageError!))
-              : _perServer(context, u),
-        ),
-      ],
+            MsProgress(
+              value: diskUsed(disk),
+              flat: true,
+              semanticLabel: a.diskCard,
+              valueLabel: s.fmt.percentSpaced(diskUsed(disk)),
+              tone: level.tone,
+            ),
+          ],
+          if (u == null)
+            quiet(d.usageError == null ? a.usagePending : errorText(s, d.usageError!))
+          else ...[
+            quiet(a.hubUses(s.fmt.size(u.blobs + u.dl))),
+            Semantics(
+              container: true,
+              explicitChildNodes: true,
+              label: a.perServer,
+              child: MsFacts([
+                for (final (name, bytes) in _perServer(app, u)) MsFact(name, s.fmt.size(bytes)),
+                MsFact(a.other, s.fmt.size(u.dl)),
+              ]),
+            ),
+          ],
+        ],
+      ),
     );
   }
 
-  Widget _perServer(BuildContext context, HubUsage u) {
-    final app = HubStateScope.of(context);
-    final s = context.s;
-    final rows = [
-      for (final sp in app.spaces)
-        if (u.spaces[sp.id] != null) (sp.name, u.spaces[sp.id]!.referenced),
-    ]..sort((a, b) => b.$2.compareTo(a.$2));
-    rows.add((s.admin.other, u.dl));
-    final top = rows.fold(1, (m, r) => r.$2 > m ? r.$2 : m);
-    return MsStack(
-      gap: 12,
-      children: [
-        MsText(s.admin.perServer, role: MsTextRole.label),
-        for (final (name, bytes) in rows)
-          MsStack(
-            gap: 4,
-            children: [
-              ExcludeSemantics(
-                child: Row(
-                  spacing: PixelScope.of(context).d(12),
-                  children: [
-                    Expanded(child: MsText(name)),
-                    MsText(s.fmt.size(bytes), role: MsTextRole.label),
-                  ],
-                ),
-              ),
-              MsProgress(
-                value: bytes / top,
-                flat: true,
-                semanticLabel: '$name, ${s.fmt.size(bytes)}',
-              ),
-            ],
-          ),
-      ],
-    );
-  }
+  /// Name and space of each server, the largest first.
+  List<(String, int)> _perServer(HubState app, HubUsage u) => [
+    for (final sp in app.spaces)
+      if (u.spaces[sp.id] case final x?) (sp.name, x.referenced),
+  ]..sort((a, b) => b.$2.compareTo(a.$2));
 }
 
 /// Cleanup preview with the draft rules.
@@ -338,8 +289,46 @@ class _RulesPreview extends StatelessWidget {
     final s = context.s;
     final a = s.admin;
     final p = preview;
-    String freed(int bytes) => bytes == 0 ? '0' : a.approx(s.fmt.size(bytes));
+    String freed(int bytes) => bytes == 0 ? a.freedNone : a.approx(s.fmt.size(bytes));
     MsText total(String t) => MsText(t, role: MsTextRole.label);
+    Widget table(GcPreview p) => MsTable(
+      semanticLabel: a.preview,
+      columns: [
+        MsTableColumn(a.colServer, flex: 2),
+        MsTableColumn(a.colNow),
+        MsTableColumn(a.colAfter),
+        MsTableColumn(a.colFreed, flex: 2),
+      ],
+      rows: [
+        for (final r in p.spaces)
+          [
+            MsText([r.name, if (r.ownRules) s.cleanup.ownRules].join(', ')),
+            MsText('${r.now}'),
+            MsText('${r.after}'),
+            MsText(freed(r.bytes)),
+          ],
+        [total(a.total), total('${p.now}'), total('${p.after}'), total(freed(p.bytes))],
+      ],
+    );
+    // the same, one below the other, where the columns would be squeezed
+    Widget rows(GcPreview p) => MsList(
+      semanticLabel: a.preview,
+      children: [
+        for (final (name, now, after, bytes, own) in [
+          for (final r in p.spaces) (r.name, r.now, r.after, r.bytes, r.ownRules),
+          (a.total, p.now, p.after, p.bytes, false),
+        ])
+          MsListRow(
+            title: name,
+            meta: [
+              now == after ? s.versions.count(now) : s.cleanup.fromTo(now, after),
+              if (bytes > 0) s.fmt.size(bytes),
+              if (own) s.cleanup.ownRules,
+            ],
+          ),
+      ],
+    );
+    final least = PixelScope.of(context).d(MediaQuery.textScalerOf(context).scale(520));
     return Semantics(
       liveRegion: true,
       container: true,
@@ -350,34 +339,8 @@ class _RulesPreview extends StatelessWidget {
             error == null
                 ? MsLoading(label: s.actions.loading, child: const MsSkeleton())
                 : MsText('${a.previewError}: ${errorText(s, error!)}', tone: MsTextTone.error)
-          else ...[
-            for (final r in p.spaces.where((r) => r.after < r.now))
-              MsProgress(
-                value: r.now == 0 ? 0 : r.after / r.now,
-                flat: true,
-                label: a.previewRow(r.name, r.now, r.after),
-              ),
-            MsTable(
-              semanticLabel: a.preview,
-              minWidth: 440,
-              columns: [
-                MsTableColumn(a.colServer, flex: 2),
-                MsTableColumn(a.colNow),
-                MsTableColumn(a.colAfter),
-                MsTableColumn(a.colFreed, width: 160),
-              ],
-              rows: [
-                for (final r in p.spaces)
-                  [
-                    MsWrap(children: [MsText(r.name), if (r.ownRules) MsChip(s.cleanup.ownRules)]),
-                    MsText('${r.now}'),
-                    MsText('${r.after}'),
-                    MsText(freed(r.bytes)),
-                  ],
-                [total(a.total), total('${p.now}'), total('${p.after}'), total(freed(p.bytes))],
-              ],
-            ),
-          ],
+          else
+            LayoutBuilder(builder: (context, box) => box.maxWidth < least ? rows(p) : table(p)),
           MsText(a.previewNote, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
         ],
       ),
@@ -410,50 +373,44 @@ class _MinFreeRow extends StatelessWidget {
         byGib ? a.ruleGb(gib) : a.rulePercent(pct, s.fmt.size(disk.total)),
       );
     }
-    final defG = d.defaultOf('disk', 'minFreeGiB')! as int;
-    final defP = d.defaultOf('disk', 'minFreePercent')! as int;
     return MsSettingRow(
       title: a.minFree,
       description: a.minFreeHint,
-      below: MsStack(
-        gap: 8,
+      wideControl: true,
+      control: MsWrap(
         children: [
-          MsWrap(
-            children: [
-              NumberInput(
-                section: 'disk',
-                field: 'minFreeGiB',
-                semanticLabel: '${a.minFree} GB',
-                unit: 'GB',
-              ),
-              MsText(a.or, tone: MsTextTone.secondary),
-              NumberInput(
-                section: 'disk',
-                field: 'minFreePercent',
-                semanticLabel: '${a.minFree} %',
-                unit: a.unitPercentDisk,
-              ),
-            ],
-          ),
-          if (today != null) MsText(today, role: MsTextRole.bodyS),
-          if (env != null)
-            MsText(a.minFreeEnv(s.fmt.size(env)), role: MsTextRole.bodyS, tone: MsTextTone.stale),
-          ?fieldFoot(
-            context,
+          NumberInput(
             section: 'disk',
             field: 'minFreeGiB',
-            text: (v) => a.gigabytes(v! as int),
-            defaultText: a.minFreeDefault(defG, defP),
+            semanticLabel: '${a.minFree} GB',
+            unit: 'GB',
           ),
-          ?fieldFoot(
-            context,
+          MsText(a.or, tone: MsTextTone.secondary),
+          NumberInput(
             section: 'disk',
             field: 'minFreePercent',
-            text: (v) => a.percent(v! as int),
-            defaultText: '',
+            semanticLabel: '${a.minFree} %',
+            unit: a.unitPercentDisk,
           ),
         ],
       ),
+      below: feet([
+        if (today != null) MsText(today, role: MsTextRole.bodyS),
+        if (env != null)
+          MsText(a.minFreeEnv(s.fmt.size(env)), role: MsTextRole.bodyS, tone: MsTextTone.stale),
+        fieldFoot(
+          context,
+          section: 'disk',
+          field: 'minFreeGiB',
+          text: (v) => a.gigabytes(v! as int),
+        ),
+        fieldFoot(
+          context,
+          section: 'disk',
+          field: 'minFreePercent',
+          text: (v) => a.percent(v! as int),
+        ),
+      ]),
     );
   }
 }

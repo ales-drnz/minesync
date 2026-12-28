@@ -11,7 +11,6 @@ import '../../state/hub_state.dart';
 import '../../widgets/page.dart';
 import 'admin_data.dart';
 import 'admin_page.dart';
-import 'widgets/disk_level.dart';
 
 /// The sections, with what is worth seeing from outside (members, disk, servers
 /// with own values, Telegram).
@@ -32,13 +31,13 @@ List<MsPageSection<AdminSection?>> adminSections(BuildContext context) {
         value: sec,
         label: AdminPage.sectionLabel(a, sec),
         icon: AdminPage.sectionIcon(sec),
-        heading: sec == AdminSection.values.first ? a.navHub : null,
         text: switch (sec) {
           AdminSection.members => a.access.membersLead,
           AdminSection.history => a.historyLead,
           AdminSection.sessions => a.sessionsLead,
           AdminSection.protection => a.protectionLead,
           AdminSection.exclusions => a.bot.exLead,
+          AdminSection.telegram => a.bot.lead,
           AdminSection.system => a.access.systemLead,
           _ => null,
         },
@@ -62,7 +61,7 @@ List<MsPageSection<AdminSection?>> adminSections(BuildContext context) {
   ];
 }
 
-/// The servers, each with its own Administration tab.
+/// The servers, each with its own Admin tab.
 List<Widget> serverLinks(BuildContext context) {
   final app = HubStateScope.of(context);
   final s = context.s;

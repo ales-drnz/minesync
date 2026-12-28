@@ -1,8 +1,8 @@
-// Admin area (`/admin/<section>`), laid out like the app's settings: the
-// sections with their figures, the search for a setting and the servers at the
-// left; the rows of the section at the right, in General also the status (ZTNET,
-// disk, Telegram, updates); the bar of the unsaved changes at the bottom. Members
-// see «Admins only».
+// Admin area (`/admin/<section>`), laid out like the app's settings: the search
+// for a setting, the sections with their figures and the servers at the left;
+// the rows of the section at the right, in General also the status (ZTNET, disk,
+// Telegram, updates); the bar of the unsaved changes at the bottom, the same in
+// every section. Members see «Admins only».
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -77,6 +77,18 @@ class _AdminArea extends StatefulWidget {
 class _AdminAreaState extends State<_AdminArea> {
   late final AdminData _data;
   final _q = TextEditingController();
+  late final AppLifecycleListener _life;
+
+  // kept for what must be said after the area is gone
+  late ToastScopeState _toasts;
+  late WebStrings _s;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _toasts = ToastScope.of(context);
+    _s = context.s;
+  }
 
   @override
   void initState() {
@@ -87,6 +99,8 @@ class _AdminAreaState extends State<_AdminArea> {
     _data.load();
     _data.loadDetails();
     _q.addListener(() => setState(() {}));
+    // the tab is hidden or closed: do not wait for the autosave
+    _life = AppLifecycleListener(onHide: _data.flush);
   }
 
   @override
@@ -102,12 +116,19 @@ class _AdminAreaState extends State<_AdminArea> {
     toast(context, s.savedTitle, detail: s.savedText(n));
   }
 
-  void _saveError(Object e) {
-    if (mounted) toastError(context, e);
-  }
+  void _saveError(Object e) => _toasts.show(
+    MsToastData(errorText(_s, e), detail: mounted ? null : _s.admin.leftUnsaved, error: true),
+  );
 
   @override
   void dispose() {
+    _life.dispose();
+    if (_data.invalid > 0) {
+      final (toasts, a) = (_toasts, _s.admin);
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => toasts.show(MsToastData(a.leftUnsaved, detail: a.toFix, error: true)),
+      );
+    }
     _data.dispose();
     _q.dispose();
     super.dispose();
@@ -123,11 +144,12 @@ class _AdminAreaState extends State<_AdminArea> {
       data: _data,
       child: Builder(
         builder: (context) {
-          final g = PixelScope.of(context);
           final app = HubStateScope.of(context);
           final d = AdminScope.of(context);
+          final phone = MsTheme.phoneOf(context);
           final searching = _q.text.trim().isNotEmpty;
           final change = d.settings?.changed;
+          final servers = serverLinks(context);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -147,12 +169,18 @@ class _AdminAreaState extends State<_AdminArea> {
                     ),
                     MsSectionedPage<AdminSection?>(
                       semanticLabel: a.navLabel,
-                      sections: adminSections(context),
+                      sections: [
+                        ...adminSections(context),
+                        // on a phone the select has to name what is shown
+                        if (searching && phone)
+                          MsPageSection(value: null, label: a.searchResults, icon: MsIcons.search),
+                      ],
                       // while searching, the results take the place of the section
                       value: searching ? null : _current,
                       onChanged: (sec) {
+                        if (sec == null) return;
                         _q.clear();
-                        context.go(HubRoutes.adminSection(sec!));
+                        context.go(HubRoutes.adminSection(sec));
                       },
                       search: MsTextInput(
                         controller: _q,
@@ -160,21 +188,25 @@ class _AdminAreaState extends State<_AdminArea> {
                         placeholder: a.searchLabel,
                         semanticLabel: a.searchLabel,
                       ),
-                      trailing: serverLinks(context),
-                      child: searching
-                          ? SearchResults(query: _q.text, onPick: _q.clear)
-                          : MsStack(
-                              gap: 32,
-                              children: [
-                                _sectionBody(d),
-                                if (_current == AdminSection.general) const StatusStrip(),
-                              ],
-                            ),
+                      trailing: phone ? const [] : servers,
+                      child: MsStack(
+                        gap: 32,
+                        children: [
+                          if (searching)
+                            SearchResults(query: _q.text, head: !phone, onPick: _q.clear)
+                          else ...[
+                            if (_current == AdminSection.general) const StatusStrip(),
+                            _sectionBody(d),
+                          ],
+                          if (phone && servers.isNotEmpty)
+                            MsNavColumn(semanticLabel: a.navServers, children: servers),
+                        ],
+                      ),
                     ),
                   ],
                 ),
               ),
-              if (d.pending > 0) Padding(padding: EdgeInsets.all(g.d(16)), child: const SaveBar()),
+              if (d.pending + d.invalid > 0) const SaveBar(),
             ],
           );
         },
@@ -216,7 +248,7 @@ class AdminOnly extends StatelessWidget {
         MsEmptyState(
           title: s.adminOnlyTitle,
           text: s.adminOnlyText,
-          icon: MsIcons.shield,
+          icon: MsIcons.lock,
           action: MsButton(
             label: s.backToServers,
             variant: MsButtonVariant.primary,

@@ -41,8 +41,8 @@ abstract final class AdminStrings {
   String get leadHot;
   String lastChange(String who, String when);
   String get searchLabel;
+  String get searchResults;
   String get searchNone;
-  String get navHub;
   String get navServers;
   String get loadError;
   String get statusLabel;
@@ -80,6 +80,9 @@ abstract final class AdminStrings {
   String unsaved(int n);
   String get autosaveSoon;
   String get saving;
+  String get toFix;
+  String get saveFailed;
+  String get leftUnsaved;
   String get discard;
   String get saveNow;
   String get savedTitle;
@@ -96,6 +99,7 @@ abstract final class AdminStrings {
   String get unitAttempts;
   String get unitSessions;
   String get unitPercentDisk;
+  String get unitPercentFiles;
   String hours(int n) => '$n h';
   String seconds(int n) => '$n s';
   String minutes(int n) => '$n min';
@@ -120,12 +124,13 @@ abstract final class AdminStrings {
   String get diskAlmostFull;
   String get diskFull;
   String get diskOk;
-  List<(String, bool)> diskFreeOf(String free, String total);
+  String diskFreeOf(String total);
   String diskThreshold(String size);
   String hubUses(String size);
   String get perServer;
   String get other;
   String get usagePending;
+  String get retention;
   String get keepLast;
   String get keepLastHint;
   String get keepHours;
@@ -134,26 +139,23 @@ abstract final class AdminStrings {
   String get keepDaysHint;
   String get preview;
   String get previewLead;
-  String previewRow(String name, int now, int after);
   String get colServer;
   String get colNow;
   String get colAfter;
   String get colFreed;
+  String get freedNone;
   String get total;
   String approx(String size);
   String get previewNote;
   String get previewError;
+  String get space;
   String get minFree;
   String get minFreeHint;
   String get or;
   String todayWorth(String size, String rule);
   String ruleGb(int gib);
   String rulePercent(int pct, String total);
-  String minFreeDefault(int gib, int pct);
   String minFreeEnv(String size);
-  String get manual;
-  String get manualHint;
-  String get manualButton;
 
   // --- Sessions ------------------------------------------------------------
   String get sessionsLead;
@@ -161,9 +163,7 @@ abstract final class AdminStrings {
   String get autosaveHint;
   String get autostop;
   String get autostopHint;
-  String get autostopAfter;
   String get autostopUnit;
-  String autostopDefault(int min);
   String get crash;
   String get crashHint;
   String get portTest;
@@ -201,9 +201,9 @@ final class _It extends AdminStrings {
   @override
   AdminBotStrings get bot => AdminBotStrings.of(Lang.it);
   @override
-  String get title => 'Amministrazione';
+  String get title => 'Admin';
   @override
-  String get navLabel => 'Sezioni dell\'amministrazione';
+  String get navLabel => 'Sezioni di Admin';
   @override
   String get general => 'Generale';
   @override
@@ -211,7 +211,7 @@ final class _It extends AdminStrings {
   @override
   String get history => 'Storia e disco';
   @override
-  String get sessions => 'Sessioni di gioco';
+  String get sessions => 'Sessioni';
   @override
   String get protection => 'Protezioni';
   @override
@@ -231,9 +231,9 @@ final class _It extends AdminStrings {
   @override
   String get searchLabel => 'Cerca un\'impostazione';
   @override
-  String get searchNone => 'Nessuna impostazione trovata';
+  String get searchResults => 'Risultati';
   @override
-  String get navHub => 'Hub';
+  String get searchNone => 'Nessuna impostazione trovata';
   @override
   String get navServers => 'Per server';
   @override
@@ -300,9 +300,15 @@ final class _It extends AdminStrings {
   String unsaved(int n) => n == 1 ? 'modifica non salvata' : 'modifiche non salvate';
   @override
   String get autosaveSoon =>
-      'Salvataggio automatico a breve. Le modifiche si applicano senza riavviare l\'hub.';
+      'Salvataggio automatico a breve. Le sessioni aperte le applicano dal prossimo salvataggio.';
   @override
   String get saving => 'Salvataggio…';
+  @override
+  String get toFix => 'C\'è un valore da correggere: così com\'è non viene salvato.';
+  @override
+  String get saveFailed => 'Salvataggio non riuscito.';
+  @override
+  String get leftUnsaved => 'Modifiche di Admin non salvate';
   @override
   String get discard => 'Annulla';
   @override
@@ -310,9 +316,7 @@ final class _It extends AdminStrings {
   @override
   String get savedTitle => 'Salvato e attivo';
   @override
-  String savedText(int n) =>
-      '${n == 1 ? '1 impostazione applicata' : '$n impostazioni applicate'} senza riavvio. '
-      'Le sessioni aperte le applicano dal prossimo salvataggio.';
+  String savedText(int n) => n == 1 ? '1 impostazione applicata' : '$n impostazioni applicate';
   @override
   String get unsavedRegion => 'Modifiche non salvate';
 
@@ -335,6 +339,8 @@ final class _It extends AdminStrings {
   @override
   String get unitPercentDisk => '% del disco';
   @override
+  String get unitPercentFiles => '% dei file';
+  @override
   String days(int n) => n == 1 ? '1 giorno' : '$n giorni';
 
   @override
@@ -349,7 +355,7 @@ final class _It extends AdminStrings {
   String get langLabel => 'Lingua predefinita dei messaggi';
   @override
   String get langHint =>
-      'Per il bot e per chi non ha scelto una lingua. Automatica: lingua del browser o dell\'app.';
+      'Per il bot e per chi non ha scelto una lingua; Automatica segue il browser o l\'app.';
   @override
   String get langAuto => 'Automatica';
   @override
@@ -369,11 +375,7 @@ final class _It extends AdminStrings {
   @override
   String get diskOk => 'Spazio sufficiente';
   @override
-  List<(String, bool)> diskFreeOf(String free, String total) => [
-    ('liberi ', false),
-    (free, true),
-    (' su $total', false),
-  ];
+  String diskFreeOf(String total) => 'liberi su $total';
   @override
   String diskThreshold(String size) => 'soglia di blocco: $size';
   @override
@@ -384,6 +386,8 @@ final class _It extends AdminStrings {
   String get other => 'Altro (app su /dl)';
   @override
   String get usagePending => 'Calcolo dello spazio in corso…';
+  @override
+  String get retention => 'Conservazione';
   @override
   String get keepLast => 'Conserva sempre le ultime';
   @override
@@ -401,8 +405,6 @@ final class _It extends AdminStrings {
   @override
   String get previewLead => 'Con queste regole, alla prossima pulizia';
   @override
-  String previewRow(String name, int now, int after) => '$name: da $now a $after versioni';
-  @override
   String approx(String size) => 'circa $size';
   @override
   String get colServer => 'Server';
@@ -413,6 +415,8 @@ final class _It extends AdminStrings {
   @override
   String get colFreed => 'Spazio liberato';
   @override
+  String get freedNone => 'niente';
+  @override
   String get total => 'Totale';
   @override
   String get previewNote =>
@@ -421,37 +425,27 @@ final class _It extends AdminStrings {
   @override
   String get previewError => 'Anteprima non disponibile';
   @override
+  String get space => 'Spazio';
+  @override
   String get minFree => 'Spazio libero minimo';
   @override
   String get minFreeHint =>
-      'Sotto questa soglia l\'hub rifiuta i salvataggi per non riempire il disco; l\'app avvisa '
-      'in anticipo. Vale il più alto dei due valori.';
+      'Sotto questa soglia l\'hub rifiuta i salvataggi; vale il più alto dei due valori.';
   @override
   String get or => 'oppure';
   @override
-  String todayWorth(String size, String rule) => 'attualmente $size ($rule)';
+  String todayWorth(String size, String rule) => 'Attualmente $size ($rule)';
   @override
   String ruleGb(int gib) => 'i $gib GB';
   @override
   String rulePercent(int pct, String total) => 'il $pct % di $total';
   @override
-  String minFreeDefault(int gib, int pct) => 'Predefinito: $gib GB o $pct %';
-  @override
   String minFreeEnv(String size) =>
       'MINESYNC_MIN_FREE è impostato a $size e ha la precedenza su questi due valori.';
-  @override
-  String get manual => 'Pulizia manuale';
-  @override
-  String get manualHint =>
-      'Libera spazio subito: su ogni server conserva solo le ultime N, ignorando una tantum le '
-      'regole sopra.';
-  @override
-  String get manualButton => 'Pulisci tutti i server…';
 
   @override
   String get sessionsLead =>
-      'Valori predefiniti per tutti i server. Ogni server può cambiarli nella sua scheda '
-      'Amministrazione.';
+      'Valori predefiniti per tutti i server. Ogni server può cambiarli nella sua scheda Admin.';
   @override
   String get autosave => 'Salvataggio automatico ogni';
   @override
@@ -461,14 +455,9 @@ final class _It extends AdminStrings {
   String get autostop => 'Arresta il server se resta vuoto';
   @override
   String get autostopHint =>
-      'Salva, carica sull\'hub e libera il lock. Chi ospita può disattivarlo per una singola '
-      'sessione dall\'app.';
-  @override
-  String get autostopAfter => 'dopo';
+      'Salva, carica sull\'hub e libera il server; chi ospita può disattivarlo per una sessione.';
   @override
   String get autostopUnit => 'minuti senza giocatori';
-  @override
-  String autostopDefault(int min) => 'Predefinito: attivo, $min min';
   @override
   String get crash => 'Riavvii automatici dopo un crash';
   @override
@@ -477,8 +466,7 @@ final class _It extends AdminStrings {
   String get portTest => 'Verifica la porta di chi ospita';
   @override
   String get portTestHint =>
-      'L\'hub verifica che gli altri giocatori possano entrare e mostra a tutti l\'esito: '
-      'raggiungibile o bloccata dal firewall.';
+      'L\'hub verifica che gli altri giocatori possano entrare e mostra a tutti l\'esito.';
   @override
   String get defaultOn => 'attivo';
   @override
@@ -507,8 +495,7 @@ final class _It extends AdminStrings {
   @override
   String get ratio => 'Rifiuta i salvataggi che tolgono più del';
   @override
-  String get ratioHint =>
-      'Prima dell\'invio l\'app chiede conferma alla stessa soglia: un solo valore per hub e app.';
+  String get ratioHint => 'Alla stessa soglia l\'app chiede conferma prima dell\'invio.';
   @override
   String get ratioSlider => 'Soglia in percentuale';
   @override
@@ -530,7 +517,7 @@ final class _It extends AdminStrings {
   String get statsKept => 'Sessioni conservate per server';
   @override
   String get statsKeptHint =>
-      'Usate per le classifiche di ore in gioco e di hosting. Le più vecchie vengono scartate.';
+      'Usate per le classifiche di ore in gioco e di hosting; le più vecchie vengono scartate.';
 }
 
 final class _En extends AdminStrings {
@@ -540,9 +527,9 @@ final class _En extends AdminStrings {
   @override
   AdminBotStrings get bot => AdminBotStrings.of(Lang.en);
   @override
-  String get title => 'Administration';
+  String get title => 'Admin';
   @override
-  String get navLabel => 'Administration sections';
+  String get navLabel => 'Admin sections';
   @override
   String get general => 'General';
   @override
@@ -550,7 +537,7 @@ final class _En extends AdminStrings {
   @override
   String get history => 'History and disk';
   @override
-  String get sessions => 'Game sessions';
+  String get sessions => 'Sessions';
   @override
   String get protection => 'Protection';
   @override
@@ -569,9 +556,9 @@ final class _En extends AdminStrings {
   @override
   String get searchLabel => 'Search a setting';
   @override
-  String get searchNone => 'No setting found';
+  String get searchResults => 'Results';
   @override
-  String get navHub => 'Hub';
+  String get searchNone => 'No setting found';
   @override
   String get navServers => 'Per server';
   @override
@@ -637,19 +624,24 @@ final class _En extends AdminStrings {
   @override
   String unsaved(int n) => n == 1 ? 'unsaved change' : 'unsaved changes';
   @override
-  String get autosaveSoon => 'Saving automatically shortly. Changes apply with no hub restart.';
+  String get autosaveSoon =>
+      'Saving automatically shortly. Open sessions apply them from their next save.';
   @override
   String get saving => 'Saving…';
   @override
-  String get discard => 'Cancel';
+  String get toFix => 'One value needs correcting: as it is, it is not saved.';
+  @override
+  String get saveFailed => 'The save failed.';
+  @override
+  String get leftUnsaved => 'Admin changes not saved';
+  @override
+  String get discard => 'Discard';
   @override
   String get saveNow => 'Save and apply';
   @override
   String get savedTitle => 'Saved and active';
   @override
-  String savedText(int n) =>
-      '${n == 1 ? '1 setting applied' : '$n settings applied'} with no restart. '
-      'Open sessions apply them from their next save.';
+  String savedText(int n) => n == 1 ? '1 setting applied' : '$n settings applied';
   @override
   String get unsavedRegion => 'Unsaved changes';
 
@@ -672,6 +664,8 @@ final class _En extends AdminStrings {
   @override
   String get unitPercentDisk => '% of the disk';
   @override
+  String get unitPercentFiles => '% of the files';
+  @override
   String days(int n) => n == 1 ? '1 day' : '$n days';
 
   @override
@@ -686,8 +680,7 @@ final class _En extends AdminStrings {
   String get langLabel => 'Default message language';
   @override
   String get langHint =>
-      'For the bot and for users who have not chosen a language. Automatic: browser or app '
-      'language.';
+      'For the bot and for users who have not chosen a language; Automatic follows the browser or the app.';
   @override
   String get langAuto => 'Automatic';
   @override
@@ -706,10 +699,7 @@ final class _En extends AdminStrings {
   @override
   String get diskOk => 'Enough space';
   @override
-  List<(String, bool)> diskFreeOf(String free, String total) => [
-    (free, true),
-    (' free of $total', false),
-  ];
+  String diskFreeOf(String total) => 'free of $total';
   @override
   String diskThreshold(String size) => 'blocking threshold: $size';
   @override
@@ -720,6 +710,8 @@ final class _En extends AdminStrings {
   String get other => 'Other (apps on /dl)';
   @override
   String get usagePending => 'Computing the space used…';
+  @override
+  String get retention => 'Retention';
   @override
   String get keepLast => 'Always keep the last';
   @override
@@ -737,8 +729,6 @@ final class _En extends AdminStrings {
   @override
   String get previewLead => 'With these rules, at the next cleanup';
   @override
-  String previewRow(String name, int now, int after) => '$name: from $now to $after versions';
-  @override
   String approx(String size) => 'about $size';
   @override
   String get colServer => 'Server';
@@ -749,6 +739,8 @@ final class _En extends AdminStrings {
   @override
   String get colFreed => 'Space freed';
   @override
+  String get freedNone => 'none';
+  @override
   String get total => 'Total';
   @override
   String get previewNote =>
@@ -757,53 +749,39 @@ final class _En extends AdminStrings {
   @override
   String get previewError => 'Preview not available';
   @override
+  String get space => 'Space';
+  @override
   String get minFree => 'Minimum free space';
   @override
   String get minFreeHint =>
-      'Below this threshold the hub refuses saves so the disk does not fill up; the app warns '
-      'in advance. The higher of the two values applies.';
+      'Below this the hub refuses saves; the higher of the two values applies.';
   @override
   String get or => 'or';
   @override
-  String todayWorth(String size, String rule) => 'currently $size ($rule)';
+  String todayWorth(String size, String rule) => 'Currently $size ($rule)';
   @override
   String ruleGb(int gib) => 'the $gib GB';
   @override
   String rulePercent(int pct, String total) => '$pct % of $total';
   @override
-  String minFreeDefault(int gib, int pct) => 'Default: $gib GB or $pct %';
-  @override
   String minFreeEnv(String size) =>
       'MINESYNC_MIN_FREE is set to $size and takes precedence over these two values.';
-  @override
-  String get manual => 'Manual cleanup';
-  @override
-  String get manualHint =>
-      'Frees space now: keeps only the last N on every server, ignoring the rules above this '
-      'once.';
-  @override
-  String get manualButton => 'Clean every server…';
 
   @override
   String get sessionsLead =>
-      'Default values for every server. Each server can change them in its Administration tab.';
+      'Default values for every server. Each server can change them in its Admin tab.';
   @override
   String get autosave => 'Autosave every';
   @override
   String get autosaveHint =>
       'The world is saved to the hub during the game too, not only at the end.';
   @override
-  String get autostop => 'Stop the server when it is empty';
+  String get autostop => 'Stop when empty';
   @override
   String get autostopHint =>
-      'Saves, uploads to the hub and frees the lock. The host can turn it off for one session '
-      'from the app.';
-  @override
-  String get autostopAfter => 'after';
+      'Saves, uploads to the hub and frees the server; the host can turn it off for one session.';
   @override
   String get autostopUnit => 'minutes without players';
-  @override
-  String autostopDefault(int min) => 'Default: on, $min min';
   @override
   String get crash => 'Automatic restarts after a crash';
   @override
@@ -812,8 +790,7 @@ final class _En extends AdminStrings {
   String get portTest => 'Test the host\'s port';
   @override
   String get portTestHint =>
-      'The hub checks that other players can join and shows the result to everyone: reachable '
-      'or blocked by the firewall.';
+      'The hub checks that other players can join and shows the result to everyone.';
   @override
   String get defaultOn => 'on';
   @override
@@ -842,9 +819,7 @@ final class _En extends AdminStrings {
   @override
   String get ratio => 'Refuse saves that remove more than';
   @override
-  String get ratioHint =>
-      'Before sending, the app asks for confirmation at the same threshold: one value for hub '
-      'and app.';
+  String get ratioHint => 'The app asks for confirmation at the same threshold before sending.';
   @override
   String get ratioSlider => 'Threshold in percent';
   @override
@@ -866,5 +841,5 @@ final class _En extends AdminStrings {
   String get statsKept => 'Sessions kept per server';
   @override
   String get statsKeptHint =>
-      'Used for the rankings of hours played and hosting. The oldest are discarded.';
+      'Used for the rankings of hours played and hosting; the oldest are discarded.';
 }

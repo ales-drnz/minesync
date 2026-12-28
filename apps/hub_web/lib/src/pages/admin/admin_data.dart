@@ -212,12 +212,26 @@ final class AdminData extends ChangeNotifier {
 
   /// Errors per field (`section.field`), local or returned by the hub.
   final errors = <String, String>{};
+
+  /// What was typed in the fields whose value is not acceptable: it is still
+  /// there after a visit to another section.
+  final _typed = <String, String>{};
   Timer? _timer;
   bool _saving = false;
+  bool _again = false;
   bool get saving => _saving;
+
+  /// The last save failed: nothing is tried again until the next edit.
+  bool get failed => _failed;
+  bool _failed = false;
 
   /// Fields waiting to be saved.
   int get pending => _draft.values.fold(0, (n, m) => n + m.length);
+
+  /// Fields that cannot be saved as they are.
+  int get invalid => _typed.length;
+
+  String? typed(String section, String field) => _typed['$section.$field'];
 
   Map<String, Object?> _savedSection(String section) {
     if (section == telegramSection) {
@@ -285,20 +299,23 @@ final class AdminData extends ChangeNotifier {
 
   String? errorOf(String section, String field) => errors['$section.$field'];
 
-  /// New value of a field; [invalid] = error text if the written value is not
-  /// acceptable (it is not saved).
+  /// New value of a field; [invalid] = error text if [v], as it was typed, is
+  /// not acceptable (it is not saved).
   void set(String section, String field, Object? v, {String? invalid}) {
     final k = '$section.$field';
     final saved = this.saved(section, field);
     _was.putIfAbsent(k, () => saved);
     if (invalid != null) {
       errors[k] = invalid;
+      _typed[k] = '$v';
       _draft[section]?.remove(field);
       if (_draft[section]?.isEmpty ?? false) _draft.remove(section);
       _notify();
       return;
     }
     errors.remove(k);
+    _typed.remove(k);
+    _failed = false;
     if (sameValue(v, saved)) {
       _draft[section]?.remove(field);
       if (_draft[section]?.isEmpty ?? false) _draft.remove(section);
@@ -313,7 +330,9 @@ final class AdminData extends ChangeNotifier {
   void discard() {
     _timer?.cancel();
     errors.clear();
+    _typed.clear();
     _draft.clear();
+    _failed = false;
     _notify();
   }
 
@@ -326,8 +345,13 @@ final class AdminData extends ChangeNotifier {
   /// Saves all the drafts right away, one PATCH per section.
   Future<void> flush() async {
     _timer?.cancel();
-    if (_saving || _draft.isEmpty) return;
+    if (_saving) {
+      _again = true;
+      return;
+    }
+    if (_draft.isEmpty) return;
     _saving = true;
+    _failed = false;
     _notify();
     var done = 0;
     try {
@@ -354,8 +378,10 @@ final class AdminData extends ChangeNotifier {
           if (e.code == ErrorCode.badRequest && f is String) {
             errors[_errorKey(section, f)] = '';
           }
+          _failed = true;
           onSaveError?.call(e);
         } on Object catch (e) {
+          _failed = true;
           onSaveError?.call(e);
           break;
         }
@@ -365,6 +391,11 @@ final class AdminData extends ChangeNotifier {
       _notify();
     }
     if (done > 0) onSaved?.call(done);
+    // edits made while saving
+    if (_again) {
+      _again = false;
+      unawaited(flush());
+    }
   }
 
   /// Error key from `details.field` (`general.name`, `topics.x`).
@@ -417,17 +448,19 @@ final class AdminData extends ChangeNotifier {
 
   @override
   void dispose() {
-    // the remaining drafts are saved when leaving the section (without
-    // notifying the widgets any more, which are gone)
+    // the remaining drafts are saved when leaving the area, without notifying
+    // the widgets, which are gone; only a failure is still told
     _disposed = true;
     onSaved = null;
-    onSaveError = null;
-    if (_draft.isNotEmpty && !_saving) unawaited(flush());
+    if (_draft.isNotEmpty) unawaited(flush());
     _timer?.cancel();
     app.removeListener(_onApp);
     super.dispose();
   }
 }
+
+/// Share of the disk used, 0–1.
+double diskUsed(DiskInfo d) => d.total <= 0 ? 0 : (1 - d.free / d.total).clamp(0.0, 1.0);
 
 /// Provides the Admin area data to the sections.
 class AdminScope extends InheritedNotifier<AdminData> {

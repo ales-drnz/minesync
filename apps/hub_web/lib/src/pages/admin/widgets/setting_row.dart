@@ -19,56 +19,52 @@ String? fieldError(BuildContext context, AdminData d, String section, String fie
   return r == null ? s.invalid : s.rangeError(r.$1, r.$2);
 }
 
-/// Foot of a field: «Default: …» (with «Use the default» if different),
-/// «Changed», «was …» and «Restore»; null if there is nothing to say.
-/// [defaultText] goes in place of «Default: value», [extra] after it.
+/// Foot of a field, only when there is something to say: «Changed», «was …»
+/// with «Restore», and the default, with «Use the default», when it is not the
+/// value now. [extra] goes after the default.
 Widget? fieldFoot(
   BuildContext context, {
   required String section,
   required String field,
   required ValueText text,
-  String? defaultText,
   String? extra,
 }) {
   final d = AdminScope.of(context);
   final s = context.s.admin;
   final def = d.defaultOf(section, field);
   final mod = d.modified(section, field);
-  final differs = def != null && !sameValue(def, d.value(section, field));
-  final defLine = [
-    defaultText ?? (def == null ? null : s.defaultIs(text(def))),
-    ?extra,
-  ].whereType<String>().join(', ');
+  final differs =
+      def != null &&
+      !sameValue(def, d.value(section, field)) &&
+      (mod == null || !sameValue(def, mod.was));
+  final line = [if (differs) s.defaultIs(text(def)), ?extra].join(', ');
   MsText small(String t) => MsText(t, role: MsTextRole.bodyS, tone: MsTextTone.secondary);
-  final lines = [
-    if (defLine.isNotEmpty)
-      MsWrap(
-        children: [
-          small(defLine),
-          if (differs && mod == null)
-            MsButton(label: s.useDefault, onPressed: () => d.set(section, field, def)),
-        ],
+  final parts = [
+    if (mod != null) ...[
+      MsChip(s.modified, tone: MsChipTone.warning),
+      small(s.was(text(mod.was))),
+      MsButton(
+        label: s.restore,
+        semanticLabel: '${s.restore} ${s.was(text(mod.was))}',
+        onPressed: () => d.set(section, field, mod.was),
       ),
-    if (mod != null)
-      MsWrap(
-        children: [
-          MsChip(s.modified, tone: MsChipTone.warning),
-          small(s.was(text(mod.was))),
-          MsButton(
-            label: s.restore,
-            semanticLabel: '${s.restore} ${s.was(text(mod.was))}',
-            onPressed: () => d.set(section, field, mod.was),
-          ),
-        ],
-      ),
+    ],
+    if (line.isNotEmpty) small(line),
+    if (differs) MsButton(label: s.useDefault, onPressed: () => d.set(section, field, def)),
   ];
-  return lines.isEmpty
+  return parts.isEmpty
       ? null
       : MsButtonScope(
           size: MsButtonSize.small,
           dense: true,
-          child: MsStack(gap: 8, children: lines),
+          child: MsWrap(children: parts),
         );
+}
+
+/// The feet of a row with two fields.
+Widget? feet(List<Widget?> feet) {
+  final shown = feet.nonNulls.toList();
+  return shown.isEmpty ? null : MsStack(gap: 8, children: shown);
 }
 
 /// «on» / «off» for the defaults.

@@ -30,15 +30,19 @@ class NumberInput extends StatefulWidget {
 
 class _NumberInputState extends State<NumberInput> {
   final _c = TextEditingController();
-  int? _shown;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final v = AdminScope.of(context).value(widget.section, widget.field) as int?;
-    // the value changed from outside («Restore», another admin): rewritten
-    if (v != _shown && int.tryParse(_c.text.trim()) != v) _c.text = v?.toString() ?? '';
-    _shown = v;
+    final d = AdminScope.of(context);
+    final v = d.value(widget.section, widget.field) as int?;
+    final typed = d.typed(widget.section, widget.field);
+    // not what is in the box: «Restore», another admin, back from another section
+    if (typed != null) {
+      if (_c.text != typed) _c.text = typed;
+    } else if (int.tryParse(_c.text.trim()) != v) {
+      _c.text = v?.toString() ?? '';
+    }
   }
 
   @override
@@ -56,12 +60,11 @@ class _NumberInputState extends State<NumberInput> {
       d.set(
         widget.section,
         widget.field,
-        null,
+        raw,
         invalid: r == null ? s.invalid : s.rangeError(r.$1, r.$2),
       );
       return;
     }
-    _shown = v;
     d.set(widget.section, widget.field, v);
   }
 
@@ -91,7 +94,6 @@ class NumberSetting extends StatelessWidget {
     required this.unit,
     required this.text,
     this.hint,
-    this.defaultText,
   });
 
   final String section;
@@ -100,14 +102,13 @@ class NumberSetting extends StatelessWidget {
   final String? hint;
   final String unit;
   final ValueText text;
-  final String? defaultText;
 
   @override
   Widget build(BuildContext context) => MsSettingRow(
     title: label,
     description: hint,
     control: NumberInput(section: section, field: field, semanticLabel: label, unit: unit),
-    below: fieldFoot(context, section: section, field: field, text: text, defaultText: defaultText),
+    below: fieldFoot(context, section: section, field: field, text: text),
   );
 }
 
@@ -119,17 +120,12 @@ class SwitchSetting extends StatelessWidget {
     required this.field,
     required this.label,
     this.hint,
-    this.below,
   });
 
   final String section;
   final String field;
   final String label;
   final String? hint;
-
-  /// Under the row, in place of the foot of the field: what depends on the
-  /// switch.
-  final Widget? below;
 
   @override
   Widget build(BuildContext context) {
@@ -142,9 +138,7 @@ class SwitchSetting extends StatelessWidget {
         semanticLabel: label,
         onChanged: (v) => d.set(section, field, v),
       ),
-      below:
-          below ??
-          fieldFoot(context, section: section, field: field, text: (v) => onOff(context, v)),
+      below: fieldFoot(context, section: section, field: field, text: (v) => onOff(context, v)),
     );
   }
 }
@@ -196,7 +190,7 @@ class TextSettingInput extends StatefulWidget {
     this.mono = false,
     this.placeholder,
     this.maxLength,
-    this.actions = const [],
+    this.width,
     required this.semanticLabel,
   });
 
@@ -209,8 +203,9 @@ class TextSettingInput extends StatefulWidget {
   final String? placeholder;
   final int? maxLength;
 
-  /// Buttons beside the box.
-  final List<Widget> actions;
+  /// In dp; all the width there is without it.
+  final double? width;
+
   final String semanticLabel;
 
   @override
@@ -219,14 +214,15 @@ class TextSettingInput extends StatefulWidget {
 
 class _TextSettingInputState extends State<TextSettingInput> {
   final _c = TextEditingController();
-  String? _shown;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final v = (AdminScope.of(context).value(widget.section, widget.field) ?? '') as String;
-    if (v != _shown && _c.text.trim() != v) _c.text = v;
-    _shown = v;
+    final d = AdminScope.of(context);
+    final v =
+        d.typed(widget.section, widget.field) ??
+        (d.value(widget.section, widget.field) ?? '') as String;
+    if (_c.text.trim() != v) _c.text = v;
   }
 
   @override
@@ -238,7 +234,6 @@ class _TextSettingInputState extends State<TextSettingInput> {
   void _changed(String raw) {
     final v = raw.trim();
     final err = widget.validate?.call(v);
-    if (err == null) _shown = v;
     AdminScope.read(context).set(widget.section, widget.field, v, invalid: err);
   }
 
@@ -250,7 +245,7 @@ class _TextSettingInputState extends State<TextSettingInput> {
       mono: widget.mono,
       placeholder: widget.placeholder,
       maxLength: widget.maxLength,
-      actions: widget.actions,
+      width: widget.width,
       error: fieldError(context, d, widget.section, widget.field),
       semanticLabel: widget.semanticLabel,
       onChanged: _changed,

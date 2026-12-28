@@ -16,25 +16,24 @@ abstract final class AdminBotStrings {
   /// Syntax: (example, what it means).
   List<(String, String)> get exSyntax;
   String get profile;
-  String profileCount(String name, int n);
   String get minecraft;
   String get generic;
-  String get system;
+  String patterns(int n);
   String removePattern(String p);
   String get newPattern;
   String get newPatternHint;
   String get add;
   String get duplicate;
   String get tooLong;
+  String get howTitle;
   String get testTitle;
-  String get testHint;
   String get testPlaceholder;
-  String get testButton;
   String get excluded;
   String get byRule;
   String get bySystem;
   String get goesToHub;
   String get exNote;
+  String get lead;
 
   // --- Telegram: status ----------------------------------------------------
   String get offTitle;
@@ -66,7 +65,6 @@ abstract final class AdminBotStrings {
   String get tokenRemoved;
   String get chat;
   String get chatHint;
-  String get chatHow;
   List<String> get chatSteps;
   String get findChat;
   String get findNone;
@@ -83,6 +81,7 @@ abstract final class AdminBotStrings {
   String get nAlertsD;
   String get nStatus;
   String get nStatusD;
+  String get timing;
   String get coalesce;
   String get coalesceHint;
   String get pushWarn;
@@ -113,31 +112,28 @@ final class _It extends AdminBotStrings {
   String get exTitle => 'Esclusioni predefinite';
   @override
   String get exLead =>
-      'File e cartelle mai inviati all\'hub. Valgono per tutti i server del profilo, anche '
-      'quelli già creati; ogni server può aggiungerne di proprie.';
+      'File e cartelle mai inviati all\'hub. Valgono per tutti i server del profilo; ogni server può aggiungerne di proprie.';
   @override
   List<(String, String)> get exSyntax => const [
-    ('*', 'qualsiasi testo'),
-    ('**', 'qualsiasi cartella'),
-    ('logs/**', 'tutta la cartella'),
-    ('*.bak', 'senza / vale a ogni livello'),
+    ('*', 'Qualsiasi testo'),
+    ('**', 'Qualsiasi cartella'),
+    ('logs/**', 'Tutta la cartella'),
+    ('*.bak', 'Senza barra vale in ogni cartella'),
   ];
   @override
   String get profile => 'Profilo';
-  @override
-  String profileCount(String name, int n) => '$name ($n server)';
   @override
   String get minecraft => 'Minecraft';
   @override
   String get generic => 'Generico';
   @override
-  String get system => 'Di sistema';
+  String patterns(int n) => n == 1 ? '1 pattern' : '$n pattern';
   @override
   String removePattern(String p) => 'Rimuovi $p';
   @override
   String get newPattern => 'Nuovo pattern';
   @override
-  String get newPatternHint => 'es. bluemap/** oppure *.bak';
+  String get newPatternHint => 'Nuovo pattern, es. bluemap/** o *.bak';
   @override
   String get add => 'Aggiungi';
   @override
@@ -145,26 +141,24 @@ final class _It extends AdminBotStrings {
   @override
   String get tooLong => 'Al massimo 256 caratteri';
   @override
+  String get howTitle => 'Come si scrive un pattern';
+  @override
   String get testTitle => 'Verifica un percorso';
   @override
-  String get testHint =>
-      'Inserisci un percorso del server per verificare se viene inviato all\'hub.';
-  @override
-  String get testPlaceholder => 'es. logs/latest.log';
-  @override
-  String get testButton => 'Verifica';
+  String get testPlaceholder => 'Percorso nel server, es. logs/latest.log';
   @override
   String get excluded => 'Escluso';
   @override
   String get byRule => 'dalla regola';
   @override
-  String get bySystem => 'regola di sistema';
+  String get bySystem => 'dalla regola di sistema';
   @override
   String get goesToHub => 'Inviato all\'hub';
   @override
   String get exNote =>
-      'I server le ereditano: una modifica qui vale dal loro prossimo salvataggio. Le regole di '
-      'sistema sono necessarie a MineSync e non si possono rimuovere.';
+      'Una modifica vale dal prossimo salvataggio di ogni server. I pattern con il lucchetto servono a MineSync e non si possono togliere.';
+  @override
+  String get lead => 'Messaggi a un gruppo quando un server apre, chiude o richiede attenzione.';
 
   @override
   String get offTitle => 'Bot disattivato';
@@ -196,16 +190,15 @@ final class _It extends AdminBotStrings {
   @override
   String get token => 'Token del bot';
   @override
-  String get tokenHint =>
-      'Si crea con BotFather su Telegram. Non viene mai mostrato per intero, nemmeno agli admin.';
+  String get tokenHint => 'Si crea con BotFather su Telegram; non viene mai mostrato per intero.';
   @override
   String get tokenNone => 'Nessun token';
   @override
-  String get replace => 'Sostituisci';
+  String get replace => 'Sostituisci…';
   @override
-  String get removeToken => 'Rimuovi';
+  String get removeToken => 'Rimuovi…';
   @override
-  String get addToken => 'Aggiungi token';
+  String get addToken => 'Aggiungi token…';
   @override
   String get tokenDialogTitle => 'Token del bot';
   @override
@@ -228,17 +221,15 @@ final class _It extends AdminBotStrings {
   @override
   String get chatHint => 'ID del gruppo o del canale di destinazione.';
   @override
-  String get chatHow => 'Come trovare l\'ID della chat';
-  @override
   List<String> get chatSteps => const [
     '1. Aggiungi il bot al gruppo.',
     '2. Scrivi un messaggio qualsiasi nel gruppo.',
-    '3. Premi «Trova chat»: l\'hub legge gli ultimi messaggi ricevuti dal bot.',
+    '3. Premi di nuovo «Trova chat».',
   ];
   @override
   String get findChat => 'Trova chat';
   @override
-  String get findNone => 'Nessuna chat trovata. Scrivi un messaggio nel gruppo e riprova.';
+  String get findNone => 'Nessuna chat trovata.';
   @override
   String get useChat => 'Usa questa';
   @override
@@ -257,19 +248,21 @@ final class _It extends AdminBotStrings {
   @override
   String get nOpen => 'Server aperto';
   @override
-  String get nOpenD => 'chi ospita, indirizzo fisso e IP';
+  String get nOpenD => 'Chi ospita, indirizzo fisso e IP';
   @override
   String get nClose => 'Server chiuso';
   @override
-  String get nCloseD => 'durata; avviso anche se l\'app di chi ospita non risponde più';
+  String get nCloseD => 'Durata; avviso anche se l\'app di chi ospita non risponde più';
   @override
   String get nAlerts => 'Avvisi';
   @override
-  String get nAlertsD => 'un server aperto non salva da tempo, disco quasi pieno';
+  String get nAlertsD => 'Un server aperto non salva da tempo, disco quasi pieno';
   @override
   String get nStatus => 'Risposta a /status';
   @override
-  String get nStatusD => 'stato di tutti i server su richiesta';
+  String get nStatusD => 'Stato di tutti i server su richiesta';
+  @override
+  String get timing => 'Tempi';
   @override
   String get coalesce => 'Unisci chiusura e riapertura entro';
   @override
@@ -295,9 +288,9 @@ final class _It extends AdminBotStrings {
   @override
   String arrived(String time) => 'Ricevuto alle $time';
   @override
-  String get mainChat => 'chat principale';
+  String get mainChat => 'Chat principale';
   @override
-  String get topicMissing => 'il topic non esiste più';
+  String get topicMissing => 'Il topic non esiste più';
   @override
   String get preview => 'Anteprima del messaggio';
   @override
@@ -320,31 +313,28 @@ final class _En extends AdminBotStrings {
   String get exTitle => 'Default exclusions';
   @override
   String get exLead =>
-      'Files and folders never sent to the hub. They apply to every server of the profile, '
-      'existing ones included; each server can add its own.';
+      'Files and folders never sent to the hub. They apply to every server of the profile; each server can add its own.';
   @override
   List<(String, String)> get exSyntax => const [
-    ('*', 'any text'),
-    ('**', 'any folder'),
-    ('logs/**', 'the whole folder'),
-    ('*.bak', 'without / it applies at every level'),
+    ('*', 'Any text'),
+    ('**', 'Any folder'),
+    ('logs/**', 'The whole folder'),
+    ('*.bak', 'Without a slash it applies in every folder'),
   ];
   @override
   String get profile => 'Profile';
-  @override
-  String profileCount(String name, int n) => '$name ($n server${n == 1 ? '' : 's'})';
   @override
   String get minecraft => 'Minecraft';
   @override
   String get generic => 'Generic';
   @override
-  String get system => 'System';
+  String patterns(int n) => n == 1 ? '1 pattern' : '$n patterns';
   @override
   String removePattern(String p) => 'Remove $p';
   @override
   String get newPattern => 'New pattern';
   @override
-  String get newPatternHint => 'e.g. bluemap/** or *.bak';
+  String get newPatternHint => 'New pattern, e.g. bluemap/** or *.bak';
   @override
   String get add => 'Add';
   @override
@@ -352,25 +342,24 @@ final class _En extends AdminBotStrings {
   @override
   String get tooLong => 'At most 256 characters';
   @override
+  String get howTitle => 'How to write a pattern';
+  @override
   String get testTitle => 'Test a path';
   @override
-  String get testHint => 'Enter a server path to check whether it is sent to the hub.';
-  @override
-  String get testPlaceholder => 'e.g. logs/latest.log';
-  @override
-  String get testButton => 'Test';
+  String get testPlaceholder => 'Path in the server, e.g. logs/latest.log';
   @override
   String get excluded => 'Excluded';
   @override
   String get byRule => 'by the rule';
   @override
-  String get bySystem => 'system rule';
+  String get bySystem => 'by the system rule';
   @override
   String get goesToHub => 'Sent to the hub';
   @override
   String get exNote =>
-      'Servers inherit them: a change here applies from their next save. System rules are '
-      'required by MineSync and cannot be removed.';
+      'A change applies from the next save of each server. The patterns with a lock are required by MineSync and cannot be removed.';
+  @override
+  String get lead => 'Messages to a group when a server opens, closes or needs attention.';
 
   @override
   String get offTitle => 'Bot turned off';
@@ -401,16 +390,15 @@ final class _En extends AdminBotStrings {
   @override
   String get token => 'Bot token';
   @override
-  String get tokenHint =>
-      'Created with BotFather on Telegram. It is never shown in full, not even to admins.';
+  String get tokenHint => 'Created with BotFather on Telegram; it is never shown in full.';
   @override
   String get tokenNone => 'No token';
   @override
-  String get replace => 'Replace';
+  String get replace => 'Replace…';
   @override
-  String get removeToken => 'Remove';
+  String get removeToken => 'Remove…';
   @override
-  String get addToken => 'Add token';
+  String get addToken => 'Add token…';
   @override
   String get tokenDialogTitle => 'Bot token';
   @override
@@ -433,17 +421,15 @@ final class _En extends AdminBotStrings {
   @override
   String get chatHint => 'ID of the destination group or channel.';
   @override
-  String get chatHow => 'How to find the chat ID';
-  @override
   List<String> get chatSteps => const [
     '1. Add the bot to the group.',
     '2. Write any message in the group.',
-    '3. Press "Find chat": the hub reads the last messages received by the bot.',
+    '3. Press "Find chat" again.',
   ];
   @override
   String get findChat => 'Find chat';
   @override
-  String get findNone => 'No chat found. Write a message in the group and try again.';
+  String get findNone => 'No chat found.';
   @override
   String get useChat => 'Use this';
   @override
@@ -462,19 +448,21 @@ final class _En extends AdminBotStrings {
   @override
   String get nOpen => 'Server opened';
   @override
-  String get nOpenD => 'who hosts, fixed address and IP';
+  String get nOpenD => 'Who hosts, fixed address and IP';
   @override
   String get nClose => 'Server closed';
   @override
-  String get nCloseD => 'duration; also a warning if the host\'s app stops responding';
+  String get nCloseD => 'Duration; also a warning if the host\'s app stops responding';
   @override
   String get nAlerts => 'Alerts';
   @override
-  String get nAlertsD => 'an open server has not saved for a while, disk almost full';
+  String get nAlertsD => 'An open server has not saved for a while, disk almost full';
   @override
   String get nStatus => 'Reply to /status';
   @override
-  String get nStatusD => 'state of every server on request';
+  String get nStatusD => 'State of every server on request';
+  @override
+  String get timing => 'Timing';
   @override
   String get coalesce => 'Merge close and reopen within';
   @override
@@ -500,9 +488,9 @@ final class _En extends AdminBotStrings {
   @override
   String arrived(String time) => 'Received at $time';
   @override
-  String get mainChat => 'main chat';
+  String get mainChat => 'Main chat';
   @override
-  String get topicMissing => 'the topic no longer exists';
+  String get topicMissing => 'The topic no longer exists';
   @override
   String get preview => 'Message preview';
   @override

@@ -8,90 +8,110 @@ import '../../l10n/l10n.dart';
 import '../../router.dart';
 import 'admin_page.dart';
 
-/// Searchable entries: section and the texts of its settings, plus a few
-/// keywords that do not appear in the texts (e.g. «autosave»).
-List<(AdminSection, String, String)> searchIndex(AdminStrings a) => [
-  for (final (sec, t) in searchLabels(a))
-    (
-      sec,
-      t,
-      switch (t) {
-        _ when t == a.autosave => 'autosave',
-        _ when t == a.manual => 'gc',
-        _ when t == a.minFree => 'disk disco',
-        _ when t == a.access.trust => 'ztnet',
-        _ => '',
-      },
-    ),
-];
-
-List<(AdminSection, String)> searchLabels(AdminStrings a) {
+/// Every setting: its section, its name, and what else finds it (its sentence,
+/// words that are not in the texts).
+List<(AdminSection, String, String)> searchIndex(WebStrings s) {
+  final a = s.admin;
   final x = a.access;
   final b = a.bot;
   return [
-    for (final t in [a.nameLabel, a.langLabel]) (AdminSection.general, t),
-    for (final t in [x.trust, x.refresh, x.ztUrl, x.ztToken, x.ztNetwork, x.checkNow])
-      (AdminSection.members, t),
-    for (final t in [a.keepLast, a.keepHours, a.keepDays, a.minFree, a.manual, a.perServer])
-      (AdminSection.history, t),
-    for (final t in [a.autosave, a.autostop, a.crash, a.portTest]) (AdminSection.sessions, t),
-    for (final t in [a.ratio, a.minFiles]) (AdminSection.protection, t),
-    for (final t in [b.exTitle, b.testTitle, b.newPattern]) (AdminSection.exclusions, t),
-    for (final t in [
-      b.enabled,
-      b.token,
-      b.chat,
-      b.language,
-      b.announce,
-      b.coalesce,
-      b.pushWarn,
-      b.topics,
-      b.sendTest,
+    for (final (t, k) in [(a.nameLabel, a.nameHint), (a.langLabel, a.langHint)])
+      (AdminSection.general, t, k),
+    for (final (t, k) in [
+      (x.membersTitle, '${x.colRole} ${x.makeAdmin}'),
+      (x.trust, x.trustHint),
+      (x.refresh, x.refreshHint),
+      (x.ztUrl, 'ztnet_url'),
+      (x.ztToken, 'ztnet_api_token'),
+      (x.ztNetwork, 'ztnet_network_id'),
+      (x.checkNow, 'ztnet'),
     ])
-      (AdminSection.telegram, t),
-    (AdminSection.stats, a.statsKept),
-    for (final t in [
-      x.version,
-      x.uptime,
-      x.http,
-      x.dns,
-      x.hosts,
-      x.dataDir,
-      x.admins,
-      x.signing,
-      x.tz,
-      x.web,
+      (AdminSection.members, t, k),
+    for (final (t, k) in [
+      (a.diskCard, a.perServer),
+      (a.keepLast, a.retention),
+      (a.keepHours, a.retention),
+      (a.keepDays, a.retention),
+      (a.minFree, '${a.minFreeHint} disk disco'),
+      (s.cleanup.run, '${s.cleanup.about} gc'),
     ])
-      (AdminSection.system, t),
+      (AdminSection.history, t, k),
+    for (final (t, k) in [
+      (a.autosave, '${a.autosaveHint} autosave'),
+      (a.autostop, a.autostopHint),
+      (a.crash, a.crashHint),
+      (a.portTest, a.portTestHint),
+    ])
+      (AdminSection.sessions, t, k),
+    for (final (t, k) in [(a.ratio, a.ratioHint), (a.minFiles, a.minFilesHint)])
+      (AdminSection.protection, t, k),
+    for (final (t, k) in [(b.newPattern, b.exLead), (b.howTitle, 'pattern'), (b.testTitle, '')])
+      (AdminSection.exclusions, t, k),
+    for (final (t, k) in [
+      (b.enabled, b.enabledHint),
+      (b.token, b.tokenHint),
+      (b.chat, b.chatHint),
+      (b.language, ''),
+      (b.nOpen, b.announce),
+      (b.nClose, b.announce),
+      (b.nAlerts, '${b.announce} ${b.nAlertsD}'),
+      (b.nStatus, b.announce),
+      (b.coalesce, b.coalesceHint),
+      (b.pushWarn, b.pushWarnHint),
+      (b.topics, b.topicsHint),
+      (b.sendTest, ''),
+    ])
+      (AdminSection.telegram, t, k),
+    (AdminSection.stats, a.statsKept, a.statsKeptHint),
+    for (final (t, k) in [
+      (x.version, ''),
+      (x.uptime, ''),
+      (x.disk, ''),
+      (x.http, 'minesync_addr'),
+      (x.dns, '${x.dnsHint} minesync_dns_zone'),
+      (x.hosts, '${x.hostsHint} minesync_hosts'),
+      (x.dataDir, 'minesync_data'),
+      (x.admins, 'minesync_admins'),
+      (x.dl, 'minesync_dl'),
+      (x.signing, x.signingHint),
+      (x.tz, 'tz'),
+      (x.web, 'minesync_web'),
+      (x.copyDiag, ''),
+    ])
+      (AdminSection.system, t, k),
   ];
 }
 
 class SearchResults extends StatelessWidget {
-  const SearchResults({super.key, required this.query, required this.onPick});
+  const SearchResults({super.key, required this.query, required this.onPick, this.head = true});
 
   final String query;
   final VoidCallback onPick;
 
+  /// False where the page already has this title.
+  final bool head;
+
   @override
   Widget build(BuildContext context) {
-    final a = context.s.admin;
+    final s = context.s;
+    final a = s.admin;
     final q = query.trim().toLowerCase();
+    bool has(String t) => t.toLowerCase().contains(q);
+    final all = searchIndex(s);
     final hits = [
-      for (final (sec, t, keys) in searchIndex(a))
-        if (t.toLowerCase().contains(q) ||
-            keys.contains(q) ||
-            AdminPage.sectionLabel(a, sec).toLowerCase().contains(q))
-          (sec, t),
+      // those with the word in the name come first
+      ...all.where((e) => has(e.$2)),
+      ...all.where((e) => !has(e.$2) && (has(e.$3) || has(AdminPage.sectionLabel(a, e.$1)))),
     ];
     return MsStack(
       children: [
-        MsSectionHead(a.searchLabel),
+        if (head) MsSectionHead(a.searchResults),
         if (hits.isEmpty)
           MsText(a.searchNone, tone: MsTextTone.secondary)
         else
           MsList(
             children: [
-              for (final (sec, t) in hits.take(8))
+              for (final (sec, t, _) in hits)
                 MsListRow(
                   title: t,
                   meta: [AdminPage.sectionLabel(a, sec)],

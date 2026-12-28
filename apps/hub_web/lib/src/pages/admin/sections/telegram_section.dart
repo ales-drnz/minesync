@@ -1,8 +1,8 @@
-// Telegram: bot state (off, active with chat and last message, error), switch,
-// token never shown (last 4 digits, «Replace», «Remove»), chat with
-// «Find chat», language, what to announce, times, per-server topics with row-by-row
-// test, preview and test message. Telegram errors (400, 429, 502) show below
-// the button.
+// Telegram: bot state (off, active with chat and last message, error) with the
+// test message, switch, token never shown (last 4 digits, «Replace», «Remove»),
+// chat with «Find chat», language, what to announce, times, per-server topics
+// with row-by-row test, preview of a message. Telegram errors (400, 429, 502)
+// show below the state.
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -12,6 +12,7 @@ import 'package:ms_ui/ms_ui.dart';
 import '../../../l10n/l10n.dart';
 import '../../../state/hub_state.dart';
 import '../../../widgets/feedback.dart';
+import '../../../widgets/page.dart' show SpaceIcon;
 import '../admin_data.dart';
 import '../widgets/section_load.dart';
 import '../widgets/setting_inputs.dart';
@@ -30,7 +31,6 @@ class TelegramSection extends StatefulWidget {
 typedef _RowResult = ({bool ok, String text});
 
 class _TelegramSectionState extends State<TelegramSection> {
-  bool _howOpen = false;
   bool _finding = false;
   List<TelegramChat>? _chats;
   Object? _findError;
@@ -147,6 +147,7 @@ class _TelegramSectionState extends State<TelegramSection> {
 
   @override
   Widget build(BuildContext context) {
+    final app = HubStateScope.of(context);
     final d = AdminScope.of(context);
     final s = context.s;
     final a = s.admin;
@@ -158,7 +159,27 @@ class _TelegramSectionState extends State<TelegramSection> {
     return MsStack(
       gap: 32,
       children: [
-        _StateAlert(status: t),
+        MsStack(
+          gap: 8,
+          children: [
+            _StateAlert(
+              status: t,
+              action: MsButton(
+                label: b.sendTest,
+                loading: _testing,
+                onPressed: _testing ? null : _sendTest,
+              ),
+            ),
+            if (_testError != null)
+              Semantics(
+                liveRegion: true,
+                child: MsText(
+                  '${b.testFailed}: ${errorText(s, _testError!)}',
+                  tone: MsTextTone.error,
+                ),
+              ),
+          ],
+        ),
         MsList(
           children: [
             MsSettingRow(
@@ -181,28 +202,28 @@ class _TelegramSectionState extends State<TelegramSection> {
           ],
         ),
         _announce(context),
-        MsList(
+        MsStack(
           children: [
-            NumberSetting(
-              section: _tg,
-              field: 'coalesceMinutes',
-              label: b.coalesce,
-              hint: b.coalesceHint,
-              unit: a.unitMinutes,
-              text: (v) => a.minutes(v! as int),
-            ),
-            NumberSetting(
-              section: _tg,
-              field: 'pushWarnMinutes',
-              label: b.pushWarn,
-              hint: b.pushWarnHint,
-              unit: a.unitMinutes,
-              text: (v) => a.minutes(v! as int),
+            MsSectionHead(b.timing),
+            MsList(
+              children: [
+                for (final (field, label, hint) in [
+                  ('coalesceMinutes', b.coalesce, b.coalesceHint),
+                  ('pushWarnMinutes', b.pushWarn, b.pushWarnHint),
+                ])
+                  NumberSetting(
+                    section: _tg,
+                    field: field,
+                    label: label,
+                    hint: hint,
+                    unit: a.unitMinutes,
+                    text: (v) => a.minutes(v! as int),
+                  ),
+              ],
             ),
           ],
         ),
-        _topics(context, t),
-        _previewAndTest(context),
+        if (app.spaces.isNotEmpty) ...[_topics(context, t), _preview(context)],
       ],
     );
   }
@@ -213,18 +234,15 @@ class _TelegramSectionState extends State<TelegramSection> {
     return MsSettingRow(
       title: b.token,
       description: b.tokenHint,
-      below: MsWrap(
+      wideControl: true,
+      control: MsWrap(
         children: [
           if (set)
             MsText(masked(t.settings.tokenHint ?? '••••'), role: MsTextRole.mono)
           else
             MsText(b.tokenNone, tone: MsTextTone.secondary),
-          MsButton(
-            label: set ? b.replace : b.addToken,
-            icon: MsIcons.key,
-            onPressed: _replaceToken,
-          ),
-          if (set) MsButton(label: b.removeToken, icon: MsIcons.trash, onPressed: _removeToken),
+          MsButton(label: set ? b.replace : b.addToken, onPressed: _replaceToken),
+          if (set) MsButton(label: b.removeToken, onPressed: _removeToken),
         ],
       ),
     );
@@ -234,57 +252,46 @@ class _TelegramSectionState extends State<TelegramSection> {
     final s = context.s;
     final b = s.admin.bot;
     final chats = _chats;
-    MsText small(String t, [MsTextTone tone = MsTextTone.secondary]) =>
-        MsText(t, role: MsTextRole.bodyS, tone: tone);
     return MsSettingRow(
       title: b.chat,
       description: b.chatHint,
-      below: MsStack(
-        gap: 8,
+      wideControl: true,
+      control: MsWrap(
         children: [
-          TextSettingInput(section: _tg, field: 'chat', mono: true, semanticLabel: b.chat),
-          MsWrap(
-            children: [
-              MsButton(
-                label: b.chatHow,
-                icon: _howOpen ? MsIcons.arrowUp : MsIcons.chevDown,
-                onPressed: () => setState(() => _howOpen = !_howOpen),
-              ),
-            ],
+          TextSettingInput(
+            section: _tg,
+            field: 'chat',
+            mono: true,
+            width: 240,
+            semanticLabel: b.chat,
           ),
-          if (_howOpen) ...[
-            for (final step in b.chatSteps) small(step),
-            MsWrap(
-              children: [
-                MsButton(
-                  label: b.findChat,
-                  icon: MsIcons.search,
-                  loading: _finding,
-                  onPressed: _finding ? null : _find,
-                ),
-              ],
-            ),
-            if (_findError != null) small(errorText(s, _findError!), MsTextTone.error),
-            if (chats != null && chats.isEmpty)
-              small(b.findNone)
-            else if (chats != null)
-              MsList(
-                children: [
-                  for (final c in chats)
-                    MsListRow(
-                      title: c.title ?? c.id,
-                      meta: [b.chatKind(c.type), c.id],
-                      trailing: MsButton(
-                        label: b.useChat,
-                        onPressed: () => _d.set(_tg, 'chat', c.id),
-                      ),
-                    ),
-                ],
-              ),
-          ],
-          ?fieldFoot(context, section: _tg, field: 'chat', text: (v) => '$v'),
+          MsButton(label: b.findChat, loading: _finding, onPressed: _finding ? null : _find),
         ],
       ),
+      below: feet([
+        if (_findError != null) MsText(errorText(s, _findError!), tone: MsTextTone.error),
+        if (chats != null && chats.isEmpty) ...[
+          MsText(b.findNone),
+          for (final step in b.chatSteps) MsText(step, tone: MsTextTone.secondary),
+        ] else if (chats != null)
+          MsList(
+            children: [
+              for (final c in chats)
+                MsListRow(
+                  title: c.title ?? c.id,
+                  meta: [b.chatKind(c.type), c.id],
+                  trailing: MsButton(
+                    label: b.useChat,
+                    onPressed: () {
+                      _d.set(_tg, 'chat', c.id);
+                      setState(() => _chats = null);
+                    },
+                  ),
+                ),
+            ],
+          ),
+        fieldFoot(context, section: _tg, field: 'chat', text: (v) => '$v'),
+      ]),
     );
   }
 
@@ -334,27 +341,26 @@ class _TelegramSectionState extends State<TelegramSection> {
         MsList(
           children: [
             for (final sp in app.spaces)
-              MsSettingRow(
+              MsListRow(
                 title: sp.name,
-                below: MsStack(
-                  gap: 4,
+                leading: SpaceIcon(id: sp.id, cell: 4),
+                below: result(sp),
+                trailing: MsWrap(
                   children: [
                     TextSettingInput(
                       section: _tg,
                       field: 'topics.${sp.id}',
                       mono: true,
+                      width: 168,
                       placeholder: b.topicField,
                       semanticLabel: b.topicPlaceholder(sp.name),
-                      actions: [
-                        MsButton(
-                          label: b.testRow,
-                          semanticLabel: b.testTopicFor(sp.name),
-                          loading: _rowBusy.contains(sp.id),
-                          onPressed: _rowBusy.contains(sp.id) ? null : () => _testRow(sp),
-                        ),
-                      ],
                     ),
-                    ?result(sp),
+                    MsButton(
+                      label: b.testRow,
+                      semanticLabel: b.testTopicFor(sp.name),
+                      loading: _rowBusy.contains(sp.id),
+                      onPressed: _rowBusy.contains(sp.id) ? null : () => _testRow(sp),
+                    ),
                   ],
                 ),
               ),
@@ -364,63 +370,40 @@ class _TelegramSectionState extends State<TelegramSection> {
     );
   }
 
-  Widget _previewAndTest(BuildContext context) {
+  /// The message for a server that opens, with the one being played if any.
+  Widget _preview(BuildContext context) {
     final app = HubStateScope.of(context);
     final s = context.s;
     final b = s.admin.bot;
     final sp =
-        app.spaces.where((x) => x.lock != null && !x.lock!.stale).firstOrNull ??
-        app.spaces.firstOrNull;
-    final lock = sp?.lock;
-    final who = lock?.name ?? app.me?.name ?? '';
-    final port = lock?.info.port ?? 25565;
-    final ip = lock?.ip ?? '…';
+        app.spaces.where((x) => x.lock != null && !x.lock!.stale).firstOrNull ?? app.spaces.first;
+    final lock = sp.lock;
+    final ip = '${lock?.ip ?? '…'}:${lock?.info.port ?? 25565}';
     return MsStack(
       children: [
         MsSectionHead(b.preview),
-        if (sp != null)
-          MsPane(
-            padding: 16,
-            child: MsStack(
-              gap: 4,
-              children: [
-                MsText(b.previewOpen(sp.name), role: MsTextRole.label),
-                MsText(b.previewHost(who, sp.dnsName ?? '$ip:$port')),
-                MsWrap(
-                  children: [
-                    MsText(b.previewIp('$ip:$port')),
-                    MsText(
-                      s.fmt.clock(app.now().toLocal()),
-                      role: MsTextRole.bodyS,
-                      tone: MsTextTone.secondary,
-                    ),
-                  ],
-                ),
-              ],
-            ),
+        MsPane(
+          child: MsStack(
+            gap: 4,
+            children: [
+              MsText(b.previewOpen(sp.name), role: MsTextRole.label),
+              MsText(b.previewHost(lock?.name ?? app.me?.name ?? '', sp.dnsName ?? ip)),
+              MsText(b.previewIp(ip)),
+            ],
           ),
-        MsWrap(
-          children: [
-            MsButton(
-              label: b.sendTest,
-              variant: MsButtonVariant.primary,
-              icon: MsIcons.play,
-              loading: _testing,
-              onPressed: _testing ? null : _sendTest,
-            ),
-          ],
         ),
-        if (_testError != null)
-          MsText('${b.testFailed}: ${errorText(s, _testError!)}', tone: MsTextTone.error),
       ],
     );
   }
 }
 
 class _StateAlert extends StatelessWidget {
-  const _StateAlert({required this.status});
+  const _StateAlert({required this.status, required this.action});
 
   final TelegramStatus status;
+
+  /// The test message.
+  final Widget action;
 
   @override
   Widget build(BuildContext context) {
@@ -431,11 +414,12 @@ class _StateAlert extends StatelessWidget {
     String when(int ms) => s.fmt.when(app.localTime(ms), app.now());
     final missing = [for (final id in t.missingTopics) app.space(id)?.name ?? id];
     final main = switch (t.state) {
-      TelegramState.disabled => MsAlert(title: b.offTitle, text: b.offText),
+      TelegramState.disabled => MsAlert(title: b.offTitle, text: b.offText, actions: [action]),
       TelegramState.incomplete => MsAlert(
         tone: MsTone.stale,
         title: b.incompleteTitle,
         text: b.incompleteText,
+        actions: [action],
       ),
       TelegramState.active => MsAlert(
         tone: MsTone.free,
@@ -443,11 +427,13 @@ class _StateAlert extends StatelessWidget {
         text: t.lastSentAt == null
             ? b.noMessage
             : b.lastSent(when(t.lastSentAt!), t.lastSent ?? ''),
+        actions: [action],
       ),
       TelegramState.error => MsAlert(
         tone: MsTone.error,
         title: b.errorTitle,
         text: b.errorText(t.lastErrorAt == null ? '—' : when(t.lastErrorAt!), t.lastError ?? ''),
+        actions: [action],
       ),
     };
     return MsStack(

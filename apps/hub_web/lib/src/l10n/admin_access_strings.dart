@@ -26,23 +26,18 @@ abstract final class AdminAccessStrings {
   String get ztNetwork;
   String get secretsNote;
   String get notSet;
+  String get membersTitle;
 
   // --- members -------------------------------------------------------------
-  String seenTitle(int n);
   String get searchMember;
   String get colMember;
-  String get colMemberNode;
   String get colIp;
   String get colLast;
   String get colRole;
-  String get colActions;
-  String get you;
   String get noName;
   String get never;
   String get now;
-  String get roleAdmin;
-  String get roleMember;
-  String get fromConfig;
+  String roleLine({required bool admin, required bool fromConfig, required bool me});
   String get notRemovable;
   String get notAuthorized;
   String get authorizeInZtnet;
@@ -51,22 +46,21 @@ abstract final class AdminAccessStrings {
   String makeAdminFor(String name);
   String makeMemberFor(String name);
   String get noMatch;
-  List<(String, bool)> get membersNote;
+  String get membersNote;
   String promoteTitle(String name);
   String promoteBody(String name);
   String demoteTitle(String name);
   String demoteBody(String name);
   String get demoteSelf;
   String roleDone(String name, bool admin);
+  String get recognition;
   String get trust;
   String get trustHint;
   String get refresh;
   String get refreshHint;
-  String refreshDefault(int s, int min);
 
   // --- System --------------------------------------------------------------
   String get systemLead;
-  String get readOnly;
   String get version;
   String versionBuild(String v, String build);
   String get uptime;
@@ -137,48 +131,40 @@ final class _It extends AdminAccessStrings {
   @override
   String get ztNetwork => 'Rete';
   @override
-  String get secretsNote =>
-      'Valori segreti usati per riconoscere chi apre questa pagina: si modificano solo nel file '
-      'del container.';
+  String get secretsNote => 'Si cambiano solo nel file del container, poi si riavvia l\'hub.';
   @override
   String get notSet => 'non impostato';
-
   @override
-  String seenTitle(int n) => 'Membri visti dall\'hub ($n)';
+  String get membersTitle => 'Membri visti dall\'hub';
+
   @override
   String get searchMember => 'Cerca membro';
   @override
   String get colMember => 'Membro';
   @override
-  String get colMemberNode => 'Membro e node id';
-  @override
-  String get colIp => 'IP';
+  String get colIp => 'Indirizzo';
   @override
   String get colLast => 'Ultimo accesso';
   @override
   String get colRole => 'Ruolo';
   @override
-  String get colActions => 'Azioni';
-  @override
-  String get you => 'Tu';
-  @override
-  String get noName => 'senza nome';
+  String get noName => 'Senza nome';
   @override
   String get never => 'mai';
   @override
   String get now => 'ora';
   @override
-  String get roleAdmin => 'Admin';
-  @override
-  String get roleMember => 'Membro';
-  @override
-  String get fromConfig => 'da configurazione';
+  String roleLine({required bool admin, required bool fromConfig, required bool me}) {
+    final role = fromConfig ? 'Admin da configurazione' : (admin ? 'Admin' : 'Membro');
+    return me ? 'Tu, ${role.toLowerCase()}' : role;
+  }
+
   @override
   String get notRemovable => 'Non rimovibile';
   @override
   String get notAuthorized => 'Non autorizzato';
   @override
-  String get authorizeInZtnet => 'si autorizza in ZTNET';
+  String get authorizeInZtnet => 'Si autorizza in ZTNET';
   @override
   String get makeAdmin => 'Rendi admin';
   @override
@@ -190,15 +176,8 @@ final class _It extends AdminAccessStrings {
   @override
   String get noMatch => 'Nessun membro corrisponde alla ricerca';
   @override
-  List<(String, bool)> get membersNote => const [
-    ('Gli admin da configurazione arrivano dalla variabile ', false),
-    ('MINESYNC_ADMINS', true),
-    (
-      ': garantiscono sempre l\'accesso e si rimuovono solo modificandola e riavviando l\'hub. '
-          'I nuovi dispositivi si autorizzano in ZTNET; qui si sceglie solo il ruolo.',
-      false,
-    ),
-  ];
+  String get membersNote =>
+      'Gli admin da configurazione arrivano dalla variabile MINESYNC_ADMINS. I nuovi dispositivi si autorizzano in ZTNET; qui si sceglie solo il ruolo.';
   @override
   String promoteTitle(String name) => 'Rendere admin $name?';
   @override
@@ -216,25 +195,20 @@ final class _It extends AdminAccessStrings {
   @override
   String roleDone(String name, bool admin) => admin ? '$name ora è admin' : '$name ora è membro';
   @override
+  String get recognition => 'Riconoscimento';
+  @override
   String get trust => 'Riconosci i membri anche con ZTNET irraggiungibile per';
   @override
-  String get trustHint =>
-      'Se ZTNET non risponde, l\'hub usa l\'ultimo elenco per questo intervallo. 0 = sempre.';
+  String get trustHint => 'Nel frattempo l\'hub usa l\'ultimo elenco letto; 0 = sempre.';
   @override
   String get refresh => 'Aggiorna l\'elenco dei membri ogni';
   @override
   String get refreshHint =>
       'Tempo massimo prima che un nuovo membro autorizzato in ZTNET venga riconosciuto.';
-  @override
-  String refreshDefault(int s, int min) => 'Predefinito: $s s, minimo $min s';
 
   @override
   String get systemLead =>
-      'I valori con il lucchetto provengono dalle variabili d\'ambiente del container: '
-      'servono prima che questa pagina sia disponibile, e un errore qui bloccherebbe l\'accesso. '
-      'Per modificarli, cambia il file del container e riavvia l\'hub.';
-  @override
-  String get readOnly => 'Sola lettura';
+      'Valori impostati all\'avvio dal container. Per cambiarli, modifica il file del container e riavvia l\'hub.';
   @override
   String get version => 'Versione';
   @override
@@ -350,48 +324,40 @@ final class _En extends AdminAccessStrings {
   @override
   String get ztNetwork => 'Network';
   @override
-  String get secretsNote =>
-      'Secret values used to recognise who opens this page: they can be changed only in the '
-      'container file.';
+  String get secretsNote => 'Changed only in the container file, followed by a hub restart.';
   @override
   String get notSet => 'not set';
-
   @override
-  String seenTitle(int n) => 'Members seen by the hub ($n)';
+  String get membersTitle => 'Members seen by the hub';
+
   @override
   String get searchMember => 'Search member';
   @override
   String get colMember => 'Member';
   @override
-  String get colMemberNode => 'Member and node id';
-  @override
-  String get colIp => 'IP';
+  String get colIp => 'Address';
   @override
   String get colLast => 'Last access';
   @override
   String get colRole => 'Role';
   @override
-  String get colActions => 'Actions';
-  @override
-  String get you => 'You';
-  @override
-  String get noName => 'no name';
+  String get noName => 'No name';
   @override
   String get never => 'never';
   @override
   String get now => 'now';
   @override
-  String get roleAdmin => 'Admin';
-  @override
-  String get roleMember => 'Member';
-  @override
-  String get fromConfig => 'from configuration';
+  String roleLine({required bool admin, required bool fromConfig, required bool me}) {
+    final role = fromConfig ? 'Admin from configuration' : (admin ? 'Admin' : 'Member');
+    return me ? 'You, ${role.toLowerCase()}' : role;
+  }
+
   @override
   String get notRemovable => 'Not removable';
   @override
   String get notAuthorized => 'Not authorized';
   @override
-  String get authorizeInZtnet => 'authorize in ZTNET';
+  String get authorizeInZtnet => 'Authorize in ZTNET';
   @override
   String get makeAdmin => 'Make admin';
   @override
@@ -403,16 +369,8 @@ final class _En extends AdminAccessStrings {
   @override
   String get noMatch => 'No member matches the search';
   @override
-  List<(String, bool)> get membersNote => const [
-    ('Admins from configuration come from the ', false),
-    ('MINESYNC_ADMINS', true),
-    (
-      ' variable: they guarantee access at all times and are removed only by changing it '
-          'and restarting the hub. New devices are authorized in ZTNET; only the role is chosen '
-          'here.',
-      false,
-    ),
-  ];
+  String get membersNote =>
+      'Admins from configuration come from the MINESYNC_ADMINS variable. New devices are authorized in ZTNET; only the role is chosen here.';
   @override
   String promoteTitle(String name) => 'Make $name an admin?';
   @override
@@ -432,24 +390,19 @@ final class _En extends AdminAccessStrings {
   String roleDone(String name, bool admin) =>
       admin ? '$name is now an admin' : '$name is now a member';
   @override
+  String get recognition => 'Recognition';
+  @override
   String get trust => 'Recognise members while ZTNET is unreachable for';
   @override
-  String get trustHint =>
-      'If ZTNET is not responding, the hub uses the last list for this long. 0 = always.';
+  String get trustHint => 'Meanwhile the hub uses the last list it read; 0 = always.';
   @override
   String get refresh => 'Refresh the member list every';
   @override
   String get refreshHint => 'Maximum time before a new member authorized in ZTNET is recognised.';
-  @override
-  String refreshDefault(int s, int min) => 'Default: $s s, at least $min s';
 
   @override
   String get systemLead =>
-      'The values with a lock come from the container environment variables: they are needed '
-      'before this page is available, and a mistake here would block access. To change them, '
-      'edit the container file and restart the hub.';
-  @override
-  String get readOnly => 'Read only';
+      'Values set at start by the container. To change them, edit the container file and restart the hub.';
   @override
   String get version => 'Version';
   @override
