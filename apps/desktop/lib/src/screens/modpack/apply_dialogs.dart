@@ -11,7 +11,7 @@ import 'mod_labels.dart';
 /// the user queues the changes.
 Future<bool> showLockedApplyDialog(
   BuildContext context, {
-  required String holder,
+  required String? holder,
   required String server,
   required int changes,
   required int next,
@@ -45,7 +45,8 @@ class LockedApplyDialog extends StatefulWidget {
     this.uploading = false,
   });
 
-  final String holder;
+  /// Who holds the server; null for the reader.
+  final String? holder;
   final String server;
   final int changes;
   final int next;
@@ -80,7 +81,10 @@ class _LockedApplyDialogState extends State<LockedApplyDialog> {
               widget.uploading ? context.s.lock.uploading : s.inGame,
               s.inGameValue(widget.holder, widget.since, widget.online),
             ),
-            MsFact(s.whenFree(uploading: widget.uploading), s.whenFreeValue(widget.next)),
+            MsFact(
+              s.whenFree(uploading: widget.uploading, mine: widget.holder == null),
+              s.whenFreeValue(widget.next),
+            ),
           ]),
           MsCheckbox(
             value: _queue,

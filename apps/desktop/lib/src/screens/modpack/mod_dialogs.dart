@@ -209,20 +209,26 @@ class LoaderChangeDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.s.modpack;
-    final to = loaderLabel(context, report.target.loader);
-    final from = loaderLabel(context, report.from.loader);
+    // what changes: the loader, or only the version of Minecraft
+    final loader = loaderLabel(context, report.target.loader);
+    final version = report.target.loader == report.from.loader;
+    final minecraft = context.s.world.minecraft;
+    final to = version ? minecraft(report.target.mcVersion) : loader;
+    final from = version
+        ? minecraft(report.from.mcVersion)
+        : loaderLabel(context, report.from.loader);
     final gone = report.blocked.map((e) => modName(e.mod)).toList();
     final names = gone.take(3).join(', ');
     return MsDialog(
       title: s.loaderTitle(server, to),
       icon: MsIcons.warn,
       tone: MsDialogTone.danger,
-      step: s.loaderEyebrow,
+      step: version ? s.versionEyebrow : s.loaderEyebrow,
       onDismiss: () => Navigator.of(context).pop(false),
       body: MsStack(
         gap: 12,
         children: [
-          MsText(s.loaderText(to, report.target.mcVersion)),
+          MsText((version ? s.versionText : s.loaderText)(loader, report.target.mcVersion)),
           MsFacts([
             MsFact(s.keepTerm, s.keep(report.ready.length, to)),
             if (gone.isNotEmpty) MsFact(s.removedTerm, s.removed(gone.length, names)),

@@ -354,6 +354,7 @@ final class Session {
       if (_lockProblem == null && !_finalPushFailed) {
         try {
           await _client.releaseLock(_space, _lock!.token);
+          _lockReleased = true;
         } on Object catch (e) {
           // hub unreachable right at the end: retry until the lock would
           // expire, so the others do not see a phantom game and then "not
@@ -378,6 +379,10 @@ final class Session {
   String? get backup => _backup;
   String? _backup;
 
+  /// The hub has the lock back: the server is free for the others.
+  bool get lockReleased => _lockReleased;
+  bool _lockReleased = false;
+
   /// The lock still being released after the end of the session, with the hub
   /// unreachable: a program that is about to exit waits for it.
   Future<void> get released => _release;
@@ -390,6 +395,7 @@ final class Session {
       await Future<void>.delayed(config.uploadRetry);
       try {
         await _client.releaseLock(_space, lock.token);
+        _lockReleased = true;
         _log.info('lock of $_space released');
         return;
       } on Object catch (e) {

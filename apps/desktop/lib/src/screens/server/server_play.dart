@@ -36,7 +36,8 @@ class ServerPlay extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = AppStateScope.of(context);
     final view = LockView.of(space, me: app.me);
-    final hung = view == LockView.stale && space.lock!.memberId == app.me?.id;
+    final own = space.lock != null && space.lock!.memberId == app.me?.id;
+    final hung = view == LockView.stale && own;
     final s = context.s.server;
     String ago(int ms) => context.s.fmt.ago(app.localTime(ms), app.now());
     return ServerHero(
@@ -55,7 +56,7 @@ class ServerPlay extends StatelessWidget {
           : hung && space.lock!.lastBeat > 0
           ? s.lastSignal(ago(space.lock!.lastBeat))
           : null,
-      actions: _actions(context, app, view, hung: hung),
+      actions: _actions(context, app, view, own: own),
     );
   }
 
@@ -71,7 +72,7 @@ class ServerPlay extends StatelessWidget {
     return wait == null ? null : '${s.lock.lastSave(head.author, ago(head.ts))}. $wait.';
   }
 
-  List<Widget> _actions(BuildContext context, AppState app, LockView view, {required bool hung}) {
+  List<Widget> _actions(BuildContext context, AppState app, LockView view, {required bool own}) {
     final strings = context.s;
     final s = strings.server;
     final online = app.connection == Connection.online;
@@ -98,16 +99,18 @@ class ServerPlay extends StatelessWidget {
             onPressed: online ? () => startPlay(app, space.id) : null,
           ),
         ],
-        LockView.playing || LockView.uploading => [notify],
+        // nothing to wait for or to take over from oneself
         LockView.mine => const [],
+        LockView.uploading when own => const [],
+        LockView.playing || LockView.uploading => [notify],
         // one's own session left hanging (MineSync closed while hosting): it
         // resumes without the confirmations for taking someone else's
-        LockView.stale when hung => [
+        LockView.stale when own => [
           MsKey(
             label: s.resume,
             large: true,
             warm: true,
-            onPressed: online
+            onPressed: online && !app.uploadingHere(space.id)
                 ? () => startPlay(app, space.id, force: true, expect: space.lock)
                 : null,
           ),

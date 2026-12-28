@@ -87,7 +87,9 @@ class _HomeServerState extends State<HomeServer> {
           MsKey(
             label: strings.server.resume,
             warm: true,
-            onPressed: online ? () => startPlay(app, sp.id, force: true, expect: l) : null,
+            onPressed: online && !app.uploadingHere(sp.id)
+                ? () => startPlay(app, sp.id, force: true, expect: l)
+                : null,
           )
         else if (view == LockView.stale)
           MsButton(label: s.whatToDo, icon: MsIcons.info, onPressed: open),

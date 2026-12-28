@@ -78,6 +78,20 @@ Rect fitInto(Rect r, Rect screen) {
   );
 }
 
+/// [wanted] as the minimum size of a window at [window]: no larger than its
+/// screen, or its edges could never be reached (200 % asks for 2048×1400). The
+/// screen is the one with most of the window; with none known, [wanted].
+Size reachableMinimum(Size wanted, Rect? window, List<Rect> screens) {
+  if (screens.isEmpty) return wanted;
+  double shared(Rect s) {
+    final i = window == null ? Rect.zero : s.intersect(window);
+    return i.width <= 0 || i.height <= 0 ? 0 : i.width * i.height;
+  }
+
+  final screen = screens.reduce((a, b) => shared(b) > shared(a) ? b : a);
+  return Size(min(wanted.width, screen.width), min(wanted.height, screen.height));
+}
+
 /// Preference to save for [bounds].
 Map<String, Object?> boundsPref(Rect bounds, {required bool maximized}) => {
   'x': bounds.left.round(),
@@ -150,7 +164,7 @@ final class DesktopWindow with WindowListener implements WindowService {
     _normal = bounds;
     final options = WindowOptions(
       size: bounds?.size ?? defaultWindowSize,
-      minimumSize: minWindowSize,
+      minimumSize: reachableMinimum(minWindowSize, bounds, screens),
       center: bounds == null,
       title: title,
       titleBarStyle: TitleBarStyle.hidden,
@@ -198,7 +212,26 @@ final class DesktopWindow with WindowListener implements WindowService {
   Future<void> startDragging() => windowManager.startDragging();
 
   @override
-  Future<void> setMinimumSize(Size size) => windowManager.setMinimumSize(size);
+  Future<void> setMinimumSize(Size size) async {
+    _wantedMin = size;
+    await _applyMinimum();
+  }
+
+  /// The screens now, without the bars of the system.
+  Future<List<Rect>> Function() screens = () async => const [];
+
+  Size? _wantedMin;
+  Size? _appliedMin;
+
+  /// Again after a move: the window may be on another screen.
+  Future<void> _applyMinimum() async {
+    final wanted = _wantedMin;
+    if (wanted == null) return;
+    final size = reachableMinimum(wanted, await windowManager.getBounds(), await screens());
+    if (size == _appliedMin || wanted != _wantedMin) return;
+    _appliedMin = size;
+    await windowManager.setMinimumSize(size);
+  }
 
   @override
   set onCloseRequested(Future<bool> Function()? handler) => _onClose = handler;
@@ -287,6 +320,7 @@ final class DesktopWindow with WindowListener implements WindowService {
       if (!max) _normal = await windowManager.getBounds();
       final r = _normal ?? await windowManager.getBounds();
       save(boundsPref(r, maximized: max));
+      if (!_destroyed) await _applyMinimum();
     } on Object {
       // window already destroyed
     }

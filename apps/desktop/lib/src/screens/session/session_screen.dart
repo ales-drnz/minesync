@@ -136,7 +136,7 @@ class _SessionScreenState extends State<SessionScreen> {
         app.go(ServerRoute(widget.space));
         return;
       }
-      final a = await showStartError(context, server: s.name, error: e);
+      final a = await showStartError(context, server: s.name, error: e, freed: s.lockReleased);
       switch (a) {
         case StartErrorAction.retry:
           await _playAgain(app);

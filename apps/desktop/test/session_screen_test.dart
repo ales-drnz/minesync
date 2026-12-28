@@ -115,7 +115,7 @@ void main() {
       size: const Size(1280, 1500),
     );
     expect(msState('Aggiornamento'), findsOneWidget);
-    expect(msText('18%'), findsOneWidget);
+    expect(msText('17%'), findsOneWidget);
     expect(msTextContaining('1,3 GB di 7,2 GB, 900 KB/s'), findsOneWidget);
     expect(msTextContaining('file 2140 di 7911'), findsOneWidget);
     // 6 GB at 900 KiB/s: in hours and minutes, not in seconds
@@ -175,7 +175,8 @@ void main() {
     );
     await pumpApp(t, sessionAppState(s), size: const Size(1280, 1500));
     expect(msState('Caricamento'), findsOneWidget);
-    expect(msText('45%'), findsOneWidget);
+    // 44.7: rounded down everywhere
+    expect(msText('44%'), findsOneWidget);
     expect(msTextContaining('17 MB di 38 MB'), findsOneWidget);
     expect(find.textContaining('Server sovraccarico', findRichText: true), findsOneWidget);
     expect(t.widget<MsButton>(msButton('Salva ora')).onPressed, isNull);

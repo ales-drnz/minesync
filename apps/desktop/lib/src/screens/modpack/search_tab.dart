@@ -1,5 +1,6 @@
 // Mods to add: the Modrinth search and the file from this PC.
 import 'dart:async';
+import 'dart:io' show File, FileSystemException;
 
 import 'package:flutter/widgets.dart';
 import 'package:ms_modpack/ms_modpack.dart';
@@ -9,6 +10,7 @@ import 'package:ms_ui/ms_ui.dart';
 import '../../l10n/l10n.dart';
 import '../../state/app_state.dart';
 import '../common.dart';
+import '../errors.dart';
 import 'mod_dialogs.dart';
 import 'mod_labels.dart';
 
@@ -31,6 +33,7 @@ class _AddJarDialogState extends State<_AddJarDialog> {
   final _path = TextEditingController();
   var _side = PackSide.server;
   String? _error;
+  var _busy = false;
 
   @override
   void dispose() {
@@ -40,12 +43,24 @@ class _AddJarDialogState extends State<_AddJarDialog> {
 
   Future<void> _add() async {
     final path = _path.text.trim();
-    if (path.isEmpty) return;
+    if (path.isEmpty || _busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     try {
       await widget.mp.addJar(path, side: _side);
       if (mounted) Navigator.of(context).pop();
     } on Object catch (e) {
-      setState(() => _error = '$e');
+      if (!mounted) return;
+      final s = context.s.modpack;
+      setState(() {
+        _busy = false;
+        _error = switch (e) {
+          FileSystemException() => File(path).existsSync() ? s.jarUnreadable : s.jarMissing,
+          _ => errorText(context.s, e),
+        };
+      });
     }
   }
 
@@ -81,7 +96,12 @@ class _AddJarDialogState extends State<_AddJarDialog> {
       ),
       actions: [
         MsButton(label: context.s.actions.cancel, onPressed: () => Navigator.of(context).pop()),
-        MsButton(label: s.addButton(1), variant: MsButtonVariant.primary, onPressed: _add),
+        MsButton(
+          label: s.addButton(1),
+          variant: MsButtonVariant.primary,
+          loading: _busy,
+          onPressed: _add,
+        ),
       ],
     );
   }

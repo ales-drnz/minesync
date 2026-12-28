@@ -46,8 +46,6 @@ class _ClientPackViewState extends State<ClientPackView> {
     if (widget.mp.prismFound == null) unawaited(widget.mp.findPrism());
   }
 
-  String _address(SpaceSummary sp) => joinAddresses(sp).main ?? sp.name;
-
   Widget _row(PackMod m) => ModRow(
     name: modName(m),
     version: m.versionNumber,
@@ -62,20 +60,21 @@ class _ClientPackViewState extends State<ClientPackView> {
     final mp = widget.mp;
     final sp = widget.space;
     final pack = mp.base;
-    if (mp.phase == PackPhase.noFolder) return NoFolder(space: sp, mp: mp);
-    if (mp.phase != PackPhase.ready || pack == null) {
-      return LoadingNote(s.loading);
-    }
+    if (packNotice(context, sp, mp) case final notice?) return notice;
+    if (pack == null) return LoadingNote(s.loading);
+    final address = joinAddresses(sp).main;
     if (pack.loader == Loader.vanilla && pack.mods.isEmpty) {
       return MsEmptyState(
         title: s.cpVanilla,
-        text: s.cpVanillaText(sp.name, pack.mcVersion, _address(sp)),
+        text: s.cpVanillaText(sp.name, pack.mcVersion, address),
         icon: MsIcons.mods,
-        action: MsButton(
-          label: context.s.actions.copyAddress,
-          icon: MsIcons.copy,
-          onPressed: () => copyText(context, _address(sp), done: s.copied),
-        ),
+        action: address == null
+            ? null
+            : MsButton(
+                label: context.s.actions.copyAddress,
+                icon: MsIcons.copy,
+                onPressed: () => copyText(context, address, done: s.copied),
+              ),
       );
     }
     if (mp.packIsNew) {
@@ -141,11 +140,7 @@ class _ClientPackViewState extends State<ClientPackView> {
         else if (inst.n < head)
           _Outdated(mp: mp, where: where, mine: inst.n, head: head)
         else
-          MsAlert(
-            title: s.cpReady,
-            text: s.cpReadyText(where, inst.n, _address(sp)),
-            tone: MsTone.free,
-          ),
+          MsAlert(title: s.cpReady, text: s.cpReadyText(where, inst.n, address), tone: MsTone.free),
         if (mp.exported != null)
           MsAlert(title: s.exportedTitle, text: s.exportedText(mp.exported!), tone: MsTone.free),
         if (_profile != null)
@@ -182,10 +177,7 @@ class _ClientPackViewState extends State<ClientPackView> {
           gap: 16,
           equal: true,
           children: [
-            (
-              1,
-              _PrismPanel(mp: mp, address: _address(sp), outdated: inst != null && inst.n < head),
-            ),
+            (1, _PrismPanel(mp: mp, address: address, outdated: inst != null && inst.n < head)),
             (1, _LauncherPanel(mp: mp, space: sp, onDone: (r) => setState(() => _profile = r))),
           ],
         ),
@@ -328,7 +320,7 @@ class _Outdated extends StatelessWidget {
 class _PrismPanel extends StatelessWidget {
   const _PrismPanel({required this.mp, required this.address, required this.outdated});
   final ModpackController mp;
-  final String address;
+  final String? address;
 
   /// The notice above already has the main button.
   final bool outdated;
@@ -345,7 +337,11 @@ class _PrismPanel extends StatelessWidget {
       loading: busy == 'export',
       onPressed: can ? () => mp.exportMrpack() : null,
     );
-    final address = MsText.rich([MsSpan('${s.prismStep3} '), MsSpan(this.address, strong: true)]);
+    final step3 = s.prismStep3(address: address != null);
+    final join = MsText.rich([
+      MsSpan(step3),
+      if (address != null) MsSpan(' $address', strong: true),
+    ]);
     return MsPane(
       child: MsStack(
         children: found == false
@@ -375,7 +371,7 @@ class _PrismPanel extends StatelessWidget {
                     for (final (i, step) in [
                       MsText(s.prismStep1),
                       MsText(s.prismStep2),
-                      address,
+                      join,
                     ].indexed)
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,

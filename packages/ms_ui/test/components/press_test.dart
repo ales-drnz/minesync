@@ -387,6 +387,43 @@ void main() {
     expect(got, ['r']);
   });
 
+  testWidgets('menu: items that go away while it is open', (t) async {
+    final got = <String>[];
+    var items = [
+      MsMenuItem(label: 'Download', onSelected: () => got.add('d')),
+      MsMenuItem(label: 'Upload', onSelected: () => got.add('u')),
+      MsMenuItem(label: 'Remove', onSelected: () => got.add('r')),
+    ];
+    late StateSetter set;
+    await show(
+      t,
+      StatefulBuilder(
+        builder: (context, s) {
+          set = s;
+          return MsMenu(label: 'More', items: items);
+        },
+      ),
+    );
+    await _key(t, _tab);
+    await _key(t, LogicalKeyboardKey.enter);
+    await _key(t, LogicalKeyboardKey.end);
+    // the chosen one moves: it stays chosen
+    set(() => items = items.sublist(1));
+    await t.pumpAndSettle();
+    await _key(t, LogicalKeyboardKey.enter);
+    expect(got, ['r']);
+    await _key(t, LogicalKeyboardKey.enter);
+    await _key(t, LogicalKeyboardKey.end);
+    // it goes away: nothing is chosen in its place
+    set(() => items = items.sublist(0, 1));
+    await t.pumpAndSettle();
+    await _key(t, LogicalKeyboardKey.enter);
+    expect(got, ['r']);
+    await _key(t, _down);
+    await _key(t, LogicalKeyboardKey.enter);
+    expect(got, ['r', 'u']);
+  });
+
   testWidgets('select: opens on the chosen one, chooses with the keyboard', (t) async {
     var got = 'b';
     await show(

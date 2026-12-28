@@ -9,6 +9,14 @@ import '../shape/surface.dart';
 import '../theme.dart';
 import 'text.dart';
 
+/// The whole percentage of [fraction], rounded down: 100 only at the end. The
+/// same as in `ms_l10n`, which has no Flutter to share it from here.
+int wholePercent(double fraction) {
+  // .58 * 100 is 57.99999999999999
+  final n = (fraction * 100 + 1e-9).floor();
+  return fraction < 1 && n > 99 ? 99 : n;
+}
+
 /// A bar of [value] from 0 to 1.
 ///
 /// While work goes on it is a wave of blocks; [flat] is a quantity, as the
@@ -44,7 +52,7 @@ class MsProgress extends StatelessWidget {
     final g = PixelScope.of(context);
     final c = MsTheme.colorsOf(context);
     final v = value.isFinite ? value.clamp(0.0, 1.0) : 0.0;
-    final figure = valueLabel ?? '${(v * 100).floor()}%';
+    final figure = valueLabel ?? '${wholePercent(v)}%';
     final color = tone != null
         ? MsSlabColors.of(c, tone!).accent
         : MsSurfaceScope.slabOf(context)?.accent ?? c.primary;

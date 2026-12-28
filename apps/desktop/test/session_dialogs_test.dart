@@ -250,8 +250,29 @@ void main() {
     await dialogGolden(
       t,
       'java_missing',
-      (c) => showStartError(c, server: 'Survival', error: const JavaMissing(21)),
+      (c) => showStartError(c, server: 'Survival', error: const JavaMissing(21), freed: true),
     );
+  });
+
+  testWidgets('start failed: the server is free only if it was given back', (t) async {
+    for (final freed in [true, false]) {
+      await pumpApp(t, dialogApp());
+      unawaited(
+        showStartError(
+          dialogContext(t),
+          server: 'Survival',
+          error: const JavaMissing(21),
+          freed: freed,
+        ),
+      );
+      await settleDialog(t);
+      expect(
+        msTextContaining('Il server è di nuovo libero'),
+        freed ? findsOneWidget : findsNothing,
+      );
+      await t.tap(msButton('Vai al server'));
+      await settleDialog(t);
+    }
   });
 
   testWidgets('Java missing: nothing was touched, retry or go to the server', (t) async {
@@ -260,7 +281,12 @@ void main() {
       ('Riprova', StartErrorAction.retry),
     ]) {
       await pumpApp(t, dialogApp());
-      final r = showStartError(dialogContext(t), server: 'Survival', error: const JavaMissing(21));
+      final r = showStartError(
+        dialogContext(t),
+        server: 'Survival',
+        error: const JavaMissing(21),
+        freed: true,
+      );
       await settleDialog(t);
       expect(msText('Manca Java 21'), findsOneWidget);
       expect(find.textContaining('Nessuna modifica', findRichText: true), findsWidgets);
@@ -337,7 +363,7 @@ void main() {
     );
     expect(await enter((c) => showEulaDialog(c, server: 'S')), isFalse);
     expect(
-      await enter((c) => showStartError(c, server: 'S', error: const JavaMissing(21))),
+      await enter((c) => showStartError(c, server: 'S', error: const JavaMissing(21), freed: true)),
       StartErrorAction.close,
     );
   });

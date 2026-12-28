@@ -667,6 +667,7 @@ void main() {
     await pumpApp(
       t,
       modState(
+        space: 'survival',
         client: true,
         dirty: false,
         pack: Pack(name: 'Creativo', mcVersion: '1.21.4', loader: Loader.vanilla),
@@ -679,6 +680,24 @@ void main() {
     );
     expect(msButton('Copia indirizzo'), findsOneWidget);
     expect(msButton('Apri in Prism'), findsNothing);
+  });
+
+  testWidgets('player pack with no address yet: not the name of the server instead', (t) async {
+    final vanilla = Pack(name: 'Creativo', mcVersion: '1.21.4', loader: Loader.vanilla);
+    await pumpApp(t, modState(client: true, dirty: false, pack: vanilla), size: _big);
+    expect(msButton('Copia indirizzo'), findsNothing);
+    expect(msTextContaining('compare qui quando qualcuno gioca'), findsOneWidget);
+    expect(msTextContaining('indirizzo Creativo'), findsNothing);
+
+    await pumpApp(
+      t,
+      modState(client: true, dirty: false, installed: const ClientInstall(target: 'prism', n: 57)),
+      size: _big,
+    );
+    expect(msTextContaining('entra su Creativo'), findsNothing);
+    expect(msTextContaining('Multigiocatore: Creativo'), findsNothing);
+    // the notice above and the last step of Prism
+    expect(msTextContaining('compare qui quando qualcuno gioca'), findsNWidgets(2));
   });
 
   group('dialogs: what they say and answer', () {
@@ -1057,6 +1076,134 @@ void main() {
     await t.pump();
     await scrollToEnd(t, rows);
     expect(rows, findsNWidgets(400));
+  });
+
+  testWidgets('mods: own upload, said to oneself, with no notice to ask for', (t) async {
+    final s = modState(space: 'survival')..debugSet(spaces: savingSpaces(who: sampleMe));
+    await pumpApp(t, s, size: const Size(1280, 2400));
+    expect(msText('Stai caricando: le mod sono in sola lettura'), findsOneWidget);
+    expect(msTextContaining('Stai caricando: le modifiche aspettano'), findsOneWidget);
+    expect(msTextContaining('${sampleMe.name} sta caricando'), findsNothing);
+    expect(msButton('Avvisa quando è libero'), findsNothing);
+  });
+
+  testWidgets('change of version only: the dialog speaks of versions', (t) async {
+    final b = basePack();
+    await pumpApp(t, modState(dirty: false, search: false));
+    unawaited(
+      showLoaderChangeDialog(
+        t.element(find.byType(AppSidebar)),
+        CompatReport(
+          from: b,
+          target: const PackTarget('26.1', Loader.fabric),
+          loaderVersion: '0.17.0',
+          entries: [
+            for (final m in b.mods)
+              m.key == sodium.key
+                  ? ModCompat(
+                      mod: m,
+                      status: CompatStatus.blocked,
+                      blockers: [Blocker(BlockReason.noCompatibleVersion, projectId: m.projectId!)],
+                    )
+                  : ModCompat(mod: m, status: CompatStatus.ready, next: m),
+          ],
+        ),
+        server: 'Creativo',
+        head: 57,
+      ),
+    );
+    await t.pump(const Duration(milliseconds: 400));
+    expect(msText('Passare Creativo a Minecraft 26.1?'), findsOneWidget);
+    expect(msButton('Resta su Minecraft 1.21.1'), findsOneWidget);
+    expect(msButton('Passa a Minecraft 26.1'), findsOneWidget);
+    expect(msTextContaining('non disponibili per Fabric 26.1'), findsOneWidget);
+    expect(msTextContaining('Cambio di loader'), findsNothing);
+    expect(msTextContaining('Passare Creativo a Fabric'), findsNothing);
+  });
+
+  group('player pack that cannot be shown', () {
+    for (final (phase, title) in [
+      (PackPhase.noVersion, ModpackStrings.of(Lang.it).noVersion),
+      (PackPhase.error, ModpackStrings.of(Lang.it).loadError),
+      (PackPhase.recognizing, ModpackStrings.of(Lang.it).recognizing),
+    ]) {
+      testWidgets('$phase: it says why, not «loading»', (t) async {
+        final s = modState(client: true, search: false, dirty: false);
+        s.modpack('creativo').debugSet(phase: phase);
+        await pumpApp(t, s);
+        expect(msText(title), findsOneWidget);
+        expect(msText(ModpackStrings.of(Lang.it).loading), findsNothing);
+        expect(msButton('Riprova'), phase == PackPhase.error ? findsOneWidget : findsNothing);
+      });
+    }
+  });
+
+  group('file added by hand', () {
+    for (final (lang, open, title, text) in [
+      (Lang.it, 'Da file…', 'Aggiungi la mod', 'File non trovato.'),
+      (Lang.en, 'From file…', 'Add the mod', 'File not found.'),
+    ]) {
+      testWidgets('a path that is not there: said in ${lang.name}', (t) async {
+        final s = modState(search: false, dirty: false);
+        s.config.lang = lang.name;
+        await pumpApp(t, s, size: const Size(1280, 2400));
+        await t.tap(msButton(open));
+        await t.pump(const Duration(milliseconds: 400));
+        final dialog = find.byType(MsDialog);
+        await t.enterText(
+          find.descendant(of: dialog, matching: find.byType(EditableText)),
+          '/nowhere/none.jar',
+        );
+        await t.tap(find.descendant(of: dialog, matching: msButton(title)));
+        await t.pump();
+        await t.pump();
+        expect(msText(text), findsOneWidget);
+        expect(msTextContaining('FileSystemException'), findsNothing);
+      });
+    }
+
+    testWidgets('closed before the answer: nothing breaks', (t) async {
+      final s = modState(search: false, dirty: false);
+      await pumpApp(t, s, size: const Size(1280, 2400));
+      await t.tap(msButton('Da file…'));
+      await t.pump(const Duration(milliseconds: 400));
+      // it is there and cannot be read: the answer comes from the disk
+      final dir = Directory.systemTemp.createTempSync('ms_jar');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final jar = File('${dir.path}/none.jar')..writeAsStringSync('x');
+      Process.runSync('chmod', ['000', jar.path]);
+      final dialog = find.byType(MsDialog);
+      await t.enterText(find.descendant(of: dialog, matching: find.byType(EditableText)), jar.path);
+      await t.tap(find.descendant(of: dialog, matching: msButton('Aggiungi la mod')));
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pump(const Duration(seconds: 1));
+      await t.pump();
+      expect(find.byType(MsDialog), findsNothing);
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+      await t.pump();
+      expect(t.takeException(), isNull);
+    }, skip: !Platform.isLinux);
+  });
+
+  test('one of something is not «1 mods»', () {
+    final it = AppStrings(Lang.it), en = AppStrings(Lang.en);
+    expect(en.modpack.removeButton('X', 1), 'Remove X and 1 mod');
+    expect(en.modpack.removeButton('X', 2), 'Remove X and 2 mods');
+    expect(en.modpack.readyFoot(1, '26.1', 5), startsWith('The ready mod moves to its 26.1'));
+    expect(it.modpack.readyFoot(1, '26.1', 5), startsWith('La mod pronta passa'));
+    expect(it.modpack.readyFoot(2, '26.1', 5), startsWith('Le 2 pronte passano'));
+    expect(en.newServer.nextMods(1), 'Next (1 mod)');
+    expect(it.server.pulledText(1, 1), '1 file scritto, 1 rimosso.');
+    expect(it.server.pulledText(2, 0), '2 file scritti, 0 rimossi.');
+    expect(en.server.pulledText(1, 0), '1 file written, 0 removed.');
+    expect(
+      it.session.noticeText('unreadableKept', ['a'], Strings.of(Lang.it)),
+      startsWith('1 file in uso non letto:'),
+    );
+    expect(
+      en.session.noticeText('unreadableKept', ['a'], Strings.of(Lang.en)),
+      startsWith('1 file in use'),
+    );
   });
 }
 

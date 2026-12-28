@@ -105,9 +105,11 @@ void main() {
     final saved = await until<SavedToHub>(s.events, (e) => e is SavedToHub);
     expect(saved.generation, greaterThanOrEqualTo(1));
     expect(hubFile('world/level.dat'), 'world 1');
+    expect(s.lockReleased, isFalse);
     await s.stop();
     await run;
     expect(s.state, SessionState.ended);
+    expect(s.lockReleased, isTrue);
     expect(hubFile('world/level.dat'), 'world 1 saved at stop');
     // B-SESSION-04: every save-off has its save-on
     final c = servers.single.commands;
@@ -409,7 +411,11 @@ void main() {
 
   /// A whole session whose release of the lock meets [before]; the log of the
   /// session, complete once the lock is settled.
-  Future<List<String>> releasing(void Function() before, {void Function()? settled}) async {
+  Future<List<String>> releasing(
+    void Function() before, {
+    void Function()? settled,
+    required bool released,
+  }) async {
     final log = <String>[];
     final sub = Logger('session').onRecord.listen((r) => log.add('${r.level.name} ${r.message}'));
     addTearDown(sub.cancel);
@@ -435,16 +441,22 @@ void main() {
     expect(s.state, SessionState.ended);
     expect(log, hasLength(1));
     if (settled != null) {
+      expect(s.lockReleased, isFalse);
       settled();
       while (log.length < 2) {
         await Future<void>.delayed(const Duration(milliseconds: 20));
       }
     }
+    expect(s.lockReleased, released);
     return log;
   }
 
   test('the log tells a lock that stays: hub down, then back', () async {
-    final log = await releasing(() => hub.down = true, settled: () => hub.down = false);
+    final log = await releasing(
+      () => hub.down = true,
+      settled: () => hub.down = false,
+      released: true,
+    );
     expect(log, [
       'WARNING lock of survival not released: trying again until it expires',
       'INFO lock of survival released',
@@ -454,7 +466,7 @@ void main() {
 
   test('the log tells a lock that stays: hub down to the end', () async {
     hub.lockTtl = const Duration(milliseconds: 600);
-    final log = await releasing(() => hub.down = true, settled: () {});
+    final log = await releasing(() => hub.down = true, settled: () {}, released: false);
     expect(log.last, 'WARNING lock of survival never released: it has expired by now');
   });
 
@@ -463,6 +475,7 @@ void main() {
       () =>
           hub.stubs['DELETE spaces/survival/lock'] = (_, _) =>
               throw const ApiError(ErrorCode.internal, 'boom'),
+      released: false,
     );
     expect(log, ['WARNING lock of survival not released: it expires by itself']);
   });

@@ -322,7 +322,6 @@ class TransferBar extends StatelessWidget {
     return MsProgress(
       value: info.fraction,
       label: label,
-      valueLabel: '${(info.fraction * 100).round()}%',
       detail: [
         t.transferred(f.size(info.done), f.size(info.total)),
         if (info.bytesPerSecond > 0) f.speed(info.bytesPerSecond.toDouble()),

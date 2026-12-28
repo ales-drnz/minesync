@@ -347,7 +347,7 @@ final class _It implements SessionStrings {
     'localBackup' =>
       'I file locali sostituiti da quelli dell\'hub sono copiati in ${paths.firstOrNull ?? ''}.',
     'unreadableKept' =>
-      '${paths.length} file in uso non letti: mantenuta la versione precedente '
+      '${paths.length} file in uso non ${paths.length == 1 ? 'letto' : 'letti'}: mantenuta la versione precedente '
           '(${paths.firstOrNull ?? ''}).',
     'autostop' => 'Nessun giocatore da tempo: server arrestato dopo il salvataggio.',
     _ => _capital(common.playWarning(code)),
@@ -616,7 +616,7 @@ final class _En implements SessionStrings {
     'localBackup' =>
       'The local files replaced by the hub\'s are copied in ${paths.firstOrNull ?? ''}.',
     'unreadableKept' =>
-      '${paths.length} files in use could not be read: previous version kept '
+      '${paths.length} ${paths.length == 1 ? 'file' : 'files'} in use could not be read: previous version kept '
           '(${paths.firstOrNull ?? ''}).',
     'autostop' => 'No players for a while: server stopped after saving.',
     _ => _capital(common.playWarning(code)),
