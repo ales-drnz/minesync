@@ -73,25 +73,25 @@ class _DangerPanelState extends State<DangerPanel> {
     final l = sp.lock;
     final live = l != null && !l.stale;
     return MsStack(
+      gap: 0,
       children: [
         MsSectionHead(a.dangerTitle),
         if (live)
-          MsAlert(
-            tone: MsTone.play,
-            icon: MsIcons.lock,
-            title: a.blockedTitle,
-            text: a.blockedText(l.name, f.duration(app.now().difference(app.localTime(l.since)))),
+          Padding(
+            padding: EdgeInsets.only(bottom: PixelScope.of(context).d(8)),
+            child: MsAlert(
+              tone: MsTone.play,
+              icon: MsIcons.lock,
+              title: a.blockedTitle,
+              text: a.blockedText(l.name, f.duration(app.now().difference(app.localTime(l.since)))),
+            ),
           ),
-        MsList(
-          children: [
-            MsSettingRow(
-              title: a.deleteServer,
-              description: a.deleteText(
-                sp.name,
-                u?.generations,
-                u == null ? null : f.size(u.logical),
-              ),
-              control: MsButton(
+        MsPane(
+          child: MsStack(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              MsText(a.deleteText(sp.name, u?.generations, u == null ? null : f.size(u.logical))),
+              MsButton(
                 label: a.deleteButton(sp.name),
                 variant: MsButtonVariant.danger,
                 size: MsButtonSize.medium,
@@ -99,8 +99,8 @@ class _DangerPanelState extends State<DangerPanel> {
                 loading: _busy,
                 onPressed: _busy || live ? null : _delete,
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ],
     );

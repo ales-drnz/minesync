@@ -3,18 +3,18 @@ import 'package:flutter/widgets.dart';
 import 'package:ms_ui/ms_ui.dart';
 
 import '../../../l10n/l10n.dart';
+import '../../../widgets/feedback.dart';
 import '../server_data.dart';
-import '../widgets/copy_value.dart';
+import '../widgets/fact_rows.dart';
 import '../widgets/load_state.dart';
 
 class WorldPanel extends StatelessWidget {
-  const WorldPanel();
+  const WorldPanel({super.key});
 
   @override
   Widget build(BuildContext context) {
     final s = context.s;
     final v = s.server;
-    final f = s.fmt;
     final d = ServerDataScope.of(context);
     final w = d.world.value;
     final Widget child;
@@ -30,7 +30,7 @@ class WorldPanel extends StatelessWidget {
         lv.version ?? w.chip.mcVersion,
         if (w.chip.loader case final lo?) s.world.loader(lo.name),
       ].nonNulls.toList();
-      child = MsFacts([
+      child = FactRows([
         if (lv.name != null) MsFact(v.worldName, lv.name!),
         if (version.isNotEmpty) MsFact(v.worldVersion, version.join(', ')),
         if (lv.difficulty != null)
@@ -38,8 +38,8 @@ class WorldPanel extends StatelessWidget {
             v.difficulty,
             [
               v.difficultyName(lv.difficulty!),
-              if (lv.hardcore != null) '(${v.hardcore(lv.hardcore!)})',
-            ].join(' '),
+              if (lv.hardcore != null) v.hardcore(lv.hardcore!),
+            ].join(', '),
           ),
         if (lv.gameMode != null) MsFact(v.gameMode, v.gameModeName(lv.gameMode!)),
         if (lv.day != null)
@@ -50,16 +50,28 @@ class WorldPanel extends StatelessWidget {
         if (lv.spawn case final p?)
           MsFact(v.spawn, 'X ${_minus(p.x)}, Y ${_minus(p.y)}, Z ${_minus(p.z)}', mono: true),
         if (lv.seed != null)
-          MsFact.widget(v.seed, CopyValue(value: lv.seed!, copyLabel: v.copySeed)),
+          MsFact.widget(
+            v.seed,
+            Row(
+              spacing: PixelScope.of(context).d(16),
+              children: [
+                Expanded(child: MsText(lv.seed!, role: MsTextRole.mono)),
+                MsButton.icon(
+                  icon: MsIcons.copy,
+                  label: v.copySeed,
+                  onPressed: () => copyToClipboard(context, lv.seed!),
+                ),
+              ],
+            ),
+          ),
       ]);
     }
     return MsStack(
+      gap: 0,
       children: [
         MsSectionHead(
           v.worldTitle,
-          trailing: w == null || w.n == 0
-              ? null
-              : MsText(v.fromLevel(f.gen(w.n)), role: MsTextRole.bodyS, tone: MsTextTone.secondary),
+          trailing: MsText(v.fromLevel, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
         ),
         child,
       ],
@@ -70,7 +82,7 @@ class WorldPanel extends StatelessWidget {
 }
 
 class PropertiesPanel extends StatelessWidget {
-  const PropertiesPanel();
+  const PropertiesPanel({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -84,7 +96,7 @@ class PropertiesPanel extends StatelessWidget {
     } else if (p == null) {
       child = MsText(w.n == 0 ? v.noSaveYet : v.noProperties, tone: MsTextTone.secondary);
     } else {
-      child = MsFacts([
+      child = FactRows([
         if (p.motd != null) MsFact(v.motd, p.motd!),
         if (p.maxPlayers != null) MsFact(v.maxPlayers, '${p.maxPlayers}'),
         if (p.pvp != null) MsFact(v.pvp, v.yesNo(p.pvp!)),
@@ -102,13 +114,18 @@ class PropertiesPanel extends StatelessWidget {
       ]);
     }
     return MsStack(
+      gap: 0,
       children: [
         MsSectionHead(
           v.propsTitle,
           trailing: MsText(v.fromProperties, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
         ),
         child,
-        MsText(v.propsNote, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
+        if (p != null)
+          Padding(
+            padding: EdgeInsets.only(top: PixelScope.of(context).d(8)),
+            child: MsText(v.propsNote, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
+          ),
       ],
     );
   }

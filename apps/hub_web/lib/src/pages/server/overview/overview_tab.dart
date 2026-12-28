@@ -1,11 +1,12 @@
-// Overview tab of a server: its panels, in order.
+// Overview tab of a server: its state with what can be done, how to join and
+// who is on it, then world, server, statistics and the latest versions.
 import 'package:flutter/widgets.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
 
-import 'lock_panel.dart';
+import '../../../l10n/l10n.dart';
 import 'recent_panel.dart';
-import 'space_panel.dart';
+import 'session_panel.dart';
 import 'stats_panel.dart';
 import 'world_panel.dart';
 
@@ -15,27 +16,25 @@ class ServerOverviewTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final minecraft = space.profile == Profile.minecraft;
+    final v = context.s.server;
     return MsStack(
-      gap: 32,
+      gap: 24,
       children: [
-        Ticking(builder: (context) => LockPanel(space: space)),
-        if (minecraft) const MsColumns(children: [(1, WorldPanel()), (1, PropertiesPanel())]),
-        const StatsPanel(),
-        MsColumns(
-          children: [
-            (1, RecentPanel(space: space)),
-            (1, SpacePanel(space: space)),
-          ],
-        ),
+        Ticking(builder: (context) => SessionPanel(space: space)),
+        if (space.head == null) ...[
+          MsEmptyState(icon: MsIcons.save, title: v.emptyTitle, text: v.noSaveYet),
+          const StatsPanel(),
+        ] else ...[
+          if (space.profile == Profile.minecraft)
+            const MsColumns(children: [(1, WorldPanel()), (1, PropertiesPanel())]),
+          MsColumns(
+            children: [
+              const (1, StatsPanel()),
+              (1, RecentPanel(space: space)),
+            ],
+          ),
+        ],
       ],
     );
   }
-}
-
-/// Short phrases in a single sentence: «Always the last 10 versions, all those
-/// of the last 24 hours.».
-String sentence(List<String> parts) {
-  final t = parts.join(', ');
-  return t.isEmpty ? t : '${t[0].toUpperCase()}${t.substring(1)}.';
 }

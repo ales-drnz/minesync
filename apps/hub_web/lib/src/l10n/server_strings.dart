@@ -10,10 +10,6 @@ import 'server_admin_strings.dart';
 export 'history_strings.dart';
 export 'server_admin_strings.dart';
 
-/// Whole hours from game ticks (20 per second); under an hour the duration.
-String _hours(FormatStrings f, int ticks) =>
-    ticks >= 72000 ? '${ticks ~/ 72000} h' : f.duration(Duration(seconds: ticks ~/ 20));
-
 /// Distance from centimeters: km above a kilometer, otherwise meters.
 String _distance(Lang l, int cm) => cm >= 100000
     ? '${FormatStrings.of(l).number(cm ~/ 100000)} km'
@@ -39,47 +35,15 @@ abstract final class ServerStrings {
   String get tabMods;
   String get tabHistory;
   String get tabAdmin;
-  String onHub(String size);
-  String zipHead(int n);
   String get loadError;
   String get noMatch;
-  String changesLabel(int added, int changed, int removed);
-  String step(int i, int of);
 
   // Overview: session and address
-  String get lockTitle;
-  String get sessionSince;
-  String get pushSince;
-  String onlineList(int n);
-  String host(String name);
-  String get joinOn;
-  String get fixedAddress;
-  String get directIp;
-  String get copyFixed;
-  String get forceRelease;
-  String forceAdminNote(String who);
-  String forceMemberNote(String who);
-  String forceTitle(String server);
-  String forceBody1(String who, int players);
-  String get forceContinue;
-  String get forceTitle2;
-  String forceBody2(String who, String head);
-  String get releaseStale;
-  String get releaseStaleNote;
-  String releaseStaleTitle(String who);
-  String releaseStaleBody(String who, String head);
-  String released(String server);
-  String staleSince(String? since);
-  String staleTitle(String who);
-  String staleText(String head, String? at, String who);
-  String get nobodyHosts;
   String lastSession(String who, String start, String? end);
-  String get freeHowTo1;
-  String freeHowTo2(String? address);
 
   // Overview: world and server
   String get worldTitle;
-  String fromLevel(String gen);
+  String get fromLevel;
   String get noSaveYet;
   String get noLevel;
   String get worldName;
@@ -113,11 +77,8 @@ abstract final class ServerStrings {
   String get statsTitle;
   String get noSessions;
   String get playHours;
-  String get playHoursNote;
   String get hostHours;
-  String get hostHoursNote;
   String get noRanking;
-  String get sessionsTitle;
   String sessionsLabel(int n);
   String get average;
   String get longest;
@@ -127,23 +88,9 @@ abstract final class ServerStrings {
   String get recentTitle;
   String get recentLabel;
   String get allHistory;
-  String get spaceTitle;
-  String get readOnly;
-  String get keepTitle;
-  String get hubRules;
-  String ownRules(String server, int last, int hours, int days);
-  String get versionsKept;
-  String versionsRange(int n, String from, String to);
-  String spaceOf(String server);
-  String get hubFree;
-  String get hubDiskBar;
-  String diskUsed(String pct, String minFree);
-  String get adminChanges;
-  String get editRules;
 
   // Players
-  String playersCount(int n);
-  String playersLead(int online, int ops, bool whitelist, String gen, String? at);
+  String playersLead(int players, int online, int ops, String? at, {required bool whitelist});
   String get searchPlayer;
   String get sortBy;
   String get sortTime;
@@ -153,25 +100,16 @@ abstract final class ServerStrings {
   String get noPlayersTitle;
   String get noPlayersText;
   String get hostShort;
-  String get online;
   String get op;
   String get outsideWhitelist;
   String get playTime;
   String playTimeValue(FormatStrings f, int ticks);
-  String hoursValue(FormatStrings f, int ticks);
   String get deaths;
   String get mobKills;
   String get distance;
-  String get distanceWalked;
   String distanceValue(Lang l, int cm);
-  String get boardsTitle;
-  String get boardsNote;
 
   // Mods
-  String get modsLabel;
-  String get modsTotal;
-  String loaderLabel(String? version);
-  String get bareLabel;
   String get searchMods;
   String get searchModsLabel;
   String get sortMods;
@@ -179,16 +117,11 @@ abstract final class ServerStrings {
   String get sortName;
   String get sortSize;
   String get sortRecent;
-  String filterAll(int n);
-  String filterMeta(int n);
-  String filterBare(int n);
-  String filterChanged(String head, int n);
   String get modsListLabel;
   String get noMetaShort;
   String shownOf(int n, int total);
   String get noModsTitle;
   String get noModsText;
-  String get detailTitle;
   String get closeDetail;
   String get authors;
   String get site;
@@ -202,6 +135,22 @@ abstract final class ServerStrings {
   String get modNote;
   String get noMetaTitle;
   String get noMetaText;
+
+  String get zip;
+  String freeText(String? address);
+  String get nobodyOnline;
+  String get emptyTitle;
+  String get playingNow;
+  String lastSeen(String when);
+  String get whitelisted;
+  String get viewMods;
+  String get viewLabel;
+  String get installed;
+  String get filterAll;
+  String get filterDisabled;
+  String get filterBare;
+  String filterChanged(String head);
+  String get modsReadOnly;
 }
 
 final class _It implements ServerStrings {
@@ -223,94 +172,20 @@ final class _It implements ServerStrings {
   @override
   String get tabHistory => 'Storia';
   @override
-  String get tabAdmin => 'Amministrazione';
-  @override
-  String onHub(String size) => "$size sull'hub";
-  @override
-  String zipHead(int n) => 'Scarica zip';
+  String get tabAdmin => 'Admin';
   @override
   String get loadError => 'Impossibile leggere questi dati';
   @override
   String get noMatch => 'Nessun risultato con questi filtri.';
   @override
-  String changesLabel(int added, int changed, int removed) =>
-      '$added aggiunti, $changed modificati, $removed rimossi';
-  @override
-  String step(int i, int of) => 'Conferma $i di $of';
-  @override
-  String get lockTitle => 'Sessione e indirizzo';
-  @override
-  String get sessionSince => 'in sessione da ';
-  @override
-  String get pushSince => "salvataggio dall'app in corso da ";
-  @override
-  String onlineList(int n) => '$n online:';
-  @override
-  String host(String name) => '$name (host)';
-  @override
-  String get joinOn => 'Entra in gioco su';
-  @override
-  String get fixedAddress => 'Indirizzo fisso, uguale per tutti, anche quando cambia chi ospita';
-  @override
-  String get directIp => 'IP diretto del PC di chi ospita, se il nome non funziona';
-  @override
-  String get copyFixed => 'Copia indirizzo fisso';
-  @override
-  String get forceRelease => 'Forza rilascio';
-  @override
-  String forceAdminNote(String who) =>
-      'Interrompe la sessione di $who: il server si ferma e il mondo resta sul suo PC. Richiede due conferme.';
-  @override
-  String forceMemberNote(String who) =>
-      "Solo un admin può forzare un lock attivo. Chiedi a $who di chiudere dall'app.";
-  @override
-  String forceTitle(String server) => 'Forzare il rilascio di $server?';
-  @override
-  String forceBody1(String who, int players) =>
-      '$who sta ospitando${players > 0 ? ' con $players online' : ''}. Il server si ferma e il mondo resta sul suo PC: le modifiche non salvate non arrivano sull\'hub.';
-  @override
-  String get forceContinue => 'Continua';
-  @override
-  String get forceTitle2 => 'Confermare il rilascio forzato?';
-  @override
-  String forceBody2(String who, String head) =>
-      'Chi gioca dopo riparte dall\'ultimo salvataggio sull\'hub. Le modifiche successive di $who restano solo sul suo PC.';
-  @override
-  String get releaseStale => 'Libera il lock';
-  @override
-  String get releaseStaleNote => 'Un lock che non risponde può essere liberato da chiunque.';
-  @override
-  String releaseStaleTitle(String who) => 'Liberare il lock di $who?';
-  @override
-  String releaseStaleBody(String who, String head) =>
-      'Chi gioca dopo riparte dall\'ultimo salvataggio sull\'hub. Se l\'app di $who è ancora aperta, le modifiche successive restano sul suo PC.';
-  @override
-  String released(String server) => 'Lock di $server liberato';
-  @override
-  String staleSince(String? since) => since == null
-      ? 'nessun segnale dal suo PC (limite 90 s)'
-      : 'nessun segnale dal suo PC da $since (limite 90 s)';
-  @override
-  String staleTitle(String who) => "L'app di $who potrebbe essersi chiusa in modo anomalo";
-  @override
-  String staleText(String head, String? at, String who) =>
-      "Sull'hub resta l'ultimo salvataggio${at == null ? '' : ' (alle $at)'}. Dopo il rilascio del lock, chi gioca riparte da lì; le modifiche successive restano solo sul PC di $who.";
-  @override
-  String get nobodyHosts => 'Nessuno ospita.';
-  @override
   String lastSession(String who, String start, String? end) =>
-      'Nessuno ospita. Ultima sessione: $who, $start${end == null ? '' : '–$end'}.';
-  @override
-  String get freeHowTo1 => "Apri l'app e premi ";
-  @override
-  String freeHowTo2(String? address) =>
-      ": l'app scarica l'ultima versione e il tuo PC diventa l'host.${address == null ? '' : ' Gli altri giocatori entrano su $address.'}";
+      'Ultima sessione: $who, $start${end == null ? '' : ', fino alle $end'}';
   @override
   String get worldTitle => 'Mondo';
   @override
-  String fromLevel(String gen) => 'da level.dat';
+  String get fromLevel => 'da level.dat';
   @override
-  String get noSaveYet => "Vuoto: i dati arrivano con il primo salvataggio dall'app.";
+  String get noSaveYet => "I dati arrivano con il primo salvataggio dall'app.";
   @override
   String get noLevel => 'level.dat mancante o illeggibile in questa versione.';
   @override
@@ -383,17 +258,11 @@ final class _It implements ServerStrings {
   @override
   String get playHours => 'Ore in gioco';
   @override
-  String get playHoursNote => 'somma delle sessioni conservate';
-  @override
   String get hostHours => 'Ore di hosting';
-  @override
-  String get hostHoursNote => 'chi ha tenuto acceso il server';
   @override
   String get noRanking => 'Nessun dato disponibile.';
   @override
-  String get sessionsTitle => 'Sessioni';
-  @override
-  String sessionsLabel(int n) => n == 1 ? 'sessione' : 'sessioni';
+  String sessionsLabel(int n) => n == 1 ? 'Sessione' : 'Sessioni';
   @override
   String get average => 'Media';
   @override
@@ -411,38 +280,8 @@ final class _It implements ServerStrings {
   @override
   String get allHistory => 'Tutta la storia';
   @override
-  String get spaceTitle => 'Storia e spazio';
-  @override
-  String get readOnly => 'Sola lettura';
-  @override
-  String get keepTitle => 'Conservazione';
-  @override
-  String get hubRules => "Regole dell'hub, uguali per tutti i server.";
-  @override
-  String ownRules(String server, int last, int hours, int days) =>
-      "Regole personalizzate per $server. Per gli altri server valgono quelle dell'hub: $last versioni, $hours ore, $days giorni.";
-  @override
-  String get versionsKept => 'Versioni conservate';
-  @override
-  String versionsRange(int n, String from, String to) => '$n, dalla $from alla $to';
-  @override
-  String spaceOf(String server) => 'Spazio di $server';
-  @override
-  String get hubFree => "Spazio libero sull'hub";
-  @override
-  String get hubDiskBar => "Disco dell'hub usato";
-  @override
-  String diskUsed(String pct, String minFree) =>
-      'usato il $pct, sotto $minFree i salvataggi vengono rifiutati';
-  @override
-  String get adminChanges => 'Regole e pulizia sono gestite dagli admin.';
-  @override
-  String get editRules => 'Modifica';
-  @override
-  String playersCount(int n) => n == 1 ? '1 giocatore' : '$n giocatori';
-  @override
-  String playersLead(int online, int ops, bool whitelist, String gen, String? at) =>
-      '$online online, $ops OP${whitelist ? ', whitelist attiva' : ''}. Statistiche dall\'ultimo salvataggio${at == null ? '' : ' ($at)'}.';
+  String playersLead(int players, int online, int ops, String? at, {required bool whitelist}) =>
+      '${players == 1 ? '1 giocatore' : '$players giocatori'}, $online online, $ops OP${whitelist ? ', whitelist attiva' : ''}. Statistiche dall\'ultimo salvataggio${at == null ? '' : ' ($at)'}.';
   @override
   String get searchPlayer => 'Cerca giocatore';
   @override
@@ -463,17 +302,13 @@ final class _It implements ServerStrings {
   @override
   String get hostShort => 'host';
   @override
-  String get online => 'Online';
-  @override
   String get op => 'OP';
   @override
-  String get outsideWhitelist => 'Fuori whitelist';
+  String get outsideWhitelist => 'fuori whitelist';
   @override
   String get playTime => 'Tempo di gioco';
   @override
   String playTimeValue(FormatStrings f, int ticks) => f.duration(Duration(seconds: ticks ~/ 20));
-  @override
-  String hoursValue(FormatStrings f, int ticks) => _hours(f, ticks);
   @override
   String get deaths => 'Morti';
   @override
@@ -481,21 +316,7 @@ final class _It implements ServerStrings {
   @override
   String get distance => 'Distanza';
   @override
-  String get distanceWalked => 'Distanza percorsa';
-  @override
   String distanceValue(Lang l, int cm) => _distance(l, cm);
-  @override
-  String get boardsTitle => 'Classifiche';
-  @override
-  String get boardsNote => 'Totali dall\'inizio del mondo';
-  @override
-  String get modsLabel => 'Mod';
-  @override
-  String get modsTotal => 'Totale';
-  @override
-  String loaderLabel(String? version) => version == null ? 'Loader' : 'Loader $version';
-  @override
-  String get bareLabel => 'Senza metadati';
   @override
   String get searchMods => 'Cerca per nome, autore o file';
   @override
@@ -505,19 +326,11 @@ final class _It implements ServerStrings {
   @override
   String get filterMods => 'Filtra le mod';
   @override
-  String get sortName => 'Nome A–Z';
+  String get sortName => 'Nome';
   @override
   String get sortSize => 'Dimensione';
   @override
   String get sortRecent => 'Aggiunte di recente';
-  @override
-  String filterAll(int n) => 'Tutte $n';
-  @override
-  String filterMeta(int n) => 'Con metadati $n';
-  @override
-  String filterBare(int n) => 'Senza metadati $n';
-  @override
-  String filterChanged(String head, int n) => 'Cambiate nell\'ultima versione $n';
   @override
   String get modsListLabel => 'Elenco mod';
   @override
@@ -528,8 +341,6 @@ final class _It implements ServerStrings {
   String get noModsTitle => 'Nessuna mod';
   @override
   String get noModsText => 'Nessun jar nella cartella mods/ dell\'ultima versione.';
-  @override
-  String get detailTitle => 'Dettaglio';
   @override
   String get closeDetail => 'Chiudi il dettaglio';
   @override
@@ -558,6 +369,38 @@ final class _It implements ServerStrings {
   @override
   String get noMetaText =>
       'Il jar non dichiara nome, versione né autori, come accade con mod fatte in casa o ricompilate. La mod funziona comunque.';
+  @override
+  String get zip => 'Scarica zip';
+  @override
+  String freeText(String? address) =>
+      "Apri l'app e premi Gioca: scarica l'ultima versione e il tuo PC diventa l'host.${address == null ? '' : ' Gli altri giocatori entrano su $address.'}";
+  @override
+  String get nobodyOnline => 'Nessuno è ancora entrato.';
+  @override
+  String get emptyTitle => 'Vuoto';
+  @override
+  String get playingNow => 'in gioco ora';
+  @override
+  String lastSeen(String when) => 'visto $when';
+  @override
+  String get whitelisted => 'in whitelist';
+  @override
+  String get viewMods => 'Mod del server';
+  @override
+  String get viewLabel => 'Che cosa mostrare';
+  @override
+  String get installed => 'Installate';
+  @override
+  String get filterAll => 'Tutte';
+  @override
+  String get filterDisabled => 'Disattivate';
+  @override
+  String get filterBare => 'Senza metadati';
+  @override
+  String filterChanged(String head) => 'Cambiate in $head';
+  @override
+  String get modsReadOnly =>
+      "Le mod si modificano dalla scheda Mod dell'app MineSync. Qui sono in sola lettura.";
 }
 
 final class _En implements ServerStrings {
@@ -579,94 +422,20 @@ final class _En implements ServerStrings {
   @override
   String get tabHistory => 'History';
   @override
-  String get tabAdmin => 'Administration';
-  @override
-  String onHub(String size) => '$size on the hub';
-  @override
-  String zipHead(int n) => 'Download zip';
+  String get tabAdmin => 'Admin';
   @override
   String get loadError => 'Unable to read this data';
   @override
   String get noMatch => 'No results with these filters.';
   @override
-  String changesLabel(int added, int changed, int removed) =>
-      '$added added, $changed changed, $removed removed';
-  @override
-  String step(int i, int of) => 'Confirmation $i of $of';
-  @override
-  String get lockTitle => 'Session and address';
-  @override
-  String get sessionSince => 'in session for ';
-  @override
-  String get pushSince => 'saving from the app for ';
-  @override
-  String onlineList(int n) => '$n online:';
-  @override
-  String host(String name) => '$name (host)';
-  @override
-  String get joinOn => 'Join at';
-  @override
-  String get fixedAddress => 'Fixed address, the same for everyone, even when the host changes';
-  @override
-  String get directIp => "Direct IP of the host's PC, if the name does not work";
-  @override
-  String get copyFixed => 'Copy fixed address';
-  @override
-  String get forceRelease => 'Force release';
-  @override
-  String forceAdminNote(String who) =>
-      "Ends $who's session: the server stops and the world stays on their PC. Requires two confirmations.";
-  @override
-  String forceMemberNote(String who) =>
-      'Only an admin can force a live lock. Ask $who to close from the app.';
-  @override
-  String forceTitle(String server) => 'Force release of $server?';
-  @override
-  String forceBody1(String who, int players) =>
-      "$who is hosting${players > 0 ? ' with $players online' : ''}. The server stops and the world stays on their PC: unsaved changes do not reach the hub.";
-  @override
-  String get forceContinue => 'Continue';
-  @override
-  String get forceTitle2 => 'Confirm forced release?';
-  @override
-  String forceBody2(String who, String head) =>
-      "Whoever plays next starts from the last save on the hub. $who's later changes stay only on their PC.";
-  @override
-  String get releaseStale => 'Release the lock';
-  @override
-  String get releaseStaleNote => 'Anyone can release a lock that is not responding.';
-  @override
-  String releaseStaleTitle(String who) => "Release $who's lock?";
-  @override
-  String releaseStaleBody(String who, String head) =>
-      "Whoever plays next starts from the last save on the hub. If $who's app is still open, later changes stay on their PC.";
-  @override
-  String released(String server) => '$server lock released';
-  @override
-  String staleSince(String? since) => since == null
-      ? 'no signal from their PC (limit 90 s)'
-      : 'no signal from their PC for $since (limit 90 s)';
-  @override
-  String staleTitle(String who) => "$who's app may have closed unexpectedly";
-  @override
-  String staleText(String head, String? at, String who) =>
-      "The hub keeps the last save${at == null ? '' : ' (at $at)'}. Once the lock is released, whoever plays next starts from there; later changes stay only on $who's PC.";
-  @override
-  String get nobodyHosts => 'Nobody is hosting.';
-  @override
   String lastSession(String who, String start, String? end) =>
-      'Nobody is hosting. Last session: $who, $start${end == null ? '' : '–$end'}.';
-  @override
-  String get freeHowTo1 => 'Open the app and press ';
-  @override
-  String freeHowTo2(String? address) =>
-      ': the app downloads the latest version and your PC becomes the host.${address == null ? '' : ' Other players join at $address.'}';
+      'Last session: $who, $start${end == null ? '' : ' to $end'}';
   @override
   String get worldTitle => 'World';
   @override
-  String fromLevel(String gen) => 'from level.dat';
+  String get fromLevel => 'from level.dat';
   @override
-  String get noSaveYet => 'Empty: the data arrives with the first save from the app.';
+  String get noSaveYet => 'The data arrives with the first save from the app.';
   @override
   String get noLevel => 'level.dat is missing or unreadable in this version.';
   @override
@@ -739,17 +508,11 @@ final class _En implements ServerStrings {
   @override
   String get playHours => 'Hours in game';
   @override
-  String get playHoursNote => 'sum of the kept sessions';
-  @override
   String get hostHours => 'Hosting hours';
-  @override
-  String get hostHoursNote => 'who kept the server running';
   @override
   String get noRanking => 'No data yet.';
   @override
-  String get sessionsTitle => 'Sessions';
-  @override
-  String sessionsLabel(int n) => n == 1 ? 'session' : 'sessions';
+  String sessionsLabel(int n) => n == 1 ? 'Session' : 'Sessions';
   @override
   String get average => 'Average';
   @override
@@ -767,37 +530,8 @@ final class _En implements ServerStrings {
   @override
   String get allHistory => 'All history';
   @override
-  String get spaceTitle => 'History and space';
-  @override
-  String get readOnly => 'Read only';
-  @override
-  String get keepTitle => 'Retention';
-  @override
-  String get hubRules => "The hub's rules, the same for every server.";
-  @override
-  String ownRules(String server, int last, int hours, int days) =>
-      "Custom rules for $server. The other servers use the hub's: $last versions, $hours hours, $days days.";
-  @override
-  String get versionsKept => 'Versions kept';
-  @override
-  String versionsRange(int n, String from, String to) => '$n, from $from to $to';
-  @override
-  String spaceOf(String server) => '$server space';
-  @override
-  String get hubFree => 'Free space on the hub';
-  @override
-  String get hubDiskBar => "Hub's disk used";
-  @override
-  String diskUsed(String pct, String minFree) => '$pct used, below $minFree saves are refused';
-  @override
-  String get adminChanges => 'Rules and cleanup are managed by admins.';
-  @override
-  String get editRules => 'Edit';
-  @override
-  String playersCount(int n) => n == 1 ? '1 player' : '$n players';
-  @override
-  String playersLead(int online, int ops, bool whitelist, String gen, String? at) =>
-      '$online online, $ops OP${whitelist ? ', whitelist on' : ''}. Statistics from the last save${at == null ? '' : ' ($at)'}.';
+  String playersLead(int players, int online, int ops, String? at, {required bool whitelist}) =>
+      '${players == 1 ? '1 player' : '$players players'}, $online online, $ops OP${whitelist ? ', whitelist on' : ''}. Statistics from the last save${at == null ? '' : ' ($at)'}.';
   @override
   String get searchPlayer => 'Search player';
   @override
@@ -818,17 +552,13 @@ final class _En implements ServerStrings {
   @override
   String get hostShort => 'host';
   @override
-  String get online => 'Online';
-  @override
   String get op => 'OP';
   @override
-  String get outsideWhitelist => 'Not whitelisted';
+  String get outsideWhitelist => 'not whitelisted';
   @override
   String get playTime => 'Play time';
   @override
   String playTimeValue(FormatStrings f, int ticks) => f.duration(Duration(seconds: ticks ~/ 20));
-  @override
-  String hoursValue(FormatStrings f, int ticks) => _hours(f, ticks);
   @override
   String get deaths => 'Deaths';
   @override
@@ -836,21 +566,7 @@ final class _En implements ServerStrings {
   @override
   String get distance => 'Distance';
   @override
-  String get distanceWalked => 'Distance travelled';
-  @override
   String distanceValue(Lang l, int cm) => _distance(l, cm);
-  @override
-  String get boardsTitle => 'Leaderboards';
-  @override
-  String get boardsNote => 'Totals since the world began';
-  @override
-  String get modsLabel => 'Mods';
-  @override
-  String get modsTotal => 'Total';
-  @override
-  String loaderLabel(String? version) => version == null ? 'Loader' : 'Loader $version';
-  @override
-  String get bareLabel => 'Without metadata';
   @override
   String get searchMods => 'Search by name, author or file';
   @override
@@ -860,19 +576,11 @@ final class _En implements ServerStrings {
   @override
   String get filterMods => 'Filter mods';
   @override
-  String get sortName => 'Name A–Z';
+  String get sortName => 'Name';
   @override
   String get sortSize => 'Size';
   @override
   String get sortRecent => 'Recently added';
-  @override
-  String filterAll(int n) => 'All $n';
-  @override
-  String filterMeta(int n) => 'With metadata $n';
-  @override
-  String filterBare(int n) => 'Without metadata $n';
-  @override
-  String filterChanged(String head, int n) => 'Changed in the latest version $n';
   @override
   String get modsListLabel => 'Mod list';
   @override
@@ -883,8 +591,6 @@ final class _En implements ServerStrings {
   String get noModsTitle => 'No mods';
   @override
   String get noModsText => 'No jars in the mods/ folder of the latest version.';
-  @override
-  String get detailTitle => 'Details';
   @override
   String get closeDetail => 'Close the details';
   @override
@@ -913,4 +619,36 @@ final class _En implements ServerStrings {
   @override
   String get noMetaText =>
       'The jar declares no name, version or authors, as with home-made or rebuilt mods. The mod works anyway.';
+  @override
+  String get zip => 'Download zip';
+  @override
+  String freeText(String? address) =>
+      'Open the app and press Play: it downloads the latest version and your PC becomes the host.${address == null ? '' : ' Other players join at $address.'}';
+  @override
+  String get nobodyOnline => 'Nobody has joined yet.';
+  @override
+  String get emptyTitle => 'Empty';
+  @override
+  String get playingNow => 'playing now';
+  @override
+  String lastSeen(String when) => 'last seen $when';
+  @override
+  String get whitelisted => 'whitelisted';
+  @override
+  String get viewMods => 'Server mods';
+  @override
+  String get viewLabel => 'What to show';
+  @override
+  String get installed => 'Installed';
+  @override
+  String get filterAll => 'All';
+  @override
+  String get filterDisabled => 'Disabled';
+  @override
+  String get filterBare => 'Without metadata';
+  @override
+  String filterChanged(String head) => 'Changed in $head';
+  @override
+  String get modsReadOnly =>
+      'Mods are changed from the Mods tab of the MineSync app. Here they are read-only.';
 }

@@ -1,13 +1,12 @@
-// Detail of a mod: version, loader, authors, description, site, licence.
+// A mod: version, loader, authors, description, site, licence.
 import 'package:flutter/widgets.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
+import 'package:ms_views/ms_views.dart' show modTitle;
 
 import '../../../l10n/l10n.dart';
 import '../../../state/hub_state.dart';
 import 'safe_homepage.dart';
-
-String modTitle(ModInfo m) => m.name ?? m.file.replaceAll(RegExp(r'\.jar$'), '');
 
 /// Jar icon (from the hub) or the default mod icon.
 class ModIcon extends StatelessWidget {
@@ -40,11 +39,13 @@ class ModIcon extends StatelessWidget {
 }
 
 class ModDetail extends StatelessWidget {
-  const ModDetail({super.key, required this.space, required this.mod, required this.onClose});
+  const ModDetail({super.key, required this.space, required this.mod, this.onClose});
 
   final String space;
   final ModInfo mod;
-  final VoidCallback onClose;
+
+  /// Null where it takes the place of the list, which has its own way back.
+  final VoidCallback? onClose;
 
   @override
   Widget build(BuildContext context) {
@@ -64,43 +65,43 @@ class ModDetail extends StatelessWidget {
     return MsPane(
       child: MsStack(
         children: [
-          MsSectionHead(
-            v.detailTitle,
-            trailing: MsButton.icon(
-              icon: MsIcons.x,
-              label: v.closeDetail,
-              variant: MsButtonVariant.text,
-              onPressed: onClose,
-            ),
-          ),
           Row(
             spacing: PixelScope.of(context).d(16),
             children: [
               ModIcon(space: space, mod: m, size: 48),
               Expanded(
                 child: MsStack(
-                  gap: 4,
+                  gap: 0,
                   children: [
-                    MsText(m.bare ? m.file : modTitle(m), role: MsTextRole.titleS),
+                    Semantics(
+                      header: true,
+                      child: MsText(modTitle(m.name ?? m.file), role: MsTextRole.titleM),
+                    ),
                     MsText(
                       (m.bare
                               ? [f.size(m.size), if (m.since != null) v.sinceGen(f.gen(m.since!))]
                               : [
                                   ?m.version,
                                   if (m.loader != null) s.world.loader(m.loader!.name),
-                                  if (m.mcVersion != null) 'MC ${m.mcVersion}',
+                                  if (m.mcVersion != null) s.world.minecraft(m.mcVersion),
                                 ])
                           .join(', '),
-                      role: MsTextRole.bodyS,
                       tone: MsTextTone.secondary,
                     ),
                   ],
                 ),
               ),
+              if (onClose != null)
+                MsButton.icon(
+                  icon: MsIcons.x,
+                  label: v.closeDetail,
+                  variant: MsButtonVariant.text,
+                  onPressed: onClose,
+                ),
             ],
           ),
           if (m.bare) ...[
-            MsEmptyState(icon: MsIcons.info, title: v.noMetaTitle, text: v.noMetaText),
+            MsAlert(title: v.noMetaTitle, text: v.noMetaText),
             MsFacts([
               MsFact(v.file, 'mods/${m.file}', mono: true),
               MsFact('SHA-256', hash, mono: true),

@@ -1,74 +1,14 @@
-// Confirmations of the history: restore, delete, restore an intact file.
+// Confirmations of the history: delete a version, restore an intact file.
 import 'package:flutter/widgets.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
+import 'package:ms_views/ms_views.dart' show RestoreDialog;
 
 import '../../../l10n/l10n.dart';
 import '../../../state/hub_state.dart';
 
-/// «Not available now» notice when someone holds a live lock.
-Widget? _lockedAlert(BuildContext context, SpaceSummary sp) {
-  final l = sp.lock;
-  if (l == null || l.stale) return null;
-  final s = context.s.versions;
-  return MsAlert(
-    tone: MsTone.error,
-    title: s.restoreBlockedTitle,
-    text: s.restoreBlocked(l.name, sp.name),
-  );
-}
-
-class RestoreDialog extends StatelessWidget {
-  const RestoreDialog({required this.space, required this.gen, required this.next});
-
-  final SpaceSummary space;
-  final GenerationSummary gen;
-  final int next;
-
-  @override
-  Widget build(BuildContext context) {
-    final app = HubStateScope.of(context);
-    final s = context.s;
-    final h = s.server.history;
-    final g = gen;
-    final blocked = _lockedAlert(context, space);
-    return MsDialog(
-      title: s.versions.restoreTitle(g.n),
-      icon: MsIcons.history,
-      onDismiss: () => Navigator.of(context).pop(false),
-      body: MsStack(
-        gap: 16,
-        children: [
-          MsText.rich([
-            for (final p in s.versions.restoreBody(
-              g,
-              head: space.headN,
-              when: s.fmt.when(app.localTime(g.ts), app.now()),
-            ))
-              MsSpan(p.$1, strong: p.$2),
-          ]),
-          MsFacts([MsFact(s.versions.nextPlayer, s.versions.startsFrom(next))]),
-          ?blocked,
-        ],
-      ),
-      actions: [
-        MsButton(
-          label: s.actions.cancel,
-          variant: MsButtonVariant.text,
-          onPressed: () => Navigator.of(context).pop(false),
-        ),
-        MsButton(
-          label: h.restore,
-          variant: MsButtonVariant.primary,
-          onPressed: blocked != null ? null : () => Navigator.of(context).pop(true),
-        ),
-      ],
-    );
-  }
-}
-
 class DeleteDialog extends StatefulWidget {
-  const DeleteDialog({required this.space, required this.gen});
+  const DeleteDialog({super.key, required this.space, required this.gen});
 
   final SpaceSummary space;
   final GenerationSummary gen;
@@ -110,11 +50,7 @@ class _DeleteDialogState extends State<DeleteDialog> {
         ]),
       ),
       actions: [
-        MsButton(
-          label: s.actions.cancel,
-          variant: MsButtonVariant.text,
-          onPressed: () => Navigator.of(context).pop(false),
-        ),
+        MsButton(label: s.actions.cancel, onPressed: () => Navigator.of(context).pop(false)),
         MsButton(
           label: h.deleteConfirm(n),
           variant: MsButtonVariant.danger,
@@ -127,7 +63,7 @@ class _DeleteDialogState extends State<DeleteDialog> {
 }
 
 class RestoreFileDialog extends StatelessWidget {
-  const RestoreFileDialog({required this.space, required this.report});
+  const RestoreFileDialog({super.key, required this.space, required this.report});
 
   final SpaceSummary space;
   final DamagedReport report;
@@ -138,7 +74,7 @@ class RestoreFileDialog extends StatelessWidget {
     final h = s.server.history;
     final f = s.fmt;
     final from = f.gen(report.lastIntact!);
-    final blocked = _lockedAlert(context, space);
+    final blocker = RestoreDialog.blockerOf(space);
     return MsDialog(
       title: h.restoreFileTitle,
       icon: MsIcons.warn,
@@ -148,19 +84,24 @@ class RestoreFileDialog extends StatelessWidget {
         children: [
           MsText(report.file.path, role: MsTextRole.mono),
           MsText(h.restoreFileBody(from, f.gen(space.headN), f.gen(space.headN + 1))),
-          ?blocked,
+          if (blocker != null)
+            MsAlert(
+              tone: MsTone.stale,
+              title: s.versions.restoreBlockedTitle,
+              text: s.versions.restoreBlocked(
+                blocker.name,
+                space.name,
+                uploading: blocker.info.action == 'push',
+              ),
+            ),
         ],
       ),
       actions: [
-        MsButton(
-          label: s.actions.cancel,
-          variant: MsButtonVariant.text,
-          onPressed: () => Navigator.of(context).pop(false),
-        ),
+        MsButton(label: s.actions.cancel, onPressed: () => Navigator.of(context).pop(false)),
         MsButton(
           label: h.restoreFileConfirm,
           variant: MsButtonVariant.primary,
-          onPressed: blocked != null ? null : () => Navigator.of(context).pop(true),
+          onPressed: blocker != null ? null : () => Navigator.of(context).pop(true),
         ),
       ],
     );

@@ -6,113 +6,67 @@ import 'package:ms_ui/ms_ui.dart';
 import '../../../l10n/l10n.dart';
 import '../../../state/hub_state.dart';
 import '../server_data.dart';
+import '../widgets/fact_rows.dart';
 import '../widgets/load_state.dart';
-import '../widgets/rank_row.dart';
 
 class StatsPanel extends StatelessWidget {
-  const StatsPanel();
+  const StatsPanel({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final app = HubStateScope.of(context);
-    final s = context.s;
-    final v = s.server;
-    final f = s.fmt;
     final d = ServerDataScope.of(context);
+    final v = context.s.server;
     final st = d.stats.value;
-    if (st == null) {
-      return MsStack(
-        children: [
-          MsSectionHead(v.statsTitle),
-          LoadState(error: d.stats.error, onRetry: d.reload),
-        ],
-      );
-    }
-    if (st.sessions.isEmpty) {
-      return MsStack(
-        children: [
-          MsSectionHead(v.statsTitle),
-          MsText(v.noSessions, tone: MsTextTone.secondary),
-        ],
-      );
-    }
-    final now = app.now();
-    int lengthOf(SessionRecord r) => (r.end ?? now.millisecondsSinceEpoch) - r.start;
-    final ended = st.sessions.where((r) => r.ended != SessionEnd.ongoing).toList();
-    final avg = ended.isEmpty ? null : ended.map(lengthOf).reduce((a, b) => a + b) ~/ ended.length;
-    final longest = st.sessions.reduce((a, b) => lengthOf(a) >= lengthOf(b) ? a : b);
-    final last = st.sessions.first;
-    // only the rankings with data: an empty column wasted a third of the panel;
-    // for the empty ones a row remains at the bottom
-    final rankings = [
-      (v.playHours, v.playHoursNote, st.play),
-      (v.hostHours, v.hostHoursNote, st.hosting),
-    ];
-    final empty = [
-      for (final r in rankings)
-        if (r.$3.isEmpty) r.$1,
-    ];
     return MsStack(
+      gap: 0,
       children: [
         MsSectionHead(v.statsTitle),
-        MsAutoGrid(
-          minWidth: 300,
-          gap: 32,
-          children: [
-            MsStack(
-              children: [
-                MsText(v.sessionsTitle, role: MsTextRole.label),
-                MsStat(value: '${st.sessions.length}', label: v.sessionsLabel(st.sessions.length)),
-                MsFacts([
-                  if (avg != null) MsFact(v.average, f.duration(Duration(milliseconds: avg))),
-                  MsFact(
-                    v.longest,
-                    '${f.duration(Duration(milliseconds: lengthOf(longest)))} (${longest.name})',
-                  ),
-                  MsFact(
-                    v.lastOne,
-                    last.ended == SessionEnd.ongoing
-                        ? v.ongoing
-                        : f.when(app.localTime(last.start), now),
-                  ),
-                ]),
-              ],
-            ),
-            for (final (title, note, entries) in rankings)
-              if (entries.isNotEmpty) _Ranking(title: title, note: note, entries: entries),
-          ],
-        ),
-        MsText(
-          [for (final t in empty) '$t: ${v.noRanking}', v.keptNote(st.kept)].join(' '),
-          role: MsTextRole.bodyS,
-          tone: MsTextTone.secondary,
-        ),
+        if (st == null)
+          LoadState(error: d.stats.error, onRetry: d.reload)
+        else if (st.sessions.isEmpty)
+          MsText(v.noSessions, tone: MsTextTone.secondary)
+        else
+          _figures(context, st),
       ],
     );
   }
-}
 
-/// Ranking: position, avatar, name, hours, bar relative to the first.
-class _Ranking extends StatelessWidget {
-  const _Ranking({required this.title, required this.note, required this.entries});
-
-  final String title;
-  final String note;
-  final List<RankEntry> entries;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = context.s;
-    // no `1 << 62` as a cap: in the web build compiled to JavaScript shifts are
-    // 32-bit, it would give 0 and clamp(1, 0) would throw
-    final top = entries.first.ms < 1 ? 1 : entries.first.ms;
+  Widget _figures(BuildContext context, SpaceStats st) {
+    final app = HubStateScope.of(context);
+    final v = context.s.server;
+    final f = context.s.fmt;
+    final now = app.now();
+    int lengthOf(SessionRecord r) => (r.end ?? now.millisecondsSinceEpoch) - r.start;
+    String length(int ms) => f.duration(Duration(milliseconds: ms));
+    final ended = st.sessions.where((r) => r.ended != SessionEnd.ongoing).toList();
+    final longest = st.sessions.reduce((a, b) => lengthOf(a) >= lengthOf(b) ? a : b);
+    final last = st.sessions.first;
+    String ranking(List<RankEntry> entries) => entries.isEmpty
+        ? v.noRanking
+        : entries.take(5).map((e) => '${e.name} ${hoursOf(f, e.ms)}').join(', ');
     return MsStack(
-      gap: 12,
       children: [
-        MsText(title, role: MsTextRole.label),
-        for (final (i, e) in entries.take(5).indexed)
-          RankRow(rank: i + 1, name: e.name, value: hoursOf(s.fmt, e.ms), fraction: e.ms / top),
-        MsText(note, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
+        MsStats(
+          semanticLabel: v.statsTitle,
+          children: [
+            MsStat(value: '${st.sessions.length}', label: v.sessionsLabel(st.sessions.length)),
+            if (ended.isNotEmpty)
+              MsStat(
+                value: length(ended.map(lengthOf).reduce((a, b) => a + b) ~/ ended.length),
+                label: v.average,
+              ),
+          ],
+        ),
+        FactRows([
+          MsFact(v.playHours, ranking(st.play)),
+          MsFact(v.hostHours, ranking(st.hosting)),
+          MsFact(v.longest, '${length(lengthOf(longest))}, ${longest.name}'),
+          MsFact(
+            v.lastOne,
+            last.ended == SessionEnd.ongoing ? v.ongoing : f.when(app.localTime(last.start), now),
+          ),
+        ]),
+        MsText(v.keptNote(st.kept), role: MsTextRole.bodyS, tone: MsTextTone.secondary),
       ],
     );
   }

@@ -1,18 +1,17 @@
-// The latest saves.
+// The latest versions.
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
+import 'package:ms_views/ms_views.dart' show VersionRow;
 
 import '../../../l10n/l10n.dart';
 import '../../../router.dart';
 import '../../../state/hub_state.dart';
-import '../../../widgets/generation.dart';
-import '../widgets/change_counts.dart';
 import '../widgets/load_state.dart';
 
 class RecentPanel extends StatefulWidget {
-  const RecentPanel({required this.space});
+  const RecentPanel({super.key, required this.space});
   final SpaceSummary space;
 
   @override
@@ -29,7 +28,7 @@ class _RecentPanelState extends State<RecentPanel> {
   }
 
   void _load() {
-    _gens = HubStateScope.read(context).api.generations(widget.space.id, limit: 3);
+    _gens = HubStateScope.read(context).api.generations(widget.space.id, limit: 4);
   }
 
   @override
@@ -40,16 +39,14 @@ class _RecentPanelState extends State<RecentPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final app = HubStateScope.of(context);
-    final s = context.s;
-    final v = s.server;
-    final h = v.history;
+    final v = context.s.server;
     void open() => context.go(HubRoutes.server(widget.space.id, ServerTab.history));
     return MsStack(
+      gap: 0,
       children: [
         MsSectionHead(
           v.recentTitle,
-          trailing: MsButton(label: v.allHistory, icon: MsIcons.history, onPressed: open),
+          trailing: MsButton(label: v.allHistory, size: MsButtonSize.small, onPressed: open),
         ),
         FutureBuilder<List<GenerationSummary>>(
           future: _gens,
@@ -57,24 +54,12 @@ class _RecentPanelState extends State<RecentPanel> {
             if (!snap.hasData) {
               return LoadState(error: snap.error, onRetry: () => setState(_load));
             }
-            final gens = snap.data!;
-            if (gens.isEmpty) return MsText(h.emptyTitle, tone: MsTextTone.secondary);
-            final now = app.now();
+            if (snap.data!.isEmpty) return MsText(v.history.emptyTitle, tone: MsTextTone.secondary);
             return MsList(
               semanticLabel: v.recentLabel,
               children: [
-                for (final g in gens)
-                  MsListRow(
-                    leading: GenLevel(text: s.fmt.gen(g.n), kind: g.kind),
-                    title: s.versions.title(g),
-                    meta: [
-                      g.author,
-                      s.fmt.when(app.localTime(g.ts), now),
-                      s.fmt.size(g.stats.size),
-                    ],
-                    trailing: ChangeCounts(stats: g.stats),
-                    onPressed: open,
-                  ),
+                for (final g in snap.data!)
+                  VersionRow(g, current: g.n == widget.space.headN, onPressed: open),
               ],
             );
           },

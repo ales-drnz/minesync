@@ -3,6 +3,12 @@
 import 'package:ms_l10n/ms_l10n.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 
+/// The short phrases of the rules as one sentence.
+String _sentence(List<String> parts) {
+  final t = parts.join(', ');
+  return '${t[0].toUpperCase()}${t.substring(1)}.';
+}
+
 abstract final class HistoryStrings {
   static HistoryStrings of(Lang l) => switch (l) {
     Lang.it => const _It(),
@@ -10,47 +16,22 @@ abstract final class HistoryStrings {
   };
 
   // list
-  String lead(String logical, String referenced);
 
   String get filterLabel;
-  String get filterDamaged;
   List<String> rules(HistorySettings h);
   String retention(HistorySettings h);
   String get changeRules;
-  String rowLabel(String n);
-  String fileRestoreOf(String path, String gen);
-  String damagedCount(int n, bool regions);
-  String get sizeBar;
-  String get zip;
   String zipOf(String n);
-  String get restore;
-  String restoreLabel(String n);
   String deleteLabel(String n);
-  String showDiff(String n);
-  String hideDiff(String n);
-  String loadMore(int? remaining);
   String get emptyTitle;
   String get emptyText;
 
   // differences
-  String diffLimit(int n);
-  String get noneAdded;
-  String get noneChanged;
-  String get noneRemoved;
   String shownOf(String shown, String total);
-  String get allShown;
   String damagedTitle(int n);
   String get damagedText;
-  String get colFile;
-  String get colChunks;
-  String get colIntact;
-  String get colAction;
-  String chunksOf(String bad, String total);
   String sizeChange(String before, String after);
-  String get noIntact;
   String get needsAdmin;
-  String get restoreIntact;
-  String restoreIntactLabel(String path, String gen);
 
   // confirmations and results
   String deleteTitle(String gen);
@@ -65,17 +46,30 @@ abstract final class HistoryStrings {
   String get restoreFileConfirm;
   String fileRestored(String path);
   String newGen(String gen);
+
+  String lead(String versions, String logical, String referenced);
+  String range(String versions, String from, String to);
+  String get retentionTitle;
+  String get hubRules;
+  String ownRules(String server, HistorySettings hub);
+  String get adminChanges;
+  String detailLabel(String n);
+  String get newerVersion;
+  String get olderVersion;
+  String content(String size, String files, int parent);
+  String fileFrom(String path, int from);
+  String older(int? remaining);
+  String get noFiles;
+  String damagedState(String? bad, String? total, String? intact);
+  String restoreFileLabel(String path);
+  String restoreVersion(String n);
+  String get delete;
 }
 
 final class _It implements HistoryStrings {
   const _It();
   @override
-  String lead(String logical, String referenced) =>
-      "$logical in totale, $referenced occupati sull'hub (i file identici sono salvati una sola volta)";
-  @override
   String get filterLabel => 'Filtro';
-  @override
-  String get filterDamaged => 'Con problemi';
   @override
   List<String> rules(HistorySettings h) => [
     'sempre le ultime ${h.keepLast} versioni',
@@ -84,53 +78,19 @@ final class _It implements HistoryStrings {
   ];
   @override
   String retention(HistorySettings h) =>
-      'Conservazione: ${rules(h).join(', ')}. Le più vecchie vengono eliminate alla pulizia.';
+      '${_sentence(rules(h))} Le più vecchie vengono eliminate alla pulizia.';
   @override
   String get changeRules => 'Modifica le regole';
   @override
-  String rowLabel(String n) => 'Versione $n';
-  @override
-  String fileRestoreOf(String path, String gen) => '$path da $gen';
-  @override
-  String damagedCount(int n, bool regions) => regions
-      ? (n == 1 ? '1 region danneggiato' : '$n region danneggiati')
-      : (n == 1 ? '1 file danneggiato' : '$n file danneggiati');
-  @override
-  String get sizeBar => 'Dimensione rispetto alla più grande';
-  @override
-  String get zip => 'Zip';
-  @override
   String zipOf(String n) => 'Scarica lo zip di $n';
   @override
-  String get restore => 'Ripristina';
-  @override
-  String restoreLabel(String n) => 'Ripristina $n';
-  @override
   String deleteLabel(String n) => 'Elimina la versione $n';
-  @override
-  String showDiff(String n) => 'Mostra le differenze di $n';
-  @override
-  String hideDiff(String n) => 'Nascondi le differenze di $n';
-  @override
-  String loadMore(int? remaining) => remaining == null || remaining <= 0
-      ? 'Carica le precedenti'
-      : 'Carica le precedenti ($remaining)';
   @override
   String get emptyTitle => 'Nessuna versione';
   @override
   String get emptyText => "Il primo salvataggio dall'app crea la #1.";
   @override
-  String diffLimit(int n) => 'fino a $n file per gruppo';
-  @override
-  String get noneAdded => 'Nessun file aggiunto';
-  @override
-  String get noneChanged => 'Nessun file modificato';
-  @override
-  String get noneRemoved => 'Nessun file rimosso';
-  @override
-  String shownOf(String shown, String total) => 'mostrati $shown di $total';
-  @override
-  String get allShown => 'tutti';
+  String shownOf(String shown, String total) => 'Mostrati $shown file su $total';
   @override
   String damagedTitle(int n) =>
       n == 1 ? '1 file danneggiato in questa versione' : '$n file danneggiati in questa versione';
@@ -138,25 +98,9 @@ final class _It implements HistoryStrings {
   String get damagedText =>
       'Alcuni chunk non sono più leggibili. Si possono ripristinare solo questi file dall\'ultima versione in cui erano integri: il resto del mondo non cambia e viene creata una nuova versione.';
   @override
-  String get colFile => 'File';
-  @override
-  String get colChunks => 'Chunk illeggibili';
-  @override
-  String get colIntact => 'Ultima integra';
-  @override
-  String get colAction => 'Azione';
-  @override
-  String chunksOf(String bad, String total) => '$bad su $total';
-  @override
   String sizeChange(String before, String after) => 'da $before a $after';
   @override
-  String get noIntact => 'nessuna';
-  @override
-  String get needsAdmin => 'richiede un admin';
-  @override
-  String get restoreIntact => 'Ripristina integro';
-  @override
-  String restoreIntactLabel(String path, String gen) => 'Ripristina $path da $gen';
+  String get needsAdmin => 'Richiede un admin';
   @override
   String deleteTitle(String gen) => 'Eliminare $gen?';
   @override
@@ -183,17 +127,53 @@ final class _It implements HistoryStrings {
   String fileRestored(String path) => '$path ripristinato';
   @override
   String newGen(String gen) => 'Nuova versione $gen';
+  @override
+  String lead(String versions, String logical, String referenced) =>
+      "$versions, $logical in totale, $referenced occupati sull'hub: i file identici sono salvati una sola volta.";
+  @override
+  String range(String versions, String from, String to) => '$versions, dalla $from alla $to';
+  @override
+  String get retentionTitle => 'Conservazione';
+  @override
+  String get hubRules => "Sono le regole dell'hub, uguali per tutti i server.";
+  @override
+  String ownRules(String server, HistorySettings hub) =>
+      "Regole proprie di $server. Quelle dell'hub: ${hub.keepLast} versioni, ${hub.keepHours} ore, ${hub.keepDays} giorni.";
+  @override
+  String get adminChanges => 'Regole e pulizia sono gestite dagli admin.';
+  @override
+  String detailLabel(String n) => 'Versione $n';
+  @override
+  String get newerVersion => 'Versione successiva';
+  @override
+  String get olderVersion => 'Versione precedente';
+  @override
+  String content(String size, String files, int parent) =>
+      '$size in $files, ${parent > 0 ? 'a partire dalla #$parent' : 'prima versione'}';
+  @override
+  String fileFrom(String path, int from) => '$path ripreso dalla #$from';
+  @override
+  String older(int? remaining) =>
+      'Mostra le precedenti${(remaining ?? 0) > 0 ? ' ($remaining)' : ''}';
+  @override
+  String get noFiles => 'Nessun file';
+  @override
+  String damagedState(String? bad, String? total, String? intact) => [
+    if (bad != null) '$bad${total == null ? '' : ' su $total'} chunk illeggibili',
+    intact == null ? 'nessuna versione integra' : 'ultima integra: $intact',
+  ].join(', ');
+  @override
+  String restoreFileLabel(String path) => 'Ripristina $path';
+  @override
+  String restoreVersion(String n) => 'Ripristina $n…';
+  @override
+  String get delete => 'Elimina…';
 }
 
 final class _En implements HistoryStrings {
   const _En();
   @override
-  String lead(String logical, String referenced) =>
-      '$logical in total, $referenced used on the hub (identical files are stored once)';
-  @override
   String get filterLabel => 'Filter';
-  @override
-  String get filterDamaged => 'With problems';
   @override
   List<String> rules(HistorySettings h) => [
     'always the last ${h.keepLast} versions',
@@ -202,52 +182,19 @@ final class _En implements HistoryStrings {
   ];
   @override
   String retention(HistorySettings h) =>
-      'Retention: ${rules(h).join(', ')}. Older ones are deleted at cleanup.';
+      '${_sentence(rules(h))} Older ones are deleted at cleanup.';
   @override
   String get changeRules => 'Change rules';
   @override
-  String rowLabel(String n) => 'Version $n';
-  @override
-  String fileRestoreOf(String path, String gen) => '$path from $gen';
-  @override
-  String damagedCount(int n, bool regions) => regions
-      ? (n == 1 ? '1 damaged region' : '$n damaged regions')
-      : (n == 1 ? '1 damaged file' : '$n damaged files');
-  @override
-  String get sizeBar => 'Size compared with the largest';
-  @override
-  String get zip => 'Zip';
-  @override
   String zipOf(String n) => 'Download the zip of $n';
   @override
-  String get restore => 'Restore';
-  @override
-  String restoreLabel(String n) => 'Restore $n';
-  @override
   String deleteLabel(String n) => 'Delete version $n';
-  @override
-  String showDiff(String n) => 'Show the changes of $n';
-  @override
-  String hideDiff(String n) => 'Hide the changes of $n';
-  @override
-  String loadMore(int? remaining) =>
-      remaining == null || remaining <= 0 ? 'Load older' : 'Load older ($remaining)';
   @override
   String get emptyTitle => 'No versions yet';
   @override
   String get emptyText => 'The first save from the app creates #1.';
   @override
-  String diffLimit(int n) => 'up to $n files per group';
-  @override
-  String get noneAdded => 'No file added';
-  @override
-  String get noneChanged => 'No file changed';
-  @override
-  String get noneRemoved => 'No file removed';
-  @override
-  String shownOf(String shown, String total) => 'showing $shown of $total';
-  @override
-  String get allShown => 'all';
+  String shownOf(String shown, String total) => 'Showing $shown of $total files';
   @override
   String damagedTitle(int n) =>
       n == 1 ? '1 damaged file in this version' : '$n damaged files in this version';
@@ -255,25 +202,9 @@ final class _En implements HistoryStrings {
   String get damagedText =>
       'Some chunks are no longer readable. Only these files can be restored from the last version in which they were intact: the rest of the world does not change and a new version is created.';
   @override
-  String get colFile => 'File';
-  @override
-  String get colChunks => 'Unreadable chunks';
-  @override
-  String get colIntact => 'Last intact';
-  @override
-  String get colAction => 'Action';
-  @override
-  String chunksOf(String bad, String total) => '$bad of $total';
-  @override
   String sizeChange(String before, String after) => 'from $before to $after';
   @override
-  String get noIntact => 'none';
-  @override
-  String get needsAdmin => 'requires an admin';
-  @override
-  String get restoreIntact => 'Restore intact';
-  @override
-  String restoreIntactLabel(String path, String gen) => 'Restore $path from $gen';
+  String get needsAdmin => 'Requires an admin';
   @override
   String deleteTitle(String gen) => 'Delete $gen?';
   @override
@@ -300,4 +231,44 @@ final class _En implements HistoryStrings {
   String fileRestored(String path) => '$path restored';
   @override
   String newGen(String gen) => 'New version $gen';
+  @override
+  String lead(String versions, String logical, String referenced) =>
+      '$versions, $logical in total, $referenced used on the hub: identical files are stored once.';
+  @override
+  String range(String versions, String from, String to) => '$versions, from $from to $to';
+  @override
+  String get retentionTitle => 'Retention';
+  @override
+  String get hubRules => "These are the hub's rules, the same for every server.";
+  @override
+  String ownRules(String server, HistorySettings hub) =>
+      "$server has its own rules. The hub's: ${hub.keepLast} versions, ${hub.keepHours} hours, ${hub.keepDays} days.";
+  @override
+  String get adminChanges => 'Rules and cleanup are managed by admins.';
+  @override
+  String detailLabel(String n) => 'Version $n';
+  @override
+  String get newerVersion => 'Newer version';
+  @override
+  String get olderVersion => 'Older version';
+  @override
+  String content(String size, String files, int parent) =>
+      '$size in $files, ${parent > 0 ? 'based on #$parent' : 'first version'}';
+  @override
+  String fileFrom(String path, int from) => '$path taken from #$from';
+  @override
+  String older(int? remaining) => 'Show older${(remaining ?? 0) > 0 ? ' ($remaining)' : ''}';
+  @override
+  String get noFiles => 'No files';
+  @override
+  String damagedState(String? bad, String? total, String? intact) => [
+    if (bad != null) '$bad${total == null ? '' : ' of $total'} chunks unreadable',
+    intact == null ? 'no intact version' : 'last intact: $intact',
+  ].join(', ');
+  @override
+  String restoreFileLabel(String path) => 'Restore $path';
+  @override
+  String restoreVersion(String n) => 'Restore $n…';
+  @override
+  String get delete => 'Delete…';
 }
