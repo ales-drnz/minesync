@@ -344,6 +344,8 @@ final class _It implements SessionStrings {
   @override
   String noticeText(String code, List<String> paths, Strings common) => switch (code) {
     'keptMine' => 'Le modifiche locali sono sull\'hub come nuova versione.',
+    'localBackup' =>
+      'I file locali sostituiti da quelli dell\'hub sono copiati in ${paths.firstOrNull ?? ''}.',
     'unreadableKept' =>
       '${paths.length} file in uso non letti: mantenuta la versione precedente '
           '(${paths.firstOrNull ?? ''}).',
@@ -611,6 +613,8 @@ final class _En implements SessionStrings {
   @override
   String noticeText(String code, List<String> paths, Strings common) => switch (code) {
     'keptMine' => 'The local changes are on the hub as a new version.',
+    'localBackup' =>
+      'The local files replaced by the hub\'s are copied in ${paths.firstOrNull ?? ''}.',
     'unreadableKept' =>
       '${paths.length} files in use could not be read: previous version kept '
           '(${paths.firstOrNull ?? ''}).',

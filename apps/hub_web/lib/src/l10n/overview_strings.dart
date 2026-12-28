@@ -23,10 +23,6 @@ abstract final class OverviewStrings {
   String get statPlayers;
   String statDisk(String free, String total);
   String get statDiskBar;
-  String diskFreeOf(String free, String total);
-
-  String online(int n);
-  String lastSave(String ago);
 
   String get emptyTitle;
   String get emptyAdmin;
@@ -70,15 +66,9 @@ final class _It implements OverviewStrings {
   @override
   String get statPlayers => 'Giocatori ora';
   @override
-  String statDisk(String free, String total) => 'Disco dell\'hub, ${diskFreeOf(free, total)}';
+  String statDisk(String free, String total) => 'Disco dell\'hub, liberi $free su $total';
   @override
   String get statDiskBar => 'Disco dell\'hub usato';
-  @override
-  String diskFreeOf(String free, String total) => 'liberi $free su $total';
-  @override
-  String online(int n) => '$n online';
-  @override
-  String lastSave(String ago) => ', ultimo salvataggio $ago';
   @override
   String get emptyTitle => 'Ancora nessun server';
   @override
@@ -135,15 +125,9 @@ final class _En implements OverviewStrings {
   @override
   String get statPlayers => 'Players now';
   @override
-  String statDisk(String free, String total) => 'Hub disk, ${diskFreeOf(free, total)}';
+  String statDisk(String free, String total) => 'Hub disk, $free free of $total';
   @override
   String get statDiskBar => 'Hub disk used';
-  @override
-  String diskFreeOf(String free, String total) => '$free free of $total';
-  @override
-  String online(int n) => '$n online';
-  @override
-  String lastSave(String ago) => ', last save $ago';
   @override
   String get emptyTitle => 'No servers yet';
   @override

@@ -5,11 +5,11 @@
 import 'package:flutter/widgets.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
+import 'package:ms_views/ms_views.dart' show breakable;
 
 import '../../../l10n/l10n.dart';
 import '../../../state/hub_state.dart';
 import '../../../widgets/feedback.dart';
-import '../widgets/breakable.dart';
 import 'safe_homepage.dart';
 
 /// Nothing to install: only the address to join.

@@ -268,6 +268,10 @@ final class Session {
   /// The final upload failed: the real world is only on this PC and the lock
   /// is not released (see [run]).
   bool _finalPushFailed = false;
+
+  /// The upload after the last crash failed: the newest world is only on this
+  /// PC until another upload goes through.
+  bool _crashLeft = false;
   Completer<void>? _upload;
   CancelToken? _uploadCt;
   Completer<bool>? _flush;
@@ -429,7 +433,16 @@ final class Session {
       if (_stopRequested || _lockProblem != null) return;
       _setState(SessionState.starting);
       _serverStopping = false;
-      final proc = _proc = await launch();
+      final ServerProcess proc;
+      try {
+        proc = _proc = await launch();
+      } on Object {
+        // no restart: without this the lock would be released with the world
+        // of the crash only on this PC, and the others would start from the
+        // old one
+        if (_crashLeft && _lockProblem == null) await _finalPush();
+        rethrow;
+      }
       // stop arrived while the server was starting: stop() did not see it yet
       if (_stopRequested || _lockProblem != null) unawaited(proc.stop());
       final done = Completer<void>();
@@ -456,7 +469,9 @@ final class Session {
       try {
         await engine.clearOutbox();
         await engine.push(lock: _lock!, keepAlive: false, message: AutoMessage.afterCrash);
+        _crashLeft = false;
       } on Object catch (e) {
+        _crashLeft = true;
         _emit(SessionWarning('pushAfterCrashFailed', cause: e));
       }
       if (!restarting || _lockProblem != null) {

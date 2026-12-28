@@ -82,6 +82,10 @@ final class HubState extends ChangeNotifier {
   HubApi get api => deps.api;
   WebPlatform get platform => deps.platform;
 
+  /// Set by a page that has to ask before it is left: false stays there. The
+  /// router calls it (`onExit`).
+  Future<bool> Function()? askBeforeLeaving;
+
   HubConnection _connection = HubConnection.connecting;
   HubConnection get connection => _connection;
   bool get online => _connection == HubConnection.online;

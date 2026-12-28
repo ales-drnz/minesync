@@ -585,6 +585,72 @@ void main() {
     expect(s.state, SessionState.failed);
   });
 
+  /// A crash whose upload the hub refuses, then a start that fails; [before]
+  /// runs at that start. The lock as the others see it, and the warnings.
+  Future<List<String>> crashThenNoRestart({void Function()? before}) async {
+    final s = Session(
+      engine: engine(),
+      parse: minecraftParse,
+      config: const SessionConfig(
+        autosaveEvery: Duration(hours: 1),
+        emptyStopAfter: null,
+        maxRestarts: 2,
+        uploadRetry: Duration(milliseconds: 100),
+      ),
+      launch: () async {
+        if (servers.isNotEmpty) {
+          before?.call();
+          throw StateError('no Java any more');
+        }
+        final f = FakeServer(root());
+        servers.add(f);
+        f.boot();
+        return f;
+      },
+    );
+    final warnings = <String>[];
+    s.events.listen((e) {
+      if (e is SessionWarning) warnings.add(e.code);
+    });
+    final failed = expectLater(s.run(), throwsStateError);
+    await until<StateChanged>(
+      s.events,
+      (e) => e is StateChanged && e.state == SessionState.running,
+    );
+    hub.failCommits = true;
+    servers.single
+      ..play()
+      ..crash();
+    await failed;
+    expect(s.state, SessionState.failed);
+    return warnings;
+  }
+
+  test('crash not uploaded and restart failed: the lock stays, the next session uploads', () async {
+    final warnings = await crashThenNoRestart();
+    expect(warnings, ['pushAfterCrashFailed', 'finalPushFailed']);
+    // the newest world is only here: nobody may start from the old one
+    expect(hub.lockOwnerOf(space), isNotNull);
+    hub.failCommits = false;
+    final next = session();
+    final run = next.run();
+    await until<StateChanged>(
+      next.events,
+      (e) => e is StateChanged && e.state == SessionState.running,
+    );
+    expect(hubFile('world/level.dat'), 'world 1');
+    await next.stop();
+    await run;
+    expect(hub.lockOwnerOf(space), isNull);
+  });
+
+  test('crash not uploaded and restart failed: uploaded at the end if the hub takes it', () async {
+    final warnings = await crashThenNoRestart(before: () => hub.failCommits = false);
+    expect(warnings, ['pushAfterCrashFailed']);
+    expect(hubFile('world/level.dat'), 'world 1');
+    expect(hub.lockOwnerOf(space), isNull);
+  });
+
   test('stop requested after a crash, before the restart: the server does not restart', () async {
     final s = session(
       config: const SessionConfig(

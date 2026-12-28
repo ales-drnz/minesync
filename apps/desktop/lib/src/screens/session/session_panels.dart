@@ -216,7 +216,7 @@ class NoticesPanel extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: PixelScope.of(context).d(12),
                 children: [
-                  if (n.code == 'keptMine' || n.code == 'autostop')
+                  if (const {'keptMine', 'autostop', 'localBackup'}.contains(n.code))
                     MsIcon(MsIcons.info, color: c.play)
                   else
                     MsIcon(MsIcons.warn, color: c.stale),

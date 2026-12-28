@@ -83,6 +83,12 @@ abstract final class AdminStrings {
   String get toFix;
   String get saveFailed;
   String get leftUnsaved;
+
+  // --- question before leaving with values to correct ---
+  String get leaveTitle;
+  String leaveText(int n);
+  String get stay;
+  String get leave;
   String get discard;
   String get saveNow;
   String get savedTitle;
@@ -309,6 +315,16 @@ final class _It extends AdminStrings {
   String get saveFailed => 'Salvataggio non riuscito.';
   @override
   String get leftUnsaved => 'Modifiche di Admin non salvate';
+  @override
+  String get leaveTitle => 'Uscire da Admin?';
+  @override
+  String leaveText(int n) => n == 1
+      ? 'C\'è un valore da correggere: se esci non viene salvato.'
+      : 'Ci sono $n valori da correggere: se esci non vengono salvati.';
+  @override
+  String get stay => 'Resta';
+  @override
+  String get leave => 'Esci';
   @override
   String get discard => 'Annulla';
   @override
@@ -634,6 +650,16 @@ final class _En extends AdminStrings {
   String get saveFailed => 'The save failed.';
   @override
   String get leftUnsaved => 'Admin changes not saved';
+  @override
+  String get leaveTitle => 'Leave Admin?';
+  @override
+  String leaveText(int n) => n == 1
+      ? 'One value needs correcting: if you leave, it is not saved.'
+      : '$n values need correcting: if you leave, they are not saved.';
+  @override
+  String get stay => 'Stay';
+  @override
+  String get leave => 'Leave';
   @override
   String get discard => 'Discard';
   @override

@@ -100,7 +100,7 @@ class ServerHero extends StatelessWidget {
             padding: EdgeInsets.only(top: g.d(12)),
             child: address == null
                 ? MsText(s.lock.addressPending)
-                : MsText(address, role: MsTextRole.address),
+                : MsText(breakable(address), role: MsTextRole.address, semanticsLabel: address),
           ),
       ],
     );

@@ -5,7 +5,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minesync_hub_web/src/l10n/l10n.dart';
-import 'package:minesync_hub_web/src/pages/server/widgets/breakable.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
 import 'package:ms_views/ms_views.dart';
@@ -145,7 +144,7 @@ void main() {
       find.descendant(of: find.byType(MsDialog), matching: msButton('Forza rilascio')),
     );
     expect(fakeApi(s).calls, contains('forceReleaseLock survival'));
-    expect(toasts(t), contains('Lock di Survival liberato'));
+    expect(toasts(t), contains('Survival è di nuovo libero'));
   });
 
   testWidgets('member: the active lock cannot be forced', (t) async {
@@ -153,7 +152,7 @@ void main() {
     await pumpHub(t, s, location: '/server/survival', size: _tall);
     await settle(t);
     expect(disabled(t, msButton('Forza rilascio…')), isTrue);
-    expect(msTextContaining('Solo un admin può forzare un lock attivo'), findsOneWidget);
+    expect(msTextContaining('Solo un admin può forzare un server in uso'), findsOneWidget);
   });
 
   testWidgets('stale: anyone frees it with one confirmation', (t) async {
@@ -161,11 +160,11 @@ void main() {
     await pumpHub(t, s, location: '/server/avventura', size: _tall);
     await settle(t);
     expect(msText('L\'app di carol non risponde'), findsOneWidget);
-    await tapOn(t, msButton('Libera il lock…'));
-    expect(msText('Liberare il lock di carol?'), findsOneWidget);
+    await tapOn(t, msButton('Libera il server…'));
+    expect(msText('Liberare il server in uso da carol?'), findsOneWidget);
     await tapOn(
       t,
-      find.descendant(of: find.byType(MsDialog), matching: msButton('Libera il lock')),
+      find.descendant(of: find.byType(MsDialog), matching: msButton('Libera il server')),
     );
     expect(fakeApi(s).calls, contains('forceReleaseLock avventura'));
   });
@@ -177,10 +176,10 @@ void main() {
     );
     await pumpHub(t, s, location: '/server/avventura', size: _tall);
     await settle(t);
-    await tapOn(t, msButton('Libera il lock…'));
+    await tapOn(t, msButton('Libera il server…'));
     await tapOn(
       t,
-      find.descendant(of: find.byType(MsDialog), matching: msButton('Libera il lock')),
+      find.descendant(of: find.byType(MsDialog), matching: msButton('Libera il server')),
     );
     expect(toasts(t), contains('Solo un admin può farlo'));
   });
@@ -267,9 +266,7 @@ void main() {
     await settle(t);
     expect(msText('Ultima sessione: carol, ieri 20:42, fino alle 22:47.'), findsOneWidget);
     expect(
-      msTextContaining(
-        'Gli altri giocatori entrano su ${breakable('zerotier.creativo.minesync.internal')}.',
-      ),
+      msTextContaining('Gli altri giocatori entrano su zerotier.creativo.minesync.internal.'),
       findsOneWidget,
     );
     expect(msButton('Forza rilascio…'), findsNothing);

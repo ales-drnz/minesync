@@ -124,7 +124,7 @@ class ServerSlab extends StatelessWidget {
                   if (address == null)
                     MsText(s.lock.addressPending)
                   else
-                    MsText(address, role: MsTextRole.address),
+                    MsText(breakable(address), role: MsTextRole.address, semanticsLabel: address),
                 ],
               ),
             ?below,

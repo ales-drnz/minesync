@@ -10,7 +10,6 @@ abstract final class ActionStrings {
   String get cancel;
   String get close;
   String get save;
-  String get copy;
 
   /// Notice after a copy.
   String get copied;
@@ -35,8 +34,6 @@ final class _It implements ActionStrings {
   String get close => 'Chiudi';
   @override
   String get save => 'Salva';
-  @override
-  String get copy => 'Copia';
   @override
   String get copied => 'Copiato negli appunti';
   @override
@@ -63,8 +60,6 @@ final class _En implements ActionStrings {
   String get close => 'Close';
   @override
   String get save => 'Save';
-  @override
-  String get copy => 'Copy';
   @override
   String get copied => 'Copied to the clipboard';
   @override

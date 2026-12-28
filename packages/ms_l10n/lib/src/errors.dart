@@ -45,7 +45,7 @@ final class _It implements ErrorStrings {
       _who(details) == null
           ? 'Qualcuno sta giocando su questo server'
           : '${_who(details)} sta giocando su questo server',
-    ErrorCode.lockLost => 'Il lock non appartiene più a questo dispositivo',
+    ErrorCode.lockLost => 'Il server non risulta più in uso su questo dispositivo',
     ErrorCode.pushIncomplete => 'Salvataggio incompleto',
     ErrorCode.pushExpired => 'Salvataggio scaduto',
     ErrorCode.tooLarge => 'Troppo grande per l\'hub',

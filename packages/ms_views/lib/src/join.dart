@@ -1,12 +1,10 @@
 // How to join an open server, and who is on it.
 import 'package:flutter/widgets.dart';
 import 'package:ms_protocol/ms_protocol.dart';
+import 'package:ms_protocol/shared.dart' show defaultGamePort;
 import 'package:ms_ui/ms_ui.dart';
 
 import 'scope.dart';
-
-/// The port of a server when its host does not say.
-const defaultGamePort = 25565;
 
 /// The addresses of a server: [fixed] by name, [direct] with the port.
 typedef JoinAddresses = ({String? fixed, String? direct});
@@ -32,6 +30,11 @@ JoinAddresses joinAddresses(SpaceSummary space, {List<String> localIps = const [
     direct: ip == null ? null : '$ip:${port ?? l?.info.port ?? defaultGamePort}',
   );
 }
+
+/// [address] with room to go to a new line after a dot or before the port, never
+/// inside a word. To show, not to copy; [CopyBox] and `ServerHero` do it
+/// themselves.
+String breakable(String address) => address.replaceAll('.', '.\u200B').replaceAll(':', '\u200B:');
 
 /// A row with something to copy: an address, a seed.
 class CopyBox extends StatelessWidget {
@@ -73,7 +76,12 @@ class CopyBox extends StatelessWidget {
               children: [
                 MsText(label, role: MsTextRole.label),
                 SizedBox(height: g.d(4)),
-                MsText(value, role: MsTextRole.mono, strong: strong),
+                MsText(
+                  breakable(value),
+                  role: MsTextRole.mono,
+                  strong: strong,
+                  semanticsLabel: value,
+                ),
                 if (note != null) MsText(note!, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
               ],
             ),

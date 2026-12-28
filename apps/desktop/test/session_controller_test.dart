@@ -199,6 +199,28 @@ void main() {
     expect(servers, isEmpty);
   });
 
+  test('the guard writes its log beside the ones of the app', () async {
+    final f = dir('pc');
+    put(f, 'server.jar', 'jar');
+    put(f, 'eula.txt', 'eula=true\n');
+    final asked = File(dir('asked'));
+    final guard = File(dir('guard.sh'))
+      ..writeAsStringSync('#!/bin/sh\nprintf "%s\\n" "\$@" > "${asked.path}"\nexit 1\n');
+    Process.runSync('chmod', ['755', guard.path]);
+    final c = SessionController(
+      client: client,
+      space: space,
+      name: 'Survival',
+      folder: f,
+      env: SessionEnv(config: _config, findJava: env().findJava, addresses: env().addresses),
+      processEnv: {'MINESYNC_GUARD': guard.path, 'MINESYNC_LOG_DIR': dir('logs')},
+    );
+    addTearDown(c.dispose);
+    await c.start();
+    final args = asked.readAsLinesSync();
+    expect(args[args.indexOf('--log') + 1], '${dir('logs')}/guard.log');
+  }, testOn: 'linux || mac-os');
+
   group('conflict with local changes', () {
     late String mine;
     late String other;
@@ -241,6 +263,14 @@ void main() {
       final backups = Directory('$mine/.minesync/backup').listSync(recursive: true);
       final saved = backups.whereType<File>().where((f) => f.path.endsWith('level.dat'));
       expect(saved.single.readAsStringSync(), 'v1 + mie modifiche');
+      final notice = c.notices.singleWhere((n) => n.code == 'localBackup');
+      expect(File('${notice.paths.single}/world/level.dat').existsSync(), isTrue);
+      for (final s in [AppStrings(Lang.it), AppStrings(Lang.en)]) {
+        expect(
+          s.session.noticeText(notice.code, notice.paths, s.sync),
+          contains(notice.paths.single),
+        );
+      }
       expect(await c.stopAndWait(), isTrue);
       expect(c.phase, SessionPhase.ended);
     });

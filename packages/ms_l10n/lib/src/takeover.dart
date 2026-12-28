@@ -152,21 +152,21 @@ final class _It implements TakeoverStrings {
   @override
   String forceReleaseNote(String who, {required bool admin}) => admin
       ? 'Interrompe la sessione di $who: il server si ferma e il mondo resta sul suo PC.'
-      : 'Solo un admin può forzare un lock attivo. Chiedi a $who di chiudere dall\'app.';
+      : 'Solo un admin può forzare un server in uso. Chiedi a $who di chiudere dall\'app.';
 
   @override
-  String get release => 'Libera il lock';
+  String get release => 'Libera il server';
   @override
   String releaseTitle(String? who) =>
-      who == null ? 'Liberare il tuo lock?' : 'Liberare il lock di $who?';
+      who == null ? 'Liberare il server?' : 'Liberare il server in uso da $who?';
   @override
   String releaseBody(String? who) =>
       'Chi gioca dopo riparte dall\'ultimo salvataggio sull\'hub. '
       '${who == null ? 'Se la tua app è ancora aperta, le modifiche successive restano sul tuo PC.' : 'Se l\'app di $who è ancora aperta, le modifiche successive restano sul suo PC.'}';
   @override
-  String get releaseNote => 'Un lock che non risponde può essere liberato da chiunque.';
+  String get releaseNote => 'Un server che non risponde può essere liberato da chiunque.';
   @override
-  String released(String server) => 'Lock di $server liberato';
+  String released(String server) => '$server è di nuovo libero';
 }
 
 final class _En implements TakeoverStrings {

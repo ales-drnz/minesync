@@ -45,6 +45,7 @@ void main() {
     testWidgets('search and sorting', (t) async {
       await pumpHub(t, serverState(), location: '/server/survival/players', size: _tall);
       await settle(t);
+      expect(msText('Ordina per'), findsOneWidget);
       expect(_order(t), ['bob', 'carol', 'alice', 'dave']);
       await tapOn(t, find.bySemanticsLabel('Morti').first);
       expect(_order(t), ['carol', 'bob', 'alice', 'dave']);

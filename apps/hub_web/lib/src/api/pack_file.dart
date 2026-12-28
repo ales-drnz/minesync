@@ -2,8 +2,6 @@
 // tab needs (side, optional and disabled of each mod). Tolerant reading: a
 // missing field takes the format's default (docs/design/modpack.md); an
 // unreadable file counts as absent.
-/// Name of the pack file in the server root.
-const packFileName = 'minesync-pack.json';
 
 /// A mod of the pack.
 final class PackEntry {

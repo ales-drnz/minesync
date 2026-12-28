@@ -13,7 +13,8 @@ enum MsChipTone { plain, good, warning }
 /// One fact in a word: "Current", "1 damaged file". Never a control.
 ///
 /// [MsChip.pattern] is a pattern of files in mono: with a padlock where it is
-/// fixed, with a button to remove it where it is one's own.
+/// fixed, with a button to remove it where it is one's own. There can be many
+/// of them, so they are quiet: a fixed one has no colour of its own.
 class MsChip extends StatelessWidget {
   const MsChip(this.label, {super.key, this.tone = MsChipTone.plain, this.icon})
     : _pattern = false,
@@ -41,7 +42,7 @@ class MsChip extends StatelessWidget {
     final c = MsTheme.colorsOf(context);
     final own = onRemove != null;
     final (bg, ink) = switch (tone) {
-      _ when own => (c.secondaryContainer, c.onSecondaryContainer),
+      _ when _pattern && !own => (null, MsSurfaceScope.secondaryOf(context)),
       MsChipTone.good => (c.freeContainer, c.onFreeContainer),
       MsChipTone.warning => (c.staleContainer, c.onStaleContainer),
       // where rows are on -highest already
@@ -83,8 +84,8 @@ class MsChip extends StatelessWidget {
                       onPressed: onRemove,
                       builder: (context, s) => MsSurface(
                         corners: MsCorners.all(s.hovered ? 1 : 0),
-                        color: s.focused ? c.secondaryContainer : null,
-                        ink: ink,
+                        color: s.focused ? bg : null,
+                        ink: s.hovered || s.focused ? ink : c.onSurfaceVariant,
                         overlay: s.overlay,
                         focused: s.focused,
                         child: SizedBox.square(

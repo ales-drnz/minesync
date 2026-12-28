@@ -384,7 +384,7 @@ void main() {
       sessionAppState(sampleSession(), port: reachablePort),
       size: const Size(1280, 1500),
     );
-    expect(find.text('zerotier.survival.internal'), findsOneWidget);
+    expect(msText('zerotier.survival.internal'), findsOneWidget);
     expect(msText('192.0.2.10:25565'), findsWidgets);
     expect(msText('Porta raggiungibile'), findsOneWidget);
     expect(find.text('porta 25565 verificata dall\'hub 1 min fa'), findsOneWidget);
@@ -412,7 +412,7 @@ void main() {
 
   testWidgets('without DNS and without a hub session: the interfaces of this PC', (t) async {
     await pumpApp(t, sessionAppState(sampleSession()), size: const Size(1280, 1500));
-    expect(find.text('192.0.2.10:25565'), findsOneWidget);
+    expect(msText('192.0.2.10:25565'), findsOneWidget);
     expect(msText('Porta raggiungibile'), findsNothing);
   });
 

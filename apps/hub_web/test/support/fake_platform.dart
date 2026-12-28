@@ -27,6 +27,9 @@ final class FakePlatform extends WebPlatform {
   @override
   Uri get origin => Uri.parse('http://192.0.2.1:8084');
 
+  /// The browser would ask before closing the page.
+  bool asksBeforeClosing = false;
+
   final downloads = <Uri>[];
   final opened = <Uri>[];
   final copied = <String>[];
@@ -46,6 +49,9 @@ final class FakePlatform extends WebPlatform {
 
   @override
   void download(Uri url, {String? filename}) => downloads.add(url);
+
+  @override
+  void askBeforeClosing(bool on) => asksBeforeClosing = on;
 
   @override
   void openExternal(Uri url) => opened.add(url);

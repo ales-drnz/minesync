@@ -2,6 +2,8 @@
 // an extension): the browser back button and direct links work. For a new page:
 // a constant or a constructor in [HubRoutes], a GoRoute below, the page wrapped
 // in PageTitle.
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
@@ -11,6 +13,7 @@ import 'pages/not_found_page.dart';
 import 'pages/overview/overview_page.dart';
 import 'pages/server/server_page.dart';
 import 'shell/shell.dart';
+import 'state/hub_state.dart';
 
 /// Tabs of a server page, with their URL piece.
 enum ServerTab {
@@ -79,7 +82,19 @@ String pageFamily(Uri u) {
 }
 
 /// The web UI router; [initialLocation] is for tests.
-GoRouter buildRouter({String? initialLocation}) => GoRouter(
+GoRouter buildRouter({String? initialLocation}) {
+  late final GoRouter router;
+  // from a section to another nothing is lost
+  FutureOr<bool> leaveAdmin(BuildContext context, GoRouterState _) {
+    final to = router.routeInformationProvider.value.uri;
+    if (pageFamily(to) == HubRoutes.admin) return true;
+    return HubStateScope.read(context).askBeforeLeaving?.call() ?? true;
+  }
+
+  return router = _router(initialLocation, leaveAdmin);
+}
+
+GoRouter _router(String? initialLocation, ExitCallback leaveAdmin) => GoRouter(
   initialLocation: initialLocation,
   // outside the shell, in the main navigator: its own key
   errorPageBuilder: (context, s) => NoTransitionPage<void>(
@@ -110,9 +125,14 @@ GoRouter buildRouter({String? initialLocation}) => GoRouter(
             );
           },
         ),
-        GoRoute(path: HubRoutes.admin, pageBuilder: (c, s) => _page(s, const AdminPage())),
+        GoRoute(
+          path: HubRoutes.admin,
+          onExit: leaveAdmin,
+          pageBuilder: (c, s) => _page(s, const AdminPage()),
+        ),
         GoRoute(
           path: '/admin/:section',
+          onExit: leaveAdmin,
           pageBuilder: (c, s) {
             final sec = AdminSection.fromSlug(s.pathParameters['section']);
             return _page(s, sec == null ? const NotFoundPage() : AdminPage(section: sec));

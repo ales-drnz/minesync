@@ -7,6 +7,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:ms_protocol/ms_protocol.dart';
+import 'package:ms_protocol/shared.dart' show defaultGamePort;
 import 'package:ms_ui/ms_ui.dart';
 
 import '../../../l10n/l10n.dart';
@@ -378,7 +379,7 @@ class _TelegramSectionState extends State<TelegramSection> {
     final sp =
         app.spaces.where((x) => x.lock != null && !x.lock!.stale).firstOrNull ?? app.spaces.first;
     final lock = sp.lock;
-    final ip = '${lock?.ip ?? '…'}:${lock?.info.port ?? 25565}';
+    final ip = '${lock?.ip ?? '…'}:${lock?.info.port ?? defaultGamePort}';
     return MsStack(
       children: [
         MsSectionHead(b.preview),

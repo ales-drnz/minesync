@@ -10,8 +10,10 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:ms_core/ms_core.dart';
+import 'package:ms_log/ms_log.dart';
 import 'package:ms_minecraft/ms_minecraft.dart';
 import 'package:ms_protocol/ms_protocol.dart';
+import 'package:ms_protocol/shared.dart' show defaultGamePort;
 import 'package:ms_session/ms_session.dart';
 
 import 'console_lines.dart';
@@ -400,7 +402,7 @@ final class SessionController extends ChangeNotifier {
       await acceptEula(layout.workDir);
     }
     final props = readServerProperties(layout.workDir);
-    final port = serverPort(props) ?? 25565;
+    final port = serverPort(props) ?? defaultGamePort;
     _session?.port = port;
     JavaRuntime? java;
     final manual = _prefs.javaPath;
@@ -428,7 +430,12 @@ final class SessionController extends ChangeNotifier {
   Future<ServerProcess> _guardStart(LaunchCommand cmd) async {
     final guard = guardCommand(processEnv);
     if (guard == null) throw const GuardMissing();
-    return GuardServerProcess.start(guard, cmd, pidFile: guardPidFile(folder));
+    return GuardServerProcess.start(
+      guard,
+      cmd,
+      pidFile: guardPidFile(folder),
+      logPath: joinPath(logDir(processEnv), 'guard.log'),
+    );
   }
 
   Future<bool> _ask(SessionPrompt p) {
@@ -632,6 +639,12 @@ final class SessionController extends ChangeNotifier {
       case SessionState.syncing || SessionState.idle:
         _setPhase(SessionPhase.syncing);
       case SessionState.starting:
+        // only the first start follows an update, not a restart
+        if (_phase == SessionPhase.syncing) {
+          if (_session?.backup case final dir?) {
+            _notices.add(SessionNoticeEntry(_now(), 'localBackup', paths: [dir]));
+          }
+        }
         _setPhase(SessionPhase.starting);
       case SessionState.running:
         if (_phase == SessionPhase.starting) {

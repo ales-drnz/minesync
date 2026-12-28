@@ -83,6 +83,12 @@ class _AdminAreaState extends State<_AdminArea> {
   late ToastScopeState _toasts;
   late WebStrings _s;
 
+  late final HubState _app;
+
+  /// The question before leaving, while it is on the screen.
+  Future<bool>? _asking;
+  bool _leaving = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -93,10 +99,13 @@ class _AdminAreaState extends State<_AdminArea> {
   @override
   void initState() {
     super.initState();
-    _data = AdminData(HubStateScope.read(context))
+    _app = HubStateScope.read(context)..askBeforeLeaving = _askBeforeLeaving;
+    _data = AdminData(_app)
       ..onSaved = _saved
       ..onSaveError = _saveError;
-    _data.load();
+    _data
+      ..addListener(_onData)
+      ..load();
     _data.loadDetails();
     _q.addListener(() => setState(() {}));
     // the tab is hidden or closed: do not wait for the autosave
@@ -108,6 +117,37 @@ class _AdminAreaState extends State<_AdminArea> {
     super.didUpdateWidget(old);
     // when the section changes the remaining drafts are saved right away
     if (old.section != widget.section) unawaited(_data.flush());
+  }
+
+  void _onData() => _app.platform.askBeforeClosing(_data.invalid > 0);
+
+  /// The other changes are saved when the area closes.
+  Future<bool> _askBeforeLeaving() async {
+    if (_data.invalid == 0) return true;
+    return _leaving = await (_asking ??= _ask().whenComplete(() => _asking = null));
+  }
+
+  Future<bool> _ask() async {
+    final a = context.s.admin;
+    final yes = await showMsDialog<bool>(
+      context: context,
+      builder: (context) => MsDialog(
+        title: a.leaveTitle,
+        icon: MsIcons.warn,
+        tone: MsDialogTone.warn,
+        onDismiss: () => Navigator.of(context).pop(false),
+        body: MsText(a.leaveText(_data.invalid)),
+        actions: [
+          MsButton(label: a.leave, onPressed: () => Navigator.of(context).pop(true)),
+          MsButton(
+            label: a.stay,
+            variant: MsButtonVariant.primary,
+            onPressed: () => Navigator.of(context).pop(false),
+          ),
+        ],
+      ),
+    );
+    return yes ?? false;
   }
 
   void _saved(int n) {
@@ -123,7 +163,11 @@ class _AdminAreaState extends State<_AdminArea> {
   @override
   void dispose() {
     _life.dispose();
-    if (_data.invalid > 0) {
+    _app
+      ..askBeforeLeaving = null
+      ..platform.askBeforeClosing(false);
+    // no question where the area closes by itself: no admin any more
+    if (_data.invalid > 0 && !_leaving) {
       final (toasts, a) = (_toasts, _s.admin);
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => toasts.show(MsToastData(a.leftUnsaved, detail: a.toFix, error: true)),

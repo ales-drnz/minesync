@@ -117,22 +117,28 @@ class _PlayersTabState extends State<PlayersTab> {
           gap: 8,
           runGap: 8,
           start: MsTextInput(controller: _query, icon: MsIcons.search, placeholder: v.searchPlayer),
-          end: MsSegmented<PlayerSort>(
-            semanticLabel: v.sortBy,
-            value: _sort,
-            segments: [
-              for (final k in PlayerSort.values)
-                MsSegment(
-                  value: k,
-                  label: switch (k) {
-                    PlayerSort.time => v.sortTime,
-                    PlayerSort.deaths => v.sortDeaths,
-                    PlayerSort.mobs => v.sortMobs,
-                    PlayerSort.distance => v.sortDistance,
-                  },
-                ),
+          end: MsWrap(
+            children: [
+              // the buttons say it themselves to who does not see
+              ExcludeSemantics(child: MsText(v.sortBy, tone: MsTextTone.secondary)),
+              MsSegmented<PlayerSort>(
+                semanticLabel: v.sortBy,
+                value: _sort,
+                segments: [
+                  for (final k in PlayerSort.values)
+                    MsSegment(
+                      value: k,
+                      label: switch (k) {
+                        PlayerSort.time => v.sortTime,
+                        PlayerSort.deaths => v.sortDeaths,
+                        PlayerSort.mobs => v.sortMobs,
+                        PlayerSort.distance => v.sortDistance,
+                      },
+                    ),
+                ],
+                onChanged: (k) => setState(() => _sort = k),
+              ),
             ],
-            onChanged: (k) => setState(() => _sort = k),
           ),
         ),
         if (shown.isEmpty)

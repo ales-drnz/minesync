@@ -48,27 +48,24 @@ class ServerPage extends StatelessWidget {
                 gap: 8,
                 children: [
                   MsBackButton(label: s.crumb, onPressed: () => context.go(HubRoutes.overview)),
-                  _Reveal(
-                    at: tab.index / (ServerTab.values.length - 1),
-                    child: MsTabs<ServerTab>(
-                      semanticLabel: s.tabsLabel(name),
-                      value: tab,
-                      tabs: [
-                        for (final t in ServerTab.values)
-                          if (t != ServerTab.admin || app.isAdmin)
-                            MsTab(
-                              value: t,
-                              label: tabLabel(s, t),
-                              count: switch (t) {
-                                ServerTab.players when players > 0 => '$players',
-                                ServerTab.mods when mods > 0 => '$mods',
-                                ServerTab.history when versions > 0 => '$versions',
-                                _ => null,
-                              },
-                            ),
-                      ],
-                      onChanged: (t) => context.go(HubRoutes.server(id, t)),
-                    ),
+                  MsTabs<ServerTab>(
+                    semanticLabel: s.tabsLabel(name),
+                    value: tab,
+                    tabs: [
+                      for (final t in ServerTab.values)
+                        if (t != ServerTab.admin || app.isAdmin)
+                          MsTab(
+                            value: t,
+                            label: tabLabel(s, t),
+                            count: switch (t) {
+                              ServerTab.players when players > 0 => '$players',
+                              ServerTab.mods when mods > 0 => '$mods',
+                              ServerTab.history when versions > 0 => '$versions',
+                              _ => null,
+                            },
+                          ),
+                    ],
+                    onChanged: (t) => context.go(HubRoutes.server(id, t)),
                   ),
                 ],
               ),
@@ -102,45 +99,4 @@ class ServerPage extends StatelessWidget {
     ServerTab.history => s.tabHistory,
     ServerTab.admin => s.tabAdmin,
   };
-}
-
-/// Tabs that do not fit start scrolled to the chosen one: [at] goes from 0, the
-/// first, to 1, the last.
-class _Reveal extends StatefulWidget {
-  const _Reveal({required this.at, required this.child});
-  final double at;
-  final Widget child;
-
-  @override
-  State<_Reveal> createState() => _RevealState();
-}
-
-class _RevealState extends State<_Reveal> {
-  @override
-  void initState() {
-    super.initState();
-    _scroll();
-  }
-
-  @override
-  void didUpdateWidget(_Reveal old) {
-    super.didUpdateWidget(old);
-    if (old.at != widget.at) _scroll();
-  }
-
-  void _scroll() => WidgetsBinding.instance.addPostFrameCallback((_) {
-    if (!mounted) return;
-    void visit(Element e) {
-      if (e case StatefulElement(:final ScrollableState state)) {
-        state.position.jumpTo(state.position.maxScrollExtent * widget.at);
-      } else {
-        e.visitChildElements(visit);
-      }
-    }
-
-    context.visitChildElements(visit);
-  });
-
-  @override
-  Widget build(BuildContext context) => widget.child;
 }

@@ -50,7 +50,12 @@ Widget? fieldFoot(
       ),
     ],
     if (line.isNotEmpty) small(line),
-    if (differs) MsButton(label: s.useDefault, onPressed: () => d.set(section, field, def)),
+    if (differs)
+      MsButton(
+        label: s.useDefault,
+        variant: MsButtonVariant.text,
+        onPressed: () => d.set(section, field, def),
+      ),
   ];
   return parts.isEmpty
       ? null

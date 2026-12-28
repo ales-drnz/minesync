@@ -3,8 +3,11 @@
 // Pages only talk to HubApi; in the browser that is HttpHubApi, in tests an
 // in-memory fake with sample data.
 import 'package:ms_protocol/ms_protocol.dart';
+import 'package:ms_protocol/shared.dart' show EventPage;
 
 import 'pack_file.dart';
+
+export 'package:ms_protocol/shared.dart' show EventPage, packFileName;
 
 export 'pack_file.dart';
 
@@ -15,35 +18,6 @@ final class HubOffline implements Exception {
 
   @override
   String toString() => 'HubOffline: $reason';
-}
-
-/// A page of events (`GET /events?after=…` or `?before=…`).
-final class EventPage {
-  const EventPage({required this.events, this.last = 0, this.oldest, this.more = false});
-
-  /// With `after` oldest first; with `before` newest first (like the hub).
-  final List<HubEvent> events;
-
-  /// Last seq published by the hub.
-  final int last;
-
-  /// Oldest seq still on disk.
-  final int? oldest;
-
-  /// With `before`: there are even older events.
-  final bool more;
-
-  factory EventPage.fromJson(Object? j) {
-    if (j is! Map<String, Object?>) throw const FormatException('events: expected an object');
-    final list = j['events'];
-    if (list is! List<Object?>) throw const FormatException('events: expected a list');
-    return EventPage(
-      events: [for (final e in list) HubEvent.fromJson(e)],
-      last: j['last'] is int ? j['last']! as int : 0,
-      oldest: j['oldest'] is int ? j['oldest']! as int : null,
-      more: j['more'] == true,
-    );
-  }
 }
 
 /// Edit of a space (`PATCH /spaces/{id}`, admin): only the fields present

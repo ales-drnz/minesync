@@ -134,7 +134,7 @@ final class _It implements LockStrings {
   @override
   String waitAdvice(String who, {required bool force}) =>
       'Se aspetti, $who può tornare e salvarli. '
-      'Se ${force ? 'forzi' : 'liberi il lock'}, si riparte dall\'ultimo salvataggio.';
+      'Se ${force ? 'forzi' : 'liberi il server'}, si riparte dall\'ultimo salvataggio.';
 }
 
 final class _En implements LockStrings {

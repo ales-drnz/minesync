@@ -5,6 +5,7 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:minesync_hub_web/src/pages/admin/sections/system_section.dart';
 import 'package:minesync_hub_web/src/pages/server/server_page.dart';
 import 'package:minesync_hub_web/src/router.dart';
@@ -581,14 +582,58 @@ void main() {
       expect(api.patches, isEmpty);
     });
 
-    testWidgets('leaving the area with a value to correct says it is not saved', (t) async {
-      final (s, _) = adminState();
+    testWidgets('leaving the area with a value to correct asks first', (t) async {
+      final (s, api) = adminState();
+      final box = msInput('Sessioni conservate per server');
+      Uri url() => GoRouter.of(t.element(box)).routeInformationProvider.value.uri;
       await openAdmin(t, s, 'stats');
-      await t.enterText(msInput('Sessioni conservate per server'), '5000');
+      expect(fakePlatform(s).asksBeforeClosing, isFalse);
+      await t.enterText(box, '5000');
+      await t.pump();
+      expect(fakePlatform(s).asksBeforeClosing, isTrue);
+      // more than once, also with the Back of the browser
+      for (final leave in <Future<void> Function()>[
+        () => t.tap(find.bySemanticsLabel('Download').first),
+        () => t.tap(find.bySemanticsLabel('Download').first),
+        () => t.binding.handlePushRoute('/'),
+      ]) {
+        await leave();
+        await settle(t);
+        expect(msText('Uscire da Admin?'), findsOneWidget);
+        await t.tap(msButton('Resta'));
+        await settle(t);
+        expect(find.byType(MsDialog), findsNothing);
+        expect(t.widget<MsTextInput>(box).controller!.text, '5000');
+        expect(url().path, '/admin/stats');
+      }
+      await t.tap(find.bySemanticsLabel('Download').first);
+      await settle(t);
+      await t.tap(msButton('Esci'));
+      await settle(t);
+      expect(box, findsNothing);
+      expect(documentTitle(t), contains('Download'));
+      expect(find.byType(MsToast), findsNothing);
+      expect(api.patches, isEmpty);
+      expect(fakePlatform(s).asksBeforeClosing, isFalse);
+    });
+
+    testWidgets('from /admin too, and never where all is right', (t) async {
+      final (s, _) = adminState();
+      await pumpHub(t, s, location: '/admin');
+      await settle(t);
+      await t.enterText(msInput('Nome dell\'hub'), ' ');
       await t.pump();
       await t.tap(find.bySemanticsLabel('Download').first);
       await settle(t);
-      expect(toastTitled('Modifiche di Admin non salvate'), findsOneWidget);
+      expect(msText('Uscire da Admin?'), findsOneWidget);
+      await t.tap(msButton('Resta'));
+      await settle(t);
+      await t.enterText(msInput('Nome dell\'hub'), 'Homelab');
+      await t.pump();
+      await t.tap(find.bySemanticsLabel('Download').first);
+      await settle(t);
+      expect(find.byType(MsDialog), findsNothing);
+      expect(documentTitle(t), contains('Download'));
     });
 
     testWidgets('leaving the area saves, and a failure is still told', (t) async {

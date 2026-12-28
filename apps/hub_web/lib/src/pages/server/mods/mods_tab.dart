@@ -171,33 +171,24 @@ class _ModsTabState extends State<ModsTab> {
             row: (context, i) {
               final m = shown[i];
               final e = entry(m);
-              final here = !phone && sel?.file == m.file;
-              return Semantics(
-                selected: here ? true : null,
-                child: ModRow(
-                  name: _title(m),
-                  version: m.version,
-                  side: e?.side,
-                  notes: [
-                    m.file,
-                    if (m.bare) v.noMetaShort,
-                    if (e?.optional ?? false) s.pack.optional,
-                  ],
-                  enabled: !(e?.disabled ?? false),
-                  leading: ModIcon(space: widget.space.id, mod: m),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: PixelScope.of(context).d(8),
-                    children: [
-                      MsText(f.size(m.size), role: MsTextRole.mono, tone: MsTextTone.secondary),
-                      if (here) const MsIcon(MsIcons.chev, size: 16),
-                    ],
-                  ),
-                  onPressed: () => setState(() {
-                    _selected = m.file;
-                    _closed = false;
-                  }),
-                ),
+              return ModRow(
+                name: _title(m),
+                version: m.version,
+                side: e?.side,
+                notes: [
+                  m.file,
+                  if (m.bare) v.noMetaShort,
+                  if (e?.optional ?? false) s.pack.optional,
+                ],
+                enabled: !(e?.disabled ?? false),
+                leading: ModIcon(space: widget.space.id, mod: m),
+                trailing: MsText(f.size(m.size), role: MsTextRole.mono, tone: MsTextTone.secondary),
+                // on a phone the detail opens in place of the list
+                selected: phone ? null : sel?.file == m.file,
+                onPressed: () => setState(() {
+                  _selected = m.file;
+                  _closed = false;
+                }),
               );
             },
             builder: (context, rows, {required all}) =>

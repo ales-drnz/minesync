@@ -9,7 +9,6 @@ import '../../../l10n/l10n.dart';
 import '../../../state/hub_state.dart';
 import '../../../widgets/feedback.dart';
 import '../server_data.dart';
-import '../widgets/breakable.dart';
 
 class SessionPanel extends StatefulWidget {
   const SessionPanel({super.key, required this.space});
@@ -99,7 +98,7 @@ class _SessionPanelState extends State<SessionPanel> {
             LockView.stale => s.takeover.releaseNote,
             _ => null,
           },
-          address: address == null ? null : breakable(address),
+          address: address,
           actions: [
             if (head != null)
               MsButton(
@@ -160,7 +159,7 @@ class _SessionPanelState extends State<SessionPanel> {
             if (a.fixed case final fixed?)
               CopyBox(
                 label: s.join.address,
-                value: breakable(fixed),
+                value: fixed,
                 note: s.join.addressNote,
                 strong: true,
                 copyLabel: s.actions.copyAddress,
@@ -169,7 +168,7 @@ class _SessionPanelState extends State<SessionPanel> {
             if (a.direct case final direct?)
               CopyBox(
                 label: s.join.directIp,
-                value: breakable(direct),
+                value: direct,
                 note: a.fixed == null ? null : s.join.directIpNote,
                 copyLabel: s.actions.copyDirectIp,
                 onCopy: () => copyToClipboard(context, direct),

@@ -7,7 +7,8 @@ import 'package:ms_ui/ms_ui.dart';
 /// The bold parts of a line count as one text.
 Finder msText(Pattern text) => find.byWidgetPredicate((w) {
   if (w is! Text) return false;
-  final t = w.data ?? w.textSpan!.toPlainText();
+  // without the room for new lines in an address
+  final t = (w.data ?? w.textSpan!.toPlainText()).replaceAll('\u200B', '');
   return text is String ? t == text : text.allMatches(t).isNotEmpty;
 }, description: 'text "$text"');
 

@@ -1,6 +1,6 @@
 // Browser services used by the app, abstract for the tests: local preferences,
-// browser languages, operating system, page address, downloads, external links
-// and clipboard.
+// browser languages, operating system, page address, downloads, external links,
+// clipboard and the question before the page closes.
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -23,6 +23,9 @@ abstract class WebPlatform {
 
   /// Makes the browser download [url].
   void download(Uri url, {String? filename});
+
+  /// While true the browser asks before it closes or reloads the page.
+  void askBeforeClosing(bool on);
 
   /// Opens [url] in a new tab.
   void openExternal(Uri url);

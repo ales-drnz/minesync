@@ -6,6 +6,8 @@
 /// min" is right when it is built, so a page is inside a `Ticking` of `ms_ui`.
 library;
 
+export 'package:ms_protocol/shared.dart' show defaultGamePort;
+
 export 'src/activity.dart';
 export 'src/cleanup.dart';
 export 'src/hero.dart';

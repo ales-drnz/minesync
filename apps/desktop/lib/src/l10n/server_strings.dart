@@ -16,8 +16,6 @@ abstract final class ServerStrings {
   String get tabOverview;
   String get tabHistory;
 
-  String statsLabel(int added, int changed, int removed);
-
   // --- «Play» ---
   String get freeText;
   String get notifyMe;
@@ -104,13 +102,6 @@ final class _It implements ServerStrings {
   String get tabOverview => 'Panoramica';
   @override
   String get tabHistory => 'Storia';
-  @override
-  String statsLabel(int added, int changed, int removed) => _stats(
-    added + changed + removed,
-    (n) => n == 1 ? '1 file cambiato' : '$n file cambiati',
-    'nessun cambiamento',
-  );
-
   @override
   String get freeText =>
       'Il server si avvia su questo PC e gli altri giocatori possono entrare. Alla chiusura il '
@@ -299,13 +290,6 @@ final class _En implements ServerStrings {
   @override
   String get tabHistory => 'History';
   @override
-  String statsLabel(int added, int changed, int removed) => _stats(
-    added + changed + removed,
-    (n) => n == 1 ? '1 file changed' : '$n files changed',
-    'no changes',
-  );
-
-  @override
   String get freeText =>
       'The server starts on this PC and other players can join. When it closes, the world goes '
       'back to the hub.';
@@ -482,5 +466,3 @@ final class _En implements ServerStrings {
   @override
   String get forceFailed => 'Unable to free the server';
 }
-
-String _stats(int n, String Function(int) some, String none) => n == 0 ? none : some(n);

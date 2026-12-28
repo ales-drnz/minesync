@@ -77,9 +77,9 @@ final class MsFact {
   final MsTextTone tone;
 }
 
-/// Names and values in two columns, or each value under its name where the
-/// longest name would take more than half of the width, or less than 280 dp are
-/// there.
+/// Names and values in two columns, or each value under its name where less than
+/// 280 dp are there, the longest name would take more than half of the width, or
+/// a word of a value would break in two beside it.
 class MsFacts extends StatelessWidget {
   const MsFacts(this.facts, {super.key});
 
@@ -90,31 +90,56 @@ class MsFacts extends StatelessWidget {
     final g = PixelScope.of(context);
     return LayoutBuilder(
       builder: (context, box) {
-        final names = _namesWidth(context) + g.d(16);
-        return box.maxWidth < g.d(280) || names > box.maxWidth / 2
+        final names = _measure(
+          context,
+          [for (final f in facts) f.term],
+          MsTextRole.body,
+          (p) => p.width,
+        );
+        final word = _measure(
+          context,
+          // a path is one word, and breaks anywhere
+          [
+            for (final f in facts)
+              if (!f.mono) ?f.value ?? (f.child is MsText ? (f.child! as MsText).text : null),
+          ],
+          MsTextRole.label,
+          (p) => p.minIntrinsicWidth,
+        );
+        final left = box.maxWidth - names - g.d(16);
+        return box.maxWidth < g.d(280) || left < box.maxWidth / 2 || word > left
             ? _below(context)
             : _beside(context, bounded: box.hasBoundedWidth);
       },
     );
   }
 
-  /// The longest name in one line.
-  double _namesWidth(BuildContext context) {
+  /// [width] of the longest of [lines].
+  double _measure(
+    BuildContext context,
+    List<String> lines,
+    MsTextRole role,
+    double Function(TextPainter p) width,
+  ) {
     final p = TextPainter(
-      text: TextSpan(
-        text: [for (final f in facts) f.term].join('\n'),
-        style: MsTheme.textOf(context, MsTextRole.body),
-      ),
+      text: TextSpan(text: lines.join('\n'), style: MsTheme.textOf(context, role)),
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
     )..layout();
-    final w = p.width.ceilToDouble();
+    final w = width(p).ceilToDouble();
     p.dispose();
     return w;
   }
 
-  Widget _value(MsFact f) =>
-      f.child ?? MsText(f.value!, role: f.mono ? MsTextRole.mono : MsTextRole.label, tone: f.tone);
+  /// [fit] where it has all the width: a longer word gets smaller.
+  Widget _value(MsFact f, {bool fit = false}) =>
+      f.child ??
+      MsText(
+        f.value!,
+        role: f.mono ? MsTextRole.mono : MsTextRole.label,
+        tone: f.tone,
+        fitWords: fit && !f.mono,
+      );
 
   Widget _below(BuildContext context) => MsStack(
     gap: 8,
@@ -124,8 +149,8 @@ class MsFacts extends StatelessWidget {
           gap: 0,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            MsText(f.term, tone: MsTextTone.secondary),
-            _value(f),
+            MsText(f.term, tone: MsTextTone.secondary, fitWords: true),
+            _value(f, fit: true),
           ],
         ),
     ],

@@ -54,6 +54,14 @@ final class BrowserPlatform extends WebPlatform {
     a.remove();
   }
 
+  // the same object for both calls: the browser compares it
+  static final _ask = ((web.Event e) => e.preventDefault()).toJS;
+
+  @override
+  void askBeforeClosing(bool on) => on
+      ? web.window.addEventListener('beforeunload', _ask)
+      : web.window.removeEventListener('beforeunload', _ask);
+
   @override
   void openExternal(Uri url) {
     web.window.open(url.toString(), '_blank', 'noopener,noreferrer');

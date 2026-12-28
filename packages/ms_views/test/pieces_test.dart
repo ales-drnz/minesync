@@ -1,4 +1,5 @@
 // What a person sees, hears and can do with the pieces.
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -36,7 +37,7 @@ void main() {
     testWidgets('says who, for how long and how many', (t) async {
       await slab(t, server(held: lock()));
       expect(said(t), contains('bob for 34 min, 2 online'));
-      expect(find.text('zerotier.survival.internal'), findsOneWidget);
+      expect(find.text(breakable('zerotier.survival.internal')), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp('bob, carol')), findsOneWidget);
       await slab(
         t,
@@ -49,7 +50,7 @@ void main() {
     testWidgets('a server that is not played shows no address and no players', (t) async {
       for (final l in [null, lock(stale: true), lock(upload: true)]) {
         await slab(t, server(held: l));
-        expect(find.text('zerotier.survival.internal'), findsNothing);
+        expect(find.text(breakable('zerotier.survival.internal')), findsNothing);
         expect(find.byType(MsAvatars), findsNothing);
       }
       expect(said(t), contains('bob, from the app for 34 min'));
@@ -138,7 +139,7 @@ void main() {
       expect(find.text('You are playing'), findsOneWidget);
       await hero(t, server(held: lock(upload: true)));
       expect(find.text('bob is uploading'), findsOneWidget);
-      expect(find.text('zerotier.survival.internal'), findsNothing);
+      expect(find.text(breakable('zerotier.survival.internal')), findsNothing);
       await hero(t, server(held: lock(stale: true)));
       expect(find.text("bob's app is not responding"), findsOneWidget);
       expect(said(t), contains('No signal since 17:56 (6 min ago).'));
@@ -313,6 +314,33 @@ void main() {
       );
       await t.tap(find.bySemanticsLabel('Copy address'));
       expect(n, 1);
+    });
+
+    testWidgets('a long address goes to a new line after a dot, and is said whole', (t) async {
+      const address = 'zerotier.aratherlongname.minesync.internal';
+      final held = server(held: lock(), dns: address);
+      for (final piece in <Widget>[
+        const CopyBox(label: 'Address', value: address, copyLabel: 'Copy', onCopy: _nothing),
+        ServerHero(space: held),
+        ServerSlab(space: held, onPressed: _nothing),
+      ]) {
+        await show(t, piece, width: 320);
+        final p = t.renderObject<RenderParagraph>(
+          find.byWidgetPredicate(
+            (w) => w is RichText && w.text.toPlainText().replaceAll('\u200B', '') == address,
+          ),
+        );
+        final text = p.text.toPlainText();
+        var lines = 1;
+        for (var i = 1; i < text.length; i++) {
+          double y(int at) => p.getOffsetForCaret(TextPosition(offset: at), Rect.zero).dy;
+          if (y(i) <= y(i - 1)) continue;
+          lines++;
+          expect('.\u200B', contains(text[i - 1]), reason: '$piece: $text');
+        }
+        expect(lines, greaterThan(1), reason: '$piece');
+        expect(find.bySemanticsLabel(RegExp(RegExp.escape(address))), findsOneWidget);
+      }
     });
 
     testWidgets('port: tested again, but not while testing or where it is off', (t) async {

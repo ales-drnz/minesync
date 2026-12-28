@@ -1,5 +1,6 @@
 // What shows something: rows, slabs, progress, steps, console and pictures,
 // and the layouts.
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -202,6 +203,27 @@ void main() {
 
     expect(await beside(400), isTrue);
     expect(await beside(260), isFalse);
+  });
+
+  testWidgets('facts: no word breaks in two, also with large text', (t) async {
+    const facts = MsFacts([MsFact('Mode', 'Creativo'), MsFact('World', 'Sopravvivenza estrema')]);
+    for (final scale in [1.0, 2.0]) {
+      for (var width = 120.0; width <= 560; width += 40) {
+        await show(
+          t,
+          SizedBox(width: width, child: facts),
+          textScale: scale,
+        );
+        expect(t.takeException(), isNull);
+        for (final p in t.renderObjectList<RenderParagraph>(find.byType(RichText))) {
+          expect(
+            p.getMinIntrinsicWidth(double.infinity),
+            lessThanOrEqualTo(p.constraints.maxWidth),
+            reason: '"${p.text.toPlainText()}" in $width at $scale',
+          );
+        }
+      }
+    }
   });
 
   testWidgets('console: follows the end, stops when read, builds only what shows', (t) async {
