@@ -9,10 +9,13 @@
 import 'dart:async';
 import 'dart:collection';
 
+import 'package:logging/logging.dart';
 import 'package:ms_core/ms_core.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 
 import 'server_process.dart';
+
+final _log = Logger('session');
 
 /// Session state.
 enum SessionState {
@@ -255,8 +258,8 @@ final class Session {
   bool _saving = false;
   bool _manualQueued = false;
 
-  /// Save cycle in progress (save-all, snapshot): the final upload waits for
-  /// it, so two pushes on the same base never start.
+  /// Save cycle in progress (save-all, snapshot): the final upload and the one
+  /// after a crash wait for it, so two pushes on the same base never start.
   Future<void>? _cycle;
 
   /// The final upload has begun: no new cycle or upload.
@@ -351,7 +354,12 @@ final class Session {
           // hub unreachable right at the end: retry until the lock would
           // expire, so the others do not see a phantom game and then "not
           // responding" after a normal shutdown
-          if (e is HubUnreachable || e is TransferStalled) unawaited(_releaseLater(_lock!));
+          if (_hubDown(e)) {
+            _log.warning('lock of $_space not released: trying again until it expires', e);
+            unawaited(_releaseLater(_lock!));
+          } else {
+            _lockLeft(e);
+          }
         }
       }
       _setState(failed || _crashedOut ? SessionState.failed : SessionState.ended);
@@ -361,20 +369,35 @@ final class Session {
 
   bool _crashedOut = false;
 
+  /// Folder with the local files that the pull at the start replaced with the
+  /// hub's, if there were any; known from [SessionState.starting].
+  String? get backup => _backup;
+  String? _backup;
+
+  /// Runs after the end of the session: only the log can say how it went.
   Future<void> _releaseLater(LockGrant lock) async {
     final until = DateTime.now().add(Duration(milliseconds: lock.ttlMs));
     while (DateTime.now().isBefore(until)) {
       await Future<void>.delayed(config.uploadRetry);
       try {
         await _client.releaseLock(_space, lock.token);
+        _log.info('lock of $_space released');
         return;
-      } on HubUnreachable {
-        continue;
-      } on TransferStalled {
-        continue;
-      } on Object {
-        return; // lock already expired or taken by others: nothing to release
+      } on Object catch (e) {
+        if (_hubDown(e)) continue;
+        _lockLeft(e);
+        return;
       }
+    }
+    _log.warning('lock of $_space never released: it has expired by now');
+  }
+
+  /// The hub answered that it does not release the lock.
+  void _lockLeft(Object e) {
+    if (e is ApiError && (e.code == ErrorCode.lockLost || e.code == ErrorCode.spaceGone)) {
+      _log.info('lock of $_space already gone', e);
+    } else {
+      _log.warning('lock of $_space not released: it expires by itself', e);
     }
   }
 
@@ -390,7 +413,7 @@ final class Session {
       if (e.kind != SyncErrorKind.staleBase && e.kind != SyncErrorKind.snapshotStale) rethrow;
     }
     try {
-      await engine.pull(discardLocal: discardLocal);
+      _backup = (await engine.pull(discardLocal: discardLocal)).backup;
     } on SyncException catch (e) {
       if (e.kind != SyncErrorKind.dirtyLocal || e.diverged) rethrow;
       // the last upload had not arrived: do it now
@@ -429,7 +452,7 @@ final class Session {
       // crash: the current state is made safe, then restart if possible
       final restarting = _restarts < config.maxRestarts;
       _emit(ServerCrashed(end.exitCode, restarting: restarting));
-      await _cancelUpload();
+      await _endCycle();
       try {
         await engine.clearOutbox();
         await engine.push(lock: _lock!, keepAlive: false, message: AutoMessage.afterCrash);
@@ -628,6 +651,7 @@ final class Session {
       // go into save-off (the snapshot asks the hub for the base, and with the
       // hub down the retry wait would keep the world without saves)
       await _client.space(_space);
+      if (!proc.running) return;
       await proc.send('save-off');
       saveOff = true;
       final c = _flush = Completer<bool>();
@@ -643,6 +667,9 @@ final class Session {
         return;
       }
       await waitQuiet(engine.root, _ex, stable: config.quietStable, cap: config.quietCap);
+      // the server ended meanwhile: whoever waits for this cycle uploads the
+      // real files
+      if (!proc.running) return;
       at = DateTime.now();
       try {
         snap = await engine.snapshot();
@@ -685,9 +712,9 @@ final class Session {
       if (_state == SessionState.saving) _setState(SessionState.running);
       _armEmpty();
     }
-    // with the session closing the snapshot stays in the outbox: the final
-    // upload removes it and replaces it, from the real files
-    if (snap != null && !_finalizing) _startUpload(at!);
+    // with the server off (crash, or the session closing) the snapshot stays in
+    // the outbox: the next push removes it and replaces it, from the real files
+    if (snap != null && !_finalizing && proc.running) _startUpload(at!);
   }
 
   /// `save-on` after a save cycle, retried after each wait of
@@ -783,6 +810,16 @@ final class Session {
     await u.future;
   }
 
+  /// The server is off: waits for the end of the save cycle in progress, which
+  /// then uploads nothing, and cancels the upload. The next push is alone on
+  /// its base.
+  Future<void> _endCycle() async {
+    _uploadCt?.cancel();
+    final cycle = _cycle;
+    if (cycle != null) await cycle.catchError((Object _) {});
+    await _cancelUpload();
+  }
+
   /// Command from the console: `stop` becomes a clean shutdown of the session.
   Future<void> send(String command) async {
     final c = command.trim();
@@ -823,10 +860,7 @@ final class Session {
     _retryTimer?.cancel();
     _retryTimer = null;
     _abortFlush();
-    _uploadCt?.cancel();
-    final cycle = _cycle;
-    if (cycle != null) await cycle.catchError((Object _) {});
-    await _cancelUpload();
+    await _endCycle();
     // with the hub down, retry every [SessionConfig.uploadRetry] until the
     // lock would expire (the keeper stays active): if the hub returns in time
     // the world arrives and only then is the lock released

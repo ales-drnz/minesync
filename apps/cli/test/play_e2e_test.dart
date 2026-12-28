@@ -52,6 +52,7 @@ void main() {
   Map<String, String> env(String pc) => {
     'MINESYNC_CONFIG_DIR': '${tmp.path}/$pc/config',
     'LANG': 'en_US.UTF-8',
+    'MINESYNC_LOG_DIR': '${tmp.path}/$pc/logs',
     'MINESYNC_GUARD': guardExe,
     'MINESYNC_AUTOSAVE_SECONDS': '1',
     if (Platform.environment['PATH'] != null) 'PATH': Platform.environment['PATH']!,

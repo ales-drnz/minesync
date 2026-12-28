@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:logging/logging.dart';
 import 'package:ms_core/ms_core.dart';
 import 'package:ms_core/testing/fake_hub.dart';
 import 'package:ms_protocol/ms_protocol.dart';
@@ -225,6 +226,95 @@ void main() {
     expect(hub.lockOwnerOf(space), isNull);
   });
 
+  // Both ends of a server that arrive while a save cycle is open. The hub holds
+  // the pushes: with the first one still open the cycle has all the time to
+  // start a second one on the same base, which is the race.
+  for (final (name, crash) in [('stop', false), ('crash', true)]) {
+    test('S2 $name during a save: never two pushes at once', () async {
+      final s = session(
+        config: const SessionConfig(
+          autosaveEvery: Duration(hours: 1),
+          emptyStopAfter: null,
+          maxRestarts: 0,
+          quietStable: Duration(milliseconds: 100),
+          uploadRetry: Duration(hours: 1),
+        ),
+      );
+      final events = <SessionEvent>[];
+      s.events.listen(events.add);
+      final run = s.run();
+      await until<StateChanged>(
+        s.events,
+        (e) => e is StateChanged && e.state == SessionState.running,
+      );
+      servers.single.play();
+      expect(s.saveNow(), SaveRequest.started);
+      while (!servers.single.commands.contains('save-all flush')) {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+      // confirmed, now waiting for still files
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      final hold = hub.holdPushes = Completer<void>();
+      if (crash) {
+        servers.single.crash();
+      } else {
+        unawaited(s.stop());
+      }
+      int pushes() => hub.calls['POST spaces/pushes'] ?? 0;
+      while (pushes() == 0) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      // longer than what is left of the cycle
+      await Future<void>.delayed(const Duration(seconds: 1));
+      expect(pushes(), 1);
+      hold.complete();
+      hub.holdPushes = null;
+      await run;
+      expect(events.whereType<SessionWarning>(), isEmpty);
+      expect(hub.head(space)!.n, 1);
+      expect(
+        hub.head(space)!.summary.message,
+        crash ? AutoMessage.afterCrash : AutoMessage.sessionEnd,
+      );
+      expect(hubFile('world/level.dat'), crash ? 'world 1' : 'world 1 saved at stop');
+    });
+  }
+
+  test('S2 crash during a save: its copy is not taken under the restarted server', () async {
+    final s = session(
+      config: const SessionConfig(
+        autosaveEvery: Duration(hours: 1),
+        emptyStopAfter: null,
+        maxRestarts: 1,
+        // the wait for still files is the part of the cycle left at the crash
+        quietStable: Duration(milliseconds: 400),
+        uploadRetry: Duration(hours: 1),
+      ),
+    );
+    final run = s.run();
+    await until<StateChanged>(
+      s.events,
+      (e) => e is StateChanged && e.state == SessionState.running,
+    );
+    servers.single.play();
+    expect(s.saveNow(), SaveRequest.started);
+    while (!servers.single.commands.contains('save-all flush')) {
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    servers.single.crash();
+    while (servers.length < 2) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    // the new server has saving on: it writes when it wants
+    servers.last.write('world/level.dat', 'half written');
+    await Future<void>.delayed(const Duration(seconds: 1));
+    expect(hub.head(space)!.n, 1);
+    expect(hubFile('world/level.dat'), 'world 1');
+    await s.stop();
+    await run;
+  });
+
   test(
     'S4 hub unreachable at close: the world uploads as soon as it is back, then the lock',
     () async {
@@ -282,6 +372,66 @@ void main() {
     await run;
     expect(warnings, contains('finalPushFailed'));
     expect(hub.lockOwnerOf(space), isNotNull);
+  });
+
+  /// A whole session whose release of the lock meets [before]; the log of the
+  /// session, complete once the lock is settled.
+  Future<List<String>> releasing(void Function() before, {void Function()? settled}) async {
+    final log = <String>[];
+    final sub = Logger('session').onRecord.listen((r) => log.add('${r.level.name} ${r.message}'));
+    addTearDown(sub.cancel);
+    final s = session(
+      config: const SessionConfig(
+        autosaveEvery: Duration(hours: 1),
+        emptyStopAfter: null,
+        maxRestarts: 0,
+        uploadRetry: Duration(milliseconds: 100),
+      ),
+    );
+    s.events.listen((e) {
+      if (e is SavedToHub) before();
+    });
+    final run = s.run();
+    await until<StateChanged>(
+      s.events,
+      (e) => e is StateChanged && e.state == SessionState.running,
+    );
+    servers.single.play();
+    await s.stop();
+    await run;
+    expect(s.state, SessionState.ended);
+    expect(log, hasLength(1));
+    if (settled != null) {
+      settled();
+      while (log.length < 2) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+    }
+    return log;
+  }
+
+  test('the log tells a lock that stays: hub down, then back', () async {
+    final log = await releasing(() => hub.down = true, settled: () => hub.down = false);
+    expect(log, [
+      'WARNING lock of survival not released: trying again until it expires',
+      'INFO lock of survival released',
+    ]);
+    expect(hub.lockOwnerOf(space), isNull);
+  });
+
+  test('the log tells a lock that stays: hub down to the end', () async {
+    hub.lockTtl = const Duration(milliseconds: 600);
+    final log = await releasing(() => hub.down = true, settled: () {});
+    expect(log.last, 'WARNING lock of survival never released: it has expired by now');
+  });
+
+  test('the log tells a lock that stays: refused by the hub', () async {
+    final log = await releasing(
+      () =>
+          hub.stubs['DELETE spaces/survival/lock'] = (_, _) =>
+              throw const ApiError(ErrorCode.internal, 'boom'),
+    );
+    expect(log, ['WARNING lock of survival not released: it expires by itself']);
   });
 
   test('S5 an outbox file that cannot be deleted does not skip the final upload', () async {
@@ -811,6 +961,8 @@ void main() {
         (e) => e is StateChanged && e.state == SessionState.running,
       );
       expect(File('${root()}/a.txt').readAsStringSync(), 'di bob');
+      // who plays can be told where the replaced files are
+      expect(File('${s.backup}/a.txt').readAsStringSync(), 'mio');
       await s.stop();
       await run;
     },

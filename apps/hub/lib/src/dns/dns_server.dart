@@ -13,6 +13,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:ms_protocol/ms_protocol.dart' show DnsStatus;
+import 'package:ms_protocol/shared.dart' show defaultGamePort;
 
 import '../members.dart' show canonicalIp;
 import '../state.dart' show LockState, SpaceState;
@@ -25,7 +26,7 @@ const _rcOk = 0, _rcNxDomain = 3, _rcRefused = 5;
 
 /// Who hosts a space, as DNS sees it.
 final class DnsHost {
-  const DnsHost({required this.ip, this.lan, this.port = 25565});
+  const DnsHost({required this.ip, this.lan, this.port = defaultGamePort});
 
   /// Address seen on the socket (`LockHolder.ip`).
   final String ip;
@@ -53,7 +54,10 @@ DnsLookup lockLookup(SpaceState? Function(String id) space, bool Function(LockSt
     if (l == null || l.ip == null || l.info.action != 'play' || isStale(l)) {
       return (exists: true, host: null);
     }
-    return (exists: true, host: DnsHost(ip: l.ip!, lan: l.info.lan, port: l.info.port ?? 25565));
+    return (
+      exists: true,
+      host: DnsHost(ip: l.ip!, lan: l.info.lan, port: l.info.port ?? defaultGamePort),
+    );
   };
 }
 

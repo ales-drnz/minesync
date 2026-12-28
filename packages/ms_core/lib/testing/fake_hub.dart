@@ -106,6 +106,10 @@ final class FakeHub {
   /// Commits fail with disk_full (an error that is not retried).
   bool failCommits = false;
 
+  /// While set, every push that begins waits for it: two pushes at once are
+  /// then seen as two, however fast the machine is.
+  Completer<void>? holdPushes;
+
   /// Counters for the assertions.
   final calls = <String, int>{};
   final putCounts = <String, int>{};
@@ -341,6 +345,7 @@ final class FakeHub {
     if (s.length == 3 && s[0] == 'spaces' && s[2] == 'pushes' && m == 'POST') {
       final sp = _space(s[1]);
       final p = PushBegin.fromJson(await _body(req));
+      await holdPushes?.future;
       if (!_lockLive(sp) || p.lockToken != sp.lockToken) {
         throw const ApiError(ErrorCode.locked, 'no lock');
       }

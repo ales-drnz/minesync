@@ -347,22 +347,24 @@ hub only after the server and mods are in place, then the folder is moved to
 stopped.
 
 **Modpack step of the wizard** (`state/pack_browser.dart`,
-`screens/pack_browser.dart`): "Browse Modrinth" opens on the most downloaded
-modpacks without typing (Prism Launcher's Modrinth tab was the model for the
-interaction only), 20 per page with offset paging (scrolling near the end or
-"Load more"); search runs 300 ms after the last key; sort (most downloaded,
-relevance, newest, recently updated) and filters for loader (exact, a Quilt
-modpack is not a Fabric one) and Minecraft release restart from the first page.
-Rows show icon (fetched through the modpack transport, cached in memory and in
-`<config>/cache/icons`, pixel texture fallback), title, author, description,
-downloads, loaders and latest Minecraft version; players-only packs carry a
-"players only" chip. The details pane (side by side above 820 px, instead of
-the list below) has the version picker (releases, betas on request; default:
-latest release matching the filters), "Use this modpack", the description as
-plain text and the links. After download the summary shows the split ("N mods
-on the server, M for players only"), the collapsible lists and the unknown
-mods with a "On the server" checkbox each. "I already have a .mrpack file" is
-the second option of the same step.
+`screens/new_server/modpack_step.dart`, `screens/pack_browser/`): "Browse
+Modrinth" opens on the most downloaded modpacks without typing (Prism
+Launcher's Modrinth tab was the model for the interaction only), 20 per page
+with offset paging (scrolling near the end or "Load more"); search runs 300 ms
+after the last key; sort (most downloaded, relevance, newest, recently
+updated; relevance with no text is the most downloaded) and filters for loader
+(exact, a Quilt modpack is not a Fabric one) and Minecraft release restart
+from the first page. Rows show icon (fetched through the modpack transport,
+cached in memory and in `<config>/cache/icons`; without one, a drawing made
+from the slug), title, author, description, downloads, loaders and latest
+Minecraft version; players-only packs carry a "players only" chip. The details
+pane (side by side above 820 px, instead of the list below) has the version
+picker (releases, betas on request; default: latest release matching the
+filters), "Use this modpack", the description as plain text and the links.
+After download the summary shows the split ("N mods on the server, M for
+players only"), the collapsible lists and the unknown mods with a "On the
+server" checkbox each. "I already have a .mrpack file" is the other choice of
+the control at the top of the same step.
 
 **Hub web**: the Mods tab of a server starts with the "Player pack" card
 (`GET /spaces/{id}/pack`, download links to `/pack.mrpack` and

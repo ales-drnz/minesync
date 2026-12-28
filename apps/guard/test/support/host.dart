@@ -47,11 +47,11 @@ Future<void> main(List<String> a) async {
     args: server.sublist(1),
     workDir: state!,
     grace: grace,
+    onDiagnostic: (d) => console.writeln('# $d'),
     logPath: log,
   );
   put('guard.pid', '${c.guardPid}');
   put('child.pid', '${c.serverPid}');
-  c.diagnostics.listen((d) => console.writeln('# $d'));
   c.lines.listen((l) {
     console.writeln(l.text);
     if (l.text.contains('Done (')) put('ready', '1');

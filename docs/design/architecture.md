@@ -83,8 +83,10 @@ session: the hub keeps per-space session history and play/hosting time.
 `ms_session` drives a session on the host: lock, pull, start through the
 guard, wait for "Done", autosave on a timer, restart after a crash (up to
 `crashRestarts`), stop when empty (`autostop`), and at the end final push and
-unlock. The hub's session settings reach the app through
-`GET /spaces/{id}` and are re-read at each autosave.
+unlock. The push after a crash and the final one first wait for the save cycle
+in progress to end, so two pushes never start on the same base. The hub's
+session settings reach the app through `GET /spaces/{id}` and are re-read at
+each autosave.
 
 ## Guard
 
@@ -94,6 +96,10 @@ console over a pipe and stops the whole process tree (console `stop` and
 stdin closed, then kill after a grace period of console silence, capped) when the app's pipe closes, the parent dies or it
 gets `SIGTERM`. Containment: own process group and child subreaper on Linux,
 process group on macOS, a kill-on-close Job Object on Windows.
+
+What the guard does (start, stop and why, kill, end) goes to the log of the
+app. Once the app is gone the guard writes it to `guard.log`, in the same
+folder and format.
 
 ## Launcher and self-update
 

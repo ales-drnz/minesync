@@ -8,6 +8,7 @@ import 'dart:io';
 
 import 'package:ms_core/ms_core.dart';
 import 'package:ms_l10n/ms_l10n.dart';
+import 'package:ms_log/ms_log.dart';
 import 'package:ms_minecraft/ms_minecraft.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_session/ms_session.dart';
@@ -42,6 +43,12 @@ Future<int> runCli(
   final config = AppConfig.load(dir);
   final s = Strings.of(parseLang(config.lang) ?? langFromEnv(e));
   final cli = _Cli(s, config, dir, o, er, pool, e, input);
+  // there is no log file here: what the app would write in its log as a
+  // warning goes to who is at the terminal
+  final log = Logger.root.onRecord.listen((r) {
+    if (r.level < Level.WARNING) return;
+    er.writeln('minesync: ${r.message}${r.error == null ? '' : ' (${r.error})'}');
+  });
   try {
     return await cli.run(args);
   } on _Usage catch (u) {
@@ -57,6 +64,7 @@ Future<int> runCli(
     er.writeln(s.cliError(describeError(s, x)));
     return 1;
   } finally {
+    await log.cancel();
     cli.close();
   }
 }
@@ -343,7 +351,12 @@ final class _Cli {
       err.writeln('minesync: ${s.playStarting(layout.label, java?.path)}');
       // recorded like the app's sessions: a session of the app on this
       // folder sees this one still running
-      return GuardServerProcess.start(guard, cmd, pidFile: guardPidFile(folder));
+      return GuardServerProcess.start(
+        guard,
+        cmd,
+        pidFile: guardPidFile(folder),
+        logPath: joinPath(logDir(env), 'guard.log'),
+      );
     }
 
     session = Session(
@@ -364,6 +377,9 @@ final class _Cli {
             out.writeln(line.text);
           case StateChanged(:final state):
             err.writeln('minesync: ${s.playState(state.name)}');
+            if (state == SessionState.starting && session.backup != null) {
+              err.writeln('minesync: ${s.cliBackup(session.backup!)}');
+            }
           case SavedToHub(:final generation):
             err.writeln('minesync: ${s.playSaved(generation)}');
           case SessionWarning(:final code):

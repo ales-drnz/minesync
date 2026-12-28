@@ -271,56 +271,117 @@ void main() {
 
   group('upload', () {
     test('200 MiB blob generated on the fly: streamed, without holding it in memory', () async {
-      // real clients never declare a blob above chunkMax: lift the cap to
-      // test streaming on its own
-      final t = await TestHub.start(
-        options: const StoreOptions(maintenanceDelay: Duration(days: 1), blobMax: 1 << 30),
-      );
-      addTearDown(t.close);
-      final space = await t.createSpace('Big');
-      const size = 200 << 20;
-      const piece = 1 << 20;
-      // hash computed while generating, never having the whole blob
-      final ctx = backend.newCtx();
-      for (var i = 0; i < size ~/ piece; i++) {
-        ctx.update(noise(piece, i));
-      }
-      final h = hex(ctx.finish());
-      ctx.dispose();
-      final tok = await t.lock(space);
-      final b = await t.req(
-        'POST',
-        '/spaces/$space/pushes',
-        body: PushBegin(
-          parent: 0,
-          parentDigest: emptyDigest,
-          lockToken: tok,
-          manifest: Manifest({'big.bin': FileEntry(size: size, h: h)}),
-        ).toJson(),
-      );
-      final pid = b.obj['pushId']! as String;
-      final rss0 = ProcessInfo.currentRss;
-      var peak = rss0;
-      final sampler = Timer.periodic(const Duration(milliseconds: 20), (_) {
-        peak = max(peak, ProcessInfo.currentRss);
+      final dir = await Directory.systemTemp.createTemp('minesync-hub-memory-');
+      addTearDown(() => dir.delete(recursive: true));
+      // compiled, like the real one: the compiler would leave a peak so high
+      // in the process that nothing of the upload could be seen over it
+      final exe = '${dir.path}/measured_hub';
+      final built = await Process.run(Platform.resolvedExecutable, [
+        'compile',
+        'exe',
+        'test/support/measured_hub.dart',
+        '-o',
+        exe,
+      ]);
+      expect(built.exitCode, 0, reason: '${built.stdout}${built.stderr}');
+      final hub = await Process.start(exe, ['${dir.path}/data']);
+      addTearDown(() async {
+        hub.kill(ProcessSignal.sigkill);
+        await hub.exitCode;
       });
-      Stream<List<int>> gen() async* {
-        for (var i = 0; i < size ~/ piece; i++) {
-          yield noise(piece, i);
-        }
+      unawaited(hub.stderr.pipe(stderr));
+      final said = StreamIterator(
+        hub.stdout.transform(utf8.decoder).transform(const LineSplitter()),
+      );
+      Future<int> answer() async {
+        expect(await said.moveNext(), isTrue, reason: 'the hub is gone');
+        return int.parse(said.current);
       }
 
-      final up = await t.req('PUT', '/pushes/$pid/blobs/$h', stream: gen(), contentLength: size);
-      sampler.cancel();
-      expect(up.status, 201, reason: '$up');
-      expect(File(t.store.blobs.pathOf(h)).lengthSync(), size);
-      // client and hub are in the same process: the growth stays well below
-      // the size of the blob
-      expect(peak - rss0, lessThan(120 << 20), reason: 'RSS grew by ${(peak - rss0) >> 20} MiB');
-      expect((await t.req('POST', '/pushes/$pid/commit')).status, 200);
+      final port = await answer();
+      Future<int> peak() {
+        hub.stdin.writeln();
+        return answer();
+      }
+
+      final client = HttpClient();
+      addTearDown(() => client.close(force: true));
+      Future<HttpClientResponse> call(
+        String method,
+        String path, {
+        Object? json,
+        Stream<List<int>>? stream,
+        int? length,
+      }) async {
+        final r = await client.openUrl(method, Uri.parse('http://127.0.0.1:$port/api/v1$path'));
+        r.headers.set(csrfHeader, '1');
+        if (json != null) {
+          r.headers.contentType = ContentType.json;
+          r.write(jsonEncode(json));
+        } else if (stream != null) {
+          r.contentLength = length!;
+          await r.addStream(stream);
+        }
+        return r.close();
+      }
+
+      Future<Map<String, Object?>> object(HttpClientResponse r) async {
+        final body = await utf8.decodeStream(r);
+        expect(r.statusCode, inInclusiveRange(200, 299), reason: body);
+        return jsonDecode(body) as Map<String, Object?>;
+      }
+
+      const size = 200 << 20;
+      const piece = 1 << 20;
+      // the pieces are always the same: the hub does not look inside
+      final pieces = [for (var i = 0; i < 8; i++) noise(piece, i)];
+      Stream<List<int>> gen() =>
+          Stream.fromIterable([for (var i = 0; i < size ~/ piece; i++) pieces[i % 8]]);
+      final ctx = backend.newCtx();
+      await gen().forEach((c) => ctx.update(c as Uint8List));
+      final h = hex(ctx.finish());
+      ctx.dispose();
+
+      final space = (await object(
+        await call('POST', '/spaces', json: {'name': 'Big', 'profile': 'minecraft'}),
+      ))['id'];
+      final lock = await object(
+        await call(
+          'POST',
+          '/spaces/$space/lock',
+          json: {
+            'info': {'client': 'test'},
+          },
+        ),
+      );
+      final push = await object(
+        await call(
+          'POST',
+          '/spaces/$space/pushes',
+          json: PushBegin(
+            parent: 0,
+            parentDigest: emptyDigest,
+            lockToken: lock['token']! as String,
+            manifest: Manifest({'big.bin': FileEntry(size: size, h: h)}),
+          ).toJson(),
+        ),
+      );
+      final before = await peak();
+      final up = await call(
+        'PUT',
+        '/pushes/${push['pushId']}/blobs/$h',
+        stream: gen(),
+        length: size,
+      );
+      await up.drain<void>();
+      expect(up.statusCode, 201);
+      final grown = await peak() - before;
+      // the whole blob held adds some 130 MiB to the peak of the start; with
+      // the streaming the peak does not move
+      expect(grown, lessThan(60 << 20), reason: 'the hub grew by ${grown >> 20} MiB');
+      await object(await call('POST', '/pushes/${push['pushId']}/commit'));
       // and it is read back in streaming with the same hash
-      final r = await t.client('alice').getUrl(t.uri('/blobs/$h'));
-      final res = await r.close();
+      final res = await call('GET', '/blobs/$h');
       final c2 = backend.newCtx();
       var n = 0;
       await for (final c in res) {

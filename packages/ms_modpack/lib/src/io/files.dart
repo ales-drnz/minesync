@@ -13,6 +13,7 @@ import 'package:ms_core/ms_core.dart' show renameRetrying;
 import 'package:ms_minecraft/ms_minecraft.dart'
     show BytesSource, ZipArchive, readModMeta, satisfiesVersion;
 import 'package:ms_protocol/ms_protocol.dart' show Loader, checkPath;
+import 'package:ms_protocol/shared.dart' show packFileName;
 import 'package:path/path.dart' as p;
 
 import '../http.dart';

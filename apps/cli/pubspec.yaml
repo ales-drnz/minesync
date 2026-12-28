@@ -12,6 +12,7 @@ dev_dependencies:
 dependencies:
   ms_core: ^0.1.0
   ms_l10n: ^0.1.0
+  ms_log: ^0.1.0
   ms_minecraft: ^0.1.0
   ms_protocol: ^0.1.0
   ms_session: ^0.1.0

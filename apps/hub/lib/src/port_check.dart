@@ -16,6 +16,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:ms_protocol/ms_protocol.dart';
+import 'package:ms_protocol/shared.dart' show defaultGamePort;
 
 import 'clock.dart';
 import 'state.dart';
@@ -34,9 +35,6 @@ Future<bool> tcpConnect(String host, int port, Duration timeout) async {
     return false;
   }
 }
-
-/// Minecraft port when the lock does not publish one.
-const defaultGamePort = 25565;
 
 final class _Probe {
   _Probe(this.lock, this.ip, this.port, this.start);
@@ -226,14 +224,5 @@ final class PortChecker {
     }
     final p = _begin(spaceId, l, l.info.port ?? defaultGamePort);
     return p.lock.portCheck!;
-  }
-
-  /// Current state of the test of [spaceId] (null without a lock or before
-  /// the first round).
-  PortCheck? stateOf(String spaceId) {
-    for (final (id, l) in locks()) {
-      if (id == spaceId) return l.portCheck;
-    }
-    return null;
   }
 }

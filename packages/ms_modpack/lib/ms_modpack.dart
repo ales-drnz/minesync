@@ -5,6 +5,7 @@
 library;
 
 export 'package:ms_protocol/ms_protocol.dart' show ClientPack, Loader, PackMissingMod;
+export 'package:ms_protocol/shared.dart' show packFileName;
 
 export 'src/catalog_loader.dart';
 export 'src/description_text.dart';

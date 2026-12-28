@@ -13,6 +13,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:logging/logging.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 
 import 'atomic.dart';
@@ -32,6 +33,8 @@ import 'windows_retry.dart';
 part 'engine/pull.dart';
 part 'engine/push.dart';
 part 'engine/outbox.dart';
+
+final _log = Logger('sync');
 
 /// Free-space margin left on the local disk after a pull.
 const int localDiskMargin = 256 << 20;

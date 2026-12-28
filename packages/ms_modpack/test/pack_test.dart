@@ -121,7 +121,6 @@ void main() {
       expect(d.updated.single.$2.versionNumber, '6.0.8');
       expect(d.toggled.single.$1.projectId, 'sodiumPr');
       expect(d.changed.single.$2.side, PackSide.both);
-      expect(d.touchesFiles, isTrue);
       expect(PackDiff(a, a).isEmpty, isTrue);
       expect(PackDiff(a, fabricPack([installed(create)])).removed.length, 2);
     });

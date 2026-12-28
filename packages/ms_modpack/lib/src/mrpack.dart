@@ -11,6 +11,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:ms_protocol/ms_protocol.dart';
+import 'package:ms_protocol/shared.dart' show packFileName;
 
 import 'modrinth_models.dart';
 import 'pack.dart';

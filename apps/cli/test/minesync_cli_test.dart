@@ -1,7 +1,9 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:minesync_cli/minesync_cli.dart';
 import 'package:ms_core/ms_core.dart';
+import 'package:ms_core/testing/fake_hub.dart';
 import 'package:ms_l10n/ms_l10n.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:test/test.dart';
@@ -57,6 +59,45 @@ void main() {
     expect(code, 1);
     expect(err, contains('ZeroTier'));
     expect(AppConfig.load(tmp.path).hub, isNull);
+  });
+
+  group('with a hub', () {
+    late FakeHub hub;
+    late String folder;
+    setUp(() async {
+      env['LANG'] = 'en_US.UTF-8';
+      hub = await FakeHub.start();
+      final space = hub.createSpace('Survival');
+      folder = '${tmp.path}/world';
+      File('$folder/a.txt')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('1');
+      await AppConfig(hub: '${hub.uri}', links: {space: folder}).save(tmp.path);
+      final (code, _, err) = await run(['push']);
+      expect(code, 0, reason: err);
+      hub.commitDirect(space, {'a.txt': utf8.encode('di bob')});
+    });
+    tearDown(() => hub.close());
+
+    test('play --discard-local says where the replaced files are', () async {
+      File('$folder/a.txt').writeAsStringSync('mio');
+      env['MINESYNC_GUARD'] = Platform.resolvedExecutable;
+      // no server in the folder: it stops there, after the pull
+      final (code, _, err) = await run(['play', '--discard-local']);
+      expect(code, 1);
+      final backup = Directory('$folder/.minesync/backup').listSync().single.path;
+      expect(err, contains(backup));
+      expect(File('$backup/a.txt').readAsStringSync(), 'mio');
+    });
+
+    test('a warning of the log reaches who is at the terminal', () async {
+      File('$folder/a.txt').writeAsStringSync('mio');
+      Process.runSync('chmod', ['000', '$folder/a.txt']);
+      final (code, _, err) = await run(['pull', '--discard-local']);
+      Process.runSync('chmod', ['644', '$folder/a.txt']);
+      expect(code, 0, reason: err);
+      expect(err, contains('minesync: pull: unreadable kept: a.txt'));
+    }, testOn: '!windows');
   });
 
   test('configuration: atomic save and reread', () async {
