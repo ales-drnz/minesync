@@ -12,6 +12,7 @@ workspace:
   - packages/ms_session
   - packages/ms_l10n
   - packages/ms_ui
+  - packages/ms_views
   - packages/ms_modpack
   - packages/ms_log
   - apps/hub

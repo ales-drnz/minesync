@@ -19,6 +19,7 @@ dependencies:
   ms_protocol: ^0.1.0
   ms_session: ^0.1.0
   ms_ui: any
+  ms_views: any
   minesync_launcher: ^0.1.0
   # FFI for the Win32 calls of the platform layer (BSD-3, Dart team)
   ffi: ^2.2.0

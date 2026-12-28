@@ -61,6 +61,7 @@ COPY packages/ms_minecraft/pubspec.yaml packages/ms_minecraft/
 COPY packages/ms_session/pubspec.yaml packages/ms_session/
 COPY packages/ms_l10n/pubspec.yaml packages/ms_l10n/
 COPY packages/ms_ui/pubspec.yaml packages/ms_ui/
+COPY packages/ms_views/pubspec.yaml packages/ms_views/
 COPY packages/ms_modpack/pubspec.yaml packages/ms_modpack/
 COPY packages/ms_log/pubspec.yaml packages/ms_log/
 COPY apps/hub/pubspec.yaml apps/hub/

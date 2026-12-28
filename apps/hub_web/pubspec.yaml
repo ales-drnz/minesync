@@ -18,6 +18,7 @@ dependencies:
   ms_l10n: ^0.1.0
   ms_protocol: ^0.1.0
   ms_ui: any
+  ms_views: any
   # fetch, EventSource, localStorage of the browser (BSD-3); only in main.dart
   # and in the browser_*.dart files, never in VM tests.
   web: ^1.1.2

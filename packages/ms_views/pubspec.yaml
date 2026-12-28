@@ -1,0 +1,20 @@
+name: ms_views
+description: "What the desktop app and the web hub both show about a server: state, activity, versions, how to join."
+publish_to: none
+version: 0.1.8
+resolution: workspace
+
+environment:
+  sdk: ^3.10.0
+  flutter: ">=3.47.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  ms_l10n: ^0.1.0
+  ms_protocol: ^0.1.0
+  ms_ui: any
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
