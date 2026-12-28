@@ -81,9 +81,9 @@ void main() {
     final meta = {
       for (final r in t.widgetList<MsListRow>(find.byType(MsListRow))) r.title: r.meta.join(', '),
     };
-    expect(meta['server-tweak-local'], contains('Solo server'));
-    expect(meta['Turbo Render'], allOf(contains('Solo giocatori'), contains('facoltativa')));
-    expect(meta['Biomi Lontani'], isNot(contains('Solo')));
+    expect(meta['server-tweak-local'], contains('solo server'));
+    expect(meta['Turbo Render'], allOf(contains('solo giocatori'), contains('facoltativa')));
+    expect(meta['Biomi Lontani'], isNot(contains('solo')));
     expect(msTextContaining('Le mod si modificano dalla scheda Mod'), findsOneWidget);
   });
 
