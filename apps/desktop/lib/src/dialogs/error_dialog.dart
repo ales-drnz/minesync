@@ -34,9 +34,9 @@ class ErrorReportDialog extends StatelessWidget {
     return MsDialog(
       title: unclean ? t.uncleanTitle : t.errorTitle,
       icon: MsIcons.warn,
+      tone: MsDialogTone.danger,
       onDismiss: onClose,
       body: MsStack(
-        gap: 12,
         children: [
           MsText(unclean ? t.uncleanText(version) : t.errorText),
           if (reference != null)
@@ -44,14 +44,17 @@ class ErrorReportDialog extends StatelessWidget {
         ],
       ),
       actions: [
-        MsButton(label: t.openLogs, variant: MsButtonVariant.text, onPressed: onOpenLogs),
-        MsButton(label: context.s.actions.close, onPressed: onClose),
+        MsButton(label: t.openLogs, onPressed: onOpenLogs),
         MsButton(
           label: t.copyDetails,
-          variant: MsButtonVariant.primary,
           icon: MsIcons.copy,
-          autofocus: true,
           onPressed: () => unawaited(copyText(context, details(), done: t.detailsCopied)),
+        ),
+        MsButton(
+          label: context.s.actions.close,
+          variant: MsButtonVariant.primary,
+          autofocus: true,
+          onPressed: onClose,
         ),
       ],
     );

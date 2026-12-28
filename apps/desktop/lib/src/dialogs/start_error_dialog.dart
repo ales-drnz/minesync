@@ -61,14 +61,16 @@ class StartErrorDialog extends StatelessWidget {
             MsText(t.javaHint(java), tone: MsTextTone.secondary, role: MsTextRole.bodyS),
         ],
       ),
-      actions: [
-        MsButton(label: context.s.actions.close, onPressed: () => onAction(StartErrorAction.close)),
+      leadingActions: [
         if (java != null)
           MsButton(
             label: t.openSettings,
             icon: MsIcons.gear,
             onPressed: () => onAction(StartErrorAction.settings),
           ),
+      ],
+      actions: [
+        MsButton(label: context.s.actions.close, onPressed: () => onAction(StartErrorAction.close)),
         MsButton(
           label: context.s.actions.retry,
           variant: MsButtonVariant.primary,

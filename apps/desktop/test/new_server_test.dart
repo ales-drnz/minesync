@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:minesync_desktop/src/state/app_state.dart';
 import 'package:ms_minecraft/ms_minecraft.dart';
 import 'package:ms_modpack/ms_modpack.dart';
-import 'package:ms_protocol/ms_protocol.dart' show Profile;
+import 'package:ms_protocol/ms_protocol.dart' show Profile, SpaceSummary;
 import 'package:ms_ui/ms_ui.dart';
 
 import 'home_test.dart' show homeSpaces;
@@ -32,7 +32,24 @@ AppState nsState({
   bool done = false,
 }) => testState(
   setup: (s) {
-    s.debugSet(spaces: homeSpaces(), route: const NewServerRoute());
+    s.debugSet(
+      spaces: [
+        for (final sp in homeSpaces())
+          // just created: nobody has it yet
+          sp.id == 'avventura' && done
+              ? SpaceSummary(
+                  id: sp.id,
+                  name: sp.name,
+                  profile: sp.profile,
+                  createdAt: sp.createdAt,
+                  head: sampleGen(1),
+                  lock: null,
+                  world: sp.world,
+                )
+              : sp,
+      ],
+      route: const NewServerRoute(),
+    );
     final c = s.newServer
       ..name = name
       ..mc = '1.21.1'
@@ -65,8 +82,10 @@ void main() {
     final h = t.ensureSemantics();
     final s = nsState(name: '');
     await pumpApp(t, s);
-    expect(msText('Scegli il punto di partenza'), findsOneWidget);
-    expect(msText('Tutto si può cambiare in seguito.'), findsOneWidget);
+    expect(
+      msText('Scegli il punto di partenza. Tutto si può cambiare in seguito.'),
+      findsOneWidget,
+    );
     expect(msText('Da zero'), findsOneWidget);
     expect(msText('Da un modpack'), findsOneWidget);
     expect(msText('Da una cartella'), findsOneWidget);
@@ -123,6 +142,17 @@ void main() {
     expect(msButton('Cerca di nuovo'), findsOneWidget);
   });
 
+  testWidgets('version: Avanti is in sight without scrolling', (t) async {
+    for (final javas in [sampleJavas, _java17]) {
+      await pumpApp(
+        t,
+        nsState(step: NsStep.version, javas: javas),
+        size: const Size(1280, 860),
+      );
+      expect(msButton('Avanti').hitTestable(), findsOneWidget);
+    }
+  });
+
   testWidgets('version with Java: Avanti leads to the mods, then to the EULA', (t) async {
     final s = nsState(step: NsStep.version);
     await pumpApp(t, s);
@@ -131,33 +161,39 @@ void main() {
     await t.pump();
     await t.tap(msButton('Avanti'));
     await t.pump();
-    expect(msText('Mod iniziali'), findsOneWidget);
-    expect(msText('Fabric API sempre inclusa'), findsOneWidget);
+    expect(msTextContaining('Mod iniziali.'), findsOneWidget);
+    final api = t.widget<MsCheckbox>(
+      find.byWidgetPredicate((w) => w is MsCheckbox && w.label == 'Fabric API'),
+    );
+    expect((api.value, api.onChanged), (true, null));
     await t.tap(msButton('Avanti (3 mod)'));
     await t.pump();
-    expect(msText('L\'EULA di Minecraft'), findsOneWidget);
+    expect(msTextContaining('L\'EULA di Minecraft.'), findsOneWidget);
     expect(msButton('Accetta e crea il server'), findsOneWidget);
     expect(msText('Fabric API, Lithium, FerriteCore, Chunky'), findsOneWidget);
   });
 
   testWidgets('error: nothing left half-done on the hub, Riprova', (t) async {
-    await pumpApp(
-      t,
-      nsState(
-        step: NsStep.create,
-        tasks: {
-          NsTask.server: NsTaskState.done,
-          NsTask.mods: NsTaskState.failed,
-          NsTask.hub: NsTaskState.pending,
-          NsTask.push: NsTaskState.pending,
-        },
-        failed: NsTask.mods,
-        error: 'cdn.modrinth.com non risponde',
-      ),
+    final s = nsState(
+      step: NsStep.create,
+      tasks: {
+        NsTask.server: NsTaskState.done,
+        NsTask.mods: NsTaskState.failed,
+        NsTask.hub: NsTaskState.pending,
+        NsTask.push: NsTaskState.pending,
+      },
+      failed: NsTask.mods,
+      error: 'cdn.modrinth.com non risponde',
     );
+    await pumpApp(t, s);
     expect(msText('Creazione non riuscita'), findsOneWidget);
-    expect(msText('Nessun dato parziale sull\'hub'), findsOneWidget);
+    expect(msText('cdn.modrinth.com non risponde'), findsOneWidget);
+    expect(msTextContaining('sull\'hub non c\'è niente'), findsOneWidget);
     expect(msButton('Riprova'), findsOneWidget);
+    // and a way out
+    await t.tap(msButton('Annulla'));
+    await t.pump();
+    expect(s.route, const HomeRoute());
   });
 
   testWidgets('creation: what is being done, no way to press anything twice', (t) async {
@@ -185,6 +221,24 @@ void main() {
     expect(t.widget<MsProgress>(find.byType(MsProgress)).value, .58);
     expect(msText('Chunky'), findsOneWidget);
     expect(msButton('Riprova'), findsNothing);
+    expect(msButton('Annulla'), findsNothing);
+  });
+
+  testWidgets('largest size: nothing overflows and Avanti is in sight', (t) async {
+    final s = nsState(step: NsStep.version, name: '');
+    s.config.prefs.addAll({'sizeStep': 2, 'sizeQuarters': 4});
+    await pumpApp(t, s, size: const Size(1440, 900));
+    expect(t.takeException(), isNull);
+    expect(msText('Scrivi un nome').hitTestable(), findsOneWidget);
+    expect(msButton('Avanti').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('versions not read: the error is there, with Riprova', (t) async {
+    final s = nsState(step: NsStep.version);
+    s.newServer.versionError = 'offline';
+    await pumpApp(t, s);
+    expect(msText('Impossibile leggere le versioni'), findsOneWidget);
+    expect(msButton('Riprova'), findsOneWidget);
   });
 
   testWidgets('done: from here to the server or to its mods', (t) async {

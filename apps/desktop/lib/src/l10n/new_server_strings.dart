@@ -34,7 +34,6 @@ abstract final class NewServerStrings {
   String get needVersion;
   String needLoader(String loader);
   String needJava(int major);
-  String get needPack;
   String get needFolder;
   String get wait;
 
@@ -47,16 +46,15 @@ abstract final class NewServerStrings {
   String get memoryHint;
   String get loader;
 
-  /// Vanilla in the server type choice: «Vanilla (no mods)».
-  String get vanillaTitle;
   String loaderText(String loader);
   String recommendedVersion(String v);
   String get noLoaderVersions;
   String get versionsError;
+  String get versionsErrorText;
   String javaOk(int major);
   String javaOkText(String mc, int major, String found);
   String javaMissing(int major);
-  String javaMissingText(String mc, int major, String found);
+  String javaMissingText(String mc, int major, String? found);
   String get javaHow;
   String get javaRescan;
   String get javaSearching;
@@ -65,7 +63,6 @@ abstract final class NewServerStrings {
   String get mrpackPath;
   String get mrpackHint;
   String get open;
-  String get base;
   String get mods;
   String modsValue(int server, int client);
   String get importError;
@@ -74,15 +71,14 @@ abstract final class NewServerStrings {
   String get folderIntro;
   String get folderPath;
   String get check;
+  String get found;
   String get start;
-  String folderMods(int n);
   String folderCopy(String dest);
   String get folderError;
   String get profile;
 
   String get modsTitle;
   String modsIntro(String loader);
-  String get fabricApi;
   String get fabricApiText;
   String modHint(String slug);
   String get skip;
@@ -103,15 +99,19 @@ abstract final class NewServerStrings {
   String creating(String name);
   String get creatingText;
   String task(String t);
+
+  /// [task] in one word, for the steps.
+  String taskShort(String t);
+  String get taskDone;
+  String get taskFailed;
   String get failedTitle;
   String get failedText;
-  String get nothingOnHub;
-  String nothingOnHubText(String name);
+  String nothingOnHub(String name);
   String get copyDetails;
   String get copied;
   String readyTitle(String name);
   String get readyText;
-  String get onPc;
+  String onPc(String folder);
   String get addMods;
   String get goToServer;
 }
@@ -168,8 +168,6 @@ final class _It extends NewServerStrings {
   @override
   String needJava(int major) => 'Serve Java $major';
   @override
-  String get needPack => 'Scegli un modpack';
-  @override
   String get needFolder => 'Scegli la cartella e premi Controlla';
   @override
   String get wait => 'Attendere…';
@@ -180,7 +178,7 @@ final class _It extends NewServerStrings {
   String latest(String v) => '$v (ultima)';
   @override
   String get popular =>
-      '1.21.1 è la versione più usata per giocare con le mod: quasi tutte la supportano.';
+      'La 1.21.1 è la più usata per giocare con le mod: quasi tutte la supportano.';
   @override
   String get releasesOnly => 'Solo versioni stabili';
   @override
@@ -188,15 +186,12 @@ final class _It extends NewServerStrings {
   @override
   String gb(int n) => '$n GB';
   @override
-  String get memoryHint =>
-      'Consigliati 6–8 GB con le mod. Modificabile in seguito nelle Impostazioni.';
+  String get memoryHint => 'Con le mod sono consigliati da 6 a 8 GB. Si può cambiare in seguito.';
   @override
   String get loader => 'Tipo di server';
   @override
-  String get vanillaTitle => 'Vanilla (senza mod)';
-  @override
   String loaderText(String loader) => switch (loader) {
-    'vanilla' => 'Il server originale di Mojang.',
+    'vanilla' => 'Il server originale di Mojang, senza mod.',
     'fabric' => 'Leggero e veloce, moltissime mod.',
     'quilt' => 'Simile a Fabric, compatibile con quasi tutte le sue mod.',
     'neoforge' => 'Le grandi mod tecniche e di magia.',
@@ -207,8 +202,9 @@ final class _It extends NewServerStrings {
   @override
   String get noLoaderVersions => 'Non esiste per questa versione.';
   @override
-  String get versionsError =>
-      'Impossibile leggere le versioni: controlla la connessione e riprova.';
+  String get versionsError => 'Impossibile leggere le versioni';
+  @override
+  String get versionsErrorText => 'Controlla la connessione a internet e riprova.';
   @override
   String javaOk(int major) => 'Java $major: presente';
   @override
@@ -217,8 +213,9 @@ final class _It extends NewServerStrings {
   @override
   String javaMissing(int major) => 'Manca Java $major';
   @override
-  String javaMissingText(String mc, int major, String found) =>
-      'Senza, il server non parte. Minecraft $mc richiede Java $major o successivo${found.isEmpty ? '' : ' (trovato: $found)'}. Installa Temurin $major (gratuito, di Eclipse Adoptium), poi premi «Cerca di nuovo».';
+  String javaMissingText(String mc, int major, String? found) =>
+      'Senza, il server non parte: Minecraft $mc richiede Java $major o successivo${found == null ? '' : ' e qui c\'è $found'}. '
+      'Installa Temurin $major (gratuito, di Eclipse Adoptium), poi cerca di nuovo.';
   @override
   String get javaHow => 'Come installare Java (Temurin)';
   @override
@@ -227,15 +224,13 @@ final class _It extends NewServerStrings {
   String get javaSearching => 'Ricerca di Java…';
 
   @override
-  String get modpackTitle => 'Da un modpack';
+  String get modpackTitle => 'Scegli un modpack';
   @override
   String get mrpackPath => 'File .mrpack';
   @override
   String get mrpackHint => 'Il formato .mrpack è quello di Modrinth e di Prism Launcher.';
   @override
   String get open => 'Apri';
-  @override
-  String get base => 'Base';
   @override
   String get mods => 'Mod';
   @override
@@ -245,18 +240,17 @@ final class _It extends NewServerStrings {
   String get importError => 'Impossibile aprire il modpack';
 
   @override
-  String get folderTitle => 'Da una cartella';
+  String get folderTitle => 'Scegli la cartella del server';
   @override
-  String get folderIntro =>
-      'Scegli la cartella del server: il resto viene riconosciuto automaticamente.';
+  String get folderIntro => 'Il resto viene riconosciuto automaticamente.';
   @override
   String get folderPath => 'Cartella del server';
   @override
   String get check => 'Controlla';
   @override
-  String get start => 'Avvio';
+  String get found => 'Trovato';
   @override
-  String folderMods(int n) => n == 1 ? '1 mod' : '$n mod';
+  String get start => 'Avvio';
   @override
   String folderCopy(String dest) =>
       'Tutto viene caricato sull\'hub. La cartella originale resta dov\'è: si lavora su una copia in $dest.';
@@ -271,10 +265,7 @@ final class _It extends NewServerStrings {
   String modsIntro(String loader) =>
       'Facoltativo: le mod consigliate per un server $loader. Le altre si cercano in seguito dalla scheda Mod.';
   @override
-  String get fabricApi => 'Fabric API sempre inclusa';
-  @override
-  String get fabricApiText =>
-      'Quasi tutte le mod Fabric la richiedono: viene aggiunta automaticamente, anche senza altre scelte.';
+  String get fabricApiText => 'Quasi tutte le mod Fabric la richiedono: viene sempre aggiunta.';
   @override
   String modHint(String slug) => switch (slug) {
     'lithium' => 'Meno carico sul server a parità di mondo',
@@ -321,14 +312,25 @@ final class _It extends NewServerStrings {
     _ => 'Primo caricamento sull\'hub',
   };
   @override
+  String taskShort(String t) => switch (t) {
+    'server' => 'Server',
+    'mods' => 'Mod',
+    'files' => 'Copia',
+    'hub' => 'Hub',
+    _ => 'Caricamento',
+  };
+  @override
+  String get taskDone => 'fatto';
+  @override
+  String get taskFailed => 'interrotto qui';
+  @override
   String get failedTitle => 'Creazione non riuscita';
   @override
-  String get failedText => 'Interrotto al passo segnato. Riprova riparte da lì.';
+  String get failedText =>
+      'Quello che è già fatto resta: si riparte dal punto in cui si è fermata.';
   @override
-  String get nothingOnHub => 'Nessun dato parziale sull\'hub';
-  @override
-  String nothingOnHubText(String name) =>
-      '$name non è stato creato. I file già scaricati restano: Riprova riparte da qui.';
+  String nothingOnHub(String name) =>
+      '$name non è stato creato e sull\'hub non c\'è niente. I file già scaricati restano.';
   @override
   String get copyDetails => 'Copia dettagli';
   @override
@@ -337,9 +339,9 @@ final class _It extends NewServerStrings {
   String readyTitle(String name) => '$name è pronto';
   @override
   String get readyText =>
-      'Il server è sull\'hub e compare già nell\'elenco di tutti. Il mondo viene generato al primo Gioca.';
+      'È sull\'hub e compare già nell\'elenco di tutti. Il mondo viene generato al primo Gioca.';
   @override
-  String get onPc => 'Su questo PC';
+  String onPc(String folder) => 'Su questo PC è in $folder';
   @override
   String get addMods => 'Aggiungi mod';
   @override
@@ -398,8 +400,6 @@ final class _En extends NewServerStrings {
   @override
   String needJava(int major) => 'Java $major required';
   @override
-  String get needPack => 'Choose a modpack';
-  @override
   String get needFolder => 'Choose the folder and press Check';
   @override
   String get wait => 'Please wait…';
@@ -418,14 +418,12 @@ final class _En extends NewServerStrings {
   @override
   String gb(int n) => '$n GB';
   @override
-  String get memoryHint => '6–8 GB recommended with mods. Can be changed later in Settings.';
+  String get memoryHint => '6 to 8 GB recommended with mods. Can be changed later.';
   @override
   String get loader => 'Server type';
   @override
-  String get vanillaTitle => 'Vanilla (no mods)';
-  @override
   String loaderText(String loader) => switch (loader) {
-    'vanilla' => 'The original Mojang server.',
+    'vanilla' => 'The original Mojang server, no mods.',
     'fabric' => 'Light and fast, many mods.',
     'quilt' => 'Similar to Fabric, compatible with almost all of its mods.',
     'neoforge' => 'The big tech and magic mods.',
@@ -436,7 +434,9 @@ final class _En extends NewServerStrings {
   @override
   String get noLoaderVersions => 'Does not exist for this version.';
   @override
-  String get versionsError => 'Unable to read the versions: check the connection and try again.';
+  String get versionsError => 'Unable to read the versions';
+  @override
+  String get versionsErrorText => 'Check the internet connection and try again.';
   @override
   String javaOk(int major) => 'Java $major: installed';
   @override
@@ -445,8 +445,9 @@ final class _En extends NewServerStrings {
   @override
   String javaMissing(int major) => 'Java $major is missing';
   @override
-  String javaMissingText(String mc, int major, String found) =>
-      'Without it, the server does not start. Minecraft $mc requires Java $major or newer${found.isEmpty ? '' : ' (found: $found)'}. Install Temurin $major (free, from Eclipse Adoptium), then press «Search again».';
+  String javaMissingText(String mc, int major, String? found) =>
+      'Without it, the server does not start: Minecraft $mc requires Java $major or newer${found == null ? '' : ' and this PC has $found'}. '
+      'Install Temurin $major (free, from Eclipse Adoptium), then search again.';
   @override
   String get javaHow => 'How to install Java (Temurin)';
   @override
@@ -455,15 +456,13 @@ final class _En extends NewServerStrings {
   String get javaSearching => 'Searching for Java…';
 
   @override
-  String get modpackTitle => 'From a modpack';
+  String get modpackTitle => 'Choose a modpack';
   @override
   String get mrpackPath => '.mrpack file';
   @override
   String get mrpackHint => '.mrpack is the format of Modrinth and Prism Launcher.';
   @override
   String get open => 'Open';
-  @override
-  String get base => 'Base';
   @override
   String get mods => 'Mods';
   @override
@@ -473,17 +472,17 @@ final class _En extends NewServerStrings {
   String get importError => 'Unable to open the modpack';
 
   @override
-  String get folderTitle => 'From a folder';
+  String get folderTitle => 'Choose the server folder';
   @override
-  String get folderIntro => 'Choose the server folder: the rest is detected automatically.';
+  String get folderIntro => 'The rest is detected automatically.';
   @override
   String get folderPath => 'Server folder';
   @override
   String get check => 'Check';
   @override
-  String get start => 'Start';
+  String get found => 'Found';
   @override
-  String folderMods(int n) => n == 1 ? '1 mod' : '$n mods';
+  String get start => 'Start';
   @override
   String folderCopy(String dest) =>
       'Everything is uploaded to the hub. The original folder stays where it is: work happens on a copy in $dest.';
@@ -498,10 +497,7 @@ final class _En extends NewServerStrings {
   String modsIntro(String loader) =>
       'Optional: recommended mods for a $loader server. Find others later in the Mods tab.';
   @override
-  String get fabricApi => 'Fabric API always included';
-  @override
-  String get fabricApiText =>
-      'Almost every Fabric mod requires it: it is added automatically, even if nothing else is selected.';
+  String get fabricApiText => 'Almost every Fabric mod requires it: it is always added.';
   @override
   String modHint(String slug) => switch (slug) {
     'lithium' => 'Less server load for the same world',
@@ -548,14 +544,24 @@ final class _En extends NewServerStrings {
     _ => 'First upload to the hub',
   };
   @override
+  String taskShort(String t) => switch (t) {
+    'server' => 'Server',
+    'mods' => 'Mods',
+    'files' => 'Copy',
+    'hub' => 'Hub',
+    _ => 'Upload',
+  };
+  @override
+  String get taskDone => 'done';
+  @override
+  String get taskFailed => 'stopped here';
+  @override
   String get failedTitle => 'Creation failed';
   @override
-  String get failedText => 'Stopped at the marked step. Try again resumes from there.';
+  String get failedText => 'What is already done is kept: it resumes from where it stopped.';
   @override
-  String get nothingOnHub => 'No partial data on the hub';
-  @override
-  String nothingOnHubText(String name) =>
-      '$name was not created. Files already downloaded are kept: Try again resumes from here.';
+  String nothingOnHub(String name) =>
+      '$name was not created and nothing is on the hub. Files already downloaded are kept.';
   @override
   String get copyDetails => 'Copy details';
   @override
@@ -564,9 +570,9 @@ final class _En extends NewServerStrings {
   String readyTitle(String name) => '$name is ready';
   @override
   String get readyText =>
-      'The server is on the hub and already appears in everyone\'s list. The world is generated at the first Play.';
+      'It is on the hub and already appears in everyone\'s list. The world is generated at the first Play.';
   @override
-  String get onPc => 'On this PC';
+  String onPc(String folder) => 'On this PC it is in $folder';
   @override
   String get addMods => 'Add mods';
   @override

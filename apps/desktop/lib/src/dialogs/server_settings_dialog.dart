@@ -5,7 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:ms_ui/ms_ui.dart';
 
 import '../l10n/l10n.dart';
-import '../state/app_state.dart';
+import '../screens/errors.dart';
 import '../state/space_state.dart';
 
 /// The server's folder on this PC.
@@ -44,26 +44,30 @@ class _ServerSettingsDialogState extends State<ServerSettingsDialog> {
       await widget.state.linkTo(path);
       if (mounted) Navigator.of(context).pop();
     } on Object catch (e) {
-      setState(() => _error = '$e');
+      if (mounted) setState(() => _error = errorText(context.s, e));
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final s = context.s.server;
-    final app = AppStateScope.of(context);
     return MsDialog(
-      title: s.settingsTitle(app.space(widget.state.id)?.name ?? widget.state.id),
-      icon: MsIcons.gear,
+      title: s.folderLabel,
+      icon: MsIcons.folder,
       onDismiss: () => Navigator.of(context).pop(),
-      body: MsTextInput(
-        label: s.folderLabel,
-        help: s.folderHint,
-        error: _error,
-        controller: _folder,
-        mono: true,
-        autofocus: true,
-        onSubmitted: (_) => _save(),
+      body: MsStack(
+        children: [
+          MsText(s.folderHint),
+          MsTextInput(
+            semanticLabel: s.folderLabel,
+            icon: MsIcons.folder,
+            error: _error,
+            controller: _folder,
+            mono: true,
+            autofocus: true,
+            onSubmitted: (_) => _save(),
+          ),
+        ],
       ),
       actions: [
         MsButton(label: context.s.actions.cancel, onPressed: () => Navigator.of(context).pop()),

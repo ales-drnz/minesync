@@ -1,12 +1,14 @@
-// A server's history: list of versions with filter and search, detail of the
-// chosen version with the differences from the one it starts from and, for
-// admins, the restore (which creates a new version: nothing is lost).
+// A server's history: the versions with search and filters, and beside them the
+// chosen one, with what changed in it and, for admins, the restore (which makes
+// a new version: nothing is lost).
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
+import 'package:ms_views/ms_views.dart';
 
 import '../../l10n/l10n.dart';
 import '../../state/app_state.dart';
@@ -15,10 +17,7 @@ import '../common.dart';
 import '../lazy_rows.dart';
 import '../server/server_tabs.dart';
 import '../shortcuts.dart';
-import 'generation_detail.dart';
-import 'generation_row.dart';
-
-enum _Filter { all, saves, restores }
+import 'version_detail.dart';
 
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key, required this.space});
@@ -32,9 +31,12 @@ class HistoryScreen extends StatefulWidget {
 
 class _HistoryScreenState extends State<HistoryScreen> {
   final _query = TextEditingController();
-  var _filter = _Filter.all;
+  var _filter = VersionFilter.all;
   int? _selected;
   var _tab = DiffTab.changed;
+
+  /// In a narrow window, the version is open over the list.
+  var _open = false;
 
   @override
   void initState() {
@@ -44,9 +46,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
     if (ss.history.isEmpty) unawaited(ss.loadHistory());
   }
 
-  /// The list is reloaded when the hub has a version newer than the first one
-  /// loaded (saves that arrived while the page was closed or open), as in the
-  /// overview.
+  /// The list is read again when the hub has a version newer than the first one
+  /// loaded (saves that arrived while the page was closed or open).
   void _maybeReload(SpaceSummary sp, SpaceState ss) {
     if (!ss.historyBehind(sp.head?.n)) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -60,20 +61,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
     super.dispose();
   }
 
-  List<GenerationSummary> _visible(SpaceState ss) {
-    final versions = context.s.versions;
-    return [
-      for (final g in ss.history)
-        if (switch (_filter) {
-              _Filter.all => true,
-              _Filter.saves => g.kind != GenerationKind.restore,
-              _Filter.restores => g.kind == GenerationKind.restore,
-            } &&
-            versions.matches(g, _query.text))
-          g,
-    ];
-  }
-
   @override
   Widget build(BuildContext context) {
     final app = AppStateScope.of(context);
@@ -84,7 +71,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
     return ListenableBuilder(
       listenable: ss,
       builder: (context, _) {
-        final list = _visible(ss);
+        final versions = context.s.versions;
+        final list = [
+          for (final g in ss.history)
+            if (_filter.matches(g) && versions.matches(g, _query.text)) g,
+        ];
         final sel = list.where((g) => g.n == _selected).firstOrNull ?? list.firstOrNull;
         final i = sel == null ? -1 : list.indexOf(sel);
         void pick(int j) => setState(() => _selected = list[j].n);
@@ -98,52 +89,101 @@ class _HistoryScreenState extends State<HistoryScreen> {
           child: LayoutBuilder(
             builder: (context, box) {
               final g = PixelScope.of(context);
-              Widget detail({required bool scroll}) => sel == null
-                  ? const SizedBox.shrink()
-                  : GenerationDetail(
-                      key: ValueKey(sel.n),
-                      space: sp,
-                      state: ss,
-                      gen: sel,
-                      tab: _tab,
-                      onTab: (t) => setState(() => _tab = t),
-                      onNewer: newer,
-                      onOlder: older,
-                      scroll: scroll,
-                    );
-              // narrow window: a single column that scrolls as a whole
-              if (box.maxWidth < g.d(820)) {
+              Widget detail({bool scroll = false}) => VersionDetail(
+                key: ValueKey(sel!.n),
+                space: sp,
+                state: ss,
+                version: sel,
+                tab: _tab,
+                onTab: (t) => setState(() => _tab = t),
+                onNewer: newer,
+                onOlder: older,
+                scroll: scroll,
+              );
+              final tabs = ServerTabs(space: sp.id, current: ServerTab.history);
+              final head = MsPageHead(
+                title: context.s.server.tabHistory,
+                text: [
+                  sp.name,
+                  ...worldFacts(context.s, sp, loaderVersion: true).take(2),
+                ].join(', '),
+              );
+              final wide = box.maxWidth >= g.d(720);
+              if (!wide || ss.history.isEmpty) {
                 return ScreenBody(
+                  // the version opens from its top, the list is where it was
+                  key: PageStorageKey(_open && sel != null && !wide),
                   children: [
-                    ServerTabs(space: sp.id, current: ServerTab.history),
-                    GenerationTitle(space: sp),
-                    _versions(context, ss, sp, list, sel, scroll: false),
-                    detail(scroll: false),
+                    tabs,
+                    if (_open && sel != null) ...[
+                      MsBackButton(
+                        label: context.s.server.tabHistory,
+                        onPressed: () => setState(() => _open = false),
+                      ),
+                      detail(),
+                    ] else ...[
+                      head,
+                      _versions(context, ss, sp, list, sel, wide: wide),
+                    ],
                   ],
                 );
               }
-              // the two columns take the whole window height and scroll
-              // inside: they open already at their own size
-              return Padding(
-                padding: EdgeInsets.all(pagePadding(context)),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ServerTabs(space: sp.id, current: ServerTab.history),
-                    SizedBox(height: g.d(16)),
-                    GenerationTitle(space: sp),
-                    SizedBox(height: g.d(16)),
-                    Expanded(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(child: _versions(context, ss, sp, list, sel, scroll: true)),
-                          SizedBox(width: g.d(16)),
-                          Expanded(child: detail(scroll: true)),
-                        ],
-                      ),
+              // the two columns have their own scroll, so that a version far
+              // down the list opens in sight; the focus shape of what scrolls
+              // needs 4 dp around it
+              final edge = pagePadding(context);
+              final four = g.d(4);
+              Widget column(Widget child) => SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(four, four, four, edge),
+                child: child,
+              );
+              final width = math.min(box.maxWidth, g.d(MsWidths.page) + 2 * edge);
+              return Align(
+                alignment: AlignmentDirectional.topStart,
+                child: SizedBox(
+                  width: width,
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(edge - four, edge - four, edge - four, 0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: EdgeInsets.all(four),
+                          child: MsStack(gap: 24, children: [tabs, head]),
+                        ),
+                        SizedBox(height: g.d(16)),
+                        Expanded(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: g.d(8),
+                            children: [
+                              SizedBox(
+                                width: math.max(g.d(352), width * .38),
+                                child: column(_versions(context, ss, sp, list, sel, wide: true)),
+                              ),
+                              Expanded(
+                                child: sel == null
+                                    ? const SizedBox.shrink()
+                                    : LayoutBuilder(
+                                        builder: (context, box) => box.maxHeight < g.d(560)
+                                            ? column(detail())
+                                            : Padding(
+                                                padding: EdgeInsets.fromLTRB(
+                                                  four,
+                                                  four,
+                                                  four,
+                                                  edge,
+                                                ),
+                                                child: detail(scroll: true),
+                                              ),
+                                      ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               );
             },
@@ -159,122 +199,76 @@ class _HistoryScreenState extends State<HistoryScreen> {
     SpaceSummary sp,
     List<GenerationSummary> list,
     GenerationSummary? sel, {
-    required bool scroll,
+    required bool wide,
   }) {
-    final app = AppStateScope.of(context);
     final strings = context.s;
     final s = strings.history;
-    final now = app.now();
-    final rows = LazyRows(
-      count: list.length,
-      row: (context, i) {
-        final g = list[i];
-        return GenerationRow(
-          gen: g,
-          isHead: g.n == sp.headN,
-          selected: identical(g, sel),
-          when: strings.fmt.when(app.localTime(g.ts), now),
-          onTap: () => setState(() => _selected = g.n),
+    if (ss.history.isEmpty) {
+      if (ss.historyError != null) {
+        return MsAlert(
+          tone: MsTone.error,
+          title: s.loadError,
+          actions: [MsButton(label: strings.actions.retry, onPressed: ss.loadHistory)],
         );
-      },
-      builder: (context, rows, {required all}) =>
-          MsList(semanticLabel: strings.versions.listLabel(sp.name), children: rows),
-    );
-    final body = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: PixelScope.of(context).d(12),
+      }
+      return ss.historyLoading
+          ? LoadingNote(s.loading)
+          : MsEmptyState(icon: MsIcons.history, title: s.empty, text: s.emptyText);
+    }
+    return MsStack(
+      gap: 12,
       children: [
-        // search and filter of equal height; in a narrow column the search
-        // goes below instead of shrinking to a few letters
-        LayoutBuilder(
-          builder: (context, box) {
-            final g = PixelScope.of(context);
-            // as wide as the column only when alone on a row; next to the
-            // search it takes its own width (in a Row it has no limit)
-            MsSegmented<_Filter> filter({required bool expand}) => MsSegmented<_Filter>(
-              expand: expand,
+        MsStack(
+          gap: 8,
+          children: [
+            MsTextInput(
+              controller: _query,
+              icon: MsIcons.search,
+              placeholder: strings.versions.searchHint,
+              semanticLabel: strings.versions.searchLabel,
+            ),
+            MsSegmented<VersionFilter>(
               semanticLabel: s.filterLabel,
               value: _filter,
               segments: [
-                MsSegment(value: _Filter.all, label: strings.versions.filterAll),
-                MsSegment(value: _Filter.saves, label: strings.versions.filterSaves),
-                MsSegment(value: _Filter.restores, label: strings.versions.filterRestores),
+                for (final f in VersionFilter.values)
+                  MsSegment(value: f, label: f.label(strings.versions)),
               ],
               onChanged: (f) => setState(() => _filter = f),
-            );
-            final search = MsTextInput(
-              controller: _query,
-              placeholder: strings.versions.searchHint,
-              semanticLabel: strings.versions.searchLabel,
-            );
-            if (box.maxWidth < g.d(560)) {
-              return MsStack(
-                gap: 8,
-                children: [
-                  search,
-                  Align(alignment: Alignment.centerLeft, child: filter(expand: true)),
-                ],
-              );
-            }
-            return Row(
-              spacing: g.d(8),
-              children: [
-                filter(expand: false),
-                Expanded(child: search),
-              ],
-            );
-          },
-        ),
-        if (ss.historyError != null && ss.history.isEmpty)
-          MsAlert(
-            tone: MsTone.error,
-            title: s.loadError,
-            actions: [MsButton(label: strings.actions.retry, onPressed: ss.loadHistory)],
-          )
-        else if (list.isEmpty)
-          Padding(
-            padding: EdgeInsets.symmetric(vertical: PixelScope.of(context).d(8)),
-            child: ss.historyLoading
-                ? MsText(s.loading, role: MsTextRole.bodyS, tone: MsTextTone.secondary)
-                : MsText(
-                    ss.history.isEmpty ? s.empty : s.noMatch,
-                    role: MsTextRole.bodyS,
-                    tone: MsTextTone.secondary,
-                  ),
-          )
-        else if (scroll)
-          // down to the bottom of the panel, with the rows scrolling inside
-          Expanded(child: SingleChildScrollView(child: rows))
-        else
-          rows,
-        // the actions sit on the right, as in the panel footers
-        if (!ss.historyEnd && ss.history.isNotEmpty)
-          Align(
-            alignment: Alignment.centerRight,
-            child: MsButton(
-              label: s.showOlder,
-              variant: MsButtonVariant.text,
-              size: MsButtonSize.small,
-              loading: ss.historyLoading,
-              onPressed: () => ss.loadHistory(more: true),
             ),
-          ),
-      ],
-    );
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        MsSectionHead(
-          s.versions,
-          trailing: MsText(
-            strings.versions.count(sp.headN),
-            role: MsTextRole.bodyS,
-            tone: MsTextTone.secondary,
-          ),
+          ],
         ),
-        if (scroll) Expanded(child: body) else body,
+        if (list.isEmpty)
+          MsText(s.noMatch, tone: MsTextTone.secondary)
+        else
+          LazyRows(
+            count: list.length,
+            row: (context, i) {
+              final v = list[i];
+              return VersionRow(
+                v,
+                current: v.n == sp.headN,
+                selected: wide ? identical(v, sel) : null,
+                onPressed: () => setState(() {
+                  _selected = v.n;
+                  _open = true;
+                }),
+              );
+            },
+            builder: (context, rows, {required all}) =>
+                MsList(semanticLabel: strings.versions.listLabel(sp.name), children: rows),
+          ),
+        MsSplitRow(
+          minStart: 96,
+          start: MsText(strings.versions.count(sp.headN), tone: MsTextTone.secondary),
+          end: ss.historyEnd
+              ? const SizedBox.shrink()
+              : MsButton(
+                  label: strings.versions.older,
+                  loading: ss.historyLoading,
+                  onPressed: () => ss.loadHistory(more: true),
+                ),
+        ),
       ],
     );
   }

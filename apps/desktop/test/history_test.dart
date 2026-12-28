@@ -3,12 +3,13 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:minesync_desktop/src/screens/history/generation_row.dart';
 import 'package:minesync_desktop/src/screens/lazy_rows.dart';
 import 'package:minesync_desktop/src/state/app_state.dart';
 import 'package:minesync_desktop/src/state/space_types.dart';
-import 'package:ms_protocol/ms_protocol.dart' show GenerationKind;
+import 'package:ms_protocol/ms_protocol.dart'
+    show DamagedFile, GenerationKind, GenerationSummary, SpaceSummary;
 import 'package:ms_ui/ms_ui.dart';
+import 'package:ms_views/ms_views.dart' show VersionRow;
 
 import 'home_test.dart' show homeSpaces;
 import 'support/app_harness.dart';
@@ -67,7 +68,7 @@ void main() {
 
   testWidgets('the newest version is selected; arrows and clicks change version', (t) async {
     await pumpApp(t, historyState());
-    expect(msText('Storia di Creativo'), findsOneWidget);
+    expect(msTextContaining('Creativo, Minecraft'), findsOneWidget);
     expect(msText('Differenze con la #56'), findsNothing);
     // the current version does not offer restore
     expect(msButton('Ripristina #57…'), findsNothing);
@@ -117,7 +118,7 @@ void main() {
             sampleGen(55),
           ],
         );
-    Finder row(int n) => find.descendant(of: find.byType(GenerationRow), matching: msText('#$n'));
+    Finder row(int n) => find.descendant(of: find.byType(VersionRow), matching: msText('#$n'));
     await pumpApp(t, s);
     await t.enterText(find.byType(EditableText), '#56');
     await t.pump();
@@ -166,12 +167,75 @@ void main() {
     });
   }
 
+  testWidgets('narrow window: the version opens over the list and goes back', (t) async {
+    await pumpApp(t, historyState(), size: const Size(620, 1000));
+    expect(msButton('Ripristina #56…'), findsNothing);
+    await t.tap(find.byType(VersionRow).at(1));
+    await t.pump();
+    expect(find.byType(VersionRow), findsNothing);
+    expect(msText('#56'), findsOneWidget);
+    await t.tap(msButton('Storia'));
+    await t.pump();
+    expect(find.byType(VersionRow), findsNWidgets(4));
+  });
+
+  testWidgets('damaged files: filter and what is unreadable', (t) async {
+    final s = historyState();
+    final g = sampleGen(56);
+    final bad = GenerationSummary(
+      n: g.n,
+      parent: g.parent,
+      digest: g.digest,
+      authorId: g.authorId,
+      author: g.author,
+      message: g.message,
+      ts: g.ts,
+      kind: g.kind,
+      stats: g.stats,
+      damaged: const [DamagedFile(path: 'world/region/r.2.3.mca', bad: 14, total: 1024)],
+    );
+    s.spaceState('creativo').debugSet(history: [sampleGen(57), bad, sampleGen(55)]);
+    await pumpApp(t, s);
+    final problems = find.bySemanticsLabel('Con problemi');
+    await t.ensureVisible(problems);
+    await t.pump();
+    await t.tap(problems);
+    await t.pump();
+    expect(find.byType(VersionRow), findsOneWidget);
+    expect(msText('14 chunk su 1024 non si leggono'), findsOneWidget);
+  });
+
+  testWidgets('while someone plays, the restore is off and says why', (t) async {
+    final s = historyState();
+    s.debugSet(
+      spaces: [
+        for (final sp in homeSpaces())
+          if (sp.id == 'creativo')
+            SpaceSummary(
+              id: sp.id,
+              name: sp.name,
+              profile: sp.profile,
+              createdAt: sp.createdAt,
+              head: sp.head,
+              lock: sampleSpaces().first.lock,
+            )
+          else
+            sp,
+      ],
+    );
+    await pumpApp(t, s);
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await t.pump();
+    expect(t.widget<MsButton>(msButton('Ripristina #56…')).onPressed, isNull);
+    expect(msTextContaining('bob sta giocando su Creativo'), findsOneWidget);
+  });
+
   testWidgets('history: golden', (t) async {
     final s = historyState();
     await pumpApp(t, s);
     await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await t.pump();
-    await expectAppGolden(t, 'history', s, size: const Size(1280, 1180));
+    await expectAppGolden(t, 'history', s, size: const Size(1280, 860));
   });
 
   testWidgets('restore confirmation: golden', (t) async {
@@ -181,7 +245,7 @@ void main() {
     await t.pump();
     await t.tap(msButton('Ripristina #56…'));
     await t.pump(const Duration(seconds: 1));
-    await expectAppGolden(t, 'history_restore', s, size: const Size(1280, 1180));
+    await expectAppGolden(t, 'history_restore', s, size: const Size(1280, 860));
   });
 
   testWidgets('history of 500 versions, with 300 files in one', (t) async {
@@ -202,7 +266,7 @@ void main() {
         );
     await pumpApp(t, s);
     await t.pump();
-    final rows = find.byType(GenerationRow, skipOffstage: false);
+    final rows = find.byType(VersionRow, skipOffstage: false);
     expect(rows, findsNWidgets(LazyRows.step));
     Finder file(int i) => msText('world/f$i.dat');
     expect(file(0), findsOneWidget);

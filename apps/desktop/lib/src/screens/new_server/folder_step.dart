@@ -9,7 +9,7 @@ import '../../state/app_state.dart';
 import 'wizard.dart';
 
 class FolderStep extends StatefulWidget {
-  const FolderStep({required this.c});
+  const FolderStep({super.key, required this.c});
   final NewServerController c;
 
   @override
@@ -27,8 +27,8 @@ class _FolderState extends State<FolderStep> {
 
   @override
   Widget build(BuildContext context) {
-    final s = context.s.newServer;
-    final h = context.s.home;
+    final strings = context.s;
+    final s = strings.newServer;
     final app = AppStateScope.of(context);
     final c = widget.c;
     final l = c.folderLayout;
@@ -38,73 +38,69 @@ class _FolderState extends State<FolderStep> {
         ? s.needName
         : null;
     final next = why == null ? c.next : null;
-    return MsStack(
-      gap: 8,
+    return WizardPage(
+      c: c,
+      title: s.folderTitle,
+      text: s.folderIntro,
+      next: next,
+      why: why,
+      // generic folder: no EULA, «Next» creates right away
+      nextLabel: c.skipped(NsStep.eula) ? s.create : null,
       children: [
-        MsSectionHead(s.folderTitle),
-        MsStack(
-          children: [
-            MsText(s.folderIntro, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
-            MsFieldNotes(
-              label: s.profile,
-              help: c.profile == Profile.minecraft ? h.nsMinecraftHint : h.nsGenericHint,
-              child: MsSegmented<Profile>(
-                semanticLabel: s.profile,
-                value: c.profile,
-                segments: [
-                  MsSegment(
-                    value: Profile.minecraft,
-                    label: context.s.world.profile(Profile.minecraft),
-                  ),
-                  MsSegment(
-                    value: Profile.generic,
-                    label: context.s.world.profile(Profile.generic),
-                  ),
-                ],
-                onChanged: c.setProfile,
-              ),
-            ),
-            MsTextInput(
-              label: s.folderPath,
-              error: c.folderError == null ? null : s.folderError,
-
-              controller: _path,
-              mono: true,
-              autofocus: true,
-              onChanged: (v) => c.folderPath = v,
-              onSubmitted: (_) => c.checkFolder(),
-              actions: [MsButton(label: s.check, onPressed: c.checkFolder)],
-            ),
-            if (l != null && c.profile == Profile.minecraft)
-              MsFacts([
-                baseFact(s.base, [
-                  context.s.world.minecraft(l.mcVersion),
-                  if (l.loader != null) context.s.world.loader(l.loader!, l.loaderVersion),
-                ]),
-                MsFact(s.mods, s.folderMods(c.folderMods)),
-                MsFact(s.start, l.label),
-              ]),
-            ServerNameField(c: c, onSubmitted: next),
-            if (l != null)
-              MsText(
-                s.folderCopy(app.displayPath(app.worldsDir)),
-                role: MsTextRole.bodyS,
-                tone: MsTextTone.secondary,
-              ),
-          ],
+        MsFieldNotes(
+          label: s.profile,
+          help: c.profile == Profile.minecraft
+              ? strings.home.nsMinecraftHint
+              : strings.home.nsGenericHint,
+          child: MsSegmented<Profile>(
+            semanticLabel: s.profile,
+            value: c.profile,
+            segments: [
+              for (final p in [Profile.minecraft, Profile.generic])
+                MsSegment(value: p, label: strings.world.profile(p)),
+            ],
+            onChanged: c.setProfile,
+          ),
         ),
-        MsWrap(
-          end: true,
-          children: [
-            WizardNav(
-              c: c,
-              next: next,
-              why: why,
-              // generic folder: no EULA, «Next» creates right away
-              nextLabel: c.skipped(NsStep.eula) ? s.create : null,
+        MsTextInput(
+          label: s.folderPath,
+          error: c.folderError == null ? null : s.folderError,
+          icon: MsIcons.folder,
+          controller: _path,
+          mono: true,
+          autofocus: true,
+          onChanged: (v) => c.folderPath = v,
+          onSubmitted: (_) => c.checkFolder(),
+          actions: [
+            // the main button until the folder is found, then it is «Next»
+            MsButton(
+              label: s.check,
+              variant: next == null ? MsButtonVariant.primary : MsButtonVariant.tonal,
+              size: MsButtonSize.medium,
+              onPressed: c.checkFolder,
             ),
           ],
         ),
+        if (l != null) ...[
+          if (c.profile == Profile.minecraft)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                MsSectionHead(s.found),
+                MsPane(
+                  child: MsFacts([
+                    if (l.mcVersion != null) MsFact('Minecraft', l.mcVersion),
+                    if (l.loader != null)
+                      MsFact(s.loader, strings.world.loader(l.loader!, l.loaderVersion)),
+                    MsFact(s.mods, strings.world.mods(c.folderMods)),
+                    MsFact(s.start, l.label),
+                  ]),
+                ),
+              ],
+            ),
+          ServerNameField(c: c, onSubmitted: next),
+          MsText(s.folderCopy(app.displayPath(app.worldsDir)), tone: MsTextTone.secondary),
+        ],
       ],
     );
   }
