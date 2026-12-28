@@ -31,11 +31,14 @@
 - Closing a server during a save no longer uploads a half-written world.
 - After a crash, a world that could not be uploaded is tried again before the server is free for the others.
 - A crash during a save uploads one version, before the server restarts.
+- A server cannot be opened on a PC that is applying changes to its mods.
 - Changing only the version of Minecraft no longer asks about a change of loader.
 - The pack for the players says when it cannot be read, where it kept loading.
 - A value changed back in Admin while it is being saved is no longer lost.
 - An open page of the hub reads its data again when the connection comes back.
 - On a phone, Back closes the mod or the version you opened on the hub.
+- "Copy address" no longer copies the name of a server without an address.
+- At large interface sizes, the window can always be made to fit the screen.
 - `minesync play` waits until the server is free before it exits when the hub does not answer.
 - Uploads from the app show its real version.
 

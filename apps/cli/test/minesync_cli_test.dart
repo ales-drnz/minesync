@@ -20,7 +20,10 @@ void main() {
   Future<(int, String, String)> run(List<String> args) async {
     final out = StringBuffer();
     final err = StringBuffer();
-    final code = await runCli(args, env: env, out: out, err: err);
+    // never the real stdin: once `play` stops listening its descriptor is
+    // closed, and a connection of another suite of this process can get it
+    const input = Stream<String>.empty();
+    final code = await runCli(args, env: env, out: out, err: err, input: input);
     return (code, out.toString(), err.toString());
   }
 

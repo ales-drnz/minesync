@@ -92,7 +92,16 @@ void main() {
     await until(() => app.connection == Connection.offline);
     // it says when it tries again, and nothing while it tries
     await until(() => app.retryIn == 1);
-    await until(() => app.retryIn == null);
+    // too short to be sure to see it by looking now and then
+    final trying = Completer<void>();
+    void look() {
+      if (app.retryIn == null && !trying.isCompleted) trying.complete();
+    }
+
+    app.addListener(look);
+    look();
+    await trying.future.timeout(const Duration(seconds: 15));
+    app.removeListener(look);
     // same port: the listening socket may take a moment to be released
     for (var i = 0; ; i++) {
       try {
