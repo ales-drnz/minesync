@@ -347,6 +347,39 @@ void main() {
     },
   );
 
+  test('S4 stop during a save: the half-written world never reaches the hub', () async {
+    final s = session(
+      config: const SessionConfig(
+        autosaveEvery: Duration(hours: 1),
+        emptyStopAfter: null,
+        maxRestarts: 0,
+        quietStable: Duration(milliseconds: 150),
+      ),
+      setup: (f) => f
+        ..write('world/region/last.mca', 'old')
+        ..stopDelay = const Duration(seconds: 1)
+        ..lastWrite = ('world/region/last.mca', 'new'),
+    );
+    final events = <SessionEvent>[];
+    s.events.listen(events.add);
+    final run = s.run();
+    await until<StateChanged>(
+      s.events,
+      (e) => e is StateChanged && e.state == SessionState.running,
+    );
+    s.saveNow();
+    while (!servers.single.commands.contains('save-all flush')) {
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    unawaited(s.stop());
+    await run;
+    expect(events.whereType<SavedToHub>(), hasLength(1));
+    expect(hub.head(space)!.n, 1);
+    expect(hubFile('world/level.dat'), contains('saved at stop'));
+    expect(hubFile('world/region/last.mca'), 'new');
+  });
+
   test('S4 final upload failed: the lock is not released', () async {
     final s = session(
       config: const SessionConfig(

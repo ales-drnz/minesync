@@ -402,6 +402,8 @@ final class _Cli {
     try {
       await session.run(discardLocal: discard);
     } finally {
+      // the process exits after this: a lock not released yet would stay
+      await session.released;
       for (final sub in subs) {
         await sub.cancel();
       }

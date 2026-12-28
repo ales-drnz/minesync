@@ -360,7 +360,7 @@ final class Session {
           // responding" after a normal shutdown
           if (_hubDown(e)) {
             _log.warning('lock of $_space not released: trying again until it expires', e);
-            unawaited(_releaseLater(_lock!));
+            _release = _releaseLater(_lock!);
           } else {
             _lockLeft(e);
           }
@@ -377,6 +377,11 @@ final class Session {
   /// hub's, if there were any; known from [SessionState.starting].
   String? get backup => _backup;
   String? _backup;
+
+  /// The lock still being released after the end of the session, with the hub
+  /// unreachable: a program that is about to exit waits for it.
+  Future<void> get released => _release;
+  Future<void> _release = Future.value();
 
   /// Runs after the end of the session: only the log can say how it went.
   Future<void> _releaseLater(LockGrant lock) async {
@@ -650,6 +655,10 @@ final class Session {
     });
   }
 
+  /// The server ended, or is writing its last save: what is on disk now can be
+  /// half old and half new. The upload that follows takes the real files.
+  bool _closing(ServerProcess p) => !p.running || _stopRequested || _serverStopping;
+
   Future<void> _runSaveCycle() async {
     final proc = _proc;
     if (proc == null || !proc.running) return;
@@ -682,15 +691,14 @@ final class Session {
         return;
       }
       await waitQuiet(engine.root, _ex, stable: config.quietStable, cap: config.quietCap);
-      // the server ended meanwhile: whoever waits for this cycle uploads the
-      // real files
-      if (!proc.running) return;
+      if (_closing(proc)) return;
       at = DateTime.now();
       try {
         snap = await engine.snapshot();
         // nothing changed since the last upload: the hub is up to date
         if (snap == null) _saves++;
       } on SyncException catch (e) {
+        if (_closing(proc)) return;
         if (e.kind == SyncErrorKind.outboxNoSpace) {
           // no room for the outbox: upload directly, with the server
           // stopped. It counts as an upload in progress: stop(), the crash and
@@ -729,7 +737,7 @@ final class Session {
     }
     // with the server off (crash, or the session closing) the snapshot stays in
     // the outbox: the next push removes it and replaces it, from the real files
-    if (snap != null && !_finalizing && proc.running) _startUpload(at!);
+    if (snap != null && !_finalizing && !_closing(proc)) _startUpload(at!);
   }
 
   /// `save-on` after a save cycle, retried after each wait of

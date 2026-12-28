@@ -17,6 +17,10 @@ final class FakeServer implements ServerProcess {
   /// Write after the confirmation (a mod that writes late).
   (Duration, String, String)? lateWrite;
   bool ignoreStop;
+
+  /// How long the save at the stop takes, and the file it writes last.
+  Duration stopDelay = const Duration(milliseconds: 20);
+  (String, String)? lastWrite;
   bool confirmSaves = true;
 
   /// Commands whose send fails (blocked console) while the server is alive.
@@ -110,6 +114,9 @@ final class FakeServer implements ServerProcess {
     _stopping = true;
     say('[Server thread/INFO]: Stopping server');
     write('world/level.dat', 'world $world saved at stop');
-    Timer(const Duration(milliseconds: 20), () => _end(0, 'exited'));
+    Timer(stopDelay, () {
+      if (lastWrite case (final rel, final content)) write(rel, content);
+      _end(0, 'exited');
+    });
   }
 }
