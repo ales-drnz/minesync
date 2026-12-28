@@ -1,7 +1,17 @@
 // Web UI sample data: hub, members alice/bob/carol, servers
 // Survival/Creativo/Avventura, activity, downloads. Only generic names and
 // documentation addresses (192.0.2.x).
+import 'dart:io';
+
 import 'package:ms_protocol/ms_protocol.dart';
+
+/// The README screenshots are in English and show the current version: their
+/// tests turn this on. Each test file runs on its own, so the others keep the
+/// Italian names.
+bool readmeNames = false;
+
+/// The version the hub and the packages say.
+String get sampleVersion => readmeNames ? File('../../VERSION').readAsStringSync().trim() : '0.1.0';
 
 /// Fixed time of the tests: 22 November 2026, 18:00 UTC.
 final testNow = DateTime.utc(2026, 11, 22, 18);
@@ -13,7 +23,7 @@ const carol = Me(id: 'c3c3c3c3c3', name: 'carol', admin: false);
 
 HubInfo sampleHub({Me me = alice, bool lowDisk = false, String language = 'auto'}) => HubInfo(
   name: 'Homelab',
-  version: '0.1.0',
+  version: sampleVersion,
   api: 1,
   time: testNow.millisecondsSinceEpoch,
   disk: lowDisk
@@ -58,7 +68,7 @@ List<SpaceSummary> sampleSpaces() => [
   ),
   SpaceSummary(
     id: 'creativo',
-    name: 'Creativo',
+    name: readmeNames ? 'Creative' : 'Creativo',
     profile: Profile.minecraft,
     createdAt: 0,
     head: sampleGen(128, author: 'carol', ts: at(22, 47, day: 21), size: 31 << 30),
@@ -67,7 +77,7 @@ List<SpaceSummary> sampleSpaces() => [
   ),
   SpaceSummary(
     id: 'avventura',
-    name: 'Avventura',
+    name: readmeNames ? 'Adventure' : 'Avventura',
     profile: Profile.minecraft,
     createdAt: 0,
     head: sampleGen(9, author: 'carol', size: 4 << 30),
@@ -153,34 +163,34 @@ List<HubEvent> sampleEvents() => [
   ),
 ];
 
-DlListing sampleDownloads() => const DlListing(
+DlListing sampleDownloads() => DlListing(
   files: [
     DlFile(
-      name: 'MineSync-0.1.0-setup.exe',
+      name: 'MineSync-$sampleVersion-setup.exe',
       os: DlOs.windows,
       size: 52 << 20,
       arch: 'x64',
-      version: '0.1.0',
+      version: sampleVersion,
       sha256: '3b1f0000000000000000000000000000000000000000000000000000000e09c',
     ),
     DlFile(
-      name: 'MineSync-0.1.0.dmg',
+      name: 'MineSync-$sampleVersion.dmg',
       os: DlOs.macos,
       size: 61 << 20,
       arch: 'universal',
-      version: '0.1.0',
+      version: sampleVersion,
       sha256: 'a7d20000000000000000000000000000000000000000000000000000005f11',
     ),
     DlFile(
-      name: 'MineSync-0.1.0-x86_64.AppImage',
+      name: 'MineSync-$sampleVersion-x86_64.AppImage',
       os: DlOs.linux,
       size: 58 << 20,
       arch: 'x64',
-      version: '0.1.0',
+      version: sampleVersion,
       sha256: '0c6e000000000000000000000000000000000000000000000000000000092ad',
     ),
   ],
-  updates: [UpdateChannel(platform: 'linux-x64', version: '0.1.0', signed: true)],
+  updates: [UpdateChannel(platform: 'linux-x64', version: sampleVersion, signed: true)],
   signedSums: true,
 );
 

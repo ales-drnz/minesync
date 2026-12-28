@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:minesync_desktop/src/state/app_state.dart';
 import 'package:ms_core/ms_core.dart';
 
+import 'app_harness.dart' show readmeNames;
+
 /// Fixed time of the previews.
 final sampleNow = DateTime(2026, 11, 22, 18, 42, 19);
 
@@ -40,7 +42,7 @@ List<ConsoleEntry> sampleConsole() => [
     at: at(17, 35, 40),
     kind: ConsoleKind.info,
     level: 'INFO',
-    text: '<bob> ciao! porto i semi',
+    text: readmeNames ? '<bob> hi! I have the seeds' : '<bob> ciao! porto i semi',
   ),
   ConsoleEntry(
     at: at(17, 52, 13),
@@ -79,7 +81,7 @@ List<ConsoleEntry> sampleConsole() => [
     at: at(18, 34, 20),
     kind: ConsoleKind.info,
     level: 'INFO',
-    text: '<carol> bob dove sei?',
+    text: readmeNames ? '<carol> bob, where are you?' : '<carol> bob dove sei?',
   ),
   ConsoleEntry(at: at(18, 35), kind: ConsoleKind.ok, level: 'MS', note: ConsoleNote.autosaved),
   ConsoleEntry(

@@ -76,8 +76,8 @@ final tweaks = mod(
   file: 'survival-tweaks.jar',
 );
 
-Pack basePack({String name = 'Creativo'}) => Pack(
-  name: name,
+Pack basePack({String? name}) => Pack(
+  name: name ?? (readmeNames ? 'Creative' : 'Creativo'),
   mcVersion: '1.21.1',
   loader: Loader.fabric,
   loaderVersion: '0.16.14',

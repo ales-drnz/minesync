@@ -33,6 +33,7 @@ Future<void> shot(
 }
 
 void main() {
+  readmeNames = true;
   setUpAll(loadFonts);
 
   testWidgets('home', (t) async {

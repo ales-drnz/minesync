@@ -56,6 +56,11 @@ GenerationSummary sampleGen(int n, {String author = 'bob'}) => GenerationSummary
   stats: const GenerationStats(files: 1200, size: 900 << 20, added: 3, changed: 40),
 );
 
+/// The README screenshots are in English and show the current version: their
+/// tests turn this on. Each test file runs on its own, so the others keep the
+/// Italian names.
+bool readmeNames = false;
+
 List<SpaceSummary> sampleSpaces() => [
   SpaceSummary(
     id: 'survival',
@@ -74,7 +79,7 @@ List<SpaceSummary> sampleSpaces() => [
   ),
   SpaceSummary(
     id: 'creativo',
-    name: 'Creativo',
+    name: readmeNames ? 'Creative' : 'Creativo',
     profile: Profile.minecraft,
     createdAt: 0,
     head: sampleGen(57, author: 'carol'),
@@ -82,7 +87,7 @@ List<SpaceSummary> sampleSpaces() => [
   ),
   SpaceSummary(
     id: 'avventura',
-    name: 'Avventura',
+    name: readmeNames ? 'Adventure' : 'Avventura',
     profile: Profile.minecraft,
     createdAt: 0,
     head: sampleGen(212),

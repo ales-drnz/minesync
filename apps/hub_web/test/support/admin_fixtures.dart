@@ -110,7 +110,7 @@ HubUsage sampleUsage() => HubUsage(
 );
 
 SystemInfo sampleSystem() => SystemInfo(
-  version: '0.1.0',
+  version: sampleVersion,
   build: '2026-11-14',
   startedAt: testNow.subtract(const Duration(days: 12, hours: 4)).millisecondsSinceEpoch,
   time: testNow.millisecondsSinceEpoch,
@@ -122,10 +122,10 @@ SystemInfo sampleSystem() => SystemInfo(
   allowedHosts: const ['hub.minesync.internal'],
   admins: const ['alice'],
   dlDir: '/dl',
-  updates: const [
-    UpdateChannel(platform: 'linux-x64', version: '0.1.0', signed: true),
-    UpdateChannel(platform: 'windows-x64', version: '0.1.0', signed: true),
-    UpdateChannel(platform: 'macos-arm64', version: '0.1.0', signed: true),
+  updates: [
+    UpdateChannel(platform: 'linux-x64', version: sampleVersion, signed: true),
+    UpdateChannel(platform: 'windows-x64', version: sampleVersion, signed: true),
+    UpdateChannel(platform: 'macos-arm64', version: sampleVersion, signed: true),
   ],
   timeZone: 'Europe/Rome',
   webDir: '/web',

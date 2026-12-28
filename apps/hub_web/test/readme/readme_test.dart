@@ -34,6 +34,7 @@ Future<void> shot(
 const _phone = Size(390, 844);
 
 void main() {
+  readmeNames = true;
   setUpAll(loadFonts);
 
   testWidgets('overview', (t) async {
