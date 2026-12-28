@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:ms_ui/ms_ui.dart';
 
 import '../l10n/l10n.dart';
+import '../screens/session/session_status.dart';
 import '../state/app_state.dart';
 
 /// App close during a session: the clean shutdown starts by itself (up to
@@ -47,11 +48,12 @@ class _QuitDialogState extends State<QuitDialog> {
         unawaited(
           widget.session.stopAndWait(max: widget.max).then((finished) {
             if (!mounted) return;
+            if (finished) return worldLeftHere(widget.session) ? null : widget.onDone();
             // time ran out with the final upload still running: closing now
             // would leave the lock taken and the world not saved on the hub, so
             // we continue in the background and the app exits when the session
             // ends
-            finished ? widget.onDone() : widget.onBackground();
+            widget.onBackground();
           }),
         );
       });
@@ -65,78 +67,102 @@ class _QuitDialogState extends State<QuitDialog> {
       listenable: widget.session,
       builder: (context, _) {
         final s = widget.session;
-        final c = MsTheme.colorsOf(context);
+        if (!s.active && worldLeftHere(s)) return _left(context);
         // phases: notice (at once), saving (server stopping), upload, release
         final step = switch (s.phase) {
-          SessionPhase.stopping => 1,
           SessionPhase.finalPush => 2,
           SessionPhase.ended || SessionPhase.failed || SessionPhase.cancelled => 4,
           _ => 1,
         };
         final up = s.upload;
         Widget row(int i, String label) {
-          final done = i < step;
-          final now = i == step;
-          return Row(
-            spacing: PixelScope.of(context).d(12),
-            children: [
-              SizedBox(
-                width: PixelScope.of(context).d(16),
-                child: done
-                    ? MsIcon(MsIcons.check, color: c.primary)
-                    : now
-                    ? MsIcon(MsIcons.wait, color: c.primary)
-                    : MsIcon(MsIcons.stop, color: c.onSurfaceVariant),
+          if (i == step && i == 2 && up != null) {
+            return MsRowBox(
+              child: Row(
+                spacing: PixelScope.of(context).d(16),
+                children: [
+                  const MsIcon(MsIcons.upload),
+                  Expanded(child: TransferBar(up, label: label)),
+                ],
               ),
-              Expanded(
-                child: MsText(label, tone: done || now ? MsTextTone.primary : MsTextTone.secondary),
-              ),
-              if (now && i == 2 && up != null)
-                MsText('${(up.fraction * 100).round()}%', role: MsTextRole.bodyS),
-            ],
+            );
+          }
+          return Semantics(
+            liveRegion: i == step,
+            child: MsListRow(
+              leading: i < step
+                  ? MsIcon(MsIcons.check, color: MsTheme.colorsOf(context).free)
+                  : MsIcon(i == step ? MsIcons.wait : MsIcons.clock),
+              title: label,
+              enabled: i <= step,
+              trailing: i > step
+                  ? null
+                  : MsText(i < step ? t.quitDone : t.quitNow, tone: MsTextTone.secondary),
+            ),
           );
         }
 
         return MsDialog(
           title: t.quitTitle,
-          icon: MsIcons.save,
+          icon: MsIcons.upload,
           onDismiss: () {},
           body: MsStack(
-            gap: 12,
             children: [
               MsText(t.quitText(s.name)),
-              Semantics(
-                container: true,
-                liveRegion: true,
-                child: MsStack(
-                  gap: 4,
-                  children: [
-                    row(0, t.quitStepPlayers),
-                    row(1, t.quitStepSave),
-                    row(2, t.quitStepUpload),
-                    row(3, t.quitStepRelease),
-                  ],
-                ),
+              MsList(
+                children: [
+                  row(0, t.quitStepPlayers),
+                  row(1, t.quitStepSave),
+                  row(2, t.quitStepUpload),
+                  row(3, t.quitStepRelease),
+                ],
               ),
-              if (up != null)
-                MsProgress(value: up.fraction, semanticLabel: t.quitProgress)
-              else
-                MsLoading(label: t.quitProgress, child: const MsSkeleton(height: 12)),
               MsText(t.quitHint, tone: MsTextTone.secondary, role: MsTextRole.bodyS),
             ],
           ),
-          actions: [
-            MsButton(
-              label: t.quitBackground,
-              variant: MsButtonVariant.text,
-              onPressed: widget.onBackground,
-            ),
-          ],
+          actions: [MsButton(label: t.quitBackground, onPressed: widget.onBackground)],
         );
       },
     );
   }
+
+  /// The world did not reach the hub: MineSync closes only after this is read.
+  Widget _left(BuildContext context) {
+    final s = widget.session;
+    final t = context.s.session;
+    final d = context.s.sessionDialogs;
+    final (title, text, todo) = s.alerts.contains('spaceGone')
+        ? (t.spaceGoneTitle(s.name), t.spaceGoneText(s.name), null)
+        : s.alerts.contains('lockLost')
+        ? (t.lockLostTitle(s.name), t.lockLostText(s.name), t.lockLostTodo)
+        : (
+            d.notUploadedTitle,
+            d.endedNotUploaded(s.name),
+            d.notUploadedTodo(hubFull: s.alerts.contains('hubDiskFull')),
+          );
+    return MsDialog(
+      key: const ValueKey('left'),
+      title: title,
+      icon: MsIcons.warn,
+      tone: MsDialogTone.danger,
+      onDismiss: () {},
+      body: MsStack(
+        children: [
+          MsText(text),
+          MsFacts([
+            MsFact(context.s.session.folderTerm, s.folder, mono: true),
+            if (todo != null) MsFact(t.whatToDo, todo),
+          ]),
+        ],
+      ),
+      actions: [MsButton(label: d.quitClose, onPressed: widget.onDone)],
+    );
+  }
 }
+
+/// The last changes of [s] are only on this PC: the final upload failed, or the
+/// server was taken or deleted.
+bool worldLeftHere(SessionController s) => controlLost(s) || s.finalUploadFailed;
 
 /// To be wired to `PlatformServices.window.onCloseRequested`: without an
 /// active session it returns true at once; with a session it shows the
@@ -144,7 +170,8 @@ class _QuitDialogState extends State<QuitDialog> {
 /// tray) and returns true when the world is on the hub.
 /// «Continue in the background», or the time [max] running out with the shutdown still going,
 /// hides the window and returns false; the app closes by itself when the
-/// session ends if [onFinishedInBackground] does so.
+/// session ends if [onFinishedInBackground] does so. A world that did not reach
+/// the hub is said before the app closes.
 Future<bool> confirmQuit(
   BuildContext context, {
   Duration max = const Duration(seconds: 60),
@@ -166,7 +193,25 @@ Future<bool> confirmQuit(
       onBackground: () {
         Navigator.of(ctx).pop(false);
         unawaited(app.deps.platform.window.hide());
-        if (onFinishedInBackground != null) unawaited(s.done.then((_) => onFinishedInBackground()));
+        if (onFinishedInBackground == null) return;
+        unawaited(
+          s.done.then((_) async {
+            // nobody was looking: the window comes back to say it
+            if (worldLeftHere(s) && context.mounted) {
+              unawaited(app.deps.platform.window.show());
+              await showMsDialog<void>(
+                context: context,
+                builder: (ctx) => QuitDialog(
+                  session: s,
+                  autoStop: false,
+                  onDone: () => Navigator.of(ctx).pop(),
+                  onBackground: () {},
+                ),
+              );
+            }
+            onFinishedInBackground();
+          }),
+        );
       },
     ),
   );

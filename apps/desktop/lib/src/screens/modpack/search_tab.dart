@@ -53,14 +53,14 @@ class _AddJarDialogState extends State<_AddJarDialog> {
   Widget build(BuildContext context) {
     final s = context.s.modpack;
     return MsDialog(
-      title: s.addJar.replaceAll('…', ''),
+      title: s.addJarTitle,
       icon: MsIcons.plus,
       onDismiss: () => Navigator.of(context).pop(),
       body: MsStack(
         gap: 12,
         children: [
           MsTextInput(
-            label: s.cfPath,
+            label: s.jarPath,
             error: _error,
             controller: _path,
             mono: true,
@@ -72,6 +72,7 @@ class _AddJarDialogState extends State<_AddJarDialog> {
             child: MsSegmented<PackSide>(
               semanticLabel: s.whereLabel,
               value: _side,
+              expand: true,
               segments: sideSegments(s),
               onChanged: (v) => setState(() => _side = v),
             ),
@@ -149,11 +150,10 @@ class _SearchPanelState extends State<SearchPanel> {
       gap: 8,
       children: [
         MsSectionHead(
-          s.searchTitle(ln, d.mcVersion),
+          s.searchTitle,
           trailing: MsButton(
             label: s.addJar,
             size: MsButtonSize.small,
-            variant: MsButtonVariant.text,
             icon: MsIcons.plus,
             onPressed: () => showAddJarDialog(context, mp),
           ),
@@ -166,37 +166,33 @@ class _SearchPanelState extends State<SearchPanel> {
             MsTextInput(
               controller: _q,
               placeholder: s.searchPlaceholder,
+              icon: MsIcons.search,
               semanticLabel: s.searchLabel,
               onChanged: _changed,
               onSubmitted: (v) => unawaited(mp.search(v)),
             ),
-            MsWrap(
-              children: [
-                MsSelect<MrSearchIndex>(
-                  semanticLabel: s.sortLabel,
-                  value: mp.sort,
-                  options: [
-                    MsSelectOption(value: MrSearchIndex.relevance, label: s.sortRelevance),
-                    MsSelectOption(value: MrSearchIndex.downloads, label: s.sortDownloads),
-                    MsSelectOption(value: MrSearchIndex.updated, label: s.sortUpdated),
-                  ],
-                  onChanged: (v) => mp.sort = v,
-                ),
+            MsSelect<MrSearchIndex>(
+              semanticLabel: s.sortLabel,
+              value: mp.sort,
+              options: [
+                MsSelectOption(value: MrSearchIndex.relevance, label: s.sortRelevance),
+                MsSelectOption(value: MrSearchIndex.downloads, label: s.sortDownloads),
+                MsSelectOption(value: MrSearchIndex.updated, label: s.sortUpdated),
               ],
+              onChanged: (v) => mp.sort = v,
             ),
-            MsCheckbox(
-              value: mp.onlyCompatible,
-              label: s.onlyCompatible(widget.space.name),
+            MsSettingRow(
+              title: s.onlyCompatible(widget.space.name),
               description: s.onlyCompatibleHint([ln, ?d.loaderVersion].join(' '), d.mcVersion),
-              onChanged: (v) => mp.onlyCompatible = v,
+              control: MsSwitch(
+                value: mp.onlyCompatible,
+                semanticLabel: s.onlyCompatible(widget.space.name),
+                onChanged: (v) => mp.onlyCompatible = v,
+              ),
             ),
             if (mp.modrinthDown && mp.results.isEmpty)
-              MsEmptyState(
-                title: s.searchDown,
-                text: s.searchDownText,
-                icon: MsIcons.warn,
-                action: MsButton(label: context.s.actions.retry, onPressed: mp.retryModrinth),
-              )
+              // the notice above has the button to try again
+              MsText(s.searchDownText, tone: MsTextTone.secondary)
             else if (mp.searching && mp.results.isEmpty)
               LoadingNote(context.s.actions.loading)
             else if (mp.query.isEmpty)
@@ -213,9 +209,15 @@ class _SearchPanelState extends State<SearchPanel> {
                         s.hitMeta(h.hit.author, s.downloads(h.hit.downloads), h.hit.description),
                       ],
                       trailing: h.installed
-                          ? MsChip(s.chipInstalled, tone: MsChipTone.good)
+                          ? MsStateMark(
+                              icon: MsIcons.check,
+                              label: s.chipInstalled,
+                              tone: MsTone.free,
+                            )
                           : !h.fits
-                          ? MsChip(
+                          ? MsText(
+                              role: MsTextRole.bodyS,
+                              tone: MsTextTone.secondary,
                               h.loaders.isNotEmpty &&
                                       !h.loaders.any(compatibleLoaders(d.loader).contains)
                                   ? s.notFor(ln)

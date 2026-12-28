@@ -36,7 +36,7 @@ void main() {
       await t.pump();
     });
     expect(m[MsConsole], 1);
-    for (final w in [WidgetsApp, Shell, StatusPanel, SavesPanel]) {
+    for (final w in [WidgetsApp, Shell, StatusPanel, FactsPanel]) {
       expect(m[w], isNull, reason: '$w');
     }
   });

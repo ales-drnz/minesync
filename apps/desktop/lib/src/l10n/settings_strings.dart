@@ -8,10 +8,13 @@ abstract final class SettingsStrings {
     Lang.en => const _En(),
   };
 
+  String get title;
+  String get intro;
   String get searchLabel;
   String get searchHint;
   String get sectionsLabel;
   String get noMatch;
+  String noMatchText(String words);
 
   // general
 
@@ -33,8 +36,6 @@ abstract final class SettingsStrings {
   String get subNotifications;
   String get subNetwork;
   String get subInfo;
-  String get searchTitle;
-  String searchSub(String q);
 
   // new settings
   String get worldsDir;
@@ -69,8 +70,6 @@ abstract final class SettingsStrings {
   String get autostartHint;
   String get tray;
   String get trayHint;
-  String get notifications;
-  String get notificationsHint;
   String get notifyFriendOpens;
   String get notifyServerFree;
   String get notifySessionProblems;
@@ -85,8 +84,6 @@ abstract final class SettingsStrings {
   String get notifySessionProblemsHint;
   String get notifyEverySaveHint;
   String get notifyUpdateHint;
-  String get bwPercentHint;
-  String get kibHint;
 
   // per server
   String get javaAuto;
@@ -100,18 +97,18 @@ abstract final class SettingsStrings {
   // network
   String get network;
   String get bandwidth;
-  String get bandwidthHint;
-  String get bandwidthLabel;
+
+  /// What each limit does; [speed] is the limit of «automatic» now, if known.
+  String bwAutoText(String? speed);
+  String get bwPercentText;
+  String get bwFixedText;
+  String get bwNoneText;
   String get bwAuto;
-  String bwAutoMeta(String? measured);
   String get bwPercent;
-  String bwPercentMeta(int percent);
   String get bwFixed;
-  String bwFixedMeta(int kib);
   String get kibLabel;
   String get kibUnit;
   String get bwNone;
-  String get bwNoneMeta;
 
   // info
   String get info;
@@ -136,13 +133,20 @@ abstract final class SettingsStrings {
 final class _It implements SettingsStrings {
   const _It();
   @override
+  String get title => 'Impostazioni';
+  @override
+  String get intro =>
+      'Valgono solo per questo PC. Le regole per tutti sono nell\'hub, alla voce Admin.';
+  @override
   String get searchLabel => 'Cerca nelle impostazioni';
   @override
   String get searchHint => 'Cerca';
   @override
   String get sectionsLabel => 'Sezioni delle impostazioni';
   @override
-  String get noMatch => 'Nessuna impostazione corrisponde alla ricerca.';
+  String get noMatch => 'Nessuna impostazione trovata';
+  @override
+  String noMatchText(String words) => 'Niente contiene “$words”.';
   @override
   String get sectionHub => 'Hub';
   @override
@@ -169,10 +173,6 @@ final class _It implements SettingsStrings {
   String get subNetwork => 'Quanta connessione usano i salvataggi e i download in anticipo.';
   @override
   String get subInfo => 'Versione, aggiornamenti e diagnostica.';
-  @override
-  String get searchTitle => 'Risultati della ricerca';
-  @override
-  String searchSub(String q) => 'Le impostazioni che contengono «$q».';
   @override
   String get worldsDir => 'Cartella dei mondi';
   @override
@@ -241,10 +241,6 @@ final class _It implements SettingsStrings {
   @override
   String get trayHint => 'Un server in esecuzione resta attivo.';
   @override
-  String get notifications => 'Notifiche sul desktop';
-  @override
-  String get notificationsHint => 'Gli avvisi che MineSync mostra sul desktop.';
-  @override
   String get notifyFriendOpens => 'Un giocatore avvia un server';
   @override
   String get notifyServerFree => 'Un server atteso torna libero';
@@ -255,9 +251,9 @@ final class _It implements SettingsStrings {
   @override
   String get notifyUpdate => 'Aggiornamento di MineSync pronto';
   @override
-  String get languageHint => 'La lingua dell\'app. «Come il sistema» segue quella del PC.';
+  String get languageHint => 'La lingua dell\'app. “Come il sistema” segue quella del PC.';
   @override
-  String get themeHint => 'Colori chiari o scuri. «Come il sistema» segue il PC.';
+  String get themeHint => 'Colori chiari o scuri. “Come il sistema” segue il PC.';
   @override
   String get notifyFriendOpensHint => 'Quando qualcuno avvia un server di questo hub.';
   @override
@@ -268,10 +264,6 @@ final class _It implements SettingsStrings {
   String get notifyEverySaveHint => 'Ogni salvataggio caricato sull\'hub mentre ospiti.';
   @override
   String get notifyUpdateHint => 'Una versione nuova è scaricata e si installa al riavvio.';
-  @override
-  String get bwPercentHint => 'La parte della velocità misurata usata per i caricamenti.';
-  @override
-  String get kibHint => 'La velocità massima dei caricamenti durante il gioco.';
   @override
   String get javaAuto => 'Automatico';
   @override
@@ -291,24 +283,21 @@ final class _It implements SettingsStrings {
   @override
   String get bandwidth => 'Limite di banda per i caricamenti';
   @override
-  String get bandwidthHint =>
-      'Durante il gioco i salvataggi vengono caricati sull\'hub senza saturare la connessione.';
+  String bwAutoText(String? speed) => speed == null
+      ? 'Il 70% della velocità, che viene misurata al primo caricamento.'
+      : 'Il 70% della velocità misurata, ora circa $speed/s.';
   @override
-  String get bandwidthLabel => 'Limite di banda';
+  String get bwPercentText => 'Una parte della velocità misurata.';
+  @override
+  String get bwFixedText => 'Sempre la stessa velocità massima.';
+  @override
+  String get bwNoneText => 'Il più veloce possibile.';
   @override
   String get bwAuto => 'Automatico';
   @override
-  String bwAutoMeta(String? measured) => measured == null
-      ? '70% della velocità misurata (la misura avviene al primo caricamento)'
-      : '70% della velocità misurata, ora circa $measured/s';
-  @override
   String get bwPercent => 'Percentuale';
   @override
-  String bwPercentMeta(int percent) => '$percent% della velocità misurata';
-  @override
   String get bwFixed => 'Velocità fissa';
-  @override
-  String bwFixedMeta(int kib) => '$kib KB/s, sempre la stessa';
   @override
   String get kibLabel => 'KB al secondo';
   @override
@@ -316,11 +305,14 @@ final class _It implements SettingsStrings {
   @override
   String get bwNone => 'Nessun limite';
   @override
-  String get bwNoneMeta => 'il più veloce possibile';
-  @override
   String get info => 'Info';
   @override
-  String platform(String os) => os;
+  String platform(String os) => switch (os) {
+    'linux' => 'Linux',
+    'windows' => 'Windows',
+    'macos' => 'macOS',
+    _ => os,
+  };
   @override
   String ready(String version) => '$version pronto';
   @override
@@ -332,7 +324,7 @@ final class _It implements SettingsStrings {
   @override
   String get checkNow => 'Controlla ora';
   @override
-  String get upToDate => 'aggiornato';
+  String get upToDate => 'Aggiornato';
   @override
   String get diagnostics => 'Diagnostica';
   @override
@@ -343,7 +335,7 @@ final class _It implements SettingsStrings {
   String get logs => 'Log';
   @override
   String get logsHint =>
-      'L\'app registra cosa fa e gli errori. Il pacchetto .zip contiene i log e le informazioni tecniche, senza token né il percorso della tua cartella personale.';
+      'Cosa fa l\'app e i suoi errori. Il pacchetto .zip contiene i log e le informazioni tecniche, senza token né il percorso della tua cartella personale.';
   @override
   String get openLogs => 'Apri cartella';
   @override
@@ -357,13 +349,20 @@ final class _It implements SettingsStrings {
 final class _En implements SettingsStrings {
   const _En();
   @override
+  String get title => 'Settings';
+  @override
+  String get intro =>
+      'They apply to this PC only. The rules for everyone are in the hub, under Admin.';
+  @override
   String get searchLabel => 'Search the settings';
   @override
   String get searchHint => 'Search';
   @override
   String get sectionsLabel => 'Settings sections';
   @override
-  String get noMatch => 'No setting matches the search.';
+  String get noMatch => 'No setting found';
+  @override
+  String noMatchText(String words) => 'Nothing contains “$words”.';
   @override
   String get sectionHub => 'Hub';
   @override
@@ -390,10 +389,6 @@ final class _En implements SettingsStrings {
   String get subNetwork => 'How much of the connection saves and early downloads use.';
   @override
   String get subInfo => 'Version, updates and diagnostics.';
-  @override
-  String get searchTitle => 'Search results';
-  @override
-  String searchSub(String q) => 'The settings that contain «$q».';
   @override
   String get worldsDir => 'Worlds folder';
   @override
@@ -461,10 +456,6 @@ final class _En implements SettingsStrings {
   @override
   String get trayHint => 'A running server keeps running.';
   @override
-  String get notifications => 'Desktop notifications';
-  @override
-  String get notificationsHint => 'The alerts MineSync shows on the desktop.';
-  @override
   String get notifyFriendOpens => 'A player starts a server';
   @override
   String get notifyServerFree => 'An awaited server is free';
@@ -475,9 +466,9 @@ final class _En implements SettingsStrings {
   @override
   String get notifyUpdate => 'MineSync update ready';
   @override
-  String get languageHint => 'The language of the app. «Same as the system» follows the PC.';
+  String get languageHint => 'The language of the app. “Same as the system” follows the PC.';
   @override
-  String get themeHint => 'Light or dark colours. «Same as the system» follows the PC.';
+  String get themeHint => 'Light or dark colours. “Same as the system” follows the PC.';
   @override
   String get notifyFriendOpensHint => 'When someone starts a server of this hub.';
   @override
@@ -488,10 +479,6 @@ final class _En implements SettingsStrings {
   String get notifyEverySaveHint => 'Every save uploaded to the hub while you host.';
   @override
   String get notifyUpdateHint => 'A new version is downloaded and installs at the next restart.';
-  @override
-  String get bwPercentHint => 'The share of the measured speed used for uploads.';
-  @override
-  String get kibHint => 'The highest upload speed while playing.';
   @override
   String get javaAuto => 'Automatic';
   @override
@@ -511,24 +498,21 @@ final class _En implements SettingsStrings {
   @override
   String get bandwidth => 'Upload bandwidth limit';
   @override
-  String get bandwidthHint =>
-      'Saves are uploaded to the hub during play without saturating the connection.';
+  String bwAutoText(String? speed) => speed == null
+      ? '70% of the speed, which is measured on the first upload.'
+      : '70% of the measured speed, currently about $speed/s.';
   @override
-  String get bandwidthLabel => 'Bandwidth limit';
+  String get bwPercentText => 'A share of the measured speed.';
+  @override
+  String get bwFixedText => 'Always the same top speed.';
+  @override
+  String get bwNoneText => 'As fast as possible.';
   @override
   String get bwAuto => 'Automatic';
   @override
-  String bwAutoMeta(String? measured) => measured == null
-      ? '70% of the measured speed (measured on the first upload)'
-      : '70% of the measured speed, currently about $measured/s';
-  @override
   String get bwPercent => 'Percentage';
   @override
-  String bwPercentMeta(int percent) => '$percent% of the measured speed';
-  @override
   String get bwFixed => 'Fixed speed';
-  @override
-  String bwFixedMeta(int kib) => '$kib KB/s, always the same';
   @override
   String get kibLabel => 'KB per second';
   @override
@@ -536,11 +520,14 @@ final class _En implements SettingsStrings {
   @override
   String get bwNone => 'No limit';
   @override
-  String get bwNoneMeta => 'as fast as possible';
-  @override
   String get info => 'About';
   @override
-  String platform(String os) => os;
+  String platform(String os) => switch (os) {
+    'linux' => 'Linux',
+    'windows' => 'Windows',
+    'macos' => 'macOS',
+    _ => os,
+  };
   @override
   String ready(String version) => '$version ready';
   @override
@@ -552,7 +539,7 @@ final class _En implements SettingsStrings {
   @override
   String get checkNow => 'Check now';
   @override
-  String get upToDate => 'up to date';
+  String get upToDate => 'Up to date';
   @override
   String get diagnostics => 'Diagnostics';
   @override
@@ -563,7 +550,7 @@ final class _En implements SettingsStrings {
   String get logs => 'Logs';
   @override
   String get logsHint =>
-      'The app records what it does and its errors. The .zip package holds the logs and technical details, without tokens or the path of your home folder.';
+      'What the app does and its errors. The .zip package holds the logs and technical details, without tokens or the path of your home folder.';
   @override
   String get openLogs => 'Open folder';
   @override

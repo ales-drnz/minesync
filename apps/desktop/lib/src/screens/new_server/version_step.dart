@@ -3,7 +3,6 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:ms_modpack/ms_modpack.dart';
-import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
 
 import '../../l10n/l10n.dart';
@@ -12,7 +11,7 @@ import '../modpack/mod_labels.dart';
 import 'wizard.dart';
 
 class VersionStep extends StatelessWidget {
-  const VersionStep({required this.c});
+  const VersionStep({super.key, required this.c});
   final NewServerController c;
 
   @override
@@ -28,33 +27,44 @@ class VersionStep extends StatelessWidget {
         ? (lvs == null ? s.wait : s.needLoader(loaderLabel(context, c.loader)))
         : javaMissing(context, c);
     final next = why == null ? c.next : null;
-    return MsStack(
-      gap: 8,
+    return WizardPage(
+      c: c,
+      title: s.versionTitle,
+      text: s.popular,
+      next: next,
+      why: why,
       children: [
-        MsSectionHead(s.versionTitle),
-        MsStack(
+        if (c.versionError != null)
+          MsAlert(
+            title: s.versionsError,
+            text: s.versionsErrorText,
+            tone: MsTone.error,
+            actions: [MsButton(label: context.s.actions.retry, onPressed: c.loadMcVersions)],
+          ),
+        MsColumns(
+          minWidth: 240,
+          gap: 16,
           children: [
-            ServerNameField(c: c, autofocus: true, onSubmitted: next),
-            if (c.versionError != null) MsAlert(title: s.versionsError, tone: MsTone.stale),
-            MsColumns(
-              minWidth: 300,
-              children: [
-                (
-                  1,
-                  MsStack(
+            (1, ServerNameField(c: c, autofocus: true, onSubmitted: next)),
+            (
+              1,
+              MsStack(
+                gap: 4,
+                children: [
+                  versions == null
+                      ? const MsFieldNotes(label: 'Minecraft', child: MsSkeleton(height: 48))
+                      : MsSelect<String>(
+                          label: 'Minecraft',
+                          value: c.mc,
+                          options: [
+                            for (final (i, v) in versions.take(60).indexed)
+                              MsSelectOption(value: v, label: i == 0 ? s.latest(v) : v),
+                          ],
+                          onChanged: c.setMc,
+                        ),
+                  MsList(
+                    dense: true,
                     children: [
-                      versions == null
-                          ? const MsFieldNotes(label: 'Minecraft', child: MsSkeleton(height: 40))
-                          : MsSelect<String>(
-                              label: 'Minecraft',
-                              help: s.popular,
-                              value: c.mc,
-                              options: [
-                                for (final (i, v) in versions.take(60).indexed)
-                                  MsSelectOption(value: v, label: i == 0 ? s.latest(v) : v),
-                              ],
-                              onChanged: c.setMc,
-                            ),
                       MsCheckbox(
                         value: c.releasesOnly,
                         label: s.releasesOnly,
@@ -63,66 +73,69 @@ class VersionStep extends StatelessWidget {
                           unawaited(c.loadMcVersions());
                         },
                       ),
-                      MsFieldNotes(
-                        label: '${s.memory} (${s.gb(c.memoryGb)})',
-                        help: s.memoryHint,
-                        child: MsSlider(
-                          value: c.memoryGb.toDouble(),
-                          min: 2,
-                          max: 16,
-                          step: 1,
-                          semanticLabel: s.memory,
-                          semanticFormatter: (v) => s.gb(v.round()),
-                          onChanged: (v) {
-                            c.memoryGb = v.round();
-                            c.go(NsStep.version);
-                          },
-                        ),
-                      ),
                     ],
                   ),
-                ),
-                (
-                  1,
-                  MsFieldNotes(
-                    label: s.loader,
-                    child: MsRadioGroup<Loader>(
-                      semanticLabel: s.loader,
-                      value: c.loader,
-                      options: [
-                        for (final l in [
-                          Loader.vanilla,
-                          Loader.fabric,
-                          Loader.quilt,
-                          Loader.neoforge,
-                          Loader.forge,
-                        ])
-                          MsRadioOption(
-                            value: l,
-                            label: l == Loader.vanilla ? s.vanillaTitle : loaderLabel(context, l),
-                            description: [
-                              s.loaderText(l.name),
-                              if (l == c.loader && l != Loader.vanilla)
-                                lvs == null
-                                    ? '…'
-                                    : c.loaderVersion == null
-                                    ? s.noLoaderVersions
-                                    : s.recommendedVersion(c.loaderVersion!),
-                            ].join(' '),
-                          ),
-                      ],
-                      onChanged: c.setLoader,
-                    ),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
-            javaAlert(context, c),
           ],
         ),
-        MsWrap(
-          end: true,
-          children: [WizardNav(c: c, next: next, why: why)],
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            MsSectionHead(s.loader),
+            MsRadioGroup<Loader>(
+              semanticLabel: s.loader,
+              columns: 2,
+              value: c.loader,
+              options: [
+                for (final l in const [
+                  Loader.vanilla,
+                  Loader.fabric,
+                  Loader.quilt,
+                  Loader.neoforge,
+                  Loader.forge,
+                ])
+                  MsRadioOption(
+                    value: l,
+                    label: loaderLabel(context, l),
+                    description: l == c.loader && l != Loader.vanilla
+                        ? lvs == null
+                              ? s.wait
+                              : c.loaderVersion == null
+                              ? s.noLoaderVersions
+                              : s.recommendedVersion(c.loaderVersion!)
+                        : s.loaderText(l.name),
+                  ),
+              ],
+              onChanged: c.setLoader,
+            ),
+          ],
+        ),
+        MsList(
+          children: [
+            ?javaRow(context, c),
+            MsSettingRow(
+              title: s.memory,
+              description: s.memoryHint,
+              value: s.gb(c.memoryGb),
+              control: SizedBox(
+                width: PixelScope.of(context).d(200),
+                child: MsSlider(
+                  value: c.memoryGb.toDouble(),
+                  min: 2,
+                  max: 16,
+                  step: 1,
+                  semanticLabel: s.memory,
+                  semanticFormatter: (v) => s.gb(v.round()),
+                  onChanged: (v) {
+                    c.memoryGb = v.round();
+                    c.go(NsStep.version);
+                  },
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );

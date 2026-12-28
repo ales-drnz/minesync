@@ -1,10 +1,13 @@
 // First run: welcome, invalid address, hub that does not answer or does not
 // recognize the PC, hub that answers (nothing saved before «Start»).
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minesync_desktop/src/state/app_state.dart';
 import 'package:ms_core/ms_core.dart';
 import 'package:ms_protocol/ms_protocol.dart';
+import 'package:ms_ui/ms_ui.dart';
 
 import 'support/app_harness.dart';
 import 'support/finders.dart';
@@ -32,7 +35,9 @@ void main() {
     await t.tap(msButton('Connetti'));
     await t.pump();
     expect(msText('Hub non raggiungibile'), findsOneWidget);
-    expect(msText('Cosa fare'), findsOneWidget);
+    expect(msTextContaining('Nessuna risposta da 192.0.2.10:8084'), findsOneWidget);
+    expect(msTextContaining('Apri ZeroTier'), findsOneWidget);
+    expect(msTextContaining('Su questo PC non è cambiato niente.'), findsOneWidget);
     expect(s.config.hub, isNull);
     await t.tap(msButton('Cambia indirizzo'));
     await t.pump();
@@ -57,9 +62,26 @@ void main() {
     await t.tap(msButton('Connetti'));
     await t.pump();
     expect(msText('Ciao, alice'), findsOneWidget);
-    expect(msText('3 server disponibili'), findsOneWidget);
-    expect(msButton('Inizia'), findsOneWidget);
+    expect(msTextContaining('3 server disponibili'), findsOneWidget);
+    expect(find.byWidgetPredicate((w) => w is MsKey && w.label == 'Inizia'), findsOneWidget);
     expect(s.config.hub, isNull);
+  });
+
+  testWidgets('connecting: what is being done, and Annulla goes back', (t) async {
+    final answer = Completer<(HubInfo, List<SpaceSummary>)>();
+    final s = firstRunState()..debugProbeHub = (_) => answer.future;
+    await pumpApp(t, s);
+    await t.enterText(find.byType(EditableText), '192.0.2.10:8084');
+    await t.tap(msButton('Connetti'));
+    await t.pump();
+    expect(msText('Contatto con l\'hub'), findsOneWidget);
+    await t.tap(msButton('Annulla'));
+    await t.pump();
+    expect(msText('Benvenuto'), findsOneWidget);
+    // an answer that comes later does not move the page
+    answer.complete((sampleHub(), sampleSpaces()));
+    await t.pump();
+    expect(msText('Benvenuto'), findsOneWidget);
   });
 
   testWidgets('first run: golden', (t) async {

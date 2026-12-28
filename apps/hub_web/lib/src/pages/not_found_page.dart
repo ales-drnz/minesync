@@ -23,7 +23,6 @@ class NotFoundPage extends StatelessWidget {
           action: MsButton(
             label: s.backToServers,
             variant: MsButtonVariant.primary,
-            icon: MsIcons.server,
             onPressed: () => context.go(HubRoutes.overview),
           ),
         ),

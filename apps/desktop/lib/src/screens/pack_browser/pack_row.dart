@@ -39,12 +39,12 @@ class PackRow extends StatelessWidget {
                     Expanded(
                       child: MsText.rich([
                         MsSpan(hit.title, strong: true),
-                        if (hit.author.isNotEmpty) MsSpan('  ${s.by(hit.author)}'),
+                        if (hit.author.isNotEmpty) MsSpan(', ${s.by(hit.author)}'),
                       ], maxLines: 1),
                     ),
                     if (hit.serverSide == MrEnv.unsupported) ...[
                       const PixelGap(8, 0),
-                      MsChip(s.clientOnlyChip, tone: MsChipTone.good),
+                      MsChip(s.clientOnlyChip),
                     ],
                   ],
                 ),

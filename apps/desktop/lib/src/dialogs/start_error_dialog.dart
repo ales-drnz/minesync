@@ -12,6 +12,19 @@ import '../state/app_state.dart';
 /// What to do after a startup error.
 enum StartErrorAction { retry, settings, close }
 
+/// Why [server] did not start, and what to do.
+String startErrorText(AppStrings s, String server, Object e) {
+  final t = s.sessionDialogs;
+  return switch (e) {
+    JavaMissing(:final required) => t.javaText(server, required),
+    NoLaunchFound() => t.noLaunchText,
+    EulaDeclined() => t.eulaDeclinedText,
+    GuardMissing() => t.guardMissingText,
+    ServerStillRunning() => t.serverStillRunningText,
+    _ => errorText(s, e),
+  };
+}
+
 class StartErrorDialog extends StatelessWidget {
   const StartErrorDialog({
     super.key,
@@ -29,26 +42,17 @@ class StartErrorDialog extends StatelessWidget {
     final t = context.s.sessionDialogs;
     final e = error;
     final java = e is JavaMissing ? e.required : null;
-    final text = switch (e) {
-      JavaMissing(:final required) => t.javaText(server, required),
-      NoLaunchFound() => t.noLaunchText,
-      EulaDeclined() => t.eulaDeclinedText,
-      GuardMissing() => t.guardMissingText,
-      ServerStillRunning() => t.serverStillRunningText,
-      _ => errorText(context.s, e),
-    };
     final disk = e is SyncException && e.kind == SyncErrorKind.localDiskFull;
     return MsDialog(
       title: java != null ? t.javaTitle(java) : t.startErrorTitle(server),
-      tone: MsDialogTone.normal,
+      tone: MsDialogTone.warn,
       icon: java != null ? MsIcons.java : (disk ? MsIcons.disk : MsIcons.warn),
       onDismiss: () => onAction(StartErrorAction.close),
       body: MsStack(
-        gap: 12,
         children: [
-          MsText(text),
+          MsText(startErrorText(context.s, server, e)),
           MsAlert(
-            tone: MsTone.free,
+            tone: MsTone.neutral,
             icon: MsIcons.check,
             title: t.nothingTouched,
             text: t.nothingTouchedText,
@@ -57,20 +61,20 @@ class StartErrorDialog extends StatelessWidget {
             MsText(t.javaHint(java), tone: MsTextTone.secondary, role: MsTextRole.bodyS),
         ],
       ),
-      actions: [
+      leadingActions: [
         if (java != null)
           MsButton(
             label: t.openSettings,
-            variant: MsButtonVariant.text,
             icon: MsIcons.gear,
             onPressed: () => onAction(StartErrorAction.settings),
           ),
+      ],
+      actions: [
         MsButton(label: context.s.actions.close, onPressed: () => onAction(StartErrorAction.close)),
         MsButton(
           label: context.s.actions.retry,
           variant: MsButtonVariant.primary,
           icon: MsIcons.refresh,
-          autofocus: true,
           onPressed: () => onAction(StartErrorAction.retry),
         ),
       ],

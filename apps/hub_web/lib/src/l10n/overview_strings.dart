@@ -1,5 +1,5 @@
-// Overview texts: header, summary, server cards, Activity feed, «New server»
-// dialog.
+// Texts of the page of the servers: disk of the hub, figures, no servers, «New
+// server» dialog.
 import 'package:ms_l10n/ms_l10n.dart';
 
 abstract final class OverviewStrings {
@@ -8,12 +8,12 @@ abstract final class OverviewStrings {
     Lang.en => const _En(),
   };
 
-  String get pageTitle;
   String get title;
   String get newServer;
 
-  String get diskTitle;
-  String diskText(String free, String total, String pct, String minFree);
+  /// [full] when saves are refused already, not only soon.
+  String diskTitle({required bool full});
+  String diskText(String free, String total, String pct, String minFree, {required bool full});
   String get diskMemberNote;
   String get diskAction;
 
@@ -21,32 +21,16 @@ abstract final class OverviewStrings {
   String get statServers;
   String get statOpen;
   String get statPlayers;
-  String get statDisk;
+  String statDisk(String free, String total);
   String get statDiskBar;
   String diskFreeOf(String free, String total);
 
-  String get worlds;
-  String openServer(String name);
   String online(int n);
-  String get openSince;
   String lastSave(String ago);
-  String get lastSaved;
-  String get neverSaved;
-  String staleText(String who, String? since);
 
   String get emptyTitle;
   String get emptyAdmin;
   String get emptyMember;
-
-  String get activity;
-  String get filterLabel;
-  String get filterAll;
-  String get filterSessions;
-  String get filterSaves;
-  String get filterAdmin;
-  String get activityList;
-  String get noActivity;
-  String get showOlder;
 
   String get nsTitle;
   String get nsName;
@@ -64,19 +48,17 @@ abstract final class OverviewStrings {
 final class _It implements OverviewStrings {
   const _It();
   @override
-  String get pageTitle => 'Server';
-  @override
   String get title => 'Server';
   @override
   String get newServer => 'Nuovo server';
   @override
-  String get diskTitle => 'Disco dell\'hub quasi pieno';
+  String diskTitle({required bool full}) => 'Disco dell\'hub ${full ? '' : 'quasi '}pieno';
   @override
-  String diskText(String free, String total, String pct, String minFree) =>
-      'Liberi $free su $total ($pct). Sotto $minFree i salvataggi vengono rifiutati.';
+  String diskText(String free, String total, String pct, String minFree, {required bool full}) =>
+      'Liberi $free su $total ($pct). ${full ? 'I salvataggi vengono rifiutati finché non sono '
+                'liberi almeno $minFree.' : 'Sotto $minFree i salvataggi vengono rifiutati.'}';
   @override
-  String get diskMemberNote =>
-      'Le regole di pulizia sono gestite dagli admin e sono visibili nella scheda «Storia» di ogni server.';
+  String get diskMemberNote => 'Le regole di pulizia sono gestite dagli admin.';
   @override
   String get diskAction => 'Storia e disco';
   @override
@@ -88,29 +70,15 @@ final class _It implements OverviewStrings {
   @override
   String get statPlayers => 'Giocatori ora';
   @override
-  String get statDisk => 'Disco hub';
+  String statDisk(String free, String total) => 'Disco dell\'hub, ${diskFreeOf(free, total)}';
   @override
   String get statDiskBar => 'Disco dell\'hub usato';
   @override
   String diskFreeOf(String free, String total) => 'liberi $free su $total';
   @override
-  String get worlds => 'I tuoi mondi';
-  @override
-  String openServer(String name) => 'Apri $name';
-  @override
   String online(int n) => '$n online';
   @override
-  String get openSince => 'Aperto da ';
-  @override
   String lastSave(String ago) => ', ultimo salvataggio $ago';
-  @override
-  String get lastSaved => 'Ultimo salvataggio';
-  @override
-  String get neverSaved => 'Vuoto: il mondo arriva con il primo salvataggio dall\'app.';
-  @override
-  String staleText(String who, String? since) =>
-      'Nessun segnale dal PC di $who${since == null ? '' : ' da $since'}. '
-      'Si può liberare dalla pagina del server.';
   @override
   String get emptyTitle => 'Ancora nessun server';
   @override
@@ -118,24 +86,6 @@ final class _It implements OverviewStrings {
       'Crea il primo server. Il mondo arriva qui alla prima apertura dall\'app.';
   @override
   String get emptyMember => 'I server creati dagli admin compaiono qui.';
-  @override
-  String get activity => 'Attività';
-  @override
-  String get filterLabel => 'Filtra attività';
-  @override
-  String get filterAll => 'Tutto';
-  @override
-  String get filterSessions => 'Sessioni';
-  @override
-  String get filterSaves => 'Salvataggi';
-  @override
-  String get filterAdmin => 'Admin';
-  @override
-  String get activityList => 'Attività recenti';
-  @override
-  String get noActivity => 'Nessuna attività per ora.';
-  @override
-  String get showOlder => 'Mostra le precedenti';
   @override
   String get nsTitle => 'Nuovo server';
   @override
@@ -163,19 +113,17 @@ final class _It implements OverviewStrings {
 final class _En implements OverviewStrings {
   const _En();
   @override
-  String get pageTitle => 'Servers';
-  @override
   String get title => 'Servers';
   @override
   String get newServer => 'New server';
   @override
-  String get diskTitle => 'Hub disk nearly full';
+  String diskTitle({required bool full}) => 'Hub disk ${full ? '' : 'nearly '}full';
   @override
-  String diskText(String free, String total, String pct, String minFree) =>
-      '$free free of $total ($pct). Below $minFree saves are refused.';
+  String diskText(String free, String total, String pct, String minFree, {required bool full}) =>
+      '$free free of $total ($pct). ${full ? 'Saves are refused until at least $minFree is '
+                'free.' : 'Below $minFree saves are refused.'}';
   @override
-  String get diskMemberNote =>
-      'Cleanup rules are managed by admins and shown in the «History» tab of each server.';
+  String get diskMemberNote => 'Cleanup rules are managed by admins.';
   @override
   String get diskAction => 'History and disk';
   @override
@@ -187,29 +135,15 @@ final class _En implements OverviewStrings {
   @override
   String get statPlayers => 'Players now';
   @override
-  String get statDisk => 'Hub disk';
+  String statDisk(String free, String total) => 'Hub disk, ${diskFreeOf(free, total)}';
   @override
   String get statDiskBar => 'Hub disk used';
   @override
   String diskFreeOf(String free, String total) => '$free free of $total';
   @override
-  String get worlds => 'Your worlds';
-  @override
-  String openServer(String name) => 'Open $name';
-  @override
   String online(int n) => '$n online';
   @override
-  String get openSince => 'Open for ';
-  @override
   String lastSave(String ago) => ', last save $ago';
-  @override
-  String get lastSaved => 'Last save';
-  @override
-  String get neverSaved => 'Empty: the world arrives with the first save from the app.';
-  @override
-  String staleText(String who, String? since) =>
-      'No signal from $who\'s PC${since == null ? '' : ' for $since'}. '
-      'It can be freed from the server page.';
   @override
   String get emptyTitle => 'No servers yet';
   @override
@@ -217,24 +151,6 @@ final class _En implements OverviewStrings {
       'Create the first server. The world arrives here the first time it is opened from the app.';
   @override
   String get emptyMember => 'Servers created by admins appear here.';
-  @override
-  String get activity => 'Activity';
-  @override
-  String get filterLabel => 'Filter activity';
-  @override
-  String get filterAll => 'All';
-  @override
-  String get filterSessions => 'Sessions';
-  @override
-  String get filterSaves => 'Saves';
-  @override
-  String get filterAdmin => 'Admin';
-  @override
-  String get activityList => 'Recent activity';
-  @override
-  String get noActivity => 'No activity yet.';
-  @override
-  String get showOlder => 'Show older';
   @override
   String get nsTitle => 'New server';
   @override

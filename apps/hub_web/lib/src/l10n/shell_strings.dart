@@ -1,5 +1,5 @@
-// Frame texts: header, connection state, hub offline, access denied, page not
-// found, reserved area, page titles.
+// Frame texts: header, access denied, page not found, reserved area, page
+// titles.
 import 'package:ms_l10n/ms_l10n.dart';
 
 abstract final class ShellStrings {
@@ -13,11 +13,6 @@ abstract final class ShellStrings {
   String get navServers;
   String get navDownload;
   String get navAdmin;
-  String live(int latencyMs);
-  String get liveShort;
-  String get liveTip;
-  String get offline;
-  String get connecting;
   String get roleAdmin;
   String get roleMember;
   String get langLabel;
@@ -61,16 +56,6 @@ final class _It implements ShellStrings {
   @override
   String get navAdmin => 'Admin';
   @override
-  String live(int latencyMs) => '$latencyMs ms';
-  @override
-  String get liveShort => 'Online';
-  @override
-  String get liveTip => 'Aggiornamenti in tempo reale attivi';
-  @override
-  String get offline => 'Offline';
-  @override
-  String get connecting => 'Connessione…';
-  @override
   String get roleAdmin => 'admin';
   @override
   String get roleMember => 'membro';
@@ -104,7 +89,7 @@ final class _It implements ShellStrings {
   String get deniedStep3 => 'Richiedi l\'autorizzazione';
   @override
   String get deniedStep3Text =>
-      'Dopo l\'approvazione di un admin, il dispositivo viene riconosciuto.';
+      'Chiedi a un admin dell\'hub. Dopo l\'approvazione il dispositivo viene riconosciuto.';
   @override
   String get whatIsZeroTier => 'Cos\'è ZeroTier?';
   @override
@@ -134,16 +119,6 @@ final class _En implements ShellStrings {
   String get navDownload => 'Download';
   @override
   String get navAdmin => 'Admin';
-  @override
-  String live(int latencyMs) => '$latencyMs ms';
-  @override
-  String get liveShort => 'Online';
-  @override
-  String get liveTip => 'Real-time updates on';
-  @override
-  String get offline => 'Offline';
-  @override
-  String get connecting => 'Connecting…';
   @override
   String get roleAdmin => 'admin';
   @override
@@ -177,7 +152,7 @@ final class _En implements ShellStrings {
   @override
   String get deniedStep3 => 'Request authorisation';
   @override
-  String get deniedStep3Text => 'Once an admin approves it, the device is recognised.';
+  String get deniedStep3Text => 'Ask an admin of the hub. Once approved, the device is recognised.';
   @override
   String get whatIsZeroTier => 'What is ZeroTier?';
   @override

@@ -1,9 +1,9 @@
-// Game session (canvas "AppSession"): state and phases, saves on the
-// hub, how friends join, players, server, console with filters, search
-// and commands, recent notices and serious notices. Opens by itself the
+// Game session: serious notices, state and phases, how friends join, players,
+// facts, console with filters, search and commands. Opens by itself the
 // dialogs the session asks for (EULA, conflict, crash, outcome, start
 // errors).
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -163,9 +163,15 @@ class _SessionScreenState extends State<SessionScreen> {
         final a = await showCrashDialog(context, server: s.name, crash: crash, latest: _crash);
         _crashOpen = false;
         if (a == CrashAction.dontRestart && s.active) await s.stop();
+        final console = _consoleKey.currentContext;
+        if (a == CrashAction.console && console != null && console.mounted) {
+          await Scrollable.ensureVisible(console);
+        }
       case SignalHubBack():
         ToastScope.of(context).show(MsToastData(t.hubBackTitle, detail: t.hubBackText));
-      case SignalEnded(:final ok) when ok && s.alerts.isEmpty:
+      // not over another dialog (MineSync that closes): the page says it too
+      case SignalEnded(:final ok)
+          when ok && s.alerts.isEmpty && (ModalRoute.of(context)?.isCurrent ?? true):
         final app = AppStateScope.read(context);
         final again = await showSessionEnded(context, s);
         if (again) {
@@ -200,38 +206,39 @@ class _SessionScreenState extends State<SessionScreen> {
   Widget _page(BuildContext context, SessionController s) {
     final app = AppStateScope.read(context);
     final g = PixelScope.of(context);
-    // the same bar as the other server tabs (Mods too)
-    final tabs = ServerTabs(space: widget.space, current: ServerTab.overview);
-    // tabs at the same distance from the content as the other pages of the
-    // server (ScreenBody): switching from one to another they do not move
-    final head = <Widget>[
-      MsStack(
-        gap: 16,
-        children: [
-          tabs,
-          MsStack(
-            gap: 24,
-            children: [
-              ...sessionAlerts(context, s, onRetry: () => _playAgain(app)),
-              StatusPanel(session: s, onSave: _save, onStop: _stop, onBack: () => _back(app)),
-            ],
-          ),
-        ],
-      ),
-    ];
-    final side = MsStack(
-      gap: 16,
+    // tabs above everything and at the same distance from the content as the
+    // other pages of the server (ScreenBody): from one to another they do not
+    // move
+    final head = MsStack(
+      gap: 24,
       children: [
-        SavesPanel(session: s),
-        AddressPanel(session: s),
-        PlayersPanel(session: s),
-        ServerPanel(session: s),
-        NoticesPanel(session: s),
+        ServerTabs(space: widget.space, current: ServerTab.overview),
+        ...sessionAlerts(context, s),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            LagNotice(session: s),
+            StatusPanel(
+              session: s,
+              onSave: _save,
+              onStop: _stop,
+              onRetry: () => _playAgain(app),
+              onBack: () => _back(app),
+            ),
+          ],
+        ),
+      ],
+    );
+    final side = MsStack(
+      gap: 32,
+      children: [
+        if (s.active) ...[AddressPanel(session: s), PlayersPanel(session: s)],
+        FactsPanel(session: s),
+        if (s.notices.isNotEmpty) NoticesPanel(session: s),
       ],
     );
     final console = SessionConsole(key: _consoleKey, session: s, searchFocus: _searchFocus);
-    // same margins as ScreenBody
-    final pad = EdgeInsets.all(pagePadding(context));
+    final pad = pagePadding(context);
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyS, control: true): _save,
@@ -240,47 +247,60 @@ class _SessionScreenState extends State<SessionScreen> {
       child: FocusTraversalGroup(
         child: LayoutBuilder(
           builder: (context, box) {
-            final width = box.maxWidth - pad.horizontal;
-            final tall = box.maxHeight >= g.d(720);
-            // narrow or short window: everything in one column, scrolling
-            // together
-            if (width < g.d(860) || !tall) {
-              return SingleChildScrollView(
-                padding: pad,
-                child: MsStack(
-                  gap: 24,
-                  children: [
-                    ...head,
-                    side,
-                    SizedBox(height: g.d(480), child: console),
-                  ],
-                ),
-              );
-            }
-            // like a control panel: fixed header, side column that scrolls
-            // on its own, console down to the bottom
-            return Padding(
-              padding: pad,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  MsStack(gap: 24, children: head),
-                  SizedBox(height: g.d(24)),
-                  Expanded(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        SizedBox(
-                          width: g.d(360),
-                          child: SingleChildScrollView(child: side),
+            // up to the width of ScreenBody, from the left
+            final width = math.min(box.maxWidth - pad * 2, g.d(MsWidths.page));
+            final columns = width >= g.d(860);
+            return CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(pad, pad, box.maxWidth - pad - width, pad),
+                  sliver: SliverMainAxisGroup(
+                    slivers: [
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: EdgeInsets.only(bottom: g.d(24)),
+                          child: head,
                         ),
-                        SizedBox(width: g.d(24)),
-                        Expanded(child: console),
-                      ],
-                    ),
+                      ),
+                      if (!columns) ...[
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: EdgeInsets.only(bottom: g.d(32)),
+                            child: side,
+                          ),
+                        ),
+                        SliverToBoxAdapter(
+                          child: SizedBox(height: g.d(480), child: console),
+                        ),
+                      ] else
+                        // like a control panel: the console goes down to the
+                        // bottom, the column beside it scrolls on its own; the
+                        // page scrolls only where the console would be too low
+                        SliverLayoutBuilder(
+                          builder: (context, c) => SliverToBoxAdapter(
+                            child: SizedBox(
+                              height: math.max(
+                                g.d(400),
+                                box.maxHeight - pad * 2 - c.precedingScrollExtent,
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  SizedBox(
+                                    width: g.d(360),
+                                    child: SingleChildScrollView(child: side),
+                                  ),
+                                  SizedBox(width: g.d(24)),
+                                  Expanded(child: console),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             );
           },
         ),

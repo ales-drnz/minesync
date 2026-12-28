@@ -1,21 +1,21 @@
-// Settings (canvas "AppSettings"): app preferences on this PC (language,
-// theme, style, size, animations, start with the system, notification
-// area, notifications), bandwidth limit and information. A server's
-// preferences (folder, Java, memory, shutdown) are on its page.
-// Changes save by themselves.
-import 'dart:async';
-import 'dart:io';
+// Settings of the app on this PC, one section at a time: a file each in
+// settings/, that gives the rows. Changes save by themselves. The preferences of
+// a server (folder, Java, memory, shutdown) are on its page.
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:ms_log/ms_log.dart' show LogSystem, Logger, logDir;
-import 'package:ms_protocol/ms_protocol.dart' show minesyncVersion;
 import 'package:ms_ui/ms_ui.dart';
 
 import '../l10n/l10n.dart';
-import '../platform/diagnostics.dart';
 import '../state/app_state.dart';
 import 'common.dart';
+import 'settings/about.dart';
+import 'settings/appearance.dart';
+import 'settings/hub.dart';
+import 'settings/network.dart';
+import 'settings/notifications.dart';
+import 'settings/servers.dart';
+import 'settings/startup.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -24,94 +24,70 @@ class SettingsScreen extends StatefulWidget {
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-/// One settings row: label, explanation and control. The words are used
-/// by the search.
-final class _Item {
-  const _Item(this.label, this.control, {required this.hint, this.group = false});
-  final String label;
-
-  /// Subtitle: every row has one.
-  final String? hint;
-  final Widget control;
-
-  /// Checkboxes and choices with a description: they go below the label at
-  /// full width; the other controls sit on the right.
-  final bool group;
-
-  bool matches(String q) =>
-      q.isEmpty || label.toLowerCase().contains(q) || (hint?.toLowerCase().contains(q) ?? false);
-}
-
 class _SettingsScreenState extends State<SettingsScreen> {
   final _search = TextEditingController();
   final _searchFocus = FocusNode(debugLabel: 'settings search');
-
-  /// The section shown: one page per section.
-  int _section = 0;
-  bool? _autostart;
-  late final _kib = TextEditingController();
-  late final _worlds = TextEditingController();
   final _scroll = ScrollController();
-
-  @override
-  void initState() {
-    super.initState();
-    final app = AppStateScope.read(context);
-    unawaited(
-      app.deps.platform.autostart.enabled.then((v) {
-        if (mounted) setState(() => _autostart = v);
-      }),
-    );
-    _kib.text = '${UploadLimit.fromPrefs(app.config.prefs).kib}';
-    _worlds.text = app.displayPath(app.worldsDir);
-  }
+  final _sizeRow = GlobalKey();
+  int _section = 0;
 
   @override
   void dispose() {
     _search.dispose();
     _searchFocus.dispose();
-    _kib.dispose();
-    _worlds.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
   /// Opens the page of section [i] from the start.
   void _go(int i) {
+    _search.clear();
     setState(() => _section = i);
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
-  Future<void> _setLimit(AppState app, UploadLimit l) async {
-    await app.setPref('uploadLimit', l.toJson());
-    final measured = (app.config.prefs[measuredUploadPref] as num?)?.toInt();
-    app.session?.setUploadLimit(l.bytesPerSecond(app.session?.measuredUploadBps ?? measured));
+  /// Changes the interface size with its own row still under the eyes: the page
+  /// scrolls by as much as the row would move.
+  Future<void> _setSize(AppState app, int step) {
+    double? top() => switch (_sizeRow.currentContext?.findRenderObject()) {
+      final RenderBox box when box.attached => box.localToGlobal(Offset.zero).dy,
+      _ => null,
+    };
+    final before = top();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final after = top();
+      if (before == null || after == null || !_scroll.hasClients) return;
+      final p = _scroll.position;
+      p.jumpTo((p.pixels + after - before).clamp(p.minScrollExtent, p.maxScrollExtent));
+    });
+    return app.setSizeStep(step);
   }
 
   @override
   Widget build(BuildContext context) {
     final app = AppStateScope.of(context);
     final t = context.s.settings;
-    final q = _search.text.trim().toLowerCase();
-    // name, subtitle (at the top of the page), icon and rows
+    // name, line under it, icon and rows
     final sections = [
-      (t.sectionHub, t.subHub, MsIcons.server, _hub(context, app)),
-      (t.sectionServers, t.subServers, MsIcons.folder, _servers(context, app)),
-      (t.sectionLook, t.subLook, MsIcons.sun, _look(context, app)),
-      (t.sectionStartup, t.subStartup, MsIcons.window, _startup(context, app)),
-      (t.sectionNotifications, t.subNotifications, MsIcons.bell, _notifications(context, app)),
-      (t.network, t.subNetwork, MsIcons.signal, _network(context, app)),
-      (t.info, t.subInfo, MsIcons.info, _info(context, app)),
+      (t.sectionHub, t.subHub, MsIcons.server, hubRows(context, app)),
+      (t.sectionServers, t.subServers, MsIcons.folder, serverRows(context, app)),
+      (
+        t.sectionLook,
+        t.subLook,
+        MsIcons.sun,
+        appearanceRows(context, app, sizeKey: _sizeRow, onSize: (step) => _setSize(app, step)),
+      ),
+      (t.sectionStartup, t.subStartup, MsIcons.window, startupRows(context, app)),
+      (t.sectionNotifications, t.subNotifications, MsIcons.bell, notificationRows(context, app)),
+      (t.network, t.subNetwork, MsIcons.signal, networkRows(context, app)),
+      (t.info, t.subInfo, MsIcons.info, aboutRows(context, app)),
     ];
-    // one page per section; when searching, entries from all are seen, each
-    // section with its name
+    final words = _search.text.trim();
     final found = [
-      for (final (title, _, _, items) in sections)
-        if (items.where((it) => it.matches(q)).toList() case final shown when shown.isNotEmpty)
-          (title, shown),
+      for (final (title, _, _, rows) in sections)
+        if (rows.where((r) => _matches(r, words)).toList() case final rows when rows.isNotEmpty)
+          (title, rows),
     ];
-    final ready = app.deps.platform.updates.ready;
-
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyF, control: true): _searchFocus.requestFocus,
@@ -119,507 +95,59 @@ class _SettingsScreenState extends State<SettingsScreen> {
       child: SingleChildScrollView(
         controller: _scroll,
         padding: EdgeInsets.all(pagePadding(context)),
-        child: MsSectionedPage<int>(
-          semanticLabel: t.sectionsLabel,
-          // while searching no section is the current one
-          value: q.isEmpty ? _section : -1,
-          sections: [
-            for (final (i, (name, sub, icon, _)) in sections.indexed)
-              MsPageSection(
-                value: i,
-                label: name,
-                icon: icon,
-                text: sub,
-                // the version ready to install
-                figure: i == sections.length - 1 ? ready : null,
+        child: MsStack(
+          gap: 24,
+          children: [
+            MsPageHead(title: t.title, text: t.intro),
+            MsSectionedPage<int>(
+              semanticLabel: t.sectionsLabel,
+              // while searching no section is the current one
+              value: words.isEmpty ? _section : -1,
+              sections: [
+                for (final (i, (name, sub, icon, _)) in sections.indexed)
+                  MsPageSection(
+                    value: i,
+                    label: name,
+                    icon: icon,
+                    text: sub,
+                    // the version ready to install
+                    figure: i == sections.length - 1 ? app.deps.platform.updates.ready : null,
+                  ),
+              ],
+              onChanged: _go,
+              search: MsTextInput(
+                key: const ValueKey('settings-search'),
+                controller: _search,
+                focusNode: _searchFocus,
+                icon: MsIcons.search,
+                placeholder: t.searchHint,
+                semanticLabel: t.searchLabel,
+                onChanged: (_) => setState(() {}),
               ),
+              child: words.isEmpty
+                  ? MsList(key: ValueKey(_section), children: sections[_section].$4)
+                  : found.isEmpty
+                  ? MsEmptyState(icon: MsIcons.search, title: t.noMatch, text: t.noMatchText(words))
+                  : MsStack(
+                      gap: 24,
+                      children: [
+                        for (final (title, rows) in found)
+                          MsStack(
+                            gap: 0,
+                            children: [
+                              MsSectionHead(title),
+                              MsList(children: rows),
+                            ],
+                          ),
+                      ],
+                    ),
+            ),
           ],
-          onChanged: (i) {
-            if (_search.text.isNotEmpty) _search.clear();
-            _go(i);
-          },
-          search: MsTextInput(
-            key: const ValueKey('settings-search'),
-            controller: _search,
-            focusNode: _searchFocus,
-            icon: MsIcons.search,
-            placeholder: t.searchHint,
-            semanticLabel: t.searchLabel,
-            onChanged: (_) => setState(() {}),
-          ),
-          child: q.isEmpty
-              ? _rows(sections[_section].$4)
-              : MsStack(
-                  gap: 24,
-                  children: [
-                    MsPageHead(title: t.searchTitle, text: t.searchSub(_search.text.trim())),
-                    if (found.isEmpty) MsText(t.noMatch, tone: MsTextTone.secondary),
-                    for (final (title, shown) in found)
-                      MsStack(gap: 0, children: [MsSectionHead(title), _rows(shown)]),
-                  ],
-                ),
         ),
       ),
     );
   }
 
-  /// Rows with the control on the right, one list for those in a row; the
-  /// groups below their name, at full width, instead of squeezing the text.
-  Widget _rows(List<_Item> items) {
-    final out = <Widget>[];
-    var rows = <Widget>[];
-    void flush() {
-      if (rows.isNotEmpty) out.add(MsList(children: rows));
-      rows = [];
-    }
-
-    for (final it in items) {
-      if (!it.group) {
-        rows.add(MsSettingRow(title: it.label, description: it.hint, control: it.control));
-        continue;
-      }
-      flush();
-      out.add(
-        MsStack(
-          gap: 0,
-          children: [
-            MsSectionHead(it.label, text: it.hint),
-            it.control,
-          ],
-        ),
-      );
-    }
-    flush();
-    return MsStack(gap: 24, children: out);
-  }
-
-  // --- server ---------------------------------------------------------------------
-
-  List<_Item> _servers(BuildContext context, AppState app) {
-    final t = context.s.settings;
-    final g = PixelScope.of(context);
-    final mem = app.defaultMemoryGb;
-    return [
-      _Item(
-        t.worldsDir,
-        hint: t.worldsDirHint,
-        MsTextInput(
-          key: const ValueKey('settings-worlds'),
-          controller: _worlds,
-          semanticLabel: t.worldsDir,
-          mono: true,
-          onChanged: (v) => app.setWorldsDir(v),
-        ),
-      ),
-      _Item(
-        t.defaultMemory,
-        hint: t.defaultMemoryHint,
-        SizedBox(
-          width: g.d(280),
-          child: Row(
-            children: [
-              SizedBox(width: g.d(56), child: MsText(t.gb(mem), strong: true)),
-              Expanded(
-                child: MsSlider(
-                  value: mem.toDouble(),
-                  min: 2,
-                  max: 16,
-                  step: 1,
-                  semanticLabel: t.defaultMemory,
-                  semanticFormatter: (v) => t.gb(v.round()),
-                  onChanged: (v) => app.setPref('defaultMemoryGb', v.round()),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ];
-  }
-
-  // --- hub ---
-
-  List<_Item> _hub(BuildContext context, AppState app) {
-    final t = context.s.settings;
-    final me = app.me;
-    final hub = app.config.hub;
-    final hubAddress = hub == null ? null : (Uri.tryParse(hub)?.authority ?? hub);
-    return [
-      _Item(
-        t.hubConnection,
-        // the address is in the text: on the right only the button, as tall as
-        // the other controls
-        hint: me != null
-            ? t.hubHint(hubAddress, me.name, me.admin)
-            : hubAddress != null
-            ? t.notConnectedTo(hubAddress)
-            : t.notConnected,
-        MsButton(
-          label: t.changeHub,
-          size: MsButtonSize.small,
-          onPressed: app.hosting ? null : () => app.go(const FirstRunRoute()),
-        ),
-      ),
-    ];
-  }
-
-  // --- look ---
-
-  List<_Item> _look(BuildContext context, AppState app) {
-    final t = context.s.settings;
-    final p = app.config.prefs;
-    final theme = app.theme;
-    return [
-      _Item(
-        t.language,
-        hint: t.languageHint,
-        MsSegmented<String>(
-          semanticLabel: t.language,
-          value: app.config.lang ?? 'system',
-          onChanged: (v) => app.setLang(parseLang(v)),
-          segments: [
-            MsSegment(value: 'it', label: t.italian),
-            MsSegment(value: 'en', label: t.english),
-            MsSegment(value: 'system', label: t.asSystem),
-          ],
-        ),
-      ),
-      _Item(
-        t.theme,
-        hint: t.themeHint,
-        MsSegmented<String>(
-          semanticLabel: t.theme,
-          value: switch (p['theme']) {
-            'light' => 'light',
-            'system' => 'system',
-            _ => 'dark',
-          },
-          onChanged: (v) => app.setPref('theme', v),
-          segments: [
-            MsSegment(value: 'dark', label: t.dark),
-            MsSegment(value: 'light', label: t.light),
-            MsSegment(value: 'system', label: t.asSystem),
-          ],
-        ),
-      ),
-      _Item(
-        t.style,
-        hint: t.styleHint,
-        MsSegmented<MsPalette>(
-          semanticLabel: t.style,
-          value: theme.palette,
-          onChanged: (v) => app.setPref('palette', v.name),
-          segments: [
-            MsSegment(value: MsPalette.prato, label: t.prato),
-            MsSegment(value: MsPalette.abisso, label: t.abisso),
-          ],
-        ),
-      ),
-      _Item(
-        t.size,
-        hint: t.sizeHint,
-        MsSegmented<int>(
-          semanticLabel: t.size,
-          value: theme.sizeStep,
-          onChanged: app.setSizeStep,
-          segments: [
-            for (var i = 0; i <= AppState.maxSizeStep; i++)
-              MsSegment(value: i, label: context.s.fmt.percent(_scale(context, i))),
-          ],
-        ),
-      ),
-      _Item(
-        t.motion,
-        hint: t.motionHint,
-        MsSwitch(
-          value: theme.reducedMotion,
-          semanticLabel: t.motion,
-          onChanged: (v) => app.setPref('reducedMotion', v),
-        ),
-      ),
-    ];
-  }
-
-  /// Real size of interface size [step] on this screen: whole steps of the grid,
-  /// so on a scaled screen it is not always a multiple of 25 %.
-  static double _scale(BuildContext context, int step) =>
-      PixelGrid.forDpr(MediaQuery.devicePixelRatioOf(context), step: step).scale;
-
-  // --- startup ---
-
-  List<_Item> _startup(BuildContext context, AppState app) {
-    final t = context.s.settings;
-    final p = app.config.prefs;
-    return [
-      _Item(
-        t.autostart,
-        hint: t.autostartHint,
-        MsSwitch(
-          value: _autostart ?? false,
-          semanticLabel: t.autostart,
-          onChanged: _autostart == null
-              ? null
-              : (v) async {
-                  setState(() => _autostart = v);
-                  await app.deps.platform.autostart.setEnabled(v);
-                },
-        ),
-      ),
-      _Item(
-        t.tray,
-        hint: t.trayHint,
-        MsSwitch(
-          value: p['tray'] as bool? ?? true,
-          semanticLabel: t.tray,
-          onChanged: (v) => app.setPref('tray', v),
-        ),
-      ),
-    ];
-  }
-
-  // --- notifications ---
-
-  List<_Item> _notifications(BuildContext context, AppState app) {
-    final t = context.s.settings;
-    final notify = <(String, String, String)>[
-      ('friendOpens', t.notifyFriendOpens, t.notifyFriendOpensHint),
-      ('serverFree', t.notifyServerFree, t.notifyServerFreeHint),
-      ('sessionProblems', t.notifySessionProblems, t.notifySessionProblemsHint),
-      ('everySave', t.notifyEverySave, t.notifyEverySaveHint),
-      ('update', t.notifyUpdate, t.notifyUpdateHint),
-    ];
-    return [
-      _Item(
-        t.quietInGame,
-        hint: t.quietInGameHint,
-        MsSwitch(
-          value: app.quietInGame,
-          semanticLabel: t.quietInGame,
-          onChanged: (v) => app.setPref('notify.quietInGame', v ? true : null),
-        ),
-      ),
-      // notifications as checkboxes, each with its explanation below
-      _Item(
-        t.notifications,
-        hint: t.notificationsHint,
-        group: true,
-        MsList(
-          children: [
-            for (final (k, label, hint) in notify)
-              MsCheckbox(
-                value: app.notifyPref(k),
-                label: label,
-                description: hint,
-                onChanged: (v) => app.setPref('notify.$k', v),
-              ),
-          ],
-        ),
-      ),
-    ];
-  }
-
-  // --- network ------------------------------------------------------------------------------
-
-  List<_Item> _network(BuildContext context, AppState app) {
-    final t = context.s.settings;
-    final l = UploadLimit.fromPrefs(app.config.prefs);
-    final measured =
-        app.session?.measuredUploadBps ?? (app.config.prefs[measuredUploadPref] as num?)?.toInt();
-    final g = PixelScope.of(context);
-    return [
-      _Item(
-        t.prefetch,
-        hint: t.prefetchHint,
-        MsSwitch(
-          value: app.config.prefs['prefetch'] != false,
-          semanticLabel: t.prefetch,
-          // on is the default: only off is saved
-          onChanged: (v) => app.setPref('prefetch', v ? null : false),
-        ),
-      ),
-      _Item(
-        t.bandwidth,
-        hint: t.bandwidthHint,
-        group: true,
-        MsRadioGroup<UploadLimitMode>(
-          semanticLabel: t.bandwidthLabel,
-          value: l.mode,
-          onChanged: (m) => _setLimit(app, l.copyWith(mode: m)),
-          options: [
-            MsRadioOption(
-              value: UploadLimitMode.auto,
-              label: t.bwAuto,
-              description: t.bwAutoMeta(
-                measured == null
-                    ? null
-                    : context.s.fmt.size(measured * UploadLimit.autoShare ~/ 100),
-              ),
-            ),
-            MsRadioOption(
-              value: UploadLimitMode.percent,
-              label: t.bwPercent,
-              description: t.bwPercentMeta(l.percent),
-            ),
-            MsRadioOption(
-              value: UploadLimitMode.fixed,
-              label: t.bwFixed,
-              description: t.bwFixedMeta(l.kib),
-            ),
-            MsRadioOption(value: UploadLimitMode.none, label: t.bwNone, description: t.bwNoneMeta),
-          ],
-        ),
-      ),
-      // the mode controls sit outside the group rows: inside an MsRadioGroup
-      // row they do not receive focus
-      if (l.mode == UploadLimitMode.percent)
-        _Item(
-          t.bwPercent,
-          hint: t.bwPercentHint,
-          SizedBox(
-            width: g.d(260),
-            child: Row(
-              spacing: PixelScope.of(context).d(8),
-              children: [
-                Expanded(
-                  child: MsSlider(
-                    value: l.percent.toDouble(),
-                    min: 10,
-                    max: 100,
-                    step: 5,
-                    semanticLabel: t.bwPercent,
-                    semanticFormatter: (v) => '${v.round()}%',
-                    onChanged: (v) => _setLimit(app, l.copyWith(percent: v.round())),
-                  ),
-                ),
-                MsText('${l.percent}%', role: MsTextRole.bodyS),
-              ],
-            ),
-          ),
-        ),
-      if (l.mode == UploadLimitMode.fixed)
-        _Item(
-          t.kibLabel,
-          hint: t.kibHint,
-          MsTextInput(
-            controller: _kib,
-            width: 88,
-            unit: t.kibUnit,
-            semanticLabel: t.kibLabel,
-            keyboardType: TextInputType.number,
-            onChanged: (v) {
-              final n = int.tryParse(v.trim());
-              if (n != null && n > 0) unawaited(_setLimit(app, l.copyWith(kib: n)));
-            },
-          ),
-        ),
-    ];
-  }
-
-  // --- info -----------------------------------------------------------------------------------
-
-  List<_Item> _info(BuildContext context, AppState app) {
-    final t = context.s.settings;
-    final up = app.deps.platform.updates;
-    final ready = up.ready;
-    final os = Platform.operatingSystem;
-    final env = app.deps.env;
-    // app data in the header of «Copy diagnostic info» and of the package
-    final extra = {
-      'hub': '${app.config.hub ?? '-'} (${app.hub?.version ?? '?'})',
-      'connection': app.connection.name,
-      'servers': '${app.spaces.length}, linked ${app.config.links.length}',
-      if (app.session != null) 'game session': '${app.session!.space} ${app.session!.phase.name}',
-    };
-    final toasts = ToastScope.of(context);
-    return [
-      _Item(
-        'MineSync $minesyncVersion',
-        hint: t.platform(os),
-        // the logo is already in the title bar: here only the ready update, if
-        // any
-        ready == null
-            ? const SizedBox.shrink()
-            : MsWrap(
-                end: true,
-                children: [
-                  MsChip(t.ready(ready), tone: MsChipTone.good),
-                  MsButton(
-                    label: t.restartUpdate,
-                    variant: MsButtonVariant.primary,
-                    size: MsButtonSize.medium,
-                    icon: MsIcons.refresh,
-                    onPressed: app.hosting ? null : up.restart,
-                  ),
-                ],
-              ),
-      ),
-      _Item(
-        t.updates,
-        hint: t.updatesHint,
-        MsWrap(
-          children: [
-            if (ready == null)
-              MsStateMark(icon: MsIcons.check, label: t.upToDate, tone: MsTone.free),
-            MsButton(
-              label: t.checkNow,
-              size: MsButtonSize.small,
-              // searched by hand: if there is a version the dialog opens
-              // even if it had been postponed
-              onPressed: app.config.hub == null
-                  ? null
-                  : () async {
-                      await up.check(Uri.parse(app.config.hub!));
-                      app.requestUpdatePrompt(explicit: true);
-                    },
-            ),
-          ],
-        ),
-      ),
-      _Item(
-        t.diagnostics,
-        hint: t.diagnosticsHint,
-        MsButton(
-          label: t.copyDiagnostics,
-          size: MsButtonSize.small,
-          icon: MsIcons.copy,
-          onPressed: () => unawaited(
-            copyText(
-              context,
-              copyableDetails(env: env, extra: extra, title: 'Diagnostics'),
-              done: context.s.actions.copied,
-            ),
-          ),
-        ),
-      ),
-      _Item(
-        t.logs,
-        hint: t.logsHint,
-        MsWrap(
-          children: [
-            MsButton(
-              label: t.openLogs,
-              size: MsButtonSize.small,
-              icon: MsIcons.folder,
-              onPressed: () => unawaited(openFolder(LogSystem.current?.dir ?? logDir(env))),
-            ),
-            MsButton(
-              label: t.exportBundle,
-              size: MsButtonSize.small,
-              icon: MsIcons.download,
-              onPressed: () async {
-                try {
-                  final path = await exportDiagnostics(env: env, extra: extra);
-                  toasts.show(MsToastData(t.exported(app.displayPath(path))));
-                  await openFolder(File(path).parent.path);
-                } on Object catch (e, st) {
-                  Logger('diagnostics').warning('export failed', e, st);
-                  toasts.show(MsToastData(t.exportFailed, error: true));
-                }
-              },
-            ),
-          ],
-        ),
-      ),
-    ];
-  }
+  static bool _matches(MsSettingRow row, String words) =>
+      '${row.title} ${row.description}'.toLowerCase().contains(words.toLowerCase());
 }

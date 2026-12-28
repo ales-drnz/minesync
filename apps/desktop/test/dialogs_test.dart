@@ -1,4 +1,5 @@
 // The other dialogs: update ready and hub cleanup.
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minesync_desktop/src/dialogs/gc_dialog.dart';
 import 'package:minesync_desktop/src/dialogs/update_dialog.dart';
@@ -92,44 +93,64 @@ void main() {
       return (result: r);
     }
 
-    testWidgets('preview with the last 20, change to 5, cleanup', (t) async {
+    /// Types how many versions to keep and waits for the count.
+    Future<void> keep(WidgetTester t, String n) async {
+      await t.enterText(find.byType(EditableText), n);
+      await t.pump(const Duration(milliseconds: 300));
+      await settleDialog(t);
+    }
+
+    MsButton button(WidgetTester t) => t.widget(msButton('Pulisci tutti i server…'));
+
+    testWidgets('preview with the last 20, change to 5, confirmation, cleanup', (t) async {
       final asked = <int>[];
       final r = (await open(t, asked: asked)).result;
       await settleDialog(t);
       expect(asked, [CleanupKeep.preset]);
-      expect(find.textContaining('da 400 a 60'), findsOneWidget);
-      expect(find.textContaining('18 GB'), findsWidgets);
+      expect(msTextContaining('Eliminerebbe 340 versioni'), findsOneWidget);
+      expect(msTextContaining('18 GB'), findsWidgets);
       expect(msTextContaining('regole proprie'), findsOneWidget);
-      await t.tap(find.bySemanticsLabel('ultime 5').first);
-      await settleDialog(t);
+      await keep(t, '5');
       expect(asked, [20, 5]);
-      expect(find.textContaining('da 400 a 15'), findsOneWidget);
-      await t.tap(find.bySemanticsLabel('Pulisci ora').first);
+      expect(msTextContaining('Eliminerebbe 385 versioni'), findsOneWidget);
+      await t.tap(msButton('Pulisci tutti i server…'));
+      await settleDialog(t);
+      expect(msText('Pulire tutti i server?'), findsOneWidget);
+      await t.tap(msButton('Pulisci ora'));
       await settleDialog(t);
       final rep = await r;
       expect(rep!.generations, 385);
       expect(find.byType(GcDialog), findsNothing);
     });
 
-    testWidgets('nothing to remove: Pulisci ora disabled', (t) async {
+    testWidgets('only the last number typed is counted', (t) async {
+      final asked = <int>[];
+      await open(t, asked: asked);
+      await t.enterText(find.byType(EditableText), '1');
+      await t.pump(const Duration(milliseconds: 100));
+      expect(button(t).onPressed, isNull);
+      await keep(t, '10');
+      expect(asked, [20, 10]);
+      expect(button(t).onPressed, isNotNull);
+    });
+
+    testWidgets('nothing to remove: the button is disabled', (t) async {
       await open(t);
       await settleDialog(t);
-      await t.tap(find.bySemanticsLabel('ultime 50').first);
-      await settleDialog(t);
-      expect(find.text('Nessuna versione da eliminare con questa scelta.'), findsOneWidget);
-      final run = t.widget<MsButton>(
-        find.byWidgetPredicate((w) => w is MsButton && w.label == 'Pulisci ora'),
-      );
-      expect(run.onPressed, isNull);
+      await keep(t, '50');
+      expect(msText('Nessuna versione da eliminare con questa scelta.'), findsOneWidget);
+      expect(button(t).onPressed, isNull);
     });
 
     testWidgets('cleanup error: the dialog stays open and says so', (t) async {
       await open(t, run: (_) async => throw const ApiError(ErrorCode.forbidden, 'no'));
       await settleDialog(t);
-      await t.tap(find.bySemanticsLabel('Pulisci ora').first);
+      await t.tap(msButton('Pulisci tutti i server…'));
+      await settleDialog(t);
+      await t.tap(msButton('Pulisci ora'));
       await settleDialog(t);
       expect(find.byType(GcDialog), findsOneWidget);
-      expect(find.text('Pulizia non riuscita'), findsOneWidget);
+      expect(msTextContaining('Pulizia non riuscita'), findsOneWidget);
     });
 
     testWidgets('golden', (t) async {

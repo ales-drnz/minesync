@@ -1,7 +1,5 @@
 // Dialogs of the changes bar: apply while someone is playing and the «Apply
 // and upload» confirmation.
-import 'dart:async';
-
 import 'package:flutter/widgets.dart';
 import 'package:ms_modpack/ms_modpack.dart';
 import 'package:ms_ui/ms_ui.dart';
@@ -19,7 +17,7 @@ Future<bool> showLockedApplyDialog(
   required int next,
   required String since,
   required int online,
-  bool saving = false,
+  bool uploading = false,
 }) async =>
     await showMsDialog<bool>(
       context: context,
@@ -30,7 +28,7 @@ Future<bool> showLockedApplyDialog(
         next: next,
         since: since,
         online: online,
-        saving: saving,
+        uploading: uploading,
       ),
     ) ??
     false;
@@ -44,7 +42,7 @@ class LockedApplyDialog extends StatefulWidget {
     required this.next,
     required this.since,
     required this.online,
-    this.saving = false,
+    this.uploading = false,
   });
 
   final String holder;
@@ -55,7 +53,7 @@ class LockedApplyDialog extends StatefulWidget {
   final int online;
 
   /// The holder is only uploading from the app.
-  final bool saving;
+  final bool uploading;
 
   @override
   State<LockedApplyDialog> createState() => _LockedApplyDialogState();
@@ -68,21 +66,21 @@ class _LockedApplyDialogState extends State<LockedApplyDialog> {
   Widget build(BuildContext context) {
     final s = context.s.modpack;
     return MsDialog(
-      title: s.lockedTitle2(widget.holder, widget.server, saving: widget.saving),
+      title: s.lockedTitle2(widget.holder, widget.server, uploading: widget.uploading),
       icon: MsIcons.lock,
       tone: MsDialogTone.warn,
       onDismiss: () => Navigator.of(context).pop(false),
       body: MsStack(
         gap: 12,
         children: [
-          MsText(s.lockedText2(saving: widget.saving)),
+          MsText(s.lockedText2(uploading: widget.uploading)),
           MsFacts([
             MsFact(s.yourChanges, s.yourChangesValue(widget.changes)),
             MsFact(
-              widget.saving ? context.s.lock.uploading : s.inGame,
+              widget.uploading ? context.s.lock.uploading : s.inGame,
               s.inGameValue(widget.holder, widget.since, widget.online),
             ),
-            MsFact(s.whenFree(saving: widget.saving), s.whenFreeValue(widget.next)),
+            MsFact(s.whenFree(uploading: widget.uploading), s.whenFreeValue(widget.next)),
           ]),
           MsCheckbox(
             value: _queue,
@@ -164,7 +162,7 @@ class ApplyConfirmDialog extends StatelessWidget {
           ),
           MsFacts([
             MsFact(
-              s.size,
+              s.download,
               downloads.isEmpty
                   ? s.noDownload
                   : s.confirmDownload(downloads.length, fmt.size(bytes)),

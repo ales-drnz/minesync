@@ -77,13 +77,13 @@ class PackDetails extends StatelessWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            PackIcon(url: h.iconUrl, seed: h.slug, size: 72),
+            PackIcon(url: h.iconUrl, seed: h.slug, size: 64),
             const PixelGap(16, 0),
             Expanded(
               child: MsStack(
                 gap: 4,
                 children: [
-                  MsText(h.title, role: MsTextRole.titleS, maxLines: 2),
+                  MsText(h.title, role: MsTextRole.titleM, fitWords: true),
                   if (h.author.isNotEmpty)
                     MsText(s.by(h.author), role: MsTextRole.bodyS, tone: MsTextTone.secondary),
                   packMeta(context, h),
@@ -121,7 +121,7 @@ class PackDetails extends StatelessWidget {
             },
           ),
         if (h.serverSide == MrEnv.unsupported)
-          MsAlert(title: s.clientOnlyChip, text: s.clientOnlyNote, icon: MsIcons.players),
+          MsAlert(title: s.clientOnly, text: s.clientOnlyNote, icon: MsIcons.players),
         if (h.description.isNotEmpty) MsText(decodeHtmlEntities(h.description)),
         if (b.detailsLoading && b.projectError == null)
           const MsStack(

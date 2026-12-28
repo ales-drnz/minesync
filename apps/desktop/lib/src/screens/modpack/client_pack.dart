@@ -10,13 +10,15 @@ import 'package:flutter/widgets.dart';
 import 'package:ms_modpack/ms_modpack.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
-import 'package:ms_views/ms_views.dart' show JoinMain, joinAddresses;
+import 'package:ms_views/ms_views.dart' show JoinMain, ModRow, joinAddresses;
 
 import '../../l10n/l10n.dart';
 import '../../state/app_state.dart';
 import '../../state/launcher_profile.dart';
 import '../common.dart';
+import '../errors.dart';
 import '../lazy_rows.dart';
+import '../pack_browser/pack_icon.dart';
 import 'mod_labels.dart';
 import 'notices.dart';
 
@@ -46,13 +48,21 @@ class _ClientPackViewState extends State<ClientPackView> {
 
   String _address(SpaceSummary sp) => joinAddresses(sp).main ?? sp.name;
 
+  Widget _row(PackMod m) => ModRow(
+    name: modName(m),
+    version: m.versionNumber,
+    side: m.side.name,
+    notes: [if (m.source == PackSource.manual) context.s.modpack.chipManual],
+    leading: PackIcon(url: widget.mp.iconUrlOf(m.projectId), seed: m.projectId ?? m.key, size: 32),
+  );
+
   @override
   Widget build(BuildContext context) {
     final s = context.s.modpack;
     final mp = widget.mp;
     final sp = widget.space;
     final pack = mp.base;
-    if (mp.phase == PackPhase.noFolder) return NoFolderAlert(space: sp, mp: mp);
+    if (mp.phase == PackPhase.noFolder) return NoFolder(space: sp, mp: mp);
     if (mp.phase != PackPhase.ready || pack == null) {
       return LoadingNote(s.loading);
     }
@@ -127,7 +137,7 @@ class _ClientPackViewState extends State<ClientPackView> {
             ],
           )
         else if (inst == null)
-          MsAlert(title: s.cpNotReady, text: s.cpNotReadyText, tone: MsTone.play)
+          MsAlert(title: s.cpNotReady, text: s.cpNotReadyText)
         else if (inst.n < head)
           _Outdated(mp: mp, where: where, mine: inst.n, head: head)
         else
@@ -145,7 +155,11 @@ class _ClientPackViewState extends State<ClientPackView> {
             tone: MsTone.free,
           ),
         if (mp.clientError != null)
-          MsAlert(title: s.cpError, text: '${mp.clientError}', tone: MsTone.error),
+          MsAlert(
+            title: s.cpError,
+            text: errorText(context.s, mp.clientError!),
+            tone: MsTone.error,
+          ),
         if (missing.isNotEmpty)
           MsAlert(
             title: s.missingTitle,
@@ -164,20 +178,25 @@ class _ClientPackViewState extends State<ClientPackView> {
               ],
             ),
           ),
-        MsAlert(title: s.cpNoLaunch, text: s.cpNoLaunchText, tone: MsTone.play),
         MsColumns(
+          gap: 16,
+          equal: true,
           children: [
-            (1, _PrismPanel(mp: mp, address: _address(sp))),
+            (
+              1,
+              _PrismPanel(mp: mp, address: _address(sp), outdated: inst != null && inst.n < head),
+            ),
             (1, _LauncherPanel(mp: mp, space: sp, onDone: (r) => setState(() => _profile = r))),
           ],
         ),
+        MsText(s.cpNoLaunchText, tone: MsTextTone.secondary),
         MsStack(
-          gap: 8,
+          gap: 0,
           children: [
             MsSectionHead(
               s.contents,
               trailing: MsText(
-                s.contentsFrom(mine),
+                s.contentsFrom(required.length + optional.length, mine),
                 role: MsTextRole.bodyS,
                 tone: MsTextTone.secondary,
               ),
@@ -213,11 +232,7 @@ class _ClientPackViewState extends State<ClientPackView> {
                     title: '${s.cpRequired} (${required.length})',
                     foot: s.requiredFoot(required.length),
                     mods: required,
-                    row: (m) => MsListRow(
-                      title: modName(m),
-                      meta: [modVersion(m)],
-                      trailing: sideMarker(context, m.side),
-                    ),
+                    row: _row,
                   ),
                 if ((_filter == _CpFilter.all || _filter == _CpFilter.optional) &&
                     optional.isNotEmpty)
@@ -228,8 +243,7 @@ class _ClientPackViewState extends State<ClientPackView> {
                     row: (m) => MsCheckbox(
                       value: chosen.contains(m.key),
                       label: modName(m),
-                      description: '${modVersion(m)}, ${s.iWantIt}',
-                      trailing: sideMarker(context, m.side),
+                      description: [modVersion(m), ?context.s.world.side(m.side.name)].join(', '),
                       onChanged: (v) => mp.chooseOptional(m.key, v),
                     ),
                   ),
@@ -239,11 +253,7 @@ class _ClientPackViewState extends State<ClientPackView> {
                     title: '${s.cpServerOnly} (${serverOnly.length})',
                     foot: s.serverOnlyFoot(serverOnly.length),
                     mods: serverOnly,
-                    row: (m) => MsListRow(
-                      title: modName(m),
-                      meta: [m.source == PackSource.manual ? s.chipManual : modVersion(m)],
-                      trailing: sideMarker(context, m.side),
-                    ),
+                    row: _row,
                   ),
               ],
             ),
@@ -299,7 +309,6 @@ class _Outdated extends StatelessWidget {
       actions: [
         MsButton(
           label: s.cpUpdateIn(where),
-          size: MsButtonSize.medium,
           variant: MsButtonVariant.primary,
           loading: mp.clientBusy != null,
           onPressed: mp.clientBusy != null || !mp.clientReady
@@ -317,9 +326,12 @@ class _Outdated extends StatelessWidget {
 }
 
 class _PrismPanel extends StatelessWidget {
-  const _PrismPanel({required this.mp, required this.address});
+  const _PrismPanel({required this.mp, required this.address, required this.outdated});
   final ModpackController mp;
   final String address;
+
+  /// The notice above already has the main button.
+  final bool outdated;
 
   @override
   Widget build(BuildContext context) {
@@ -333,71 +345,81 @@ class _PrismPanel extends StatelessWidget {
       loading: busy == 'export',
       onPressed: can ? () => mp.exportMrpack() : null,
     );
-    if (found == false) {
-      return MsStack(
-        gap: 8,
-        children: [
-          MsSectionHead(s.prismMissing),
-          MsStack(
-            gap: 12,
-            children: [
-              MsText(s.prismMissingText),
-              MsWrap(
-                children: [
-                  MsButton(
-                    label: s.prismDownload,
-                    variant: MsButtonVariant.primary,
-                    icon: MsIcons.globe,
-                    onPressed: () => mp.openUrl(prismSite),
-                  ),
-                  MsButton(
-                    label: s.javaRescan,
-                    variant: MsButtonVariant.text,
-                    icon: MsIcons.refresh,
-                    onPressed: mp.findPrism,
-                  ),
-                ],
-              ),
-              MsText(s.prismMissingFoot, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
-              MsWrap(gap: 12, children: [export]),
-            ],
-          ),
-        ],
-      );
-    }
-    return MsStack(
-      gap: 8,
-      children: [
-        MsSectionHead(
-          s.prism,
-          trailing: found == true
-              ? MsStateMark(icon: MsIcons.check, label: s.prismFound, tone: MsTone.free)
-              : null,
-        ),
-        MsStack(
-          gap: 12,
-          children: [
-            MsText('${s.prismText} (${s.prismRecommended})'),
-            MsText('1. ${s.prismStep1}', role: MsTextRole.bodyS),
-            MsText('2. ${s.prismStep2}', role: MsTextRole.bodyS),
-            MsText('3. ${s.prismStep3(address)}', role: MsTextRole.bodyS),
-            MsWrap(
-              children: [
-                MsButton(
-                  label: s.openInPrism,
-                  variant: MsButtonVariant.primary,
-                  icon: MsIcons.play,
-                  loading: busy == 'prism',
-                  onPressed: can && found == true ? () => mp.exportMrpack(target: 'prism') : null,
+    final address = MsText.rich([MsSpan('${s.prismStep3} '), MsSpan(this.address, strong: true)]);
+    return MsPane(
+      child: MsStack(
+        children: found == false
+            ? [
+                _Title(s.prismMissing),
+                MsText(s.prismMissingText),
+                MsWrap(
+                  children: [
+                    MsButton(
+                      label: s.prismDownload,
+                      variant: MsButtonVariant.primary,
+                      icon: MsIcons.globe,
+                      onPressed: () => mp.openUrl(prismSite),
+                    ),
+                    MsButton(label: s.javaRescan, icon: MsIcons.refresh, onPressed: mp.findPrism),
+                  ],
                 ),
-                export,
+                MsText(s.prismMissingFoot, tone: MsTextTone.secondary),
+                MsWrap(children: [export]),
+              ]
+            : [
+                _Title(s.prism, chip: s.prismRecommended),
+                MsText(s.prismText),
+                MsStack(
+                  gap: 8,
+                  children: [
+                    for (final (i, step) in [
+                      MsText(s.prismStep1),
+                      MsText(s.prismStep2),
+                      address,
+                    ].indexed)
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: PixelScope.of(context).d(12),
+                        children: [
+                          MsText('${i + 1}', strong: true),
+                          Expanded(child: step),
+                        ],
+                      ),
+                  ],
+                ),
+                MsWrap(
+                  children: [
+                    MsButton(
+                      label: s.openInPrism,
+                      variant: outdated ? MsButtonVariant.tonal : MsButtonVariant.primary,
+                      icon: MsIcons.play,
+                      loading: busy == 'prism',
+                      onPressed: can && found == true
+                          ? () => mp.exportMrpack(target: 'prism')
+                          : null,
+                    ),
+                    export,
+                  ],
+                ),
               ],
-            ),
-          ],
-        ),
-      ],
+      ),
     );
   }
+}
+
+/// Title of a way to play, with a [chip] beside it.
+class _Title extends StatelessWidget {
+  const _Title(this.text, {this.chip});
+  final String text;
+  final String? chip;
+
+  @override
+  Widget build(BuildContext context) => MsWrap(
+    children: [
+      Semantics(header: true, child: MsText(text, role: MsTextRole.titleS)),
+      if (chip != null) MsChip(chip!, tone: MsChipTone.good),
+    ],
+  );
 }
 
 class _LauncherPanel extends StatelessWidget {
@@ -415,45 +437,45 @@ class _LauncherPanel extends StatelessWidget {
     final supported =
         p.loader == Loader.vanilla || p.loader == Loader.fabric || p.loader == Loader.quilt;
     final loader = [loaderLabel(context, p.loader), ?p.loaderVersion].join(' ');
-    return MsStack(
-      gap: 8,
-      children: [
-        MsSectionHead(s.official),
-        MsStack(
-          gap: 12,
-          children: [
-            if (dir == null)
-              MsText(s.officialMissing, tone: MsTextTone.secondary)
-            else if (!supported)
-              MsText(s.officialUnsupported, tone: MsTextTone.secondary)
-            else ...[
-              MsText(s.officialText(loader, p.mcVersion)),
-              MsFacts([
-                MsFact(s.profileTerm, s.profileValue(space.name)),
-                MsFact(s.folderTerm, app.displayPath('$dir/minesync/${space.id}')),
-                MsFact(s.updatesTerm, s.updatesValue),
-              ]),
-              MsWrap(
-                gap: 12,
-                children: [
-                  MsButton(
-                    label: s.createProfile,
-                    icon: MsIcons.user,
-                    loading: mp.clientBusy == 'launcher',
-                    onPressed: mp.clientReady && mp.clientBusy == null
-                        ? () async {
-                            final r = await mp.createProfile();
-                            if (r != null) onDone(r);
-                          }
-                        : null,
-                  ),
-                  MsText(s.closeLauncherFirst, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
-                ],
-              ),
-            ],
+    return MsPane(
+      child: MsStack(
+        children: [
+          _Title(s.official),
+          if (dir == null)
+            MsText(s.officialMissing, tone: MsTextTone.secondary)
+          else if (!supported)
+            MsText(s.officialUnsupported, tone: MsTextTone.secondary)
+          else ...[
+            MsText(s.officialText(loader, p.mcVersion)),
+            MsFacts([
+              MsFact(s.profileTerm, s.profileValue(space.name)),
+              MsFact(s.folderTerm, app.displayPath('$dir/minesync/${space.id}'), mono: true),
+              MsFact(s.updatesTerm, s.updatesValue),
+            ]),
+            MsStack(
+              gap: 8,
+              children: [
+                MsText(s.closeLauncherFirst, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
+                MsWrap(
+                  children: [
+                    MsButton(
+                      label: s.createProfile,
+                      icon: MsIcons.user,
+                      loading: mp.clientBusy == 'launcher',
+                      onPressed: mp.clientReady && mp.clientBusy == null
+                          ? () async {
+                              final r = await mp.createProfile();
+                              if (r != null) onDone(r);
+                            }
+                          : null,
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ],
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

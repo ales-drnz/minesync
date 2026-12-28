@@ -1,4 +1,4 @@
-// Java is missing: how to install it.
+// The Java a server starts with.
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -76,16 +76,12 @@ class JavaDialog extends StatelessWidget {
             ],
           ),
           actions: [
+            MsButton(label: context.s.actions.close, onPressed: () => Navigator.of(context).pop()),
             MsButton(
               label: s.javaRescan,
-              variant: MsButtonVariant.text,
               icon: MsIcons.refresh,
+              loading: state.javaLoading,
               onPressed: state.javaLoading ? null : () => state.ensureJava(force: true),
-            ),
-            MsButton(
-              label: context.s.actions.close,
-              variant: MsButtonVariant.primary,
-              onPressed: () => Navigator.of(context).pop(),
             ),
           ],
         );

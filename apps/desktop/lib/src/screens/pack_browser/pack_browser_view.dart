@@ -112,7 +112,8 @@ class _PackBrowserViewState extends State<PackBrowserView> {
   Widget _toolbar(BuildContext context, double width) {
     final s = context.s.packBrowser;
     final search = MsTextInput(
-      label: s.search,
+      semanticLabel: s.search,
+      icon: MsIcons.search,
       controller: _q,
       autofocus: true,
       placeholder: s.searchPlaceholder,
@@ -120,7 +121,7 @@ class _PackBrowserViewState extends State<PackBrowserView> {
       onSubmitted: b.searchNow,
     );
     final sort = MsSelect<PackSort>(
-      label: s.sort,
+      semanticLabel: s.sort,
       value: b.sort,
       options: [
         for (final o in PackSort.values) MsSelectOption(value: o, label: s.sortName(o.name)),
@@ -128,7 +129,7 @@ class _PackBrowserViewState extends State<PackBrowserView> {
       onChanged: b.setSort,
     );
     final loader = MsSelect<Loader?>(
-      label: s.loader,
+      semanticLabel: s.loader,
       value: b.loader,
       options: [
         MsSelectOption<Loader?>(value: null, label: s.anyLoader),
@@ -138,7 +139,7 @@ class _PackBrowserViewState extends State<PackBrowserView> {
       onChanged: b.setLoader,
     );
     final mc = MsSelect<String?>(
-      label: 'Minecraft',
+      semanticLabel: 'Minecraft',
       value: b.mcVersion,
       options: [
         MsSelectOption<String?>(value: null, label: s.anyMc),
@@ -148,15 +149,15 @@ class _PackBrowserViewState extends State<PackBrowserView> {
       onChanged: b.setMcVersion,
     );
     final g = PixelScope.of(context);
-    if (width >= packSplitWidth) {
+    if (width >= g.d(960)) {
       return Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: g.d(12),
         children: [
           Expanded(child: search),
           SizedBox(width: g.d(220), child: sort),
-          SizedBox(width: g.d(150), child: loader),
-          SizedBox(width: g.d(130), child: mc),
+          SizedBox(width: g.d(200), child: loader),
+          SizedBox(width: g.d(200), child: mc),
         ],
       );
     }
@@ -164,15 +165,7 @@ class _PackBrowserViewState extends State<PackBrowserView> {
       gap: 12,
       children: [
         search,
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: g.d(12),
-          children: [
-            Expanded(flex: 3, child: sort),
-            Expanded(flex: 2, child: loader),
-            Expanded(flex: 2, child: mc),
-          ],
-        ),
+        MsColumns(minWidth: 160, gap: 12, children: [(1, sort), (1, loader), (1, mc)]),
       ],
     );
   }
@@ -180,7 +173,7 @@ class _PackBrowserViewState extends State<PackBrowserView> {
   Widget _list(BuildContext context) {
     final s = context.s.packBrowser;
     if (b.error != null) {
-      return Center(
+      return SingleChildScrollView(
         child: MsEmptyState(
           icon: MsIcons.warn,
           title: s.errorTitle,
@@ -204,7 +197,7 @@ class _PackBrowserViewState extends State<PackBrowserView> {
     }
     if (!b.loading && b.hits.isEmpty) {
       final filtered = b.query.isNotEmpty || b.loader != null || b.mcVersion != null;
-      return Center(
+      return SingleChildScrollView(
         child: MsEmptyState(
           icon: MsIcons.search,
           title: s.emptyTitle,

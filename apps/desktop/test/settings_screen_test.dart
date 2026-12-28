@@ -55,20 +55,18 @@ void main() {
   setUpAll(loadFonts);
 
   testWidgets('golden', (t) async {
-    await expectAppGolden(
-      t,
-      'settings',
-      _state(prefs: {'server.survival.xmx': 6144}),
-      size: const Size(1280, 2400),
-    );
+    await expectAppGolden(t, 'settings', _state(prefs: {'server.survival.xmx': 6144}));
   });
 
-  testWidgets('light golden, abisso', (t) async {
+  testWidgets('light golden, abisso: Aspetto page', (t) async {
     await expectAppGolden(
       t,
       'settings_light_abisso',
       _state(prefs: {'theme': 'light', 'palette': 'abisso'}),
-      size: const Size(1280, 1100),
+      prepare: (t) async {
+        await t.tap(find.bySemanticsLabel('Aspetto').first);
+        await t.pump();
+      },
     );
   });
 
@@ -79,8 +77,7 @@ void main() {
     expect(msText('L\'hub a cui è collegato questo PC.'), findsOneWidget);
     expect(
       find.descendant(of: find.byType(SettingsScreen), matching: msText('Impostazioni')),
-      findsNothing,
-      reason: 'no fixed title',
+      findsOneWidget,
     );
     expect(find.byType(MsSectionHead), findsNothing);
     await _tap(t, find.bySemanticsLabel('Rete').first);
@@ -114,7 +111,7 @@ void main() {
 
   testWidgets('controls against the right edge, the text with all the space', (t) async {
     final s = _state();
-    await pumpApp(t, s, size: const Size(1280, 1100));
+    await pumpApp(t, s, size: const Size(1440, 1100));
     await t.tap(find.bySemanticsLabel('Aspetto').first);
     await t.pump();
     final panel = t.getRect(find.byType(MsList).first);
@@ -151,7 +148,8 @@ void main() {
     expect(s.theme.brightness, Brightness.light);
     expect(s.config.prefs['theme'], 'light');
     await _tap(t, find.bySemanticsLabel('Abisso').first);
-    await _tap(t, find.bySemanticsLabel('125%').first);
+    await _tap(t, find.byType(MsSelect<int>));
+    await _tap(t, find.text('125%').last);
     await t.pump();
     expect(s.theme.palette, MsPalette.abisso);
     expect(s.theme.sizeStep, 1);
@@ -162,6 +160,21 @@ void main() {
     await _tap(t, find.bySemanticsLabel('Same as the system').first);
     await t.pump();
     expect(s.config.lang, isNull);
+  });
+
+  testWidgets('the size row stays still while the size changes', (t) async {
+    final s = _state();
+    await pumpApp(t, s, size: const Size(1280, 700));
+    await _tap(t, find.bySemanticsLabel('Aspetto').first);
+    final select = find.byType(MsSelect<int>);
+    await t.ensureVisible(select);
+    await t.pump();
+    final row = find.ancestor(of: select, matching: find.byType(MsSettingRow));
+    final before = t.getTopLeft(row).dy;
+    t.widget<MsSelect<int>>(select).onChanged!(2);
+    await _settle(t);
+    expect(s.theme.sizeStep, 2);
+    expect(t.getTopLeft(row).dy, moreOrLessEquals(before, epsilon: 1));
   });
 
   testWidgets('notifications: every save off by default, it turns on', (t) async {
@@ -182,6 +195,7 @@ void main() {
     await _tap(t, find.bySemanticsLabel(RegExp('Velocità fissa')).first);
     await t.pump();
     expect(UploadLimit.fromPrefs(s.config.prefs).mode, UploadLimitMode.fixed);
+    expect(msText('Sempre la stessa velocità massima.'), findsOneWidget);
     final kib = find.byWidgetPredicate((w) => w is EditableText && w.controller.text == '2048');
     await t.enterText(kib, '512');
     await _settle(t);
@@ -232,7 +246,7 @@ void main() {
     expect(find.text('Testo leggibile'), findsNothing);
     await t.enterText(_searchField, 'zzzz');
     await t.pump();
-    expect(find.text('Nessuna impostazione corrisponde alla ricerca.'), findsOneWidget);
+    expect(find.text('Nessuna impostazione trovata'), findsOneWidget);
   });
 }
 

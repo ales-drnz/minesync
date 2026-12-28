@@ -15,9 +15,10 @@ abstract final class SessionDialogsStrings {
   String get changedFiles;
   String get removedFiles;
   String get useHub;
+  String get useHubText;
   String get keepMine;
+  String get keepMineText;
   String get conflict2Title;
-  String get conflict2Step;
   String get conflict2Text;
   String get uploading;
   String uploadingValue(int changed, int removed);
@@ -29,8 +30,6 @@ abstract final class SessionDialogsStrings {
   String get noGoBack;
   String get confirmKeepMine;
 
-  // lock override
-
   // closing during a session
   String get quitTitle;
   String quitText(String server);
@@ -38,7 +37,9 @@ abstract final class SessionDialogsStrings {
   String get quitStepSave;
   String get quitStepUpload;
   String get quitStepRelease;
-  String get quitProgress;
+  String get quitDone;
+  String get quitNow;
+  String get quitClose;
   String get quitHint;
   String get quitBackground;
 
@@ -64,18 +65,20 @@ abstract final class SessionDialogsStrings {
 
   // crash
   String get crashTitle;
-  String crashText(String server, String time, int? saved, bool restarting);
-  String get crashRestarting;
-  String attempt(int a, int max);
+  String crashText(String server, String time, {required bool restarting});
+  String crashRestarting(int attempt, int max);
   String get crashOom;
   String crashConfig(String server);
-  String get crashFriends;
   String get console;
   String get dontRestart;
 
   // session ended
   String get endedTitle;
   String endedText(String server);
+
+  /// The last save is only on this PC.
+  String get notUploadedTitle;
+  String notUploadedTodo({required bool hubFull});
 
   /// End of session with the final upload failed.
   String endedNotUploaded(String server);
@@ -92,7 +95,8 @@ final class _It implements SessionDialogsStrings {
   String get conflictTitle => 'Modifiche non salvate su questo PC';
   @override
   String conflictText(String server) =>
-      '$server ha modifiche su questo PC che non sono mai arrivate sull\'hub. Nessun file è andato perso.';
+      '$server ha modifiche su questo PC che non sono mai arrivate sull\'hub. Nessun file è andato '
+      'perso. Con quale versione si va avanti?';
   @override
   String get changedFiles => 'File cambiati';
   @override
@@ -100,11 +104,15 @@ final class _It implements SessionDialogsStrings {
   @override
   String get useHub => 'Usa la versione dell\'hub';
   @override
+  String get useHubText =>
+      'Le modifiche locali vengono copiate in un backup su questo PC, poi si scarica la versione '
+      'dell\'hub.';
+  @override
   String get keepMine => 'Carica le modifiche locali come nuova versione…';
   @override
-  String get conflict2Title => 'Sostituire la versione dell\'hub per tutti?';
+  String get keepMineText => 'Diventano la versione che scaricano tutti. Serve un\'altra conferma.';
   @override
-  String get conflict2Step => 'Conferma 2 di 2';
+  String get conflict2Title => 'Sostituire la versione dell\'hub per tutti?';
   @override
   String get conflict2Text =>
       'Le modifiche locali diventano la versione scaricata da chiunque giochi da questo momento.';
@@ -145,7 +153,11 @@ final class _It implements SessionDialogsStrings {
   @override
   String get quitStepRelease => 'Rilascio del server';
   @override
-  String get quitProgress => 'Caricamento finale';
+  String get quitDone => 'fatto';
+  @override
+  String get quitNow => 'in corso';
+  @override
+  String get quitClose => 'Chiudi MineSync';
   @override
   String get quitHint =>
       'Non spegnere il PC. Di solito serve meno di un minuto. MineSync si chiude al termine.';
@@ -158,7 +170,7 @@ final class _It implements SessionDialogsStrings {
       'Per ospitare un server, Minecraft richiede di accettare i termini di Mojang (EULA). '
       'L\'accettazione vale una sola volta per $server.';
   @override
-  String get eulaRead => 'Leggi l\'EULA di Minecraft:';
+  String get eulaRead => 'Leggi l\'EULA di Minecraft';
   @override
   String get eulaHint =>
       'L\'accettazione scrive eula=true nel file eula.txt della cartella del server. Senza, il '
@@ -178,7 +190,7 @@ final class _It implements SessionDialogsStrings {
   @override
   String javaHint(int major) =>
       'Installa Java $major (per esempio Temurin, da adoptium.net) e premi Riprova, oppure '
-      'sceglilo in Impostazioni › Per server.';
+      'sceglilo in Impostazioni, Server.';
   @override
   String get openSettings => 'Impostazioni';
   @override
@@ -198,23 +210,19 @@ final class _It implements SessionDialogsStrings {
   @override
   String get crashTitle => 'Chiusura imprevista del server';
   @override
-  String crashText(String server, String time, int? saved, bool restarting) =>
-      '$server è andato in crash alle $time.'
-      '${saved == null ? '' : ' Lo stato è salvato sull\'hub.'}'
-      '${restarting ? ' Riavvio in corso.' : ''}';
+  String crashText(String server, String time, {required bool restarting}) =>
+      '$server è andato in crash alle $time. MineSync carica il mondo sull\'hub'
+      '${restarting ? ', poi riavvia il server' : ''}.';
   @override
-  String get crashRestarting => 'Riavvio';
-  @override
-  String attempt(int a, int max) => 'tentativo $a di $max';
+  String crashRestarting(int attempt, int max) =>
+      'Riavvio in corso, tentativo $attempt di $max. Gli amici possono rientrare a breve.';
   @override
   String get crashOom =>
-      'Probabile memoria esaurita. Se ricapita, aumenta la memoria in Impostazioni › Per server.';
+      'Probabile memoria esaurita. Se ricapita, aumenta la memoria in Impostazioni, Server.';
   @override
   String crashConfig(String server) =>
       'Chiusure ripetute: probabile problema di configurazione di $server. Il riavvio automatico '
       'è sospeso. Controlla la console per i dettagli.';
-  @override
-  String get crashFriends => 'Gli amici possono rientrare a breve.';
   @override
   String get console => 'Console';
   @override
@@ -225,8 +233,15 @@ final class _It implements SessionDialogsStrings {
   String endedText(String server) =>
       'Mondo salvato sull\'hub. $server è di nuovo libero per tutti.';
   @override
+  String get notUploadedTitle => 'Ultimo salvataggio non caricato';
+  @override
+  String notUploadedTodo({required bool hubFull}) =>
+      '${hubFull ? 'chiedi a un admin di liberare spazio sull\'hub' : 'aspetta che l\'hub sia raggiungibile'}'
+      ', poi premi Gioca da questo PC: il mondo viene caricato prima dell\'avvio';
+  @override
   String endedNotUploaded(String server) =>
-      'L\'ultimo salvataggio non è arrivato sull\'hub: resta su questo PC e verrà caricato alla prossima partita. $server è di nuovo libero.';
+      'Il mondo aggiornato non è arrivato sull\'hub: resta su questo PC. Per gli altri $server '
+      'risulta ancora tuo, così nessuno gioca su un mondo vecchio.';
   @override
   String get endedDuration => 'Durata';
   @override
@@ -245,7 +260,8 @@ final class _En implements SessionDialogsStrings {
   String get conflictTitle => 'Unsaved changes on this PC';
   @override
   String conflictText(String server) =>
-      '$server has changes on this PC that never reached the hub. No files were lost.';
+      '$server has changes on this PC that never reached the hub. No files were lost. Which version '
+      'goes on?';
   @override
   String get changedFiles => 'Changed files';
   @override
@@ -253,11 +269,14 @@ final class _En implements SessionDialogsStrings {
   @override
   String get useHub => 'Use the hub version';
   @override
+  String get useHubText =>
+      'Local changes are copied to a backup on this PC, then the hub version is downloaded.';
+  @override
   String get keepMine => 'Upload local changes as a new version…';
   @override
-  String get conflict2Title => 'Replace the hub version for everyone?';
+  String get keepMineText => 'They become the version everyone downloads. One more confirmation.';
   @override
-  String get conflict2Step => 'Confirm 2 of 2';
+  String get conflict2Title => 'Replace the hub version for everyone?';
   @override
   String get conflict2Text =>
       'The local changes become the version downloaded by everyone who plays from now on.';
@@ -297,7 +316,11 @@ final class _En implements SessionDialogsStrings {
   @override
   String get quitStepRelease => 'Releasing the server';
   @override
-  String get quitProgress => 'Final upload';
+  String get quitDone => 'done';
+  @override
+  String get quitNow => 'in progress';
+  @override
+  String get quitClose => 'Close MineSync';
   @override
   String get quitHint =>
       'Keep the PC on. This usually takes less than a minute. MineSync closes when done.';
@@ -310,7 +333,7 @@ final class _En implements SessionDialogsStrings {
       'To host a server, Minecraft requires accepting Mojang\'s terms (EULA). This is needed only '
       'once for $server.';
   @override
-  String get eulaRead => 'Read the Minecraft EULA:';
+  String get eulaRead => 'Read the Minecraft EULA';
   @override
   String get eulaHint =>
       'Accepting writes eula=true to the eula.txt file in the server folder. Without it, the '
@@ -330,7 +353,7 @@ final class _En implements SessionDialogsStrings {
   @override
   String javaHint(int major) =>
       'Install Java $major (for example Temurin, from adoptium.net) and press Try again, or pick '
-      'it in Settings › Servers.';
+      'it in Settings, Servers.';
   @override
   String get openSettings => 'Settings';
   @override
@@ -349,23 +372,19 @@ final class _En implements SessionDialogsStrings {
   @override
   String get crashTitle => 'Server closed unexpectedly';
   @override
-  String crashText(String server, String time, int? saved, bool restarting) =>
-      '$server crashed at $time.'
-      '${saved == null ? '' : ' The state is saved on the hub.'}'
-      '${restarting ? ' Restarting.' : ''}';
+  String crashText(String server, String time, {required bool restarting}) =>
+      '$server crashed at $time. MineSync uploads the world to the hub'
+      '${restarting ? ', then restarts the server' : ''}.';
   @override
-  String get crashRestarting => 'Restarting';
-  @override
-  String attempt(int a, int max) => 'attempt $a of $max';
+  String crashRestarting(int attempt, int max) =>
+      'Restarting, attempt $attempt of $max. Friends can rejoin shortly.';
   @override
   String get crashOom =>
-      'Likely out of memory. If it happens again, raise the memory in Settings › Servers.';
+      'Likely out of memory. If it happens again, raise the memory in Settings, Servers.';
   @override
   String crashConfig(String server) =>
       'Repeated crashes: likely a configuration problem with $server. Automatic restart is '
       'paused. Check the console for details.';
-  @override
-  String get crashFriends => 'Friends can rejoin shortly.';
   @override
   String get console => 'Console';
   @override
@@ -375,8 +394,15 @@ final class _En implements SessionDialogsStrings {
   @override
   String endedText(String server) => 'World saved to the hub. $server is free for everyone again.';
   @override
+  String get notUploadedTitle => 'Last save not uploaded';
+  @override
+  String notUploadedTodo({required bool hubFull}) =>
+      '${hubFull ? 'ask an admin to free space on the hub' : 'wait until the hub is reachable'}'
+      ', then press Play on this PC: the world is uploaded before the start';
+  @override
   String endedNotUploaded(String server) =>
-      'The last save did not reach the hub: it stays on this PC and is uploaded at the next session. $server is free again.';
+      'The latest world did not reach the hub: it stays on this PC. For the others $server is still '
+      'yours, so nobody plays on an old world.';
   @override
   String get endedDuration => 'Duration';
   @override

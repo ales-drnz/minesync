@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:ms_modpack/ms_modpack.dart';
 import 'package:ms_ui/ms_ui.dart';
+import 'package:ms_views/ms_views.dart' show ModRow;
 
 import '../../l10n/l10n.dart';
 import '../../state/app_state.dart';
@@ -13,12 +14,34 @@ import 'mod_detail.dart';
 import 'mod_labels.dart';
 
 /// List filters: all, the two side exceptions (server only, players only)
-/// and the disabled ones. The side also stays in the rows' signal.
-enum ModFilter { all, server, client, disabled }
+/// and the disabled ones.
+enum ModFilter {
+  all,
+  server,
+  client,
+  disabled;
+
+  bool matches(PackMod m) => switch (this) {
+    all => true,
+    server => m.side == PackSide.server,
+    client => m.side == PackSide.client,
+    disabled => m.disabled,
+  };
+
+  String label(ModpackStrings s) => switch (this) {
+    all => s.filterAll,
+    server => s.filterServer,
+    client => s.filterClient,
+    disabled => s.filterDisabled,
+  };
+}
 
 class InstalledPanel extends StatefulWidget {
-  const InstalledPanel({required this.mp});
+  const InstalledPanel({super.key, required this.mp, required this.onOpen});
   final ModpackController mp;
+
+  /// Shows the detail of the mod with this key.
+  final ValueChanged<String> onOpen;
 
   @override
   State<InstalledPanel> createState() => _InstalledPanelState();
@@ -44,13 +67,6 @@ class _InstalledPanelState extends State<InstalledPanel> {
     super.dispose();
   }
 
-  static bool _keep(ModFilter f, PackMod m) => switch (f) {
-    ModFilter.all => true,
-    ModFilter.server => m.side == PackSide.server,
-    ModFilter.client => m.side == PackSide.client,
-    ModFilter.disabled => m.disabled,
-  };
-
   @override
   Widget build(BuildContext context) {
     final s = context.s.modpack;
@@ -60,11 +76,10 @@ class _InstalledPanelState extends State<InstalledPanel> {
     final q = _q.text.trim().toLowerCase();
     final mods = [
       for (final m in d.mods)
-        if (_keep(_filter, m) &&
+        if (_filter.matches(m) &&
             (q.isEmpty || modName(m).toLowerCase().contains(q) || m.file.toLowerCase().contains(q)))
           m,
     ]..sort((a, b) => modName(a).toLowerCase().compareTo(modName(b).toLowerCase()));
-    int count(ModFilter f) => d.mods.where((m) => _keep(f, m)).length;
     // read once for the whole list, not for every row
     final available = {
       for (final u in mp.pendingUpdates)
@@ -77,12 +92,11 @@ class _InstalledPanelState extends State<InstalledPanel> {
         requiredBy[r] = (requiredBy[r] ?? 0) + 1;
       }
     }
-    final locked = mp.locked;
     // first time: warn only if some mod was not found on Modrinth
     final manualKept =
         mp.packIsNew && (mp.base?.mods.any((m) => m.source == PackSource.manual) ?? false);
     return MsStack(
-      gap: 8,
+      gap: 0,
       children: [
         MsSectionHead(
           s.installed,
@@ -95,158 +109,95 @@ class _InstalledPanelState extends State<InstalledPanel> {
         MsStack(
           gap: 12,
           children: [
-            MsTextInput(
-              controller: _q,
-              placeholder: s.findInstalled,
-              semanticLabel: s.findInstalled,
-            ),
-            MsSegmented<ModFilter>(
-              semanticLabel: s.filterLabel,
-              value: _filter,
-              segments: [
-                MsSegment(
-                  value: ModFilter.all,
-                  label: s.filterAll,
-                  count: '${count(ModFilter.all)}',
-                ),
-                MsSegment(
-                  value: ModFilter.server,
-                  label: s.filterServer,
-                  count: '${count(ModFilter.server)}',
-                  icon: MsIcons.server,
-                ),
-                MsSegment(
-                  value: ModFilter.client,
-                  label: s.filterClient,
-                  count: '${count(ModFilter.client)}',
-                  icon: MsIcons.user,
-                ),
-                MsSegment(
-                  value: ModFilter.disabled,
-                  label: s.filterDisabled,
-                  count: '${count(ModFilter.disabled)}',
+            MsStack(
+              gap: 8,
+              children: [
+                MsTextInput(controller: _q, placeholder: s.findInstalled, icon: MsIcons.search),
+                MsSegmented<ModFilter>(
+                  semanticLabel: s.filterLabel,
+                  value: _filter,
+                  expand: true,
+                  segments: [
+                    for (final f in ModFilter.values)
+                      MsSegment(
+                        value: f,
+                        label: f.label(s),
+                        count: '${d.mods.where(f.matches).length}',
+                      ),
+                  ],
+                  onChanged: (f) => setState(() => _filter = f),
                 ),
               ],
-              onChanged: (f) => setState(() => _filter = f),
             ),
             if (manualKept)
               MsText(s.manualKept, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
             if (mods.isEmpty && removed.isEmpty)
-              MsText(
-                d.mods.isEmpty ? s.noMods : s.noMatch,
-                role: MsTextRole.bodyS,
-                tone: MsTextTone.secondary,
-              )
+              MsText(d.mods.isEmpty ? s.noMods : s.noMatch, tone: MsTextTone.secondary)
             else
               LazyRows(
                 count: mods.length + removed.length,
-                row: (context, i) {
-                  if (i >= mods.length) {
-                    final m = removed[i - mods.length];
-                    return MsListRow(
-                      title: modName(m),
-                      meta: [s.lineRemoved(modName(m))],
-                      trailing: MsChip(s.inChanges, tone: MsChipTone.good),
-                    );
-                  }
-                  final m = mods[i];
-                  return ModRow(
-                    mod: m,
-                    mp: mp,
-                    update: available[m.key],
-                    requiredBy: m.projectId == null ? 0 : (requiredBy[m.projectId!] ?? 0),
-                    locked: locked,
-                  );
-                },
+                row: (context, i) => i < mods.length
+                    ? _row(
+                        context,
+                        mods[i],
+                        available[mods[i].key],
+                        requiredBy[mods[i].projectId] ?? 0,
+                      )
+                    : ModRow(
+                        name: modName(removed[i - mods.length]),
+                        notes: [s.noteRemoved, s.inChanges],
+                        leading: _icon(removed[i - mods.length]),
+                      ),
                 builder: (context, rows, {required all}) => MsList(children: rows),
               ),
-          ],
-        ),
-        MsWrap(
-          end: true,
-          children: [
-            MsText(
-              locked ? s.readOnlyHint : s.installedFoot,
-              role: MsTextRole.bodyS,
-              tone: MsTextTone.secondary,
-            ),
+            MsText(s.installedFoot, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
           ],
         ),
       ],
     );
   }
-}
 
-class ModRow extends StatelessWidget {
-  const ModRow({
-    super.key,
-    required this.mod,
-    required this.mp,
-    required this.update,
-    required this.requiredBy,
-    required this.locked,
-  });
+  Widget _icon(PackMod m) =>
+      PackIcon(url: widget.mp.iconUrlOf(m.projectId), seed: m.projectId ?? m.key, size: 32);
 
-  final PackMod mod;
-  final ModpackController mp;
-
-  /// The available update of this mod, if any.
-  final UpdateCheck? update;
-  final int requiredBy;
-  final bool locked;
-
-  @override
-  Widget build(BuildContext context) {
+  /// [update] is the available one, [requiredBy] how many mods need this one.
+  Widget _row(BuildContext context, PackMod mod, UpdateCheck? update, int requiredBy) {
     final s = context.s.modpack;
+    final mp = widget.mp;
     final before = mp.before(mod.key);
-    final isNew = before == null && !mp.packIsNew;
-    final upd = update;
-    final queuedUpdate = before != null && before.versionId != mod.versionId;
-    final queuedToggle = before != null && before.disabled != mod.disabled;
-    final status = <String>[
-      if (isNew) s.chipNew,
-      if (mod.source == PackSource.manual) s.chipManual,
-      if (queuedUpdate) s.toUpdate(modVersion(mod)),
-      if (upd != null && !queuedUpdate) s.available(upd.latest?.versionNumber ?? ''),
-      if (mod.disabled) s.chipDisabled,
-      if (queuedToggle || queuedUpdate) s.inChanges,
-    ];
-    // in the row only what is needed at a glance: version, file and
-    // hash are in the detail (the row itself or the "i" button)
-    // explanations are sentences: they go below the data, as text
-    final note = mod.source == PackSource.manual
-        ? s.manualNote
-        : requiredBy > 0 && mod.auto
-        ? s.requiredBy(requiredBy)
-        : null;
-    void open() => unawaited(showModDetailDialog(context, mp, mod.key));
-    return MsListRow(
-      leading: PackIcon(url: mp.iconUrlOf(mod.projectId), seed: mod.projectId ?? mod.key, size: 32),
-      title: modName(mod),
-      meta: [...status, ?note],
-      onPressed: open,
+    final updated = before != null && before.versionId != mod.versionId;
+    final toggled = before != null && before.disabled != mod.disabled;
+    return ModRow(
+      name: modName(mod),
+      version: mod.versionNumber,
+      side: mod.side.name,
+      enabled: !mod.disabled,
+      notes: [
+        if (before == null && !mp.packIsNew) s.chipNew,
+        if (mod.source == PackSource.manual) s.chipManual,
+        if (updated)
+          s.updatedFrom(modVersion(before))
+        else if (update != null)
+          s.available(update.latest?.versionNumber ?? ''),
+        if (updated || toggled) s.inChanges,
+        if (requiredBy > 0 && mod.auto) s.requiredBy(requiredBy),
+      ],
+      leading: _icon(mod),
+      onPressed: () => widget.onOpen(mod.key),
       trailing: Row(
+        mainAxisSize: MainAxisSize.min,
         spacing: PixelScope.of(context).d(8),
         children: [
-          sideMarker(context, mod.side),
           MsButton.icon(
-            icon: MsIcons.info,
-            label: '${s.detail}: ${modName(mod)}',
-            size: MsButtonSize.small,
+            icon: MsIcons.trash,
+            label: '${s.removeLabel}: ${modName(mod)}',
             variant: MsButtonVariant.text,
-            onPressed: open,
+            onPressed: mp.locked ? null : () => removeMod(context, mp, mod.key),
           ),
           MsSwitch(
             value: !mod.disabled,
             semanticLabel: '${s.toggleLabel}: ${modName(mod)}',
-            onChanged: locked ? null : (_) => mp.toggle(mod.key),
-          ),
-          MsButton.icon(
-            icon: MsIcons.trash,
-            label: '${s.removeLabel}: ${modName(mod)}',
-            size: MsButtonSize.small,
-            variant: MsButtonVariant.text,
-            onPressed: locked ? null : () => removeMod(context, mp, mod.key),
+            onChanged: mp.locked ? null : (_) => mp.toggle(mod.key),
           ),
         ],
       ),

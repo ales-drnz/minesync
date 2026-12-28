@@ -1,241 +1,318 @@
-// State of the session: pill, title, phases, download of the updates and the
-// buttons that save and stop.
+// The top of the session: state, what is happening to the world, the transfer
+// that is being waited for, the phases and the buttons that save and stop.
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:ms_ui/ms_ui.dart';
 
+import '../../dialogs/start_error_dialog.dart';
 import '../../l10n/l10n.dart';
+import '../../platform/diagnostics.dart';
 import '../../state/app_state.dart';
 
-/// How the session looks: pill, title, subtitle, current phase.
-enum _Look {
-  syncing,
-  conflict,
-  starting,
-  playing,
-  saving,
-  uploading,
-  stopping,
-  finalPush,
-  stopped,
-  ended,
-  failed,
-}
+/// The control of the server was lost, or the server is gone from the hub.
+bool controlLost(SessionController s) =>
+    s.alerts.contains('lockLost') || s.alerts.contains('spaceGone');
+
+/// The last save is only on this PC, and nothing is uploading it any more.
+bool leftBehind(SessionController s) => !s.active && s.finalUploadFailed && !controlLost(s);
+
+/// How the session looks: [mark] is the word of the state.
+typedef _Look = ({MsIconData icon, MsTone tone, String mark, String title, String text, int? step});
 
 class StatusPanel extends StatelessWidget {
   const StatusPanel({
+    super.key,
     required this.session,
     required this.onSave,
     required this.onStop,
+    required this.onRetry,
     required this.onBack,
   });
 
   final SessionController session;
   final VoidCallback onSave;
   final VoidCallback onStop;
+  final VoidCallback onRetry;
   final VoidCallback onBack;
 
-  _Look _look() {
+  _Look _look(AppStrings strings) {
     final s = session;
-    if (s.alerts.contains('lockLost') || s.alerts.contains('spaceGone')) return _Look.stopped;
-    return switch (s.phase) {
-      SessionPhase.syncing => _Look.syncing,
-      SessionPhase.conflict => _Look.conflict,
-      SessionPhase.starting => _Look.starting,
-      SessionPhase.running when s.upload != null => _Look.uploading,
-      SessionPhase.running => _Look.playing,
-      SessionPhase.saving => _Look.saving,
-      SessionPhase.stopping => _Look.stopping,
-      SessionPhase.finalPush => _Look.finalPush,
-      SessionPhase.ended => _Look.ended,
-      SessionPhase.failed || SessionPhase.cancelled => _Look.failed,
-    };
-  }
+    final t = strings.session;
+    _Look look(MsIconData icon, MsTone tone, String mark, String title, String text, [int? step]) =>
+        (icon: icon, tone: tone, mark: mark, title: title, text: text, step: step);
+    _Look stopped(MsTone tone, String text) =>
+        look(MsIcons.stop, tone, t.markStopped, t.headStopped(s.name), text);
 
-  @override
-  Widget build(BuildContext context) {
-    final t = context.s.session;
-    final s = session;
-    final look = _look();
-    final pct = ((s.upload?.fraction ?? 0) * 100).round();
-    final (tone, pill, head, sub) = switch (look) {
-      _Look.syncing => (
+    if (controlLost(s)) return stopped(MsTone.neutral, t.subStopped);
+    return switch (s.phase) {
+      SessionPhase.syncing => look(
+        MsIcons.download,
         MsTone.play,
-        s.download == null
-            ? t.pillSyncing
-            : t.pillSyncingPercent((s.download!.fraction * 100).round()),
+        t.markSyncing,
         t.headSyncing(s.name),
         t.subSyncing,
+        0,
       ),
-      _Look.conflict => (MsTone.stale, t.pillSyncing, t.headConflict, t.subConflict),
-      _Look.starting => (MsTone.play, t.pillStarting, t.headStarting(s.name), t.subStarting),
-      _Look.playing => (MsTone.play, t.pillRunning, t.headRunning(s.name), t.subRunning),
-      _Look.saving => (MsTone.play, t.pillSaving, t.headSaving, t.subSaving),
-      _Look.uploading => (MsTone.play, t.pillUploading(pct), t.headUploading, t.subUploading),
-      _Look.stopping => (MsTone.stale, t.pillStopping, t.headStopping(s.name), t.subStopping),
-      _Look.finalPush => (MsTone.stale, t.pillFinalPush, t.headStopping(s.name), t.subStopping),
-      _Look.stopped => (MsTone.error, t.pillStopped, t.headStopped, t.subStopped(s.name)),
-      _Look.ended => (
-        MsTone.neutral,
-        t.pillEnded,
+      SessionPhase.conflict => look(
+        MsIcons.warn,
+        MsTone.stale,
+        t.markSyncing,
+        t.headConflict,
+        t.subConflict,
+        0,
+      ),
+      SessionPhase.starting => look(
+        MsIcons.wait,
+        MsTone.play,
+        t.markStarting,
+        t.headStarting(s.name),
+        t.subStarting,
+        1,
+      ),
+      // saves come and go while the game goes on: the phase stays the same
+      SessionPhase.running when s.upload != null => look(
+        MsIcons.upload,
+        MsTone.play,
+        strings.lock.uploading,
+        t.headUploading,
+        t.subUploading,
+        2,
+      ),
+      SessionPhase.running => look(
+        MsIcons.play,
+        MsTone.play,
+        strings.lock.playing,
+        t.headRunning(s.name),
+        t.subRunning,
+        2,
+      ),
+      SessionPhase.saving => look(
+        MsIcons.save,
+        MsTone.play,
+        t.markSaving,
+        t.headSaving,
+        t.subSaving,
+        2,
+      ),
+      SessionPhase.stopping => look(
+        MsIcons.wait,
+        MsTone.play,
+        t.markStopping,
+        t.headStopping(s.name),
+        t.subStopping,
+        3,
+      ),
+      SessionPhase.finalPush => look(
+        MsIcons.upload,
+        MsTone.play,
+        strings.lock.uploading,
+        t.headUploading,
+        t.subFinalPush,
+        4,
+      ),
+      SessionPhase.ended when leftBehind(s) => stopped(MsTone.error, t.subStopped),
+      SessionPhase.ended => look(
+        MsIcons.check,
+        MsTone.free,
+        t.markEnded,
         t.headEnded(s.name),
-        s.finalUploadFailed ? t.subEndedNotUploaded : t.subEnded,
+        t.subEnded,
+        5,
       ),
-      _Look.failed => (MsTone.error, t.pillFailed, t.headFailed(s.name), ''),
-    };
-    final icon = switch (look) {
-      _Look.syncing => MsIcons.download,
-      _Look.starting || _Look.stopping => MsIcons.wait,
-      _Look.playing => MsIcons.play,
-      _Look.saving => MsIcons.save,
-      _Look.uploading || _Look.finalPush => MsIcons.upload,
-      _Look.ended => MsIcons.check,
-      _Look.conflict || _Look.stopped || _Look.failed => MsIcons.warn,
-    };
-    final step = switch (look) {
-      _Look.syncing || _Look.conflict => 0,
-      _Look.starting => 1,
-      _Look.playing || _Look.stopped => 2,
-      _Look.saving => 3,
-      _Look.uploading => 4,
-      _Look.stopping || _Look.finalPush => 5,
-      _Look.ended => 6,
-      _Look.failed => s.runningSince == null ? 1 : 2,
-    };
-    final since = s.runningSince ?? s.startedAt;
-    final canSave = look == _Look.playing;
-    final stopping = look == _Look.stopping || look == _Look.finalPush;
-    final live = s.active;
-
-    final buttons = MsWrap(
-      gap: 12,
-      children: [
-        if (live) ...[
-          // Ctrl+S stays as a shortcut, without a visible hint
-          MsTooltip(
-            message: t.saveNowTip,
-            child: MsButton(
-              label: t.saveNow,
-              icon: MsIcons.save,
-              onPressed: canSave ? onSave : null,
-            ),
-          ),
-          MsTooltip(
-            message: t.stopAndSaveTip,
-            child: MsButton(
-              label: stopping ? t.stopping : t.stopAndSave,
-              variant: MsButtonVariant.danger,
-              icon: MsIcons.stop,
-              loading: stopping,
-              onPressed: stopping || look == _Look.syncing ? null : onStop,
-            ),
-          ),
-        ] else
-          MsButton(label: t.backToServer, variant: MsButtonVariant.primary, onPressed: onBack),
-      ],
-    );
-
-    return Semantics(
-      container: true,
-      label: t.statusLabel,
-      child: MsStack(
-        gap: 16,
-        children: [
-          _HeadRow(
-            buttons: buttons,
-            text: MsStack(
-              gap: 8,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                MsWrap(
-                  gap: 12,
-                  children: [
-                    Semantics(
-                      liveRegion: true,
-                      child: MsStateMark(icon: icon, label: pill, tone: tone),
-                    ),
-                    if (since != null && live)
-                      Ticking(
-                        every: const Duration(seconds: 1),
-                        builder: (context) => MsText(
-                          t.sinceStarted(
-                            context.s.fmt.duration(s.now().difference(since)),
-                            context.s.fmt.clock(since),
-                          ),
-                          role: MsTextRole.bodyS,
-                          tone: MsTextTone.secondary,
-                        ),
-                      ),
-                  ],
-                ),
-                MsText(head, role: MsTextRole.titleL, fitWords: true),
-                if (sub.isNotEmpty) MsText(sub, tone: MsTextTone.secondary),
-                // download of updates: like the upload, with bytes, speed, time
-                // remaining and file
-                if (look == _Look.syncing && s.download != null)
-                  _DownloadProgress(info: s.download!),
-              ],
-            ),
-          ),
-          _Steps(current: step),
-        ],
+      SessionPhase.cancelled => look(
+        MsIcons.stop,
+        MsTone.neutral,
+        t.markFailed,
+        t.headCancelled,
+        t.subCancelled,
       ),
-    );
+      SessionPhase.failed => switch (s.error) {
+        // it played, then it closed too many times
+        null => stopped(
+          MsTone.error,
+          '${t.crashedOut} ${leftBehind(s) ? t.subStopped : t.subEnded}',
+        ),
+        final e when s.runningSince != null => stopped(
+          MsTone.error,
+          '${startErrorText(strings, s.name, e)} ${t.subStopped}',
+        ),
+        final e => look(
+          MsIcons.warn,
+          MsTone.error,
+          t.markFailed,
+          t.headFailed(s.name),
+          startErrorText(strings, s.name, e),
+        ),
+      },
+    };
   }
-}
-
-/// Text on the left and buttons on the right; below, if there is not enough
-/// room.
-class _HeadRow extends StatelessWidget {
-  const _HeadRow({required this.text, required this.buttons});
-  final Widget text;
-  final Widget buttons;
-
-  @override
-  Widget build(BuildContext context) {
-    final g = PixelScope.of(context);
-    return LayoutBuilder(
-      builder: (context, box) => box.maxWidth < g.d(820)
-          ? MsStack(
-              gap: 16,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [text, buttons],
-            )
-          : Row(
-              children: [
-                Expanded(child: text),
-                SizedBox(width: g.d(24)),
-                buttons,
-              ],
-            ),
-    );
-  }
-}
-
-/// The six phases of the session, with the same step indicator as the
-/// wizard: done with a tick, the current one filled, future ones dimmed.
-class _Steps extends StatelessWidget {
-  const _Steps({required this.current});
-
-  final int current;
 
   @override
   Widget build(BuildContext context) {
     final t = context.s.session;
-    return MsSteps(
-      semanticLabel: t.stepsLabel,
-      current: current,
-      steps: [
-        for (final l in [t.stepSync, t.stepStart, t.stepPlay, t.stepSave, t.stepHub, t.stepStop])
-          MsStep(l),
-      ],
+    final s = session;
+    final look = _look(context.s);
+    final c = MsTheme.colorsOf(context);
+    final phase = s.phase;
+    final transfer = switch (phase) {
+      SessionPhase.syncing => s.download,
+      SessionPhase.finalPush => s.upload,
+      _ => null,
+    };
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      label: t.statusLabel,
+      child: MsHero(
+        colors: s.active
+            ? MsSlabColors.of(c, MsTone.play)
+            // no button in the red of an error
+            : MsSlabColors.quiet(c, look.tone == MsTone.error ? MsTone.neutral : look.tone),
+        minHeight: 0,
+        top: MsStack(
+          gap: 24,
+          children: [
+            MsSplitRow(
+              minStart: 400,
+              gap: 24,
+              runGap: 24,
+              start: MsStack(
+                gap: 0,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  MsWrap(
+                    gap: 12,
+                    children: [
+                      Semantics(
+                        liveRegion: true,
+                        child: MsStateMark(icon: look.icon, label: look.mark, tone: look.tone),
+                      ),
+                      _Time(session: s),
+                    ],
+                  ),
+                  const PixelGap(0, 12),
+                  Semantics(
+                    header: true,
+                    child: MsText(look.title, role: MsTextRole.headline, fitWords: true),
+                  ),
+                  const PixelGap(0, 4),
+                  MsText(look.text),
+                ],
+              ),
+              end: MsButtonScope(
+                size: MsButtonSize.large,
+                child: MsWrap(children: _buttons(context)),
+              ),
+            ),
+            if (transfer != null)
+              TransferBar(
+                transfer,
+                label: phase == SessionPhase.syncing ? t.downloading : t.uploading,
+              ),
+            if (look.step != null)
+              MsSteps(
+                semanticLabel: t.stepsLabel,
+                current: look.step!,
+                steps: [
+                  for (final l in [t.stepSync, t.stepStart, t.stepPlay, t.stepStop, t.stepUpload])
+                    MsStep(l),
+                ],
+              ),
+          ],
+        ),
+      ),
     );
+  }
+
+  List<Widget> _buttons(BuildContext context) {
+    final t = context.s.session;
+    final s = session;
+    final phase = s.phase;
+    // nothing can be asked before the server starts
+    if (phase == SessionPhase.syncing) return const [];
+    if (s.active) {
+      final stopping = phase == SessionPhase.stopping || phase == SessionPhase.finalPush;
+      return [
+        MsTooltip(
+          message: t.saveNowTip,
+          child: MsButton(
+            label: t.saveNow,
+            icon: MsIcons.save,
+            onPressed: phase == SessionPhase.running && s.upload == null ? onSave : null,
+          ),
+        ),
+        MsTooltip(
+          message: t.stopAndSaveTip,
+          child: MsButton(
+            label: stopping ? t.stopping : t.stopAndSave,
+            variant: MsButtonVariant.primary,
+            icon: MsIcons.stop,
+            loading: stopping,
+            onPressed: stopping ? null : onStop,
+          ),
+        ),
+      ];
+    }
+    MsButton back([MsButtonVariant variant = MsButtonVariant.tonal]) =>
+        MsButton(label: t.backToServer, variant: variant, onPressed: onBack);
+    if (controlLost(s) || leftBehind(s)) {
+      return [
+        back(MsButtonVariant.text),
+        MsButton(
+          label: context.s.server.openFolder,
+          icon: MsIcons.folder,
+          onPressed: () => unawaited(openFolder(s.folder)),
+        ),
+      ];
+    }
+    if (phase == SessionPhase.failed && s.error != null) {
+      return [
+        back(),
+        MsButton(
+          label: context.s.actions.retry,
+          variant: MsButtonVariant.primary,
+          icon: MsIcons.refresh,
+          onPressed: onRetry,
+        ),
+      ];
+    }
+    return [back(MsButtonVariant.primary)];
   }
 }
 
-/// Download bar of the updates, in the «Update» phase.
-class _DownloadProgress extends StatelessWidget {
-  const _DownloadProgress({required this.info});
+/// How long it has been going on, or when it ended.
+class _Time extends StatelessWidget {
+  const _Time({required this.session});
+
+  final SessionController session;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = session;
+    final t = context.s.session;
+    final f = context.s.fmt;
+    final since = s.runningSince ?? s.startedAt;
+    final end = s.endedAt ?? s.alertAt;
+    if (since == null) return const SizedBox.shrink();
+    if (s.active) {
+      return Ticking(
+        every: const Duration(seconds: 1),
+        builder: (_) =>
+            MsText(t.sinceStarted(f.duration(s.now().difference(since)), f.clock(since))),
+      );
+    }
+    if (end == null || s.runningSince == null) return const SizedBox.shrink();
+    return MsText(t.endedAt(f.clock(end), f.duration(end.difference(since))));
+  }
+}
+
+/// A transfer with the hub: how much, how fast, how long.
+class TransferBar extends StatelessWidget {
+  const TransferBar(this.info, {super.key, required this.label});
+
   final UploadInfo info;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
@@ -244,12 +321,14 @@ class _DownloadProgress extends StatelessWidget {
     final left = info.secondsLeft;
     return MsProgress(
       value: info.fraction,
-      semanticLabel: t.downloadProgress,
-      label: [
-        t.uploadMeta(f.size(info.done), f.size(info.total), f.size(info.bytesPerSecond)),
-        if (info.totalFiles > 0) t.downloadFiles(info.files, info.totalFiles),
+      label: label,
+      valueLabel: '${(info.fraction * 100).round()}%',
+      detail: [
+        t.transferred(f.size(info.done), f.size(info.total)),
+        if (info.bytesPerSecond > 0) f.speed(info.bytesPerSecond.toDouble()),
+        if (left != null) t.timeLeft(f.timeLeft(Duration(seconds: left))),
+        if (info.totalFiles > 0) t.files(info.files, info.totalFiles),
       ].join(', '),
-      detail: left == null ? null : t.timeLeft(f.timeLeft(Duration(seconds: left))),
     );
   }
 }
