@@ -78,7 +78,7 @@ class _NewServerDialogState extends State<NewServerDialog> {
     final o = s.overview;
     return MsDialog(
       title: o.nsTitle,
-      icon: MsIcons.server,
+      icon: MsIcons.plus,
       onDismiss: () => Navigator.of(context).pop(),
       body: MsStack(
         children: [
@@ -94,22 +94,20 @@ class _NewServerDialogState extends State<NewServerDialog> {
           ),
           MsFieldNotes(
             label: o.nsType,
-            help: _profile == Profile.minecraft ? o.nsMinecraftHint : o.nsGenericHint,
-            child: MsSegmented<Profile>(
+            child: MsRadioGroup<Profile>(
               semanticLabel: o.nsType,
-              expand: true,
               value: _profile,
-              segments: [
-                MsSegment(
-                  value: Profile.minecraft,
-                  label: context.s.world.profile(Profile.minecraft),
-                ),
-                MsSegment(value: Profile.generic, label: context.s.world.profile(Profile.generic)),
+              options: [
+                for (final (p, hint) in [
+                  (Profile.minecraft, o.nsMinecraftHint),
+                  (Profile.generic, o.nsGenericHint),
+                ])
+                  MsRadioOption(value: p, label: s.world.profile(p), description: hint),
               ],
               onChanged: (p) => setState(() => _profile = p),
             ),
           ),
-          MsText(o.nsAfter, tone: MsTextTone.secondary),
+          MsText(o.nsAfter, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
         ],
       ),
       actions: [

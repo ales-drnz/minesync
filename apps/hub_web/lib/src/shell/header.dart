@@ -6,10 +6,13 @@ import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ms_protocol/ms_protocol.dart' show Me, minesyncVersion;
 import 'package:ms_ui/ms_ui.dart';
+import 'package:ms_views/ms_views.dart' as views;
 
 import '../l10n/l10n.dart';
 import '../router.dart';
 import '../state/hub_state.dart';
+
+const _product = 'MineSync';
 
 /// Current main tab from a path.
 enum HubNav { servers, download, admin, none }
@@ -41,11 +44,17 @@ class HubHeader extends StatelessWidget {
     final s = context.s.shell;
     final denied = app.connection == HubConnection.denied;
     final phone = MsTheme.phoneOf(context);
-    final narrow = MsTheme.stackOf(context);
+    // with large text the places need the room of the version and of the name
+    final narrow =
+        MsTheme.stackOf(context) ||
+        MediaQuery.sizeOf(context).width < MediaQuery.textScalerOf(context).scale(1240);
     final places = _places(app, s);
+    final name = app.hub?.name ?? _product;
+    final version = app.hub?.version ?? minesyncVersion;
     return MsHeader(
-      name: _short(app.hub?.name ?? 'MineSync', narrow ? 18 : 28),
-      version: narrow ? null : s.version(app.hub?.version ?? minesyncVersion),
+      name: _short(name, narrow ? 18 : 28),
+      // a hub without a name of its own is called MineSync already
+      version: narrow ? null : (name == _product ? version : s.version(version)),
       onHome: denied ? null : () => context.go(HubRoutes.overview),
       nav: phone || denied
           ? null
@@ -60,7 +69,7 @@ class HubHeader extends StatelessWidget {
             ),
       end: [
         if (!denied) _Connection(compact: phone),
-        if (!narrow && app.me != null) _User(me: app.me!),
+        if (!narrow && !denied && app.me != null) _User(me: app.me!),
         const _LangSwitch(),
         const _ThemeButton(),
       ],
@@ -99,31 +108,33 @@ String _short(String name, int max) =>
 
 class _Connection extends StatelessWidget {
   const _Connection({required this.compact});
+
+  /// Only the icon, with the words for a screen reader and in the tooltip.
   final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final app = HubStateScope.of(context);
-    final s = context.s.shell;
-    return switch (app.connection) {
-      HubConnection.online => MsTooltip(
-        message: s.liveTip,
-        child: compact
-            ? MsIcon(
-                MsIcons.signal,
-                size: 16,
-                color: MsTheme.colorsOf(context).free,
-                semanticLabel: s.liveShort,
-              )
-            : MsConnection(
-                label: app.latencyMs == null ? s.liveShort : s.live(app.latencyMs!),
-                online: true,
-              ),
-      ),
-      HubConnection.offline => MsConnection(label: s.offline, online: false),
-      HubConnection.connecting ||
-      HubConnection.denied => MsConnection(label: s.connecting, online: false),
+    final s = context.s.link;
+    final link = switch (app.connection) {
+      HubConnection.online => views.HubLink.online,
+      HubConnection.offline => views.HubLink.offline,
+      HubConnection.connecting || HubConnection.denied => views.HubLink.connecting,
     };
+    if (compact) {
+      final c = MsTheme.colorsOf(context);
+      final (icon, color, label) = switch (link) {
+        views.HubLink.online => (MsIcons.signal, c.free, s.online(null, app.latencyMs)),
+        views.HubLink.offline => (MsIcons.warn, c.stale, s.offline),
+        views.HubLink.connecting => (MsIcons.warn, c.stale, s.connecting),
+      };
+      return MsTooltip(
+        message: label,
+        child: MsIcon(icon, size: 16, color: color, semanticLabel: label),
+      );
+    }
+    final state = views.HubConnection(link: link, latencyMs: app.latencyMs);
+    return link == views.HubLink.online ? MsTooltip(message: s.onlineTip, child: state) : state;
   }
 }
 
@@ -135,7 +146,10 @@ class _User extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.s.shell;
     return MsText.rich(
-      [MsSpan(me.name, strong: true), MsSpan(' (${me.admin ? s.roleAdmin : s.roleMember})')],
+      [
+        MsSpan(_short(me.name, 20), strong: true),
+        MsSpan(' (${me.admin ? s.roleAdmin : s.roleMember})'),
+      ],
       role: MsTextRole.bodyS,
       tone: MsTextTone.secondary,
     );

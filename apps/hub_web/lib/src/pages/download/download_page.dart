@@ -1,15 +1,15 @@
 // Download (`/dl`): the desktop app for this PC (system recognized from the
-// user agent), three steps, all platforms with SHA-256, requirements (ZeroTier,
-// Java, space), automatic update and a note for phones. Without files in
-// MINESYNC_DL: empty state.
+// user agent), three steps, all platforms with SHA-256 and a note for phones.
+// Without files in MINESYNC_DL: empty state.
 import 'package:flutter/widgets.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
 
 import '../../l10n/l10n.dart';
 import '../../platform/client_os.dart';
-import '../../widgets/feedback.dart';
+import '../../shell/numbered_steps.dart';
 import '../../state/hub_state.dart';
+import '../../widgets/feedback.dart';
 import '../../widgets/page.dart';
 
 MsIconData osIcon(DlOs os) => switch (os) {
@@ -97,18 +97,30 @@ class _Listing extends StatelessWidget {
         text: app.isAdmin ? s.noneAdmin : s.noneMember,
       );
     }
+    final origin = app.platform.origin.toString().replaceAll(RegExp(r'/$'), '');
     return MsStack(
       gap: 32,
       children: [
-        if (mine != null) _ThisPc(file: mine, os: client!.os, signedSums: listing.signedSums),
+        if (mine != null) _ThisPc(file: mine, signedSums: listing.signedSums),
         if (client == null)
           MsAlert(tone: MsTone.play, icon: MsIcons.info, title: s.phoneTitle, text: s.phoneText),
-        const _Steps(),
-        MsStack(
+        MsColumns(
           children: [
-            MsSectionHead(s.allPlatforms),
-            MsList(children: [for (final f in files) _FileRow(file: f)]),
-            if (files.any((f) => f.sha256 != null)) _Integrity(files: files),
+            (
+              1,
+              MsStack(
+                gap: 0,
+                children: [
+                  MsSectionHead(s.stepsTitle),
+                  NumberedSteps([
+                    (s.step1, s.step1Text),
+                    (s.step2, s.step2Text(origin)),
+                    (s.step3, s.step3Text),
+                  ]),
+                ],
+              ),
+            ),
+            (1, _AllPlatforms(files: files)),
           ],
         ),
       ],
@@ -124,140 +136,119 @@ void _download(BuildContext context, DlFile f) {
 String _osLabel(DownloadStrings s, DlFile f) =>
     f.arch == null || f.arch == 'universal' ? s.osName(f.os) : '${s.osName(f.os)} (${f.arch})';
 
+/// The system of who is looking: the one thing this page is for.
 class _ThisPc extends StatelessWidget {
-  const _ThisPc({required this.file, required this.os, required this.signedSums});
+  const _ThisPc({required this.file, required this.signedSums});
   final DlFile file;
-  final DlOs os;
   final bool signedSums;
 
   @override
   Widget build(BuildContext context) {
     final s = context.s.download;
-    final f = context.s.fmt;
-    final name = s.osName(os);
-    return MsSlab(
-      colors: MsSlabColors.of(MsTheme.colorsOf(context), MsTone.free),
-      child: MsSplitRow(
-        start: MsStack(
-          gap: 4,
-          children: [
-            MsText(s.forThisPc(name), tone: MsTextTone.secondary),
-            MsText(s.appFor(name), role: MsTextRole.titleL, fitWords: true),
-            MsText(s.osDetail(os), tone: MsTextTone.secondary),
-            MsText(
-              [?file.version, f.size(file.size), if (signedSums) s.signedSums].join(', '),
-              role: MsTextRole.bodyS,
-              tone: MsTextTone.secondary,
-            ),
-            MsText(file.name, role: MsTextRole.mono, tone: MsTextTone.secondary),
-          ],
-        ),
-        end: MsButton(
-          label: s.downloadFor(name),
-          variant: MsButtonVariant.primary,
-          icon: MsIcons.download,
-          onPressed: () => _download(context, file),
-        ),
-      ),
-    );
-  }
-}
-
-class _Steps extends StatelessWidget {
-  const _Steps();
-
-  @override
-  Widget build(BuildContext context) {
-    final app = HubStateScope.of(context);
-    final s = context.s.download;
-    final origin = app.platform.origin.toString().replaceAll(RegExp(r'/$'), '');
-    return MsStack(
+    final os = s.osName(file.os);
+    final colors = MsSlabColors.of(MsTheme.colorsOf(context), MsTone.neutral);
+    final phone = MsTheme.phoneOf(context);
+    final text = MsStack(
+      gap: 0,
       children: [
-        MsSectionHead(s.stepsTitle),
-        MsList(
-          children: [
-            for (final (i, (title, text)) in [
-              (s.step1, s.step1Text),
-              (s.step2, s.step2Text(origin)),
-              (s.step3, s.step3Text),
-            ].indexed)
-              MsListRow(
-                leading: MsText('${i + 1}', role: MsTextRole.titleM),
-                title: title,
-                meta: [text],
-              ),
-          ],
+        MsText(s.forThisPc),
+        SizedBox(height: PixelScope.of(context).d(8)),
+        Semantics(
+          header: true,
+          child: MsText(s.appFor(os, file.version), role: MsTextRole.titleL, fitWords: true),
+        ),
+        MsText(
+          [
+            s.osDetail(file.os),
+            context.s.fmt.size(file.size),
+            if (signedSums) s.signedSums,
+          ].join(', '),
         ),
       ],
     );
-  }
-}
-
-class _FileRow extends StatelessWidget {
-  const _FileRow({required this.file});
-  final DlFile file;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = context.s.download;
-    return MsListRow(
-      leading: MsIcon(osIcon(file.os), size: 24),
-      title: _osLabel(s, file),
-      meta: [s.osDetail(file.os), context.s.fmt.size(file.size)],
-      below: MsText(file.name, role: MsTextRole.mono, tone: MsTextTone.secondary),
-      trailing: MsButton(
-        label: s.download,
-        icon: MsIcons.download,
-        semanticLabel: '${s.download} ${file.name}',
-        onPressed: () => _download(context, file),
-      ),
+    final key = MsKey(
+      label: s.downloadFor(os),
+      icon: MsIcons.download,
+      expand: phone,
+      onPressed: () => _download(context, file),
+    );
+    return MsHero(
+      colors: colors,
+      minHeight: 0,
+      landscape: MsLandscape(id: 'download', colors: colors),
+      top: phone ? text : MsSplitRow(start: text, end: key, minStart: 320),
+      bottom: phone ? key : null,
     );
   }
 }
 
-class _Integrity extends StatefulWidget {
-  const _Integrity({required this.files});
+/// Every file; their fingerprints when asked for.
+class _AllPlatforms extends StatefulWidget {
+  const _AllPlatforms({required this.files});
   final List<DlFile> files;
 
   @override
-  State<_Integrity> createState() => _IntegrityState();
+  State<_AllPlatforms> createState() => _AllPlatformsState();
 }
 
-class _IntegrityState extends State<_Integrity> {
-  var _open = false;
+class _AllPlatformsState extends State<_AllPlatforms> {
+  var _hashes = false;
 
   @override
   Widget build(BuildContext context) {
     final s = context.s.download;
     return MsStack(
+      gap: 0,
       children: [
-        MsWrap(
-          children: [
-            MsButton(
-              label: _open ? s.integrityHide : s.integrity,
-              icon: MsIcons.shield,
-              onPressed: () => setState(() => _open = !_open),
-            ),
-          ],
+        MsSectionHead(
+          s.allPlatforms,
+          trailing: widget.files.every((f) => f.sha256 == null)
+              ? null
+              : MsButton(
+                  label: _hashes ? s.integrityHide : s.integrity,
+                  size: MsButtonSize.small,
+                  onPressed: () => setState(() => _hashes = !_hashes),
+                ),
         ),
-        // name above the fingerprint, which wraps in full: no ellipsis
-        if (_open)
-          MsList(
-            children: [
-              for (final f in widget.files)
-                if (f.sha256 != null)
-                  MsListRow(
-                    title: f.name,
-                    below: MsText(f.sha256!, role: MsTextRole.mono, tone: MsTextTone.secondary),
-                    trailing: MsButton.icon(
-                      icon: MsIcons.copy,
-                      label: '${s.copyHash} ${f.name}',
-                      onPressed: () => copyToClipboard(context, f.sha256!),
-                    ),
-                  ),
-            ],
-          ),
+        MsList(children: [for (final f in widget.files) _row(context, f)]),
       ],
+    );
+  }
+
+  Widget _row(BuildContext context, DlFile f) {
+    final s = context.s.download;
+    final sha = _hashes ? f.sha256 : null;
+    return MsListRow(
+      leading: MsIcon(osIcon(f.os), size: 32),
+      title: _osLabel(s, f),
+      meta: [s.osDetail(f.os), context.s.fmt.size(f.size)],
+      below: MsStack(
+        gap: 8,
+        children: [
+          MsText(f.name, role: MsTextRole.mono, tone: MsTextTone.secondary),
+          if (sha != null)
+            // in full on more lines: no ellipsis
+            Row(
+              spacing: PixelScope.of(context).d(8),
+              children: [
+                Expanded(
+                  child: MsText(sha, role: MsTextRole.mono, tone: MsTextTone.secondary),
+                ),
+                MsButton.icon(
+                  icon: MsIcons.copy,
+                  label: '${s.copyHash} ${f.name}',
+                  onPressed: () => copyToClipboard(context, sha),
+                ),
+              ],
+            ),
+        ],
+      ),
+      trailing: MsButton(
+        label: s.download,
+        icon: MsIcons.download,
+        semanticLabel: '${s.download} ${f.name}',
+        onPressed: () => _download(context, f),
+      ),
     );
   }
 }
