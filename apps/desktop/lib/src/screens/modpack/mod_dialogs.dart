@@ -14,17 +14,6 @@ import '../../l10n/l10n.dart';
 import '../../state/app_state.dart';
 import 'mod_labels.dart';
 
-/// Row of a list in dialogs: name, note, chip on the right.
-class _ModLine extends StatelessWidget {
-  const _ModLine({required this.title, required this.meta, this.trail});
-  final String title;
-  final String meta;
-  final Widget? trail;
-
-  @override
-  Widget build(BuildContext context) => MsListRow(title: title, meta: [meta], trailing: trail);
-}
-
 /// «Install …?»: the chosen mod, the dependencies to add and those that
 /// are already there. True if the user confirms.
 Future<bool> showAddDialog(
@@ -71,7 +60,7 @@ class AddDialog extends StatelessWidget {
             MsList(
               children: [
                 for (final b in plan.blockers)
-                  _ModLine(title: name, meta: blockerText(s, b, (id) => id)),
+                  MsListRow(title: name, meta: [blockerText(s, b, (id) => id)]),
               ],
             ),
           ],
@@ -97,19 +86,18 @@ class AddDialog extends StatelessWidget {
           MsText(s.addText(name, plan.dependencies.length, ln, mcVersion)),
           MsList(
             children: [
-              _ModLine(
+              MsListRow(
                 title: '${modName(mod)} ${modVersion(mod)}',
-                meta: s.chosen,
-                trail: sideMarker(context, mod.side),
+                meta: [s.chosen, ?context.s.world.side(mod.side.name)],
               ),
               for (final d in plan.dependencies)
-                _ModLine(
+                MsListRow(
                   title: '${modName(d)} ${modVersion(d)}',
-                  meta: s.requiredFor(name),
-                  trail: MsChip(s.willAdd, tone: MsChipTone.good),
+                  meta: [s.requiredFor(name)],
+                  trailing: MsText(s.willAdd, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
                 ),
               for (final d in plan.satisfied)
-                _ModLine(title: modName(d), meta: s.alreadyThere(modVersion(d))),
+                MsListRow(title: modName(d), meta: [s.alreadyThere(modVersion(d))]),
             ],
           ),
           MsText(s.addFoot, tone: MsTextTone.secondary, role: MsTextRole.bodyS),
@@ -167,18 +155,20 @@ class BlockedUpdateDialog extends StatelessWidget {
         children: [
           MsFacts([
             MsFact(s.haveNow, '${modName(m)} ${modVersion(m)}'),
-            for (final b in check.blockers) MsFact(s.needs, blockerText(s, b, name)),
+            for (final b in check.blockers) MsFact(s.why, blockerText(s, b, name)),
             if (versions.isNotEmpty) MsFact(s.toGetIt, 'Minecraft ${versions.join(', ')}'),
           ]),
           MsText(s.updateBlockedFoot, tone: MsTextTone.secondary, role: MsTextRole.bodyS),
         ],
       ),
-      actions: [
+      leadingActions: [
         MsButton(
           label: s.hideUpdate,
           variant: MsButtonVariant.text,
           onPressed: () => Navigator.of(context).pop(BlockedUpdateChoice.hide),
         ),
+      ],
+      actions: [
         MsButton(
           label: s.stayOn(modVersion(m)),
           variant: MsButtonVariant.primary,
@@ -234,12 +224,9 @@ class LoaderChangeDialog extends StatelessWidget {
         children: [
           MsText(s.loaderText(to, report.target.mcVersion)),
           MsFacts([
-            MsFact(
-              s.ready(report.ready.length, report.target.mcVersion),
-              s.keep(report.ready.length, to),
-            ),
-            if (gone.isNotEmpty) MsFact(s.blocking(gone.length), s.removed(gone.length, names)),
-            if (gone.isNotEmpty) MsFact(s.notReady, s.worldLoss),
+            MsFact(s.keepTerm, s.keep(report.ready.length, to)),
+            if (gone.isNotEmpty) MsFact(s.removedTerm, s.removed(gone.length, names)),
+            if (gone.isNotEmpty) MsFact(s.worldTerm, s.worldLoss),
             MsFact(s.backTerm, s.backValue(head, from)),
           ]),
           MsText(s.loaderFoot, tone: MsTextTone.secondary, role: MsTextRole.bodyS),
@@ -341,6 +328,16 @@ class _CurseForgeDialogState extends State<CurseForgeDialog> {
         children: [
           MsText(s.cfText),
           MsText('1. ${s.cfStep1(loaderLabel(context, widget.loader), widget.mcVersion)}'),
+          if (page != null)
+            MsWrap(
+              children: [
+                MsButton(
+                  label: s.cfOpen,
+                  icon: MsIcons.globe,
+                  onPressed: () => unawaited(app.modpackEnv.tools.openUrl(page)),
+                ),
+              ],
+            ),
           MsText('2. ${s.cfStep2}'),
           MsTextInput(label: s.cfPath, error: _error, controller: _path, mono: true),
           MsText(s.cfFoot, tone: MsTextTone.secondary, role: MsTextRole.bodyS),
@@ -351,14 +348,12 @@ class _CurseForgeDialogState extends State<CurseForgeDialog> {
           label: context.s.actions.cancel,
           onPressed: () => Navigator.of(context).pop(false),
         ),
-        MsButton(label: s.cfHaveFile, loading: _busy, onPressed: _busy ? null : _use),
-        if (page != null)
-          MsButton(
-            label: s.cfOpen,
-            variant: MsButtonVariant.primary,
-            icon: MsIcons.globe,
-            onPressed: () => unawaited(app.modpackEnv.tools.openUrl(page)),
-          ),
+        MsButton(
+          label: s.cfHaveFile,
+          variant: MsButtonVariant.primary,
+          loading: _busy,
+          onPressed: _busy ? null : _use,
+        ),
       ],
     );
   }
@@ -402,7 +397,11 @@ class RemoveDialog extends StatelessWidget {
                   MsListRow(
                     title: modName(m),
                     meta: [s.dependsOn(name)],
-                    trailing: MsChip(s.alsoRemoved),
+                    trailing: MsText(
+                      s.alsoRemoved,
+                      role: MsTextRole.bodyS,
+                      tone: MsTextTone.secondary,
+                    ),
                   ),
               ],
             ),

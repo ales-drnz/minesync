@@ -20,6 +20,8 @@ abstract final class ModpackStrings {
   String get viewClient;
   String get retarget;
   String get addJar;
+  String get addJarTitle;
+  String get jarPath;
   String get noFolder;
   String get getServer;
   String get manualKept;
@@ -30,9 +32,9 @@ abstract final class ModpackStrings {
   String get noVersionText;
   String get loadError;
 
-  /// [saving]: [who] is only uploading from the app, nobody is playing.
-  String lockedTitle(String who, {bool saving = false});
-  String lockedText({bool saving = false});
+  /// [uploading]: [who] is only uploading from the app, nobody is playing.
+  String lockedTitle(String who, {bool uploading = false});
+  String lockedText({bool uploading = false});
   String get notifyFree;
   String get notifyFreeOn;
   String get modrinthDown;
@@ -68,28 +70,22 @@ abstract final class ModpackStrings {
   String get sideClient;
   String get sideServer;
   String get sideBoth;
-  String get sideServerTip;
-  String get sideClientTip;
   String get chipNew;
   String get chipManual;
-  String get chipDisabled;
   String available(String v);
+  String updatedFrom(String v);
+  String get noteRemoved;
   String requiredBy(int n);
   String get toggleLabel;
   String get removeLabel;
-  String get readOnlyHint;
   String get installedFoot;
   String get noMatch;
   String get noMods;
-  String get manualNote;
-  String toUpdate(String v);
 
   // --- detail
-  String get detail;
   String showAll(int n);
   String get showFewer;
   String get manualText;
-  String get manualAdded;
   String get openModrinth;
   String get detailNote;
   String get manualUpdate;
@@ -102,11 +98,11 @@ abstract final class ModpackStrings {
   String get optionalForPlayers;
   String get pinLabel;
   String get file;
-  String get size;
+  String get download;
   String get remove;
 
   // --- search
-  String searchTitle(String loader, String mc);
+  String get searchTitle;
   String get searchLabel;
   String get searchPlaceholder;
   String get sortLabel;
@@ -129,15 +125,13 @@ abstract final class ModpackStrings {
 
   // --- changes to apply
   String changes(int n);
+  String get closeDetail;
   String get changesLabel;
-  String get appliesNext;
-  String lockedBar(String who, String name, {bool saving = false});
+  String lockedBar(String who, {bool uploading = false});
   String get apply;
-  String applyWhen(String who, {bool saving = false});
-  String queuedText(String who, {bool saving = false});
+  String queuedText(String who, {bool uploading = false});
   String get unqueue;
   String get discard;
-  String get waitingModrinth;
   String get waitingModrinthText;
   String lineAdded(String name, String v);
   String lineRemoved(String name);
@@ -145,12 +139,11 @@ abstract final class ModpackStrings {
   String lineEnabled(String name);
   String lineDisabled(String name);
   String lineChanged(String name);
-  String lineTarget(String loader, String mc);
   String get lineShared;
   String get lineFirstSetup;
   String andMore(int n);
   String applyStep(String step);
-  String downloading(String mod);
+  String progress(String done, String total);
   String applied(int n);
   String get appliedNothing;
   String get appliedText;
@@ -165,7 +158,6 @@ abstract final class ModpackStrings {
   String latest(String v);
   String current(String v);
   String get releasesOnly;
-  String nowOn(String v);
   String get loader;
   String loaderVersionPicked(String loader, String v, String mc);
   String get loaderChangeWarn;
@@ -177,12 +169,12 @@ abstract final class ModpackStrings {
   String get javaRescan;
   String get check;
   String get checkingMods;
-  String checkDone(int n);
-  String ready(int n, String mc);
+  String get retargetFailed;
+  String ready(String mc);
   String blocking(int n);
-  String toCheck(int n);
-  String get notReady;
+  String get toCheck;
   String get chipToCheck;
+  String get chipBlocking;
   String blockReason(String reason, {String? other, List<String> versions = const []});
   String get manualReason;
   String readyFoot(int n, String mc, int head);
@@ -208,14 +200,16 @@ abstract final class ModpackStrings {
   String get hideUpdate;
   String stayOn(String v);
   String get haveNow;
-  String get needs;
   String get toGetIt;
   String loaderTitle(String name, String loader);
   String loaderText(String loader, String mc);
   String get loaderEyebrow;
   String keep(int n, String loader);
+  String get keepTerm;
   String removed(int n, String names);
+  String get removedTerm;
   String get worldLoss;
+  String get worldTerm;
   String get backTerm;
   String backValue(int head, String loader);
   String get loaderFoot;
@@ -230,13 +224,13 @@ abstract final class ModpackStrings {
   String get cfHaveFile;
   String get cfPath;
   String get cfWrong;
-  String lockedTitle2(String who, String name, {bool saving = false});
-  String lockedText2({bool saving = false});
+  String lockedTitle2(String who, String name, {bool uploading = false});
+  String lockedText2({bool uploading = false});
   String get yourChanges;
   String yourChangesValue(int n);
   String get inGame;
   String inGameValue(String who, String since, int online);
-  String whenFree({bool saving = false});
+  String whenFree({bool uploading = false});
   String whenFreeValue(int next);
   String get queueSwitch;
   String get queueSwitchHint;
@@ -260,7 +254,6 @@ abstract final class ModpackStrings {
   String get dependentsTerm;
 
   // --- players' package
-  String forPlayersCount(int n);
   String get cpNotReady;
   String get cpNotReadyText;
   String cpOutdated(String where, int mine, int head);
@@ -268,15 +261,13 @@ abstract final class ModpackStrings {
   String cpUpdateIn(String where);
   String get cpReady;
   String cpReadyText(String where, int n, String address);
-  String get cpNoLaunch;
   String get cpNoLaunchText;
   String get prism;
-  String get prismFound;
   String get prismRecommended;
   String get prismText;
   String get prismStep1;
   String get prismStep2;
-  String prismStep3(String address);
+  String get prismStep3;
   String get openInPrism;
   String get exportMrpack;
   String get prismMissing;
@@ -297,7 +288,7 @@ abstract final class ModpackStrings {
   String profileDone(String folder);
   String profileBackup(String file);
   String get contents;
-  String contentsFrom(int n);
+  String contentsFrom(int n, int head);
   String get cpAll;
   String get cpRequired;
   String get cpOptional;
@@ -305,7 +296,6 @@ abstract final class ModpackStrings {
   String requiredFoot(int n);
   String get optionalFoot;
   String serverOnlyFoot(int n);
-  String get iWantIt;
   String get exportedTitle;
   String exportedText(String path);
   String get localBehind;
@@ -345,6 +335,10 @@ final class _It extends ModpackStrings {
   @override
   String get addJar => 'Da file…';
   @override
+  String get addJarTitle => 'Aggiungere una mod da un file';
+  @override
+  String get jarPath => 'Percorso del file';
+  @override
   String get noFolder => 'Per modificare le mod scarica il server';
   @override
   String get getServer => 'Scarica il server';
@@ -361,15 +355,15 @@ final class _It extends ModpackStrings {
   String get noVersion => 'Versione del server non riconosciuta';
   @override
   String get noVersionText =>
-      'Servono la versione di Minecraft e il loader: avvia il server una volta o scegli «Cambia versione o loader».';
+      'Servono la versione di Minecraft e il loader: avvia il server una volta e torna qui.';
   @override
   String get loadError => 'Impossibile leggere le mod';
   @override
-  String lockedTitle(String who, {bool saving = false}) => saving
-      ? '$who sta salvando: le mod sono in sola lettura'
+  String lockedTitle(String who, {bool uploading = false}) => uploading
+      ? '$who sta caricando: le mod sono in sola lettura'
       : '$who sta giocando: le mod sono in sola lettura';
   @override
-  String lockedText({bool saving = false}) => saving
+  String lockedText({bool uploading = false}) => uploading
       ? 'Puoi consultarle e preparare le modifiche, da applicare quando il server è libero.'
       : 'Cambiarle a server acceso interromperebbe la partita in corso. Puoi consultarle e preparare le modifiche, da applicare quando il server è libero.';
   @override
@@ -415,7 +409,7 @@ final class _It extends ModpackStrings {
   @override
   String get noUpdates => 'Tutte le mod sono all\'ultima versione.';
   @override
-  String fromTo(String a, String b) => '$a › $b';
+  String fromTo(String a, String b) => 'da $a a $b';
 
   @override
   String get installed => 'Installate';
@@ -440,26 +434,21 @@ final class _It extends ModpackStrings {
   @override
   String get sideBoth => _sideIt('both');
   @override
-  String get sideServerTip => 'Solo sul server: i giocatori non la scaricano';
-  @override
-  String get sideClientTip => 'Solo per i giocatori: il server non la carica';
-  @override
   String get chipNew => 'nuova';
   @override
-  String get chipManual => 'aggiunto a mano';
-  @override
-  String get chipDisabled => 'disattivata';
+  String get chipManual => 'aggiunta a mano';
   @override
   String available(String v) => '$v disponibile';
   @override
-  String requiredBy(int n) => 'richiesta da $n mod: non si può rimuovere da sola';
+  String updatedFrom(String v) => 'aggiornata dalla $v';
+  @override
+  String get noteRemoved => 'rimossa';
+  @override
+  String requiredBy(int n) => n == 1 ? 'richiesta da un\'altra mod' : 'richiesta da $n mod';
   @override
   String get toggleLabel => 'Attiva';
   @override
   String get removeLabel => 'Rimuovi';
-  @override
-  String get readOnlyHint =>
-      'Interruttori e cestino tornano attivi quando il server è libero. Ricerca e preparazione delle modifiche restano disponibili.';
   @override
   String get installedFoot =>
       'Una mod disattivata resta nella cartella, ma il server non la carica.';
@@ -467,23 +456,14 @@ final class _It extends ModpackStrings {
   String get noMatch => 'Nessuna mod corrisponde.';
   @override
   String get noMods => 'Nessuna mod installata.';
-  @override
-  String get manualNote =>
-      'Non trovato su Modrinth: resta così com\'è, senza aggiornamenti automatici';
-  @override
-  String toUpdate(String v) => '› $v';
 
-  @override
-  String get detail => 'Dettaglio';
   @override
   String showAll(int n) => 'Mostra tutti ($n)';
   @override
   String get showFewer => 'Mostra meno';
   @override
   String get manualText =>
-      'Non trovato su Modrinth: la sua impronta non corrisponde a nessuna mod pubblica. Succede con mod fatte in casa o ricompilate.';
-  @override
-  String get manualAdded => 'aggiunta a mano';
+      'Non trovata su Modrinth: la sua impronta non corrisponde a nessuna mod pubblica. Succede con mod fatte in casa o ricompilate.';
   @override
   String get openModrinth => 'Apri su Modrinth';
   @override
@@ -510,12 +490,12 @@ final class _It extends ModpackStrings {
   @override
   String get file => 'File';
   @override
-  String get size => 'Dimensione';
+  String get download => 'Download';
   @override
   String get remove => 'Rimuovi…';
 
   @override
-  String searchTitle(String loader, String mc) => 'Aggiungi da Modrinth';
+  String get searchTitle => 'Aggiungi da Modrinth';
   @override
   String get searchLabel => 'Cerca su Modrinth';
   @override
@@ -565,61 +545,52 @@ final class _It extends ModpackStrings {
   @override
   String changes(int n) => n == 1 ? 'modifica da applicare' : 'modifiche da applicare';
   @override
+  String get closeDetail => 'Chiudi il dettaglio';
+  @override
   String get changesLabel => 'Modifiche da applicare';
   @override
-  String get appliesNext =>
-      'Valgono per tutti dal prossimo Gioca. Si può tornare indietro dalla Storia.';
+  String lockedBar(String who, {bool uploading = false}) =>
+      '$who sta ${uploading ? 'caricando' : 'giocando'}: le modifiche aspettano che il server sia libero.';
   @override
-  String lockedBar(String who, String name, {bool saving = false}) => saving
-      ? '$who sta salvando $name: le modifiche restano pronte su questo PC.'
-      : '$who sta giocando su $name: le modifiche restano pronte su questo PC e il server acceso non viene toccato.';
+  String get apply => 'Applica e carica…';
   @override
-  String get apply => 'Applica e carica sull\'hub';
-  @override
-  String applyWhen(String who, {bool saving = false}) =>
-      saving ? 'Applica quando $who ha finito' : 'Applica quando $who chiude';
-  @override
-  String queuedText(String who, {bool saving = false}) => saving
+  String queuedText(String who, {bool uploading = false}) => uploading
       ? 'Applicazione e caricamento appena $who ha finito, preceduti da un avviso.'
       : 'Applicazione e caricamento appena $who chiude, preceduti da un avviso.';
   @override
   String get unqueue => 'Togli dalla coda';
   @override
-  String get discard => 'Annulla le modifiche';
-  @override
-  String get waitingModrinth => 'in attesa di Modrinth';
+  String get discard => 'Scarta';
   @override
   String get waitingModrinthText =>
       'Alcune mod vanno ancora scaricate da Modrinth: l\'applicazione parte appena torna la connessione.';
   @override
-  String lineAdded(String name, String v) => '+ $name $v';
+  String lineAdded(String name, String v) => '$name $v aggiunta';
   @override
-  String lineRemoved(String name) => '− $name';
+  String lineRemoved(String name) => '$name rimossa';
   @override
-  String lineUpdated(String name, String a, String b) => '~ $name $a › $b';
+  String lineUpdated(String name, String a, String b) => '$name dalla $a alla $b';
   @override
-  String lineEnabled(String name) => '+ $name riattivata';
+  String lineEnabled(String name) => '$name riattivata';
   @override
-  String lineDisabled(String name) => '− $name disattivata';
+  String lineDisabled(String name) => '$name disattivata';
   @override
-  String lineChanged(String name) => '~ $name: lato o impostazioni';
+  String lineChanged(String name) => '$name: dove serve o impostazioni';
   @override
-  String lineTarget(String loader, String mc) => '› $loader per Minecraft $mc';
-  @override
-  String get lineShared => '~ file condivisi con i giocatori';
+  String get lineShared => 'File condivisi con i giocatori';
   @override
   String get lineFirstSetup => 'Prima configurazione delle mod';
   @override
-  String andMore(int n) => 'e altre $n';
+  String andMore(int n) => n == 1 ? 'e un\'altra' : 'e altre $n';
   @override
   String applyStep(String step) => switch (step) {
     'pull' => 'Download dell\'ultima versione…',
     'install' => 'Installazione del nuovo server…',
     'download' => 'Download e verifica delle mod…',
-    _ => 'Carico sull\'hub…',
+    _ => 'Caricamento sull\'hub…',
   };
   @override
-  String downloading(String mod) => 'Download di $mod';
+  String progress(String done, String total) => '$done di $total';
   @override
   String applied(int n) => 'Versione #$n caricata';
   @override
@@ -665,8 +636,6 @@ final class _It extends ModpackStrings {
   @override
   String get releasesOnly => 'Solo versioni stabili';
   @override
-  String nowOn(String v) => 'Attuale: $v. Le versioni nuove richiedono di aggiornare anche le mod.';
-  @override
   String get loader => 'Loader';
   @override
   String loaderVersionPicked(String loader, String v, String mc) =>
@@ -692,24 +661,24 @@ final class _It extends ModpackStrings {
   @override
   String get checkingMods => 'Controllo delle mod su Modrinth…';
   @override
-  String checkDone(int n) => 'Controllo delle $n mod completato';
+  String get retargetFailed => 'Impossibile controllare le mod adesso: riprova tra poco.';
   @override
-  String ready(int n, String mc) => '$n pronte per $mc';
+  String ready(String mc) => 'pronte per $mc';
   @override
-  String blocking(int n) => '$n bloccano';
+  String blocking(int n) => n == 1 ? 'blocca' : 'bloccano';
   @override
-  String toCheck(int n) => '$n da controllare manualmente';
-  @override
-  String get notReady => 'Non pronta';
+  String get toCheck => 'da controllare';
   @override
   String get chipToCheck => 'Da controllare';
+  @override
+  String get chipBlocking => 'Blocca';
   @override
   String blockReason(
     String reason, {
     String? other,
     List<String> versions = const [],
   }) => switch (reason) {
-    'noCompatibleVersion' => 'nessuna versione per questa versione e questo loader',
+    'noCompatibleVersion' => 'non esiste per questa versione di Minecraft e questo loader',
     'onlyPrerelease' => 'esiste solo una beta: esclusa',
     'dependencyUnavailable' => 'richiede ${other ?? 'una mod'}, non disponibile qui',
     'dependencyIncompatible' =>
@@ -720,7 +689,7 @@ final class _It extends ModpackStrings {
     _ => 'Modrinth non ha risposto: riprova',
   };
   @override
-  String get manualReason => 'aggiunto a mano: compatibilità sconosciuta';
+  String get manualReason => 'aggiunta a mano: compatibilità sconosciuta';
   @override
   String readyFoot(int n, String mc, int head) =>
       'Le $n pronte passano automaticamente alla versione per $mc. Il mondo della #$head resta nella Storia: si può tornare indietro in qualsiasi momento.';
@@ -740,7 +709,7 @@ final class _It extends ModpackStrings {
   @override
   String addText(String name, int deps, String loader, String mc) => deps == 0
       ? 'Le dipendenze richieste da $name sono già presenti.'
-      : 'Per funzionare, $name richiede ${deps == 1 ? 'un\'altra mod' : 'altre $deps mod'}, aggiunte insieme nella versione giusta per $loader $mc.';
+      : 'Per funzionare, $name richiede ${deps == 1 ? 'un\'altra mod, aggiunta' : 'altre $deps mod, aggiunte'} insieme nella versione giusta per $loader $mc.';
   @override
   String get chosen => 'quella scelta';
   @override
@@ -770,8 +739,6 @@ final class _It extends ModpackStrings {
   @override
   String get haveNow => 'Attuale';
   @override
-  String get needs => 'Richiede';
-  @override
   String get toGetIt => 'Per averla';
   @override
   String loaderTitle(String name, String loader) => 'Passare $name a $loader?';
@@ -781,11 +748,17 @@ final class _It extends ModpackStrings {
   @override
   String get loaderEyebrow => 'Cambio di loader';
   @override
-  String keep(int n, String loader) => 'Restano $n mod, nella versione per $loader';
+  String keep(int n, String loader) => '$n mod, nella versione per $loader';
   @override
-  String removed(int n, String names) => 'Rimosse $n, tra cui $names';
+  String get keepTerm => 'Restano';
   @override
-  String get worldLoss => 'Nel mondo spariscono i blocchi e gli oggetti delle mod rimosse';
+  String removed(int n, String names) => n <= 3 ? names : '$n, tra cui $names';
+  @override
+  String get removedTerm => 'Rimosse';
+  @override
+  String get worldLoss => 'spariscono i blocchi e gli oggetti delle mod rimosse';
+  @override
+  String get worldTerm => 'Mondo';
   @override
   String get backTerm => 'Annullamento';
   @override
@@ -820,11 +793,11 @@ final class _It extends ModpackStrings {
   @override
   String get cfWrong => 'File non corretto: l\'impronta non corrisponde.';
   @override
-  String lockedTitle2(String who, String name, {bool saving = false}) =>
-      saving ? '$who sta salvando $name' : '$who sta giocando su $name';
+  String lockedTitle2(String who, String name, {bool uploading = false}) =>
+      uploading ? '$who sta caricando $name' : '$who sta giocando su $name';
   @override
-  String lockedText2({bool saving = false}) => saving
-      ? 'Impossibile applicare adesso: prima deve finire il salvataggio.'
+  String lockedText2({bool uploading = false}) => uploading
+      ? 'Impossibile applicare adesso: prima deve finire il caricamento.'
       : 'Impossibile applicare adesso. Cambiare le mod a server acceso farebbe uscire chi è dentro e potrebbe danneggiare il mondo.';
   @override
   String get yourChanges => 'Le tue modifiche';
@@ -836,7 +809,7 @@ final class _It extends ModpackStrings {
   String inGameValue(String who, String since, int online) =>
       '$who da $since${online > 0 ? ' ($online online)' : ''}';
   @override
-  String whenFree({bool saving = false}) => saving ? 'Quando finisce' : 'Quando chiude';
+  String whenFree({bool uploading = false}) => uploading ? 'Quando finisce' : 'Quando chiude';
   @override
   String whenFreeValue(int next) => 'applicazione e caricamento della #$next, se attivato';
   @override
@@ -851,10 +824,9 @@ final class _It extends ModpackStrings {
   String confirmText(int next, String name) =>
       'Valgono per tutti: chi gioca $name da adesso trova le mod nuove.';
   @override
-  String confirmDownload(int n, String size) =>
-      n == 1 ? 'Download di 1 mod da Modrinth ($size)' : 'Download di $n mod da Modrinth ($size)';
+  String confirmDownload(int n, String size) => '$n mod da Modrinth ($size)';
   @override
-  String get noDownload => 'Nessun download';
+  String get noDownload => 'niente da scaricare';
   @override
   String get forPlayers => 'Giocatori';
   @override
@@ -868,8 +840,8 @@ final class _It extends ModpackStrings {
       'Se aggiunge blocchi o oggetti, quelli già nel mondo spariscono al prossimo avvio.';
   @override
   String usedBy(int n) => n == 1
-      ? 'Usata da 1 mod che la richiede: viene rimossa anche quella'
-      : 'Usata da $n mod che la richiedono: vengono rimosse anche quelle';
+      ? '1 mod la richiede: viene rimossa anche quella'
+      : '$n mod la richiedono: vengono rimosse anche quelle';
   @override
   String get orphansTerm => 'Dipendenze';
   @override
@@ -883,12 +855,10 @@ final class _It extends ModpackStrings {
   @override
   String removeButton(String name, int n) => n == 0 ? 'Rimuovi $name' : 'Rimuovi $name e $n mod';
   @override
-  String historyBack(int head) => 'Storia › #$head';
+  String historyBack(int head) => 'Storia, #$head';
   @override
   String get dependentsTerm => 'Dipendenti';
 
-  @override
-  String forPlayersCount(int n) => n == 1 ? '1 mod per i giocatori' : '$n mod per i giocatori';
   @override
   String get cpNotReady => 'Server non ancora pronto per giocare su questo PC';
   @override
@@ -908,14 +878,10 @@ final class _It extends ModpackStrings {
   String cpReadyText(String where, int n, String address) =>
       '$where ha il pacchetto della #$n, uguale al server. Avvialo ed entra su $address.';
   @override
-  String get cpNoLaunch => 'MineSync non avvia Minecraft';
-  @override
   String get cpNoLaunchText =>
-      'Per giocare serve il tuo account Microsoft, utilizzabile solo dai launcher approvati. MineSync prepara l\'istanza; avviala da Prism Launcher o dal launcher ufficiale.';
+      'MineSync non avvia Minecraft: per giocare serve il tuo account Microsoft, utilizzabile solo dai launcher approvati.';
   @override
   String get prism => 'Prism Launcher';
-  @override
-  String get prismFound => 'trovato sul PC';
   @override
   String get prismRecommended => 'consigliato';
   @override
@@ -926,7 +892,7 @@ final class _It extends ModpackStrings {
   @override
   String get prismStep2 => 'Conferma con OK. Prism scarica le mod da Modrinth.';
   @override
-  String prismStep3(String address) => 'Avvia l\'istanza, poi Multigiocatore › $address';
+  String get prismStep3 => 'Avvia l\'istanza, poi Multigiocatore:';
   @override
   String get openInPrism => 'Apri in Prism';
   @override
@@ -973,7 +939,8 @@ final class _It extends ModpackStrings {
   @override
   String get contents => 'Cosa c\'è nel pacchetto';
   @override
-  String contentsFrom(int n) => 'dalla #$n';
+  String contentsFrom(int n, int head) =>
+      '${n == 1 ? '1 mod' : '$n mod'} per i giocatori, dalla #$head';
   @override
   String get cpAll => 'Tutte';
   @override
@@ -990,8 +957,6 @@ final class _It extends ModpackStrings {
   @override
   String serverOnlyFoot(int n) => 'Escluse dal pacchetto: funzionano solo su chi ospita.';
   @override
-  String get iWantIt => 'includi';
-  @override
   String get exportedTitle => 'Pacchetto esportato';
   @override
   String exportedText(String path) => '$path. Aprilo con Prism o invialo a chi non usa MineSync.';
@@ -1006,7 +971,7 @@ final class _It extends ModpackStrings {
   String get cpVanilla => 'Server vanilla';
   @override
   String cpVanillaText(String name, String mc, String address) =>
-      '$name è vanilla: niente da installare. Apri Minecraft $mc dal launcher ufficiale o da Prism, poi Multigiocatore › $address.';
+      '$name è vanilla: niente da installare. Apri Minecraft $mc dal launcher ufficiale o da Prism, poi Multigiocatore e l\'indirizzo $address.';
   @override
   String get copied => 'Indirizzo copiato';
   @override
@@ -1048,6 +1013,10 @@ final class _En extends ModpackStrings {
   @override
   String get addJar => 'From file…';
   @override
+  String get addJarTitle => 'Add a mod from a file';
+  @override
+  String get jarPath => 'Path of the file';
+  @override
   String get noFolder => 'To change the mods, download the server';
   @override
   String get getServer => 'Download the server';
@@ -1064,14 +1033,14 @@ final class _En extends ModpackStrings {
   String get noVersion => 'Server version not recognised';
   @override
   String get noVersionText =>
-      'The Minecraft version and the loader are required: start the server once, or choose «Change version or loader».';
+      'The Minecraft version and the loader are required: start the server once, then come back.';
   @override
   String get loadError => 'Unable to read the mods';
   @override
-  String lockedTitle(String who, {bool saving = false}) =>
-      saving ? '$who is saving: mods are read-only' : '$who is playing: mods are read-only';
+  String lockedTitle(String who, {bool uploading = false}) =>
+      uploading ? '$who is uploading: mods are read-only' : '$who is playing: mods are read-only';
   @override
-  String lockedText({bool saving = false}) => saving
+  String lockedText({bool uploading = false}) => uploading
       ? 'You can browse them and prepare changes to apply when the server is free.'
       : 'Changing them while the server runs would interrupt the current game. You can browse them and prepare changes to apply when the server is free.';
   @override
@@ -1094,7 +1063,7 @@ final class _En extends ModpackStrings {
   String get vanillaTitle => 'Vanilla server';
   @override
   String get vanillaText =>
-      'No loader and no mods. To add mods, choose a loader with «Change version or loader».';
+      'No loader and no mods. To add mods, choose a loader with “Change version or loader”.';
 
   @override
   String get updates => 'Updates';
@@ -1117,7 +1086,7 @@ final class _En extends ModpackStrings {
   @override
   String get noUpdates => 'All mods are up to date.';
   @override
-  String fromTo(String a, String b) => '$a › $b';
+  String fromTo(String a, String b) => '$a to $b';
 
   @override
   String get installed => 'Installed';
@@ -1142,26 +1111,21 @@ final class _En extends ModpackStrings {
   @override
   String get sideBoth => _sideEn('both');
   @override
-  String get sideServerTip => 'Server only: players do not download it';
-  @override
-  String get sideClientTip => 'Players only: the server does not load it';
-  @override
   String get chipNew => 'new';
   @override
   String get chipManual => 'added by hand';
   @override
-  String get chipDisabled => 'disabled';
-  @override
   String available(String v) => '$v available';
   @override
-  String requiredBy(int n) => 'required by $n mods: cannot be removed on its own';
+  String updatedFrom(String v) => 'updated from $v';
+  @override
+  String get noteRemoved => 'removed';
+  @override
+  String requiredBy(int n) => n == 1 ? 'required by another mod' : 'required by $n mods';
   @override
   String get toggleLabel => 'Enabled';
   @override
   String get removeLabel => 'Remove';
-  @override
-  String get readOnlyHint =>
-      'Switches and the bin return when the server is free. Search and change preparation stay available.';
   @override
   String get installedFoot =>
       'A disabled mod stays in the folder, but the server does not load it.';
@@ -1169,13 +1133,7 @@ final class _En extends ModpackStrings {
   String get noMatch => 'No mod matches.';
   @override
   String get noMods => 'No mods installed.';
-  @override
-  String get manualNote => 'Not found on Modrinth: kept as it is, no automatic updates';
-  @override
-  String toUpdate(String v) => '› $v';
 
-  @override
-  String get detail => 'Detail';
   @override
   String showAll(int n) => 'Show all ($n)';
   @override
@@ -1183,8 +1141,6 @@ final class _En extends ModpackStrings {
   @override
   String get manualText =>
       'Not found on Modrinth: its fingerprint matches no public mod. This happens with home-made or rebuilt mods.';
-  @override
-  String get manualAdded => 'added by hand';
   @override
   String get openModrinth => 'Open on Modrinth';
   @override
@@ -1197,7 +1153,7 @@ final class _En extends ModpackStrings {
   String get whereLabel => 'Where it is needed';
   @override
   String get whereHint =>
-      'If in doubt, leave «Server»: if players need it, Minecraft reports it when they join.';
+      'If in doubt, leave “Server”: if players need it, Minecraft reports it when they join.';
   @override
   String get inClientPack => 'also included in the players pack';
   @override
@@ -1207,16 +1163,16 @@ final class _En extends ModpackStrings {
   @override
   String get optionalForPlayers => 'Optional for players';
   @override
-  String get pinLabel => 'Skip it in «Update all»';
+  String get pinLabel => 'Skip it in “Update all”';
   @override
   String get file => 'File';
   @override
-  String get size => 'Size';
+  String get download => 'Download';
   @override
   String get remove => 'Remove…';
 
   @override
-  String searchTitle(String loader, String mc) => 'Add from Modrinth';
+  String get searchTitle => 'Add from Modrinth';
   @override
   String get searchLabel => 'Search Modrinth';
   @override
@@ -1265,48 +1221,39 @@ final class _En extends ModpackStrings {
   @override
   String changes(int n) => n == 1 ? 'change to apply' : 'changes to apply';
   @override
+  String get closeDetail => 'Close the detail';
+  @override
   String get changesLabel => 'Changes to apply';
   @override
-  String get appliesNext =>
-      'Applies to everyone from the next Play. It can be undone from History.';
+  String lockedBar(String who, {bool uploading = false}) =>
+      '$who is ${uploading ? 'uploading' : 'playing'}: the changes wait until the server is free.';
   @override
-  String lockedBar(String who, String name, {bool saving = false}) => saving
-      ? '$who is saving $name: the changes stay ready on this PC.'
-      : '$who is playing on $name: the changes stay ready on this PC and the running server is not touched.';
+  String get apply => 'Apply and upload…';
   @override
-  String get apply => 'Apply and upload to the hub';
-  @override
-  String applyWhen(String who, {bool saving = false}) =>
-      saving ? 'Apply when $who has finished' : 'Apply when $who quits';
-  @override
-  String queuedText(String who, {bool saving = false}) => saving
+  String queuedText(String who, {bool uploading = false}) => uploading
       ? 'Applied and uploaded as soon as $who has finished, with a notice first.'
       : 'Applied and uploaded as soon as $who quits, with a notice first.';
   @override
   String get unqueue => 'Remove from queue';
   @override
-  String get discard => 'Discard the changes';
-  @override
-  String get waitingModrinth => 'waiting for Modrinth';
+  String get discard => 'Discard';
   @override
   String get waitingModrinthText =>
       'Some mods still have to be downloaded from Modrinth: applying starts when the connection is back.';
   @override
-  String lineAdded(String name, String v) => '+ $name $v';
+  String lineAdded(String name, String v) => '$name $v added';
   @override
-  String lineRemoved(String name) => '− $name';
+  String lineRemoved(String name) => '$name removed';
   @override
-  String lineUpdated(String name, String a, String b) => '~ $name $a › $b';
+  String lineUpdated(String name, String a, String b) => '$name $a to $b';
   @override
-  String lineEnabled(String name) => '+ $name enabled';
+  String lineEnabled(String name) => '$name enabled';
   @override
-  String lineDisabled(String name) => '− $name disabled';
+  String lineDisabled(String name) => '$name disabled';
   @override
-  String lineChanged(String name) => '~ $name: side or settings';
+  String lineChanged(String name) => '$name: where it is needed or settings';
   @override
-  String lineTarget(String loader, String mc) => '› $loader for Minecraft $mc';
-  @override
-  String get lineShared => '~ files shared with players';
+  String get lineShared => 'Files shared with players';
   @override
   String get lineFirstSetup => 'First mod setup';
   @override
@@ -1319,7 +1266,7 @@ final class _En extends ModpackStrings {
     _ => 'Uploading to the hub…',
   };
   @override
-  String downloading(String mod) => 'Downloading $mod';
+  String progress(String done, String total) => '$done of $total';
   @override
   String applied(int n) => 'Uploaded #$n';
   @override
@@ -1364,8 +1311,6 @@ final class _En extends ModpackStrings {
   @override
   String get releasesOnly => 'Stable versions only';
   @override
-  String nowOn(String v) => 'Current: $v. Newer versions also require newer mods.';
-  @override
   String get loader => 'Loader';
   @override
   String loaderVersionPicked(String loader, String v, String mc) =>
@@ -1381,7 +1326,7 @@ final class _En extends ModpackStrings {
   String javaMissing(int major) => 'Java $major is missing';
   @override
   String javaMissingText(String mc, int major) =>
-      'Minecraft $mc requires Java $major or newer. Install Temurin $major (free, from Eclipse Adoptium), then press «Search again».';
+      'Minecraft $mc requires Java $major or newer. Install Temurin $major (free, from Eclipse Adoptium), then press “Search again”.';
   @override
   String get javaHow => 'How to install Java (Temurin)';
   @override
@@ -1391,17 +1336,17 @@ final class _En extends ModpackStrings {
   @override
   String get checkingMods => 'Checking the mods on Modrinth…';
   @override
-  String checkDone(int n) => 'Check of the $n mods complete';
+  String get retargetFailed => 'Unable to check the mods now: try again shortly.';
   @override
-  String ready(int n, String mc) => '$n ready for $mc';
+  String ready(String mc) => 'ready for $mc';
   @override
-  String blocking(int n) => '$n blocking';
+  String blocking(int n) => 'blocking';
   @override
-  String toCheck(int n) => '$n to check manually';
-  @override
-  String get notReady => 'Not ready';
+  String get toCheck => 'to check';
   @override
   String get chipToCheck => 'To check';
+  @override
+  String get chipBlocking => 'Blocking';
   @override
   String blockReason(
     String reason, {
@@ -1470,8 +1415,6 @@ final class _En extends ModpackStrings {
   @override
   String get haveNow => 'Current';
   @override
-  String get needs => 'Requires';
-  @override
   String get toGetIt => 'To get it';
   @override
   String loaderTitle(String name, String loader) => 'Move $name to $loader?';
@@ -1481,11 +1424,18 @@ final class _En extends ModpackStrings {
   @override
   String get loaderEyebrow => 'Loader change';
   @override
-  String keep(int n, String loader) => '$n mods stay, in their $loader version';
+  String keep(int n, String loader) =>
+      n == 1 ? '1 mod, in its $loader version' : '$n mods, in their $loader version';
   @override
-  String removed(int n, String names) => '$n removed, including $names';
+  String get keepTerm => 'Kept';
   @override
-  String get worldLoss => 'Blocks and items of the removed mods disappear from the world';
+  String removed(int n, String names) => n <= 3 ? names : '$n, including $names';
+  @override
+  String get removedTerm => 'Removed';
+  @override
+  String get worldLoss => 'blocks and items of the removed mods disappear';
+  @override
+  String get worldTerm => 'World';
   @override
   String get backTerm => 'Undo';
   @override
@@ -1508,7 +1458,7 @@ final class _En extends ModpackStrings {
       'Open the page and download the file for $loader $mc.';
   @override
   String get cfStep2 =>
-      'Enter the file path here and press «Use the file»: it is checked to be the right one.';
+      'Enter the file path here and press “Use the file”: it is checked to be the right one.';
   @override
   String get cfFoot =>
       'The rule is the author\'s, not MineSync\'s. Players download it the same way: their pack has the same link.';
@@ -1521,11 +1471,11 @@ final class _En extends ModpackStrings {
   @override
   String get cfWrong => 'Wrong file: the fingerprint does not match.';
   @override
-  String lockedTitle2(String who, String name, {bool saving = false}) =>
-      saving ? '$who is saving $name' : '$who is playing on $name';
+  String lockedTitle2(String who, String name, {bool uploading = false}) =>
+      uploading ? '$who is uploading $name' : '$who is playing on $name';
   @override
-  String lockedText2({bool saving = false}) => saving
-      ? 'Unable to apply now: the save has to finish first.'
+  String lockedText2({bool uploading = false}) => uploading
+      ? 'Unable to apply now: the upload has to finish first.'
       : 'Unable to apply now. Changing mods while the server runs would disconnect the players and could damage the world.';
   @override
   String get yourChanges => 'Your changes';
@@ -1537,7 +1487,7 @@ final class _En extends ModpackStrings {
   String inGameValue(String who, String since, int online) =>
       '$who for $since${online > 0 ? ' ($online online)' : ''}';
   @override
-  String whenFree({bool saving = false}) => saving ? 'When it is done' : 'When they quit';
+  String whenFree({bool uploading = false}) => uploading ? 'When it is done' : 'When they quit';
   @override
   String whenFreeValue(int next) => '#$next is applied and uploaded, if enabled';
   @override
@@ -1552,11 +1502,10 @@ final class _En extends ModpackStrings {
   String confirmText(int next, String name) =>
       'They apply to everyone: whoever plays $name from now on gets the new mods.';
   @override
-  String confirmDownload(int n, String size) => n == 1
-      ? '1 mod to download from Modrinth ($size)'
-      : '$n mods to download from Modrinth ($size)';
+  String confirmDownload(int n, String size) =>
+      '${n == 1 ? '1 mod' : '$n mods'} from Modrinth ($size)';
   @override
-  String get noDownload => 'Nothing to download';
+  String get noDownload => 'nothing to download';
   @override
   String get forPlayers => 'Players';
   @override
@@ -1569,9 +1518,8 @@ final class _En extends ModpackStrings {
   String get removeText =>
       'If it adds blocks or items, those already in the world disappear at the next start.';
   @override
-  String usedBy(int n) => n == 1
-      ? 'Used by 1 mod that requires it: that mod is removed too'
-      : 'Used by $n mods that require it: those mods are removed too';
+  String usedBy(int n) =>
+      n == 1 ? '1 mod requires it: it is removed too' : '$n mods require it: they are removed too';
   @override
   String get orphansTerm => 'Dependencies';
   @override
@@ -1585,12 +1533,10 @@ final class _En extends ModpackStrings {
   @override
   String removeButton(String name, int n) => n == 0 ? 'Remove $name' : 'Remove $name and $n mods';
   @override
-  String historyBack(int head) => 'History › #$head';
+  String historyBack(int head) => 'History, #$head';
   @override
   String get dependentsTerm => 'Dependents';
 
-  @override
-  String forPlayersCount(int n) => n == 1 ? '1 mod for players' : '$n mods for players';
   @override
   String get cpNotReady => 'Server not ready to play on this PC yet';
   @override
@@ -1601,7 +1547,7 @@ final class _En extends ModpackStrings {
       'Your pack in $where is at #$mine, the server at #$head';
   @override
   String get cpOutdatedText =>
-      'With the old pack, the server may refuse to let you in with «missing mods».';
+      'With the old pack, the server may refuse to let you in with “missing mods”.';
   @override
   String cpUpdateIn(String where) => 'Update in $where';
   @override
@@ -1610,25 +1556,21 @@ final class _En extends ModpackStrings {
   String cpReadyText(String where, int n, String address) =>
       '$where has the pack of #$n, same as the server. Start it and join $address.';
   @override
-  String get cpNoLaunch => 'MineSync does not start Minecraft';
-  @override
   String get cpNoLaunchText =>
-      'Playing requires your Microsoft account, which only approved launchers can use. MineSync prepares the instance; start it from Prism Launcher or the official launcher.';
+      'MineSync does not start Minecraft: playing requires your Microsoft account, which only approved launchers can use.';
   @override
   String get prism => 'Prism Launcher';
-  @override
-  String get prismFound => 'found on this PC';
   @override
   String get prismRecommended => 'recommended';
   @override
   String get prismText =>
       'Import the pack with one click: Prism creates the instance with the loader and the mods, separate from the others.';
   @override
-  String get prismStep1 => 'Press «Open in Prism»: its import window opens.';
+  String get prismStep1 => 'Press “Open in Prism”: its import window opens.';
   @override
   String get prismStep2 => 'Confirm with OK. Prism downloads the mods from Modrinth.';
   @override
-  String prismStep3(String address) => 'Start the instance, then Multiplayer › $address';
+  String get prismStep3 => 'Start the instance, then Multiplayer:';
   @override
   String get openInPrism => 'Open in Prism';
   @override
@@ -1657,7 +1599,7 @@ final class _En extends ModpackStrings {
   @override
   String get updatesTerm => 'Updates';
   @override
-  String get updatesValue => 'press «Create the profile» again at every new version';
+  String get updatesValue => 'press “Create the profile” again at every new version';
   @override
   String get createProfile => 'Create the profile';
   @override
@@ -1675,7 +1617,8 @@ final class _En extends ModpackStrings {
   @override
   String get contents => 'What is in the pack';
   @override
-  String contentsFrom(int n) => 'from #$n';
+  String contentsFrom(int n, int head) =>
+      '${n == 1 ? '1 mod' : '$n mods'} for players, from #$head';
   @override
   String get cpAll => 'All';
   @override
@@ -1692,8 +1635,6 @@ final class _En extends ModpackStrings {
   @override
   String serverOnlyFoot(int n) => 'Not included in the pack: they only run on the host.';
   @override
-  String get iWantIt => 'include';
-  @override
   String get exportedTitle => 'Pack exported';
   @override
   String exportedText(String path) =>
@@ -1709,7 +1650,7 @@ final class _En extends ModpackStrings {
   String get cpVanilla => 'Vanilla server';
   @override
   String cpVanillaText(String name, String mc, String address) =>
-      '$name is vanilla: nothing to install. Open Minecraft $mc from the official launcher or Prism, then Multiplayer › $address.';
+      '$name is vanilla: nothing to install. Open Minecraft $mc from the official launcher or Prism, then Multiplayer with the address $address.';
   @override
   String get copied => 'Address copied';
   @override
@@ -1737,7 +1678,7 @@ String _dep(String what) => switch (what) {
   _ => 'Minecraft',
 };
 
-/// «>=0.20.1» becomes «0.20.1 or later»; other predicates stay.
+/// “>=0.20.1” becomes “0.20.1 or later”; other predicates stay.
 String _req(String predicate, String orLater) {
   final p = predicate.trim();
   return p.startsWith('>=') && !p.contains(' ') ? '${p.substring(2)} $orLater' : p;

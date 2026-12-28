@@ -108,9 +108,9 @@ final class _It extends PackBrowserStrings {
   @override
   String get loader => 'Tipo di server';
   @override
-  String get anyLoader => 'Tutti';
+  String get anyLoader => 'Tutti i tipi';
   @override
-  String get anyMc => 'Tutte';
+  String get anyMc => 'Tutte le versioni';
   @override
   String get listLabel => 'Modpack su Modrinth';
   @override
@@ -252,9 +252,9 @@ final class _En extends PackBrowserStrings {
   @override
   String get loader => 'Server type';
   @override
-  String get anyLoader => 'All';
+  String get anyLoader => 'Any server type';
   @override
-  String get anyMc => 'All';
+  String get anyMc => 'Any Minecraft';
   @override
   String get listLabel => 'Modpacks on Modrinth';
   @override

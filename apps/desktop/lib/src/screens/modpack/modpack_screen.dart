@@ -1,8 +1,8 @@
-// Mods tab of a server: «Server mods» (installed, updates, Modrinth
-// search, version or loader change, changes to apply) and "Pack for
-// players". Changes pile up in the bar at the bottom: nothing goes to the
-// hub until Apply is pressed. While someone is playing you can search and
-// prepare changes, but not apply them.
+// Mods tab of a server: «Server mods» (updates, installed, Modrinth search or
+// the detail of a mod beside them, changes to apply) and "Players pack".
+// Changes pile up in the bar at the bottom: nothing goes to the hub until Apply
+// is pressed. While someone is playing you can search and prepare changes, but
+// not apply them.
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -16,9 +16,9 @@ import '../server/server_tabs.dart';
 import 'apply_bar.dart';
 import 'client_pack.dart';
 import 'installed_list.dart';
-import 'mod_labels.dart';
+import 'mod_detail.dart';
 import 'notices.dart';
-import 'retarget_panel.dart';
+import 'retarget_dialog.dart';
 import 'search_tab.dart';
 import 'updates_panel.dart';
 
@@ -35,7 +35,8 @@ class ModpackScreen extends StatefulWidget {
 }
 
 class _ModpackScreenState extends State<ModpackScreen> {
-  var _retarget = false;
+  /// The mod whose detail is beside the list.
+  String? _open;
 
   @override
   void initState() {
@@ -46,7 +47,10 @@ class _ModpackScreenState extends State<ModpackScreen> {
   @override
   void didUpdateWidget(ModpackScreen old) {
     super.didUpdateWidget(old);
-    if (old.space != widget.space) _load();
+    if (old.space != widget.space) {
+      _open = null;
+      _load();
+    }
   }
 
   void _load() {
@@ -73,6 +77,10 @@ class _ModpackScreenState extends State<ModpackScreen> {
       builder: (context, _) {
         final g = PixelScope.of(context);
         final pad = pagePadding(context);
+        final head = [
+          ServerTabs(space: sp.id, current: ServerTab.mods),
+          _Header(space: sp, mp: mp, client: widget.client),
+        ];
         final bar =
             !widget.client &&
             mp.phase == PackPhase.ready &&
@@ -81,21 +89,14 @@ class _ModpackScreenState extends State<ModpackScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
-              child: ScreenBody(
-                children: [
-                  ServerTabs(space: sp.id, current: ServerTab.mods),
-                  _Header(
-                    space: sp,
-                    mp: mp,
-                    client: widget.client,
-                    onRetarget: () => setState(() => _retarget = true),
-                  ),
-                  if (widget.client)
-                    ClientPackView(space: sp, mp: mp)
-                  else
-                    ..._serverView(context, sp, mp),
-                ],
-              ),
+              child: widget.client
+                  ? ScreenBody(
+                      children: [
+                        ...head,
+                        ClientPackView(space: sp, mp: mp),
+                      ],
+                    )
+                  : LayoutBuilder(builder: (context, box) => _server(context, box, sp, mp, head)),
             ),
             // the changes bar always stays at the bottom, outside the scrolling
             if (bar)
@@ -109,159 +110,181 @@ class _ModpackScreenState extends State<ModpackScreen> {
     );
   }
 
-  List<Widget> _serverView(BuildContext context, SpaceSummary sp, ModpackController mp) {
-    final s = context.s.modpack;
-    switch (mp.phase) {
-      case PackPhase.noFolder:
-        return [NoFolderAlert(space: sp, mp: mp)];
-      case PackPhase.idle || PackPhase.loading:
-        return [LoadingNote(s.loading)];
-      case PackPhase.recognizing:
-        return [
-          MsStack(
-            gap: 8,
-            children: [
-              LoadingNote(s.recognizing),
-              MsText(s.recognizingText, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
-            ],
+  Widget _server(
+    BuildContext context,
+    BoxConstraints box,
+    SpaceSummary sp,
+    ModpackController mp,
+    List<Widget> head,
+  ) {
+    final g = PixelScope.of(context);
+    final pad = pagePadding(context);
+    final width = (box.maxWidth - 2 * pad).clamp(0.0, g.d(MsWidths.page));
+    final end = box.maxWidth - pad - width;
+    final gap = g.d(32);
+    final notice = _notice(context, sp, mp);
+    // the list with the search, or the detail of a mod, at its right
+    final split = notice == null && (width - gap) * 2 / 5 >= g.d(300);
+    final open = split && _open != null ? mp.draft!.byKey(_open!) : null;
+    final notices = [
+      if (notice != null)
+        notice
+      else ...[
+        // during one's own apply the lock belongs to whoever is applying: no
+        // «… is playing» to oneself
+        if (mp.locked && !mp.applying) LockedAlert(space: sp, mp: mp),
+        if (mp.modrinthDown) ModrinthDownAlert(mp: mp),
+        if (mp.watchReady && mp.watch != null)
+          MsAlert(
+            title: context.s.modpack.watchReady(mp.watch!.split('|').first),
+            tone: MsTone.free,
           ),
-        ];
-      case PackPhase.noVersion:
-        return [MsAlert(title: s.noVersion, text: s.noVersionText, tone: MsTone.stale)];
-      case PackPhase.error:
-        return [
-          if (mp.modrinthDown)
-            ModrinthDownAlert(mp: mp)
-          else
-            MsAlert(
-              title: s.loadError,
-              text: '${mp.loadError ?? ''}',
-              tone: MsTone.error,
-              actions: [
-                MsButton(label: context.s.actions.retry, onPressed: () => mp.load(force: true)),
-              ],
-            ),
-        ];
-      case PackPhase.ready:
-        break;
-    }
-    return [
-      // during one's own apply the lock belongs to whoever is applying: no
-      // «… is playing» to oneself
-      if (mp.locked && !mp.applying) LockedAlert(space: sp, mp: mp),
-      if (mp.modrinthDown) ModrinthDownAlert(mp: mp),
-      if (mp.watchReady && mp.watch != null)
-        MsAlert(title: s.watchReady(mp.watch!.split('|').first), tone: MsTone.free),
-      if (_retarget)
-        RetargetPanel(mp: mp, space: sp, onClose: () => setState(() => _retarget = false))
-      else
-        MsColumns(
-          minWidth: 300,
-          children: [
-            (
-              3,
-              MsStack(
-                gap: 24,
-                children: [
-                  if (mp.draft?.loader == Loader.vanilla && (mp.draft?.mods.isEmpty ?? true))
-                    MsAlert(title: s.vanillaTitle, text: s.vanillaText, tone: MsTone.play)
-                  else ...[
-                    UpdatesPanel(mp: mp),
-                    InstalledPanel(mp: mp),
-                  ],
-                ],
-              ),
-            ),
-            // a mod's detail is a dialog: only the search stays on the right
-            (
-              2,
-              mp.draft?.loader != Loader.vanilla
-                  ? SearchPanel(mp: mp, space: sp)
-                  : const SizedBox.shrink(),
-            ),
-          ],
-        ),
+      ],
     ];
+    Widget lists() => MsStack(
+      gap: 32,
+      children: [
+        UpdatesPanel(mp: mp),
+        InstalledPanel(
+          mp: mp,
+          onOpen: (key) => split
+              ? setState(() => _open = key)
+              : unawaited(showModDetailDialog(context, mp, key)),
+        ),
+      ],
+    );
+    Widget search() => SearchPanel(mp: mp, space: sp);
+    Widget part(Widget child) => SliverToBoxAdapter(
+      child: Padding(
+        padding: EdgeInsets.only(top: g.d(16)),
+        child: child,
+      ),
+    );
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(pad, pad, end, g.d(8)),
+          sliver: SliverToBoxAdapter(child: MsStack(gap: 24, children: [...head, ...notices])),
+        ),
+        if (notice == null)
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(pad, 0, end, pad),
+            sliver: !split
+                ? part(MsStack(gap: 32, children: [lists(), search()]))
+                : SliverCrossAxisGroup(
+                    slivers: [
+                      SliverCrossAxisExpanded(flex: 3, sliver: part(lists())),
+                      SliverConstrainedCrossAxis(
+                        maxExtent: gap,
+                        sliver: const SliverToBoxAdapter(),
+                      ),
+                      SliverCrossAxisExpanded(
+                        flex: 2,
+                        sliver: open == null
+                            ? part(search())
+                            // it stays on the screen while the list scrolls
+                            : PinnedHeaderSliver(
+                                child: Padding(
+                                  padding: EdgeInsets.symmetric(vertical: g.d(16)),
+                                  child: ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      maxHeight: (box.maxHeight - g.d(32)).clamp(
+                                        0.0,
+                                        double.infinity,
+                                      ),
+                                    ),
+                                    child: ModDetailPane(
+                                      key: ValueKey(open.key),
+                                      mp: mp,
+                                      mod: open,
+                                      onClose: () => setState(() => _open = null),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                      ),
+                    ],
+                  ),
+          ),
+      ],
+    );
+  }
+
+  /// What there is instead of the mods; null when they can be shown.
+  Widget? _notice(BuildContext context, SpaceSummary sp, ModpackController mp) {
+    final s = context.s.modpack;
+    return switch (mp.phase) {
+      PackPhase.noFolder => NoFolder(space: sp, mp: mp),
+      PackPhase.idle || PackPhase.loading => LoadingNote(s.loading),
+      PackPhase.recognizing => MsStack(
+        gap: 8,
+        children: [
+          LoadingNote(s.recognizing),
+          MsText(s.recognizingText, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
+        ],
+      ),
+      PackPhase.noVersion => MsAlert(title: s.noVersion, text: s.noVersionText, tone: MsTone.stale),
+      PackPhase.error when mp.modrinthDown => ModrinthDownAlert(mp: mp),
+      PackPhase.error => MsAlert(
+        title: s.loadError,
+        text: '${mp.loadError ?? ''}',
+        tone: MsTone.error,
+        actions: [MsButton(label: context.s.actions.retry, onPressed: () => mp.load(force: true))],
+      ),
+      PackPhase.ready when mp.draft!.loader == Loader.vanilla && mp.draft!.mods.isEmpty =>
+        MsEmptyState(icon: MsIcons.mods, title: s.vanillaTitle, text: s.vanillaText),
+      PackPhase.ready => null,
+    };
   }
 }
 
 class _Header extends StatelessWidget {
-  const _Header({
-    required this.space,
-    required this.mp,
-    required this.client,
-    required this.onRetarget,
-  });
+  const _Header({required this.space, required this.mp, required this.client});
   final SpaceSummary space;
   final ModpackController mp;
   final bool client;
 
-  /// Opens the «Change version or loader» panel.
-  final VoidCallback onRetarget;
-
   @override
   Widget build(BuildContext context) {
     final s = context.s.modpack;
+    final world = context.s.world;
     final app = AppStateScope.of(context);
+    // the pack knows better than the hub, also what is about to change
     final p = mp.draft ?? mp.base;
     final w = space.world;
     final mc = p?.mcVersion ?? w?.mcVersion;
     final loader = p?.loader ?? w?.loader;
-    final lv = p?.loaderVersion ?? w?.loaderVersion;
-    final ready = mp.phase == PackPhase.ready;
-    final view = MsSegmented<bool>(
-      semanticLabel: s.viewLabel,
-      value: client,
-      segments: [
-        MsSegment(value: false, label: s.viewServer, icon: MsIcons.server),
-        MsSegment(value: true, label: s.viewClient, icon: MsIcons.players),
-      ],
-      onChanged: (v) => app.go(ModpackRoute(space.id, client: v)),
-    );
-    // version, loader and (for players) the mod count as flat labels;
-    // without a pack the row is not there
-    final parts = client && mp.packIsNew
-        ? const <String>[]
-        : [
-            if (mc != null) context.s.world.minecraft(mc),
-            if (loader != null && loader != Loader.vanilla)
-              [loaderLabel(context, loader), ?lv].join(' '),
-            if (client)
-              s.forPlayersCount(p?.mods.where((m) => !m.disabled && m.side.onClient).length ?? 0),
-          ];
-    final info = parts.isEmpty
-        ? null
-        : MsText(parts.join(', '), role: MsTextRole.bodyS, tone: MsTextTone.secondary);
-    final change = !client && ready
-        ? MsButton(
-            label: s.retarget,
-            size: MsButtonSize.small,
-            icon: MsIcons.refresh,
-            onPressed: onRetarget,
-          )
-        : null;
-    // the view with version and loader below; «Change» on the right, or
-    // underneath everything if the window is narrow
-    final left = MsStack(
-      gap: 8,
+    return MsStack(
+      gap: 24,
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [view, ?info],
-    );
-    return LayoutBuilder(
-      builder: (context, box) => change == null
-          ? left
-          : box.maxWidth < PixelScope.of(context).d(640)
-          ? MsStack(gap: 12, crossAxisAlignment: CrossAxisAlignment.start, children: [left, change])
-          : Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Align(alignment: Alignment.topLeft, child: left),
-                ),
-                SizedBox(width: PixelScope.of(context).d(16)),
-                change,
-              ],
-            ),
+      children: [
+        MsPageHead(
+          title: s.tab,
+          text: [
+            space.name,
+            if (mc != null) world.minecraft(mc),
+            if (loader != null && loader != Loader.vanilla)
+              world.loader(loader.name, p?.loaderVersion ?? w?.loaderVersion),
+          ].join(', '),
+          actions: [
+            if (!client && mp.phase == PackPhase.ready)
+              MsButton(
+                label: s.retarget,
+                icon: MsIcons.refresh,
+                onPressed: () => changeTarget(context, mp, space),
+              ),
+          ],
+        ),
+        MsSegmented<bool>(
+          semanticLabel: s.viewLabel,
+          value: client,
+          segments: [
+            MsSegment(value: false, label: s.viewServer, icon: MsIcons.server),
+            MsSegment(value: true, label: s.viewClient, icon: MsIcons.players),
+          ],
+          onChanged: (v) => app.go(ModpackRoute(space.id, client: v)),
+        ),
+      ],
     );
   }
 }

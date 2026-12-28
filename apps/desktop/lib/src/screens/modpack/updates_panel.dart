@@ -6,9 +6,9 @@ import 'package:ms_ui/ms_ui.dart';
 
 import '../../l10n/l10n.dart';
 import '../../state/app_state.dart';
+import '../common.dart';
 import '../pack_browser/pack_icon.dart';
 import 'mod_dialogs.dart';
-import '../common.dart';
 import 'mod_labels.dart';
 
 /// Updates shown before «Show all (…)»: the panel must not push the mod list
@@ -16,7 +16,7 @@ import 'mod_labels.dart';
 const _updatesShort = 3;
 
 class UpdatesPanel extends StatefulWidget {
-  const UpdatesPanel({required this.mp});
+  const UpdatesPanel({super.key, required this.mp});
   final ModpackController mp;
 
   @override
@@ -41,7 +41,7 @@ class _UpdatesPanelState extends State<UpdatesPanel> {
     );
     final at = mp.updatesAt;
     return MsStack(
-      gap: 8,
+      gap: 0,
       children: [
         MsSectionHead(
           s.updates,
