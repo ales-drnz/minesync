@@ -25,12 +25,12 @@ A group of friends can share one Minecraft server, and nobody has to keep a gami
 <td width="50%" valign="top">
 <h3><picture><img src="imgs/figures/icon_1.svg" width="28" align="absmiddle" alt=""></picture> One host at a time</h3>
 <p><picture><img src="imgs/figures/feature_1.svg" width="100%" alt="The lock of a server over 4 minutes, with example times. alice hosts, and her PC sends a sign of life every 20 seconds until it goes off. After 90 seconds of silence the server is Not responding. bob was refused before that, and can take the server now"></picture></p>
-<p>Pressing Play takes a lock, so two people never host the same server. If the host goes silent for 90 seconds, someone else can take over.</p>
+<p>Two people never host the same server. After 90 seconds of silence, someone else can take over.</p>
 </td>
 <td width="50%" valign="top">
 <h3><picture><img src="imgs/figures/icon_2.svg" width="28" align="absmiddle" alt=""></picture> Saved while you play</h3>
 <p><picture><img src="imgs/figures/feature_2.svg" width="100%" alt="A time line of 16 minutes. The game goes on all the time, and an upload starts every 5 minutes. One save has four steps: save-off, save-all flush, a copy of what changed, save-on. The changes are then uploaded at 70 percent of the measured speed"></picture></p>
-<p>Every 5 minutes the app copies what changed and uploads it in the background. A bandwidth limit leaves room for the game.</p>
+<p>Every 5 minutes the app uploads what changed, with a limit that leaves room for the game.</p>
 </td>
 </tr>
 <tr></tr>
@@ -38,7 +38,7 @@ A group of friends can share one Minecraft server, and nobody has to keep a gami
 <td width="50%" valign="top">
 <h3><picture><img src="imgs/figures/icon_3.svg" width="28" align="absmiddle" alt=""></picture> A full history</h3>
 <p><picture><img src="imgs/figures/feature_3.svg" width="100%" alt="Eight evenings of two hours, with a save every 5 minutes. The hub keeps 24 versions of today, 6 of yesterday and 1 of each of the five days before. Below, restoring version 56 adds version 58 with the same files, and version 57 stays"></picture></p>
-<p>Every save is a version: see what changed, go back to it, or download it as a ZIP. Going back never deletes the newer ones.</p>
+<p>Every save is a version to compare, restore or download. Going back never deletes the newer ones.</p>
 </td>
 <td width="50%" valign="top">
 <h3><picture><img src="imgs/figures/icon_4.svg" width="28" align="absmiddle" alt=""></picture> Nothing lost by surprise</h3>
@@ -56,7 +56,7 @@ A group of friends can share one Minecraft server, and nobody has to keep a gami
 <td width="50%" valign="top">
 <h3><picture><img src="imgs/figures/icon_6.svg" width="28" align="absmiddle" alt=""></picture> One address per server</h3>
 <p><picture><img src="imgs/figures/feature_6.svg" width="100%" alt="The address zerotier.survival.internal leads to 10.147.17.21 on Friday, when alice hosts, and to 10.147.17.34 on Saturday, when bob does. Minecraft asks the hub for the name, and the game goes straight to the PC of the host on port 25565"></picture></p>
-<p>An optional DNS in the hub points one name at whoever hosts tonight. The hub also tests that the port of the host answers.</p>
+<p>An optional DNS in the hub points one name at whoever hosts tonight.</p>
 </td>
 </tr>
 </table>
