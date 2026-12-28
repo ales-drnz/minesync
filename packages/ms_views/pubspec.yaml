@@ -1,7 +1,7 @@
 name: ms_views
 description: "What the desktop app and the web hub both show about a server: state, activity, versions, how to join."
 publish_to: none
-version: 0.1.8
+version: 0.2.0
 resolution: workspace
 
 environment:

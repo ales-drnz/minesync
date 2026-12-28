@@ -1,7 +1,7 @@
 <picture><img src="imgs/figures/banner.svg" width="100%" alt="MineSync. One Minecraft server, shared between friends."></picture>
 
 <p>
-<a href="https://github.com/ales-drnz/minesync/releases/latest"><picture><img src="imgs/figures/badge_release.svg" width="110" alt="release 0.1.8"></picture></a>
+<a href="https://github.com/ales-drnz/minesync/releases/latest"><picture><img src="imgs/figures/badge_release.svg" width="110" alt="release 0.2.0"></picture></a>
 <a href="https://flutter.dev"><picture><img src="imgs/figures/badge_engine.svg" width="104" alt="Flutter 3.50"></picture></a>
 <a href="LICENSE"><picture><img src="imgs/figures/badge_license.svg" width="120" alt="BSD-3-Clause"></picture></a>
 <a href="https://github.com/ales-drnz/minesync"><picture><img src="imgs/figures/badge_stars.svg" width="64" alt="Star"></picture></a>
