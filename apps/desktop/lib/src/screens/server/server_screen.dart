@@ -151,6 +151,7 @@ class _More extends StatelessWidget {
     final view = LockView.of(space, me: app.me);
     final online = app.connection == Connection.online;
     final canSync = state.linked && !state.busy && online;
+    final others = space.lock != null && space.lock!.memberId != app.me?.id;
     return MsMenu(
       label: s.more,
       items: [
@@ -170,7 +171,7 @@ class _More extends StatelessWidget {
           icon: MsIcons.folder,
           onSelected: state.folder != null ? state.openFolder : null,
         ),
-        if ((view == LockView.playing || view == LockView.uploading) && (app.me?.admin ?? false))
+        if (others && view != LockView.stale && (app.me?.admin ?? false))
           MsMenuItem(
             label: '${context.s.takeover.forcePlay}…',
             icon: MsIcons.unlock,

@@ -296,6 +296,31 @@ void main() {
     expect(mp.locked, isFalse);
   });
 
+  test('Play over one\'s own Apply does not start: the folder is in use', () async {
+    put('mods/create-6.0.6.jar', fakeJar('create-6.0.6.jar'));
+    final mp = app.modpack(id);
+    await mp.load();
+    mp.add(await mp.planAddition(_way));
+    final reached = Completer<void>();
+    final gate = Completer<void>();
+    transport.before = (req) async {
+      if (req.url.host != 'cdn.modrinth.com') return;
+      if (!reached.isCompleted) reached.complete();
+      await gate.future;
+    };
+    final applying = mp.apply();
+    await reached.future;
+    await app.refreshSpaces();
+    final own = app.space(id)!.lock!;
+    expect(own.info.action, 'push');
+    await expectLater(app.play(id, force: true, expect: own), throwsStateError);
+    expect(app.session, isNull);
+    await app.refreshSpaces();
+    expect(app.space(id)!.lock, isNotNull);
+    gate.complete();
+    expect(await applying, isA<ApplyDone>());
+  });
+
   test('while someone plays: apply refused, queued and applied when it frees up', () async {
     put('mods/create-6.0.6.jar', fakeJar('create-6.0.6.jar'));
     final mp = app.modpack(id);

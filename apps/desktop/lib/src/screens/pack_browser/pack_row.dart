@@ -21,6 +21,10 @@ class PackRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.s.packBrowser;
+    final title = MsText.rich([
+      MsSpan(hit.title, strong: true),
+      if (hit.author.isNotEmpty) MsSpan(', ${s.by(hit.author)}'),
+    ], maxLines: 1);
     return MsRowBox(
       selected: selected,
       onPressed: onTap,
@@ -34,20 +38,16 @@ class PackRow extends StatelessWidget {
             child: MsStack(
               gap: 4,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: MsText.rich([
-                        MsSpan(hit.title, strong: true),
-                        if (hit.author.isNotEmpty) MsSpan(', ${s.by(hit.author)}'),
-                      ], maxLines: 1),
-                    ),
-                    if (hit.serverSide == MrEnv.unsupported) ...[
-                      const PixelGap(8, 0),
-                      MsChip(s.clientOnlyChip),
-                    ],
-                  ],
-                ),
+                if (hit.serverSide == MrEnv.unsupported)
+                  MsSplitRow(
+                    start: title,
+                    end: MsChip(s.clientOnlyChip),
+                    minStart: 160,
+                    gap: 8,
+                    runGap: 4,
+                  )
+                else
+                  title,
                 if (hit.description.isNotEmpty)
                   MsText(
                     decodeHtmlEntities(hit.description),

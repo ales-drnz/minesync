@@ -99,6 +99,15 @@ void main() {
     });
   });
 
+  test('percentage: whole, never 100 before the end', () {
+    for (var i = 0; i <= 100; i++) {
+      expect(it.fmt.percent(i / 100), '$i%');
+      expect(it.fmt.percentSpaced(i / 100), '$i %');
+    }
+    expect(it.fmt.percent(.996), '99%');
+    expect(it.fmt.percent(1 - 1e-13), '99%');
+  });
+
   for (final s in [it, en]) {
     final isIt = s.lang == Lang.it;
     group(s.lang.name, () {

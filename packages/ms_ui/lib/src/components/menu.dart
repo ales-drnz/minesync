@@ -116,6 +116,16 @@ class _MsMenuAnchorState extends State<MsMenuAnchor> {
   bool _can(int i) => widget.items[i].onSelected != null;
 
   @override
+  void didUpdateWidget(MsMenuAnchor old) {
+    super.didUpdateWidget(old);
+    if (_at < 0) return;
+    // the items can change while it is open: the choice follows its item, and
+    // goes away with it
+    final label = old.items[_at].label;
+    _at = widget.items.indexWhere((i) => i.label == label && i.onSelected != null);
+  }
+
+  @override
   void dispose() {
     _scroll.dispose();
     _menu.dispose();

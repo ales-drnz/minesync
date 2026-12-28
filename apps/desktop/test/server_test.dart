@@ -424,4 +424,36 @@ void main() {
     // the page and the sidebar
     expect(msText('Stai caricando'), findsNWidgets(2));
   });
+
+  testWidgets('own upload: nothing to wait for, to force or to play over', (t) async {
+    final s = serverState(route: 'survival')..debugSet(spaces: savingSpaces(who: sampleMe));
+    await pumpApp(t, s);
+    expect(msText('Stai caricando'), findsNWidgets(2));
+    expect(msButton('Avvisa quando è libero'), findsNothing);
+    expect(msButton('Gioca'), findsNothing);
+    await t.tap(find.bySemanticsLabel(ServerStrings.of(Lang.it).more).first);
+    await t.pump(const Duration(seconds: 1));
+    expect(find.bySemanticsLabel('Forza e gioca…'), findsNothing);
+  });
+
+  testWidgets('own upload that looks interrupted while it still runs here: no Play', (t) async {
+    final s = serverState(route: 'survival');
+    s.debugSet(
+      spaces: [
+        for (final x in savingSpaces(who: sampleMe))
+          x.id == 'survival'
+              ? SpaceSummary.fromJson({
+                  ...x.toJson(),
+                  'lock': {...x.lock!.toJson(), 'stale': true},
+                })
+              : x,
+      ],
+    );
+    s.modpack('survival').debugSet(applyState: const Applying('upload'));
+    await pumpApp(t, s);
+    final resume = find.byWidgetPredicate(
+      (w) => w is MsKey && w.label == ServerStrings.of(Lang.it).resume,
+    );
+    expect(t.widget<MsKey>(resume).onPressed, isNull);
+  });
 }

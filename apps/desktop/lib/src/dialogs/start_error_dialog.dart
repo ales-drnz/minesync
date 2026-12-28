@@ -30,11 +30,15 @@ class StartErrorDialog extends StatelessWidget {
     super.key,
     required this.server,
     required this.error,
+    required this.freed,
     required this.onAction,
   });
 
   final String server;
   final Object error;
+
+  /// The server was taken for the start and given back.
+  final bool freed;
   final ValueChanged<StartErrorAction> onAction;
 
   @override
@@ -55,7 +59,7 @@ class StartErrorDialog extends StatelessWidget {
             tone: MsTone.neutral,
             icon: MsIcons.check,
             title: t.nothingTouched,
-            text: t.nothingTouchedText,
+            text: t.nothingTouchedText(freed: freed),
           ),
           if (java != null)
             MsText(t.javaHint(java), tone: MsTextTone.secondary, role: MsTextRole.bodyS),
@@ -86,11 +90,16 @@ Future<StartErrorAction> showStartError(
   BuildContext context, {
   required String server,
   required Object error,
+  required bool freed,
 }) async {
   final r = await showMsDialog<StartErrorAction>(
     context: context,
-    builder: (ctx) =>
-        StartErrorDialog(server: server, error: error, onAction: (a) => Navigator.of(ctx).pop(a)),
+    builder: (ctx) => StartErrorDialog(
+      server: server,
+      error: error,
+      freed: freed,
+      onAction: (a) => Navigator.of(ctx).pop(a),
+    ),
   );
   return r ?? StartErrorAction.close;
 }

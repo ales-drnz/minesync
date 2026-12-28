@@ -222,29 +222,12 @@ class _ModpackScreenState extends State<ModpackScreen> {
 
   /// What there is instead of the mods; null when they can be shown.
   Widget? _notice(BuildContext context, SpaceSummary sp, ModpackController mp) {
+    final notice = packNotice(context, sp, mp);
+    if (notice != null || mp.draft!.loader != Loader.vanilla || mp.draft!.mods.isNotEmpty) {
+      return notice;
+    }
     final s = context.s.modpack;
-    return switch (mp.phase) {
-      PackPhase.noFolder => NoFolder(space: sp, mp: mp),
-      PackPhase.idle || PackPhase.loading => LoadingNote(s.loading),
-      PackPhase.recognizing => MsStack(
-        gap: 8,
-        children: [
-          LoadingNote(s.recognizing),
-          MsText(s.recognizingText, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
-        ],
-      ),
-      PackPhase.noVersion => MsAlert(title: s.noVersion, text: s.noVersionText, tone: MsTone.stale),
-      PackPhase.error when mp.modrinthDown => ModrinthDownAlert(mp: mp),
-      PackPhase.error => MsAlert(
-        title: s.loadError,
-        text: '${mp.loadError ?? ''}',
-        tone: MsTone.error,
-        actions: [MsButton(label: context.s.actions.retry, onPressed: () => mp.load(force: true))],
-      ),
-      PackPhase.ready when mp.draft!.loader == Loader.vanilla && mp.draft!.mods.isEmpty =>
-        MsEmptyState(icon: MsIcons.mods, title: s.vanillaTitle, text: s.vanillaText),
-      PackPhase.ready => null,
-    };
+    return MsEmptyState(icon: MsIcons.mods, title: s.vanillaTitle, text: s.vanillaText);
   }
 }
 

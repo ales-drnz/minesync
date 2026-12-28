@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:ms_modpack/ms_modpack.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
+import 'package:ms_views/ms_views.dart' show LockView;
 
 import '../../l10n/l10n.dart';
 import '../../state/app_state.dart';
@@ -28,7 +29,7 @@ class PendingBar extends StatelessWidget {
       final l = space.lock!;
       final queue = await showLockedApplyDialog(
         context,
-        holder: l.name,
+        holder: LockView.holderOf(space, app.me),
         server: space.name,
         changes: mp.changeCount,
         next: head + 1,
@@ -60,7 +61,7 @@ class PendingBar extends StatelessWidget {
     final lines = diff == null
         ? const <String>[]
         : changeLines(context, diff, packIsNew: mp.firstSetup);
-    final who = mp.holder;
+    final who = LockView.holderOf(space, AppStateScope.of(context).me);
     final uploading = space.lock?.info.action == 'push';
     switch (st) {
       case Applying(:final step, :final done, :final total, :final current):
@@ -124,7 +125,7 @@ class PendingBar extends StatelessWidget {
     if (!mp.dirty) return const SizedBox.shrink();
     final waiting = mp.modrinthDown && (diff?.added.isNotEmpty ?? false);
     final notes = [
-      if (who != null)
+      if (mp.locked)
         mp.queued
             ? s.queuedText(who, uploading: uploading)
             : s.lockedBar(who, uploading: uploading),

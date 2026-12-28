@@ -3,9 +3,36 @@
 import 'package:flutter/widgets.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
+import 'package:ms_views/ms_views.dart' show LockView;
 
 import '../../l10n/l10n.dart';
 import '../../state/app_state.dart';
+import '../common.dart';
+
+/// What there is while the mods of [space] cannot be shown; null when they can.
+Widget? packNotice(BuildContext context, SpaceSummary space, ModpackController mp) {
+  final s = context.s.modpack;
+  return switch (mp.phase) {
+    PackPhase.noFolder => NoFolder(space: space, mp: mp),
+    PackPhase.idle || PackPhase.loading => LoadingNote(s.loading),
+    PackPhase.recognizing => MsStack(
+      gap: 8,
+      children: [
+        LoadingNote(s.recognizing),
+        MsText(s.recognizingText, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
+      ],
+    ),
+    PackPhase.noVersion => MsAlert(title: s.noVersion, text: s.noVersionText, tone: MsTone.stale),
+    PackPhase.error when mp.modrinthDown => ModrinthDownAlert(mp: mp),
+    PackPhase.error => MsAlert(
+      title: s.loadError,
+      text: '${mp.loadError ?? ''}',
+      tone: MsTone.error,
+      actions: [MsButton(label: context.s.actions.retry, onPressed: () => mp.load(force: true))],
+    ),
+    PackPhase.ready => null,
+  };
+}
 
 /// The server is not on this PC: «Download the server» instead of the mods.
 class NoFolder extends StatelessWidget {
@@ -51,19 +78,22 @@ class LockedAlert extends StatelessWidget {
     final app = AppStateScope.of(context);
     final on = app.notifyWhenFree(space.id);
     final uploading = space.lock?.info.action == 'push';
+    final who = LockView.holderOf(space, app.me);
     return MsAlert(
-      title: s.lockedTitle(mp.holder ?? '', uploading: uploading),
+      title: s.lockedTitle(who, uploading: uploading),
       text: s.lockedText(uploading: uploading),
       icon: MsIcons.lock,
       tone: MsTone.play,
       actions: [
-        MsButton(
-          label: on ? s.notifyFreeOn : s.notifyFree,
-          icon: MsIcons.bell,
-          // with changes ready the main button is the one that applies them
-          variant: mp.dirty ? MsButtonVariant.tonal : MsButtonVariant.primary,
-          onPressed: on ? null : () => app.setNotifyWhenFree(space.id, true),
-        ),
+        // nothing to be told about one's own game or upload
+        if (who != null)
+          MsButton(
+            label: on ? s.notifyFreeOn : s.notifyFree,
+            icon: MsIcons.bell,
+            // with changes ready the main button is the one that applies them
+            variant: mp.dirty ? MsButtonVariant.tonal : MsButtonVariant.primary,
+            onPressed: on ? null : () => app.setNotifyWhenFree(space.id, true),
+          ),
       ],
     );
   }

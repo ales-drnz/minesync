@@ -123,6 +123,7 @@ final class DesktopPlatform {
     if (w != null) {
       w
         ..trayAvailable = (() => tray != null)
+        ..screens = _screens
         ..beforeQuit = dispose
         ..onQuitError = (e, st) => Logger('platform').severe('cleanup before exit', e, st);
       try {

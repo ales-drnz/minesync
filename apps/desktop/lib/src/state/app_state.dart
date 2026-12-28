@@ -752,8 +752,15 @@ final class AppState extends ChangeNotifier {
     if (s != null && s.space == space && (s.active || s.phase == SessionPhase.conflict)) {
       return true;
     }
-    return _modpacks[space]?.applying ?? false;
+    return applying(space);
   }
+
+  /// The modpack's Apply is changing the folder of [space], on this PC.
+  bool applying(String space) => _modpacks[space]?.applying ?? false;
+
+  /// This PC is uploading its copy of [space], outside a session.
+  bool uploadingHere(String space) =>
+      applying(space) || _spaceStates[space]?.transfer?.op == SpaceOp.push;
 
   // --- game session (see session_state.dart) ------------------------------
 
@@ -786,6 +793,9 @@ final class AppState extends ChangeNotifier {
     final folder = folderOf(space);
     if (c == null || folder == null) throw StateError('server not linked');
     if (hosting) throw StateError('a session is already running');
+    // forcing would take the server from our own Apply, which would go on
+    // changing the mods under the game
+    if (applying(space)) throw StateError('changes of mods are being applied');
     closeSession();
     final p = config.prefs;
     final s = SessionController(

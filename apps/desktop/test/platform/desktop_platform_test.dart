@@ -196,6 +196,35 @@ void main() {
     });
   });
 
+  group('minimum size of the window', () {
+    const wanted = Size(2048, 1400);
+    const small = Rect.fromLTWH(0, 0, 1366, 728);
+    const large = Rect.fromLTWH(1366, 0, 2560, 1400);
+
+    test('a screen large enough: unchanged', () {
+      expect(reachableMinimum(wanted, large.deflate(20), [large]), wanted);
+      expect(reachableMinimum(minWindowDesignSize, null, [small]), minWindowDesignSize);
+    });
+
+    test('a smaller screen: no larger than it, side by side', () {
+      expect(reachableMinimum(wanted, small, [small]), small.size);
+      expect(
+        reachableMinimum(wanted, small, [const Rect.fromLTWH(0, 0, 2560, 900)]),
+        const Size(2048, 900),
+      );
+    });
+
+    test('two screens: the one that holds the window', () {
+      expect(reachableMinimum(wanted, large.deflate(50), [small, large]), wanted);
+      expect(
+        reachableMinimum(wanted, const Rect.fromLTWH(300, 0, 1200, 700), [small, large]),
+        small.size,
+      );
+    });
+
+    test('screens unknown: unchanged', () => expect(reachableMinimum(wanted, small, []), wanted));
+  });
+
   group('system exit request (Cmd+Q on macOS)', () {
     test('refused and routed through the normal quit', () async {
       final w = DesktopWindow.forTest();

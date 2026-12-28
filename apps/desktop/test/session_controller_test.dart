@@ -186,6 +186,7 @@ void main() {
     expect(c.error, isA<EulaDeclined>());
     expect(servers, isEmpty);
     expect((await client.space(space)).summary.lock, isNull);
+    expect(c.lockReleased, isTrue);
   });
 
   test('Java missing: clear error, no server started', () async {
@@ -362,6 +363,7 @@ void main() {
     expect(c.phase, SessionPhase.failed);
     expect(c.error, isA<ServerStillRunning>());
     expect(servers, isEmpty);
+    expect(c.lockReleased, isFalse, reason: 'never taken: nothing to give back');
     final locks = (await client.events()).where((e) => e.type == EventType.lock).length;
     expect(locks, locksBefore, reason: 'no lock taken');
     expect(

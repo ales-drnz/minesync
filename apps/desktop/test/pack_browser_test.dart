@@ -436,6 +436,16 @@ void main() {
       );
     });
 
+    testWidgets('large interface: the «solo giocatori» chip goes below the title', (t) async {
+      final s = packApp(PackModrinth());
+      s.config.prefs.addAll({'sizeStep': 2, 'sizeQuarters': 4});
+      s.newServer.go(NsStep.modpack);
+      await pumpApp(t, s, size: const Size(1366, 768));
+      await t.pump();
+      expect(find.byType(PackRow), findsWidgets);
+      expect(t.takeException(), isNull);
+    });
+
     testWidgets('the search starts by itself after the pause', (t) async {
       final m = PackModrinth();
       final s = packApp(m);

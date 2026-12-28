@@ -192,7 +192,9 @@ final class _It implements ServerStrings {
   @override
   String pulledTitle(int n) => 'Aggiornato alla versione $n';
   @override
-  String pulledText(int written, int deleted) => '$written file scritti, $deleted rimossi.';
+  String pulledText(int written, int deleted) =>
+      '$written file ${written == 1 ? 'scritto' : 'scritti'}, '
+      '$deleted ${deleted == 1 ? 'rimosso' : 'rimossi'}.';
   @override
   String backupText(String dir) => 'Modifiche locali copiate in $dir.';
   @override
@@ -380,7 +382,8 @@ final class _En implements ServerStrings {
   @override
   String pulledTitle(int n) => 'Updated to version $n';
   @override
-  String pulledText(int written, int deleted) => '$written files written, $deleted removed.';
+  String pulledText(int written, int deleted) =>
+      '$written ${written == 1 ? 'file' : 'files'} written, $deleted removed.';
   @override
   String backupText(String dir) => 'Local changes copied to $dir.';
   @override

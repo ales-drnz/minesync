@@ -248,6 +248,9 @@ final class SessionController extends ChangeNotifier {
   /// uploaded in the next session).
   bool get finalUploadFailed => _notices.any((n) => n.code == 'finalPushFailed');
 
+  /// The session gave the server back: it is free for the others.
+  bool get lockReleased => _session?.lockReleased ?? false;
+
   final _signals = StreamController<SessionSignal>.broadcast();
 
   /// Events to report to the user.

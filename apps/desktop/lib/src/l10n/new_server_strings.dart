@@ -509,7 +509,11 @@ final class _En extends NewServerStrings {
   @override
   String get skip => 'Skip';
   @override
-  String nextMods(int n) => n == 0 ? 'Next' : 'Next ($n mods)';
+  String nextMods(int n) => switch (n) {
+    0 => 'Next',
+    1 => 'Next (1 mod)',
+    _ => 'Next ($n mods)',
+  };
 
   @override
   String get eulaTitle => 'The Minecraft EULA';

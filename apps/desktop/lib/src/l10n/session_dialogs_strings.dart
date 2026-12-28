@@ -54,7 +54,9 @@ abstract final class SessionDialogsStrings {
   String javaTitle(int major);
   String javaText(String server, int major);
   String get nothingTouched;
-  String get nothingTouchedText;
+
+  /// [freed]: the server was taken and given back.
+  String nothingTouchedText({required bool freed});
   String javaHint(int major);
   String get goToServer;
   String startErrorTitle(String server);
@@ -185,8 +187,9 @@ final class _It implements SessionDialogsStrings {
   @override
   String get nothingTouched => 'Nessuna modifica';
   @override
-  String get nothingTouchedText =>
-      'La tua copia e il mondo sull\'hub sono invariati. Il server è di nuovo libero.';
+  String nothingTouchedText({required bool freed}) =>
+      'La tua copia e il mondo sull\'hub sono invariati.'
+      '${freed ? ' Il server è di nuovo libero.' : ''}';
   @override
   String javaHint(int major) =>
       'Installa Java $major (per esempio Temurin, da adoptium.net) e premi Riprova, oppure '
@@ -348,8 +351,9 @@ final class _En implements SessionDialogsStrings {
   @override
   String get nothingTouched => 'Nothing changed';
   @override
-  String get nothingTouchedText =>
-      'Your copy and the world on the hub are unchanged. The server is free again.';
+  String nothingTouchedText({required bool freed}) =>
+      'Your copy and the world on the hub are unchanged.'
+      '${freed ? ' The server is free again.' : ''}';
   @override
   String javaHint(int major) =>
       'Install Java $major (for example Temurin, from adoptium.net) and press Try again, or pick '

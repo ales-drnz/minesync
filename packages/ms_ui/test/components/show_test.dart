@@ -324,4 +324,12 @@ void main() {
       expect(got, 1);
     }
   });
+
+  test('percentage: whole, never 100 before the end', () {
+    for (var i = 0; i <= 100; i++) {
+      expect(wholePercent(i / 100), i);
+    }
+    expect(wholePercent(.996), 99);
+    expect(wholePercent(1 - 1e-13), 99);
+  });
 }

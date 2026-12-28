@@ -67,11 +67,18 @@ abstract final class FormatStrings {
   /// The word before the last name of a list.
   String get _and;
 
+  /// The whole percentage of [fraction], rounded down: 100 only at the end.
+  static int wholePercent(double fraction) {
+    // .58 * 100 is 57.99999999999999
+    final n = (fraction * 100 + 1e-9).floor();
+    return fraction < 1 && n > 99 ? 99 : n;
+  }
+
   /// Whole percentage.
-  String percent(double fraction) => '${(fraction * 100).floor()}%';
+  String percent(double fraction) => '${wholePercent(fraction)}%';
 
   /// Whole percentage with a space, as in sentences: "91 %".
-  String percentSpaced(double fraction) => '${(fraction * 100).floor()} %';
+  String percentSpaced(double fraction) => '${wholePercent(fraction)} %';
 
   /// Short duration: 40 s, 4 min, 1 h 12 min.
   String duration(Duration d) {
