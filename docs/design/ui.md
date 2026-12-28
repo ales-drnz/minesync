@@ -9,8 +9,8 @@ everything here reproduces it in Flutter.
 | What | Where | Generated |
 |---|---|---|
 | Colours, type scale, spacing, z-order, durations | `tokens/tokens.json` | `lib/src/tokens.g.dart` (`dart run tool/gen_tokens.dart`) |
-| Icons, logo, illustrations | `icons/icons.json` | `lib/src/icons/icons.g.dart` (`dart run tool/gen_icons.dart`) |
-| App icons (Windows, macOS, Linux, web) | the Sync block logo | `dart run tool/export_icon.dart` |
+| Icons | `icons/icons.json` | `lib/src/icons/icons.g.dart` (`dart run tool/gen_icons.dart`) |
+| App icons (Windows, macOS, Linux, web) | `lib/src/icons/logo_data.dart` | `dart run tool/export_icon.dart` |
 
 Tests fail when a generated file is out of date (`--check` modes).
 
@@ -23,7 +23,10 @@ Tests fail when a generated file is out of date (`--check` modes).
   anti-aliasing, no rounded corners, no blurred shadows.
 - Text is vector text and is the only place where anti-aliasing is allowed.
   The block look comes from borders, bevels and colours, never from the
-  typeface; only the Sync block logo is pixel art.
+  typeface.
+- The logo is the one drawing with smooth edges: a disc and a block in
+  perspective, drawn from shapes. Up to 32 physical pixels it is a simpler
+  drawing with thicker arrows.
 
 ## Type
 

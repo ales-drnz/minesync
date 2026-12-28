@@ -1,4 +1,4 @@
-// Pixel icons and logo of ms_ui, from icons/icons.json, the single source.
+// Pixel icons of ms_ui, from icons/icons.json, the single source.
 //
 //   dart run tool/gen_icons.dart           writes lib/src/icons/icons.g.dart
 //   dart run tool/gen_icons.dart --check   exits with 1 if the file is stale
@@ -8,8 +8,8 @@ import 'dart:io';
 // ---------------------------------------------------------------------------
 // Dart code generation
 
-/// Horizontal runs `x, y, length[, role]` of the cells other than '.'.
-List<int> runs(List<String> rows, {String Function(String)? role, List<String>? roles}) {
+/// Horizontal runs `x, y, length` of the cells other than '.'.
+List<int> runs(List<String> rows) {
   final out = <int>[];
   for (var y = 0; y < rows.length; y++) {
     final r = rows[y];
@@ -25,18 +25,11 @@ List<int> runs(List<String> rows, {String Function(String)? role, List<String>? 
         e++;
       }
       out.addAll([x, y, e - x]);
-      if (roles != null) {
-        final i = roles.indexOf(c);
-        if (i < 0) throw StateError('unknown role "$c"');
-        out.add(i);
-      }
       x = e;
     }
   }
   return out;
 }
-
-String _hex(String rgb) => '0xff${rgb.substring(1)}';
 
 void _check(List<String> rows, int w, int h, String what) {
   if (rows.length != h || rows.any((r) => r.length != w)) {
@@ -102,36 +95,6 @@ String generate(Map<String, Object?> j) {
     ..writeln('  ];')
     ..writeln('}')
     ..writeln();
-
-  final logo = j['logo']! as Map<String, Object?>;
-  final roleMap = logo['roles']! as Map<String, Object?>;
-  final roles = roleMap.keys.toList();
-  final grids = logo['grids']! as Map<String, Object?>;
-  b
-    ..writeln('/// The "Sync block" logo: three drawings, not one scaled down. Runs carry')
-    ..writeln('/// the roles of [MsLogoPalette.roles] (${roleMap.values.join(', ')}).')
-    ..writeln('const msLogoArt = MsLogoArt(');
-  for (final size in [16, 32, 64]) {
-    final rows = (grids['$size']! as List<Object?>).cast<String>();
-    _check(rows, size, size, 'logo $size');
-    b.writeln(_lit('  ', 'grid$size: MsPixelArt($size, $size, ', runs(rows, roles: roles), '),'));
-  }
-  b
-    ..writeln(');')
-    ..writeln();
-  final palettes = logo['palettes']! as Map<String, Object?>;
-  for (final MapEntry(:key, :value) in palettes.entries) {
-    final p = value! as Map<String, Object?>;
-    b
-      ..writeln('/// Logo colours of the $key palette (same in dark and light themes).')
-      ..writeln('const msLogo${key[0].toUpperCase()}${key.substring(1)} = MsLogoPalette(');
-    for (final r in roleMap.values) {
-      b.writeln('  $r: ${_hex(p[r]! as String)},');
-    }
-    b
-      ..writeln(');')
-      ..writeln();
-  }
 
   b.writeln('// dart format on');
   return b.toString();

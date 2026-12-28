@@ -5,7 +5,7 @@ import '../shape/pixel_cells.dart';
 import '../shape/pixel_grid.dart';
 import '../theme.dart';
 import 'icon_data.dart';
-import 'icons.g.dart';
+import 'logo_data.dart';
 
 /// A pixel icon from [MsIcons]: 8 by 8 cells of 2, 3, 4 or 6 dp for a [size]
 /// of 16, 24, 32 or 48, in the colour of the text around.
@@ -72,13 +72,9 @@ MsLogoPalette msLogoPaletteOf(MsPalette palette) => switch (palette) {
   MsPalette.crimson => msLogoCrimson,
 };
 
-/// The MineSync logo.
-///
-/// The drawing is chosen by the physical size of the box: the 16, 32 or 64 grid
-/// at the largest whole scale that fits, centred (see [logoLayout]); from 48
-/// pixels up, where no whole scale fills the box, the large drawing sampled at
-/// the nearest pixel does. The colours follow the palette and do not change
-/// between dark and light.
+/// The MineSync logo: a block in a disc, in the colours of the palette, the
+/// same in dark and light. Up to [msLogoSmallMax] physical pixels it is a
+/// simpler drawing.
 class MsLogo extends StatelessWidget {
   const MsLogo({super.key, this.size = 32, this.palette, this.semanticLabel = 'MineSync'});
 
@@ -94,28 +90,37 @@ class MsLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final g = PixelScope.of(context);
-    final roles = msLogoPaletteOf(palette ?? MsTheme.of(context).palette).roles;
     final box = g.px(size);
-    final l = logoLayout(msLogoArt, box);
-    final fit = box >= 48 && l.art.width * l.scale < box;
-    final logo = SizedBox.square(
-      dimension: g.phys(box),
-      child: Center(
-        child: PixelCells(
-          fit ? _sampled(box) : MsCellArt(l.art.width, l.art.height, l.art.runs),
-          cell: (fit ? 1 : l.scale) * 4 / g.cell,
-          colors: [for (final c in roles) Color(c)],
-        ),
+    final logo = CustomPaint(
+      size: Size.square(g.phys(box)),
+      painter: _LogoPainter(
+        msLogoPaletteOf(palette ?? MsTheme.of(context).palette),
+        small: box <= msLogoSmallMax,
       ),
     );
     if (semanticLabel == null) return ExcludeSemantics(child: logo);
     return Semantics(label: semanticLabel, image: true, child: logo);
   }
+}
 
-  static final _fits = <int, MsCellArt>{};
+class _LogoPainter extends CustomPainter {
+  const _LogoPainter(this.palette, {required this.small});
 
-  static MsCellArt _sampled(int box) => _fits[box] ??= MsCellArt.fromRows([
-    for (var y = 0; y < box; y++)
-      [for (var x = 0; x < box; x++) msLogoArt.grid64.roleAt(x * 64 ~/ box, y * 64 ~/ box)],
-  ]);
+  final MsLogoPalette palette;
+  final bool small;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width;
+    canvas.drawCircle(Offset(s / 2, s / 2), s / 2, Paint()..color = Color(palette.disc));
+    for (final (:color, :points) in msLogoShapes(palette, small: small)) {
+      canvas.drawPath(
+        Path()..addPolygon([for (final (x, y) in points) Offset(x * s, y * s)], true),
+        Paint()..color = Color(color),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_LogoPainter old) => old.palette != palette || old.small != small;
 }

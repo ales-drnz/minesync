@@ -49,12 +49,6 @@ final class MsColors {
     required this.onError,
     required this.errorContainer,
     required this.onErrorContainer,
-    required this.logoO,
-    required this.logoH,
-    required this.logoG,
-    required this.logoD,
-    required this.logoK,
-    required this.logoW,
     required this.conBg,
     required this.conText,
     required this.conDim,
@@ -206,24 +200,6 @@ final class MsColors {
   /// `on-error-container`
   final Color onErrorContainer;
 
-  /// `logo-o`
-  final Color logoO;
-
-  /// `logo-h`
-  final Color logoH;
-
-  /// `logo-g`
-  final Color logoG;
-
-  /// `logo-d`
-  final Color logoD;
-
-  /// `logo-k`
-  final Color logoK;
-
-  /// `logo-w`
-  final Color logoW;
-
   /// `con-bg`
   final Color conBg;
 
@@ -337,12 +313,6 @@ const MsColors pratoDark = MsColors(
   onError: Color(0xff490002),
   errorContainer: Color(0xff88090d),
   onErrorContainer: Color(0xffffe2de),
-  logoO: Color(0xff050403),
-  logoH: Color(0xff9be06a),
-  logoG: Color(0xff5fae35),
-  logoD: Color(0xff7a5332),
-  logoK: Color(0xff5b3d24),
-  logoW: Color(0xfff6eedb),
   conBg: Color(0xff100d09),
   conText: Color(0xffece3cf),
   conDim: Color(0xffa3967c),
@@ -411,12 +381,6 @@ const MsColors pratoLight = MsColors(
   onError: Color(0xffffffff),
   errorContainer: Color(0xffffdeda),
   onErrorContainer: Color(0xff500003),
-  logoO: Color(0xff050403),
-  logoH: Color(0xff9be06a),
-  logoG: Color(0xff5fae35),
-  logoD: Color(0xff7a5332),
-  logoK: Color(0xff5b3d24),
-  logoW: Color(0xfff6eedb),
   conBg: Color(0xff100d09),
   conText: Color(0xffece3cf),
   conDim: Color(0xffa3967c),
@@ -485,12 +449,6 @@ const MsColors abissoDark = MsColors(
   onError: Color(0xff490002),
   errorContainer: Color(0xff88090d),
   onErrorContainer: Color(0xffffe2de),
-  logoO: Color(0xff020306),
-  logoH: Color(0xffd9c8ff),
-  logoG: Color(0xff9a76f0),
-  logoD: Color(0xff3a4460),
-  logoK: Color(0xff2a3247),
-  logoW: Color(0xfff1e8ff),
   conBg: Color(0xff080a0f),
   conText: Color(0xffdfe4ef),
   conDim: Color(0xff8f99b0),
@@ -559,12 +517,6 @@ const MsColors abissoLight = MsColors(
   onError: Color(0xffffffff),
   errorContainer: Color(0xffffdeda),
   onErrorContainer: Color(0xff500003),
-  logoO: Color(0xff020306),
-  logoH: Color(0xffd9c8ff),
-  logoG: Color(0xff9a76f0),
-  logoD: Color(0xff3a4460),
-  logoK: Color(0xff2a3247),
-  logoW: Color(0xfff1e8ff),
   conBg: Color(0xff080a0f),
   conText: Color(0xffdfe4ef),
   conDim: Color(0xff8f99b0),
@@ -633,12 +585,6 @@ const MsColors crimsonDark = MsColors(
   onError: Color(0xff260a00),
   errorContainer: Color(0xff843300),
   onErrorContainer: Color(0xfffee4d0),
-  logoO: Color(0xff0d0304),
-  logoH: Color(0xffff98a0),
-  logoG: Color(0xffd92c48),
-  logoD: Color(0xff6b2f33),
-  logoK: Color(0xff492023),
-  logoW: Color(0xffffece8),
   conBg: Color(0xff0f0809),
   conText: Color(0xffeee2e1),
   conDim: Color(0xffa99496),
@@ -707,12 +653,6 @@ const MsColors crimsonLight = MsColors(
   onError: Color(0xffffb57c),
   errorContainer: Color(0xffffc7a3),
   onErrorContainer: Color(0xff431704),
-  logoO: Color(0xff0d0304),
-  logoH: Color(0xffff98a0),
-  logoG: Color(0xffd92c48),
-  logoD: Color(0xff6b2f33),
-  logoK: Color(0xff492023),
-  logoW: Color(0xffffece8),
   conBg: Color(0xff0f0809),
   conText: Color(0xffeee2e1),
   conDim: Color(0xffa99496),

@@ -17,19 +17,16 @@
   <meta name="theme-color" content="#121712">
   <meta name="minesync-build" content="__BUILD__">
   <link rel="icon" type="image/png" href="/b/__BUILD__/favicon.png">
-  <link rel="apple-touch-icon" href="/b/__BUILD__/icons/Icon-192.png">
+  <link rel="apple-touch-icon" href="/b/__BUILD__/icons/Icon-maskable-192.png">
   <link rel="manifest" href="/manifest.json">
   <title>MineSync Hub</title>
   <style>
-    /* Pixel splash in pure HTML/CSS: it shows at the first byte, before Flutter. */
+    /* Splash in pure HTML/CSS: it shows at the first byte, before Flutter. */
     html, body { margin: 0; height: 100%; background: #121712; color: #e5e9e1; }
     #splash { position: fixed; inset: 0; display: flex; flex-direction: column;
       align-items: center; justify-content: center; gap: 18px;
       font: 16px/1.4 monospace; letter-spacing: 1px; }
-    #splash .logo { width: 48px; height: 48px; image-rendering: pixelated;
-      background:
-        linear-gradient(#9be06a 0 0) 0 0/100% 33% no-repeat,
-        linear-gradient(#7a5332 0 0) 0 100%/100% 67% no-repeat; }
+    #splash .logo { width: 64px; height: 64px; }
     #splash .bar { width: 160px; height: 8px; background: #292d28; overflow: hidden; }
     #splash .bar i { display: block; height: 100%; width: 30%; background: #8ad45d;
       animation: run 1.1s steps(8) infinite; }
@@ -41,7 +38,7 @@
 </head>
 <body>
   <div id="splash" role="status" aria-live="polite">
-    <div class="logo"></div>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" class="logo" aria-hidden="true"><circle cx="256" cy="256" r="256" fill="#2f7d16"/><path fill="#eff7ea" d="M84.31 145.82L256 73.71L427.69 145.82L427.69 366.18L256 438.29L84.31 366.18Z"/><path fill="#ffffff" d="M84.31 145.82L256 73.71L427.69 145.82L256 217.93Z"/><path fill="#d6e8ca" d="M256 217.93L427.69 145.82L427.69 366.18L256 438.29Z"/><path fill="#1d5a0c" d="M184.46 215.43L184.46 233.79L198.77 239.8L198.77 258.17L213.08 264.18L213.08 282.54L227.39 288.55L227.39 306.91L184.46 288.88L184.46 307.25L184.46 307.25L184.46 325.61L184.46 325.61L184.46 343.97L184.46 343.97L184.46 362.33L184.46 362.33L184.46 380.7L155.85 368.68L155.85 350.31L155.85 350.31L155.85 331.95L155.85 331.95L155.85 313.59L155.85 313.59L155.85 295.23L155.85 295.23L155.85 276.86L112.93 258.84L112.93 240.47L127.23 246.48L127.23 228.12L141.54 234.13L141.54 215.77L155.85 221.78L155.85 203.41Z"/><path fill="#42921e" d="M356.15 368.68L356.15 350.31L370.46 344.31L370.46 325.94L384.77 319.93L384.77 301.57L399.07 295.56L399.07 277.2L356.15 295.23L356.15 276.86L356.15 276.86L356.15 258.5L356.15 258.5L356.15 240.14L356.15 240.14L356.15 221.78L356.15 221.78L356.15 203.41L327.54 215.43L327.54 233.79L327.54 233.79L327.54 252.16L327.54 252.16L327.54 270.52L327.54 270.52L327.54 288.88L327.54 288.88L327.54 307.25L284.61 325.27L284.61 343.64L298.92 337.63L298.92 355.99L313.23 349.98L313.23 368.34L327.54 362.33L327.54 380.7Z"/></svg>
     <div>MINESYNC</div>
     <div class="msg"></div>
     <div class="bar"><i></i></div>

@@ -1,12 +1,13 @@
-// Exports the app icon (the "Blocco Sync" logo, prato palette) in all the
-// app formats: Windows ico, macOS AppIcon.appiconset and icns, PNG for
-// Linux, favicon and web manifest icons.
+// Exports the app icon (the logo in the prato palette) in all the app formats:
+// Windows ico, macOS AppIcon.appiconset and icns, PNG for Linux and the tray,
+// favicon and web manifest icons, the splash of the web pages, SVG and PNG for
+// the README.
 //
 //   dart run tool/export_icon.dart          writes the files
 //   dart run tool/export_icon.dart --check  exits with 1 if a file is stale
 //
-// Only whole-number enlargements without filters, no resampling. PNG, ICO
-// and ICNS are written by hand and compressed with the pure Dart deflate of
+// Every size is drawn from the shapes, never resampled. The rasteriser, PNG,
+// ICO and ICNS are written by hand and compressed with the pure Dart deflate of
 // package:archive (not the platform's zlib), so the bytes are the same at
 // every run and on every machine.
 import 'dart:convert';
@@ -15,24 +16,21 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart' show ZLibEncoderWeb;
-import 'package:ms_ui/src/icons/icon_data.dart';
-import 'package:ms_ui/src/icons/icons.g.dart';
+import 'package:ms_ui/src/icons/logo_data.dart';
 
-/// A square RGBA image to draw.
-typedef IconSpec = ({int size, int? content, bool maskable});
+/// A square RGBA image to draw: the disc is [content] pixels wide, centred.
+/// With [bleed] the colour of the disc reaches the edges.
+typedef IconSpec = ({int size, int content, bool bleed});
 
-IconSpec _full(int size) => (size: size, content: null, maskable: false);
+IconSpec _full(int size) => (size: size, content: size, bleed: false);
 
-/// The macOS 1024 and the manifest icons have a transparent margin
-/// (Identity.dc.html: "24 e 1024 vanno composti con margine trasparente",
-/// "PNG 180 e 192 con margine"); 24, 20 and 40 already have one because
-/// they are not multiples of the grids.
-IconSpec _margin(int size, int content) => (size: size, content: content, maskable: false);
+/// macOS icons have a transparent margin; the small ones need every pixel.
+IconSpec _macSpec(int size) =>
+    size < 128 ? _full(size) : (size: size, content: size * 15 ~/ 16, bleed: false);
 
-/// "Maskable" manifest icon: solid background to the edges and logo inside
-/// the safe zone (circle of radius 40 %: the inscribed square is 0.8/√2).
-IconSpec _maskable(int size) =>
-    (size: size, content: (size * 0.8 / math.sqrt2).floor(), maskable: true);
+/// "Maskable" manifest icon: the block stays inside the safe zone, the circle
+/// of radius 40 %.
+IconSpec _maskable(int size) => (size: size, content: size, bleed: true);
 
 const ico = [16, 20, 24, 32, 40, 48, 64, 128, 256];
 const linux = [16, 24, 32, 48, 64, 128, 256, 512];
@@ -51,38 +49,118 @@ const icns = {
   'ic10': 1024,
 };
 
-IconSpec _macSpec(int size) => size == 1024 ? _margin(1024, 960) : _full(size);
+// --- Drawing ---------------------------------------------------------------
 
-/// RGBA pixels of the logo for [spec]; [background] (ARGB) for maskable ones.
-Uint8List renderRgba(IconSpec spec, {required int background}) {
+/// Horizontal lines measured in each row of pixels.
+const _lines = 16;
+
+/// RGBA pixels of the logo for [spec].
+Uint8List renderRgba(IconSpec spec) {
   final s = spec.size;
-  final px = Uint8List(s * s * 4);
-  if (spec.maskable) {
-    for (var i = 0; i < s * s; i++) {
-      _put(px, i, background);
-    }
+  final offset = (s - spec.content) / 2;
+  final image = _Image(s);
+  if (spec.bleed) {
+    image.fill(msLogoPrato.disc, 0, s.toDouble(), (_) => [0, s.toDouble()]);
+  } else {
+    final r = spec.content / 2;
+    image.fill(msLogoPrato.disc, offset, s - offset, (y) {
+      final dy = y - s / 2;
+      final dx = math.sqrt(math.max(0, r * r - dy * dy));
+      return [s / 2 - dx, s / 2 + dx];
+    });
   }
-  final l = logoLayout(msLogoArt, s, content: spec.content);
-  final colors = msLogoPrato.roles;
-  final r = l.art.runs;
-  for (var i = 0; i < r.length; i += 4) {
-    final c = colors[r[i + 3]];
-    for (var y = 0; y < l.scale; y++) {
-      final row = l.offset + r[i + 1] * l.scale + y;
-      final x0 = l.offset + r[i] * l.scale;
-      for (var x = 0; x < r[i + 2] * l.scale; x++) {
-        _put(px, row * s + x0 + x, c);
+  for (final (:color, :points) in msLogoShapes(
+    msLogoPrato,
+    small: spec.content <= msLogoSmallMax,
+  )) {
+    final p = [for (final (x, y) in points) (offset + x * spec.content, offset + y * spec.content)];
+    final ys = [for (final (_, y) in p) y];
+    image.fill(color, ys.reduce(math.min), ys.reduce(math.max), (y) {
+      final xs = <double>[];
+      for (var i = 0; i < p.length; i++) {
+        final (x0, y0) = p[i];
+        final (x1, y1) = p[(i + 1) % p.length];
+        if ((y0 <= y) != (y1 <= y)) xs.add(x0 + (x1 - x0) * (y - y0) / (y1 - y0));
+      }
+      return xs..sort();
+    });
+  }
+  return image.bytes();
+}
+
+/// Colours painted one over the other, with smooth edges.
+final class _Image {
+  _Image(this.size) : _rgb = Float64List(size * size * 3), _alpha = Float64List(size * size);
+
+  final int size;
+
+  /// Multiplied by the alpha.
+  final Float64List _rgb;
+  final Float64List _alpha;
+
+  /// Paints [argb] between [top] and [bottom], where [spans] gives the start
+  /// and end of each stretch of the line at a height.
+  void fill(int argb, double top, double bottom, List<double> Function(double y) spans) {
+    final c = [(argb >> 16) & 0xff, (argb >> 8) & 0xff, argb & 0xff];
+    final cover = Float64List(size);
+    for (var row = math.max(0, top.floor()); row < math.min(size, bottom.ceil()); row++) {
+      cover.fillRange(0, size, 0);
+      for (var l = 0; l < _lines; l++) {
+        final y = row + (l + .5) / _lines;
+        if (y < top || y > bottom) continue;
+        final xs = spans(y);
+        for (var i = 0; i + 1 < xs.length; i += 2) {
+          final x0 = math.max(0.0, xs[i]), x1 = math.min(size.toDouble(), xs[i + 1]);
+          for (var x = x0.floor(); x < x1.ceil(); x++) {
+            cover[x] += (math.min(x1, x + 1) - math.max(x0, x)) / _lines;
+          }
+        }
+      }
+      for (var x = 0; x < size; x++) {
+        final a = math.min(1.0, cover[x]);
+        if (a <= 0) continue;
+        final i = row * size + x;
+        _alpha[i] = a + _alpha[i] * (1 - a);
+        for (var k = 0; k < 3; k++) {
+          _rgb[i * 3 + k] = c[k] * a + _rgb[i * 3 + k] * (1 - a);
+        }
       }
     }
   }
-  return px;
+
+  Uint8List bytes() {
+    final px = Uint8List(size * size * 4);
+    for (var i = 0; i < size * size; i++) {
+      final a = (_alpha[i] * 255).round();
+      if (a == 0) continue;
+      for (var k = 0; k < 3; k++) {
+        px[i * 4 + k] = (_rgb[i * 3 + k] / _alpha[i]).round().clamp(0, 255);
+      }
+      px[i * 4 + 3] = a;
+    }
+    return px;
+  }
 }
 
-void _put(Uint8List px, int i, int argb) {
-  px[i * 4] = (argb >> 16) & 0xff;
-  px[i * 4 + 1] = (argb >> 8) & 0xff;
-  px[i * 4 + 2] = argb & 0xff;
-  px[i * 4 + 3] = (argb >> 24) & 0xff;
+String _rgbHex(int argb) => '#${(argb & 0xffffff).toRadixString(16).padLeft(6, '0')}';
+
+/// The logo as SVG, 512 units wide.
+String logoSvg({String attributes = ''}) {
+  String n(double v) => (v * 512).toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+  final shapes = [
+    for (final (:color, :points) in msLogoShapes(msLogoPrato))
+      '<path fill="${_rgbHex(color)}" d="M${points.map((p) => '${n(p.$1)} ${n(p.$2)}').join('L')}Z"/>',
+  ];
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"$attributes>'
+      '<circle cx="256" cy="256" r="256" fill="${_rgbHex(msLogoPrato.disc)}"/>'
+      '${shapes.join()}</svg>';
+}
+
+/// The page with the logo of its splash up to date.
+String indexHtml(String current) {
+  final logo = RegExp('<svg [^>]*class="logo".*?</svg>', dotAll: true);
+  if (!logo.hasMatch(current)) throw StateError('index.html: no svg with class="logo"');
+  return current.replaceFirst(logo, logoSvg(attributes: ' class="logo" aria-hidden="true"'));
 }
 
 // --- PNG -------------------------------------------------------------------
@@ -229,19 +307,19 @@ Map<String, List<int>> renderAll(String msUi) {
       ((tokens['colors']! as Map<String, Object?>)['prato-dark']!
               as Map<String, Object?>)['surface']!
           as String;
-  final bg = 0xff000000 | int.parse(bgHex.substring(1), radix: 16);
 
   final cache = <IconSpec, Uint8List>{};
-  Uint8List png(IconSpec s) =>
-      cache.putIfAbsent(s, () => encodePng(renderRgba(s, background: bg), s.size));
+  Uint8List png(IconSpec s) => cache.putIfAbsent(s, () => encodePng(renderRgba(s), s.size));
 
   const web = 'apps/hub_web/web';
   const appiconset = 'apps/desktop/macos/Runner/Assets.xcassets/AppIcon.appiconset';
   final manifest = File('$msUi/../../$web/manifest.json').readAsStringSync();
+  final index = File('$msUi/../../$web/index.html').readAsStringSync();
+  final windows = encodeIco([for (final s in ico) (s, png(_full(s)))]);
   return {
-    'apps/desktop/windows/runner/resources/app_icon.ico': encodeIco([
-      for (final s in ico) (s, png(_full(s))),
-    ]),
+    'apps/desktop/windows/runner/resources/app_icon.ico': windows,
+    'apps/desktop/assets/tray/tray.ico': windows,
+    'apps/desktop/assets/tray/tray.png': png(_full(32)),
     for (final s in mac) '$appiconset/app_icon_$s.png': png(_macSpec(s)),
     '$appiconset/Contents.json': utf8.encode(macContentsJson()),
     'packages/ms_ui/assets/brand/MineSync.icns': encodeIcns([
@@ -250,10 +328,13 @@ Map<String, List<int>> renderAll(String msUi) {
     for (final s in linux) 'packages/ms_ui/assets/brand/minesync-$s.png': png(_full(s)),
     '$web/favicon.png': png(_full(32)),
     '$web/favicon.ico': encodeIco([for (final s in favicon) (s, png(_full(s)))]),
-    '$web/icons/Icon-192.png': png(_margin(192, 168)),
-    '$web/icons/Icon-512.png': png(_margin(512, 448)),
+    '$web/icons/Icon-192.png': png(_full(192)),
+    '$web/icons/Icon-512.png': png(_full(512)),
     '$web/icons/Icon-maskable-192.png': png(_maskable(192)),
     '$web/icons/Icon-maskable-512.png': png(_maskable(512)),
+    '$web/index.html': utf8.encode(indexHtml(index)),
+    'packages/ms_ui/assets/brand/minesync.svg': utf8.encode('${logoSvg()}\n'),
+    'imgs/minesync.png': png(_full(512)),
     '$web/manifest.json': utf8.encode(manifestJson(manifest, bgHex)),
   };
 }
