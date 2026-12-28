@@ -114,10 +114,12 @@ void main() {
       sessionAppState(s),
       size: const Size(1280, 1500),
     );
-    expect(msState('Aggiornamento 18%'), findsOneWidget);
+    expect(msState('Aggiornamento'), findsOneWidget);
+    expect(msText('18%'), findsOneWidget);
+    expect(msTextContaining('1,3 GB di 7,2 GB, 900 KB/s'), findsOneWidget);
     expect(msTextContaining('file 2140 di 7911'), findsOneWidget);
     // 6 GB at 900 KiB/s: in hours and minutes, not in seconds
-    expect(msText(RegExp(r'^circa \d+ h \d+ min$')), findsOneWidget);
+    expect(msText(RegExp(r'circa \d+ h \d+ min')), findsOneWidget);
   });
 
   test('the download is followed from the engine and disappears outside «Aggiornamento»', () {
@@ -172,8 +174,9 @@ void main() {
       ),
     );
     await pumpApp(t, sessionAppState(s), size: const Size(1280, 1500));
-    expect(msState('Caricamento 45%'), findsOneWidget);
-    expect(msTextContaining('in caricamento… 45%'), findsOneWidget);
+    expect(msState('Caricamento'), findsOneWidget);
+    expect(msText('45%'), findsOneWidget);
+    expect(msTextContaining('17 MB di 38 MB'), findsOneWidget);
     expect(find.textContaining('Server sovraccarico', findRichText: true), findsOneWidget);
     expect(t.widget<MsButton>(msButton('Salva ora')).onPressed, isNull);
     expect(t.widget<MsButton>(msButton('Arresta e salva')).onPressed, isNotNull);
@@ -200,9 +203,11 @@ void main() {
         (w) => w is MsAlert && w.title == 'Controllo di Survival perso: server arrestato',
       ),
     );
-    expect(alert.text, contains('tutto fino al salvataggio delle 18:35'));
-    expect(alert.text, contains(s.folder));
-    await t.tap(msButton('Dettagli'));
+    final facts = {for (final f in (alert.body! as MsFacts).facts) f.term: f.value};
+    expect(facts['Al sicuro sull\'hub'], contains('tutto fino al salvataggio delle 18:35'));
+    expect(facts['Solo su questo PC'], contains(s.folder));
+    expect(facts['Cosa fare'], contains('non riavviare'));
+    await t.tap(msButton('Copia dettagli'));
     await t.pump();
     expect(copied.single, allOf(contains('Survival (survival)'), contains('#131')));
     expect(msButton('Arresta e salva'), findsNothing);
@@ -229,6 +234,93 @@ void main() {
     );
     expect(t.widget<MsButton>(msButton('Arresto…')).onPressed, isNull);
     expect(t.widget<MsButton>(msButton('Salva ora')).onPressed, isNull);
+  });
+
+  testWidgets('last save not uploaded: it stays on the page, with what to do', (t) async {
+    for (final phase in [SessionPhase.ended, SessionPhase.failed]) {
+      final s = sampleSession(
+        phase: phase,
+        setup: (s) => s.debugSet(notices: [SessionNoticeEntry(at(18, 41), 'finalPushFailed')]),
+      );
+      await pumpApp(t, sessionAppState(s), size: const Size(1280, 1500));
+      final alert = t.widget<MsAlert>(find.byType(MsAlert));
+      expect((alert.tone, alert.title), (MsTone.error, 'Ultimo salvataggio non caricato'));
+      expect(msText('Survival arrestato'), findsOneWidget);
+      // the hub still holds it for this player
+      expect(msTextContaining('di nuovo libero'), findsNothing);
+      expect(msTextContaining('Mondo salvato'), findsNothing);
+    }
+  });
+
+  testWidgets('server deleted: nothing of it is safe on the hub', (t) async {
+    final s = sampleSession(
+      phase: SessionPhase.ended,
+      setup: (s) => s.debugSet(alerts: {'spaceGone'}, alertAt: at(18, 44)),
+    );
+    await pumpApp(t, sessionAppState(s), size: const Size(1280, 1500));
+    expect(msText('Al sicuro sull\'hub'), findsNothing);
+    expect(msTextContaining('il mondo intero, nella cartella'), findsOneWidget);
+  });
+
+  testWidgets('closed too many times: not «unable to start»', (t) async {
+    final s = sampleSession(phase: SessionPhase.failed);
+    await pumpApp(t, sessionAppState(s), size: const Size(1280, 1500));
+    expect(msText('Survival arrestato'), findsOneWidget);
+    expect(msTextContaining('Troppe chiusure impreviste'), findsOneWidget);
+  });
+
+  testWidgets('a save while playing does not move the phases', (t) async {
+    final s = sampleSession();
+    await pumpApp(t, sessionAppState(s), size: const Size(1280, 1500));
+    int step() => t.widget<MsSteps>(find.byType(MsSteps)).current;
+    for (final (phase, at) in [
+      (SessionPhase.running, 2),
+      (SessionPhase.saving, 2),
+      (SessionPhase.stopping, 3),
+      (SessionPhase.finalPush, 4),
+      (SessionPhase.ended, 5),
+    ]) {
+      s.debugSet(phase: phase);
+      await t.pump();
+      expect(step(), at, reason: '$phase');
+    }
+  });
+
+  testWidgets('small windows, large text, long names: nothing overflows', (t) async {
+    final s = SessionController(
+      client: HubClient(Uri.parse('http://192.0.2.1:8084/')),
+      space: 'survival',
+      name: 'Il mondo condiviso del venerdì sera con gli amici di sempre',
+      folder: '/home/alice/Documenti/MineSync/il-mondo-condiviso-del-venerdi-sera',
+      me: 'alice',
+      clock: () => sampleNow,
+    );
+    addTearDown(() {
+      s.client.close(force: true);
+      s.dispose();
+    });
+    s.debugSet(
+      startedAt: at(17, 29),
+      runningSince: at(17, 30),
+      console: sampleConsole(),
+      players: {for (var i = 0; i < 20; i++) 'un_nome_lungo_$i': at(17, 31)},
+      upload: const UploadInfo(done: 17 << 20, total: 38 << 20, bytesPerSecond: 2400 << 10),
+      lagMs: 2300,
+    );
+    final a = sessionAppState(s, port: reachablePort);
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    for (final size in const [Size(1440, 900), Size(1024, 700), Size(720, 560)]) {
+      await pumpApp(t, a, size: size);
+      for (final (phase, alerts) in [
+        (SessionPhase.running, <String>{}),
+        (SessionPhase.ended, {'lockLost'}),
+      ]) {
+        s.debugSet(phase: phase, alerts: alerts);
+        await t.pump(const Duration(seconds: 1));
+        expect(t.takeException(), isNull, reason: '$size $phase');
+      }
+    }
   });
 
   testWidgets('no session on this server', (t) async {
@@ -293,9 +385,9 @@ void main() {
     );
     expect(find.text('zerotier.survival.internal'), findsOneWidget);
     expect(msText('192.0.2.10:25565'), findsWidgets);
-    expect(msState('Porta raggiungibile'), findsOneWidget);
+    expect(msText('Porta raggiungibile'), findsOneWidget);
     expect(find.text('porta 25565 verificata dall\'hub 1 min fa'), findsOneWidget);
-    expect(msButton('Riprova'), findsOneWidget);
+    expect(msButton('Ripeti la verifica della porta'), findsOneWidget);
   });
 
   testWidgets('port closed: explanation; being checked: no Riprova', (t) async {
@@ -308,19 +400,19 @@ void main() {
       ),
     );
     await pumpApp(t, a, size: const Size(1280, 1500));
-    expect(msState('Porta chiusa'), findsOneWidget);
+    expect(msText('Porta chiusa'), findsOneWidget);
     expect(find.textContaining('Controlla il firewall'), findsOneWidget);
     a.debugSet(spaces: hostedSpaces(const PortCheck(state: PortState.pending, port: 25565)));
     await t.pump();
-    expect(msState('Verifica della porta…'), findsOneWidget);
-    final retry = t.widget<MsButton>(msButton('Riprova'));
+    expect(msText('Verifica della porta…'), findsOneWidget);
+    final retry = t.widget<MsButton>(msButton('Ripeti la verifica della porta'));
     expect(retry.onPressed, isNull);
   });
 
   testWidgets('without DNS and without a hub session: the interfaces of this PC', (t) async {
     await pumpApp(t, sessionAppState(sampleSession()), size: const Size(1280, 1500));
     expect(find.text('192.0.2.10:25565'), findsOneWidget);
-    expect(msState('Porta raggiungibile'), findsNothing);
+    expect(msText('Porta raggiungibile'), findsNothing);
   });
 
   test('Riprova refused by the hub (409/429): gentle notices, the rest is an error', () {

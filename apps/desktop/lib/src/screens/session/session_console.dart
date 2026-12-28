@@ -157,7 +157,6 @@ class _SessionConsoleState extends State<SessionConsole> {
     final s = widget.session;
     final t = context.s.session;
     final l = _lines..update(s, context.s, _filter, _search.text);
-    final c = MsTheme.colorsOf(context);
     final running = s.phase == SessionPhase.running || s.phase == SessionPhase.saving;
     void fill(String cmd) {
       _command.value = TextEditingValue(
@@ -167,69 +166,68 @@ class _SessionConsoleState extends State<SessionConsole> {
       _commandFocus.requestFocus();
     }
 
+    final filters = MsSegmented<ConsoleFilter>(
+      semanticLabel: t.filterLabel,
+      value: _filter,
+      onChanged: (f) => setState(() => _filter = f),
+      segments: [
+        MsSegment(value: ConsoleFilter.all, label: t.filterAll),
+        MsSegment(value: ConsoleFilter.warn, label: t.filterWarn, count: '${l.warnings}'),
+        MsSegment(value: ConsoleFilter.err, label: t.filterErr, count: '${l.errors}'),
+      ],
+    );
+    final g = PixelScope.of(context);
+    final search = Row(
+      spacing: g.d(8),
+      children: [
+        Expanded(
+          child: MsTextInput(
+            controller: _search,
+            focusNode: widget.searchFocus,
+            icon: MsIcons.search,
+            placeholder: t.searchHint,
+            semanticLabel: t.searchLabel,
+            onChanged: (_) => setState(() {}),
+          ),
+        ),
+        if (l.query.isNotEmpty) MsText(t.results(l.matches), role: MsTextRole.bodyS),
+        MsButton.icon(
+          icon: MsIcons.copy,
+          label: t.copyLog,
+          onPressed: () =>
+              copyText(context, MsConsole.plainText(l.lines), done: context.s.actions.copied),
+        ),
+      ],
+    );
     return MsConsole(
       lines: l.lines,
       semanticLabel: t.consoleLabel,
       liveLabel: t.liveLabel,
-      toolbar: Row(
-        spacing: PixelScope.of(context).d(8),
-        children: [
-          MsSegmented<ConsoleFilter>(
-            semanticLabel: t.filterLabel,
-            value: _filter,
-            onChanged: (f) => setState(() => _filter = f),
-            segments: [
-              MsSegment(value: ConsoleFilter.all, label: t.filterAll),
-              MsSegment(value: ConsoleFilter.warn, label: t.filterWarn, count: '${l.warnings}'),
-              MsSegment(value: ConsoleFilter.err, label: t.filterErr, count: '${l.errors}'),
-            ],
-          ),
-          Expanded(
-            child: MsTextInput(
-              controller: _search,
-              focusNode: widget.searchFocus,
-              mono: true,
-              placeholder: t.searchHint,
-              semanticLabel: t.searchLabel,
-              onChanged: (_) => setState(() {}),
-            ),
-          ),
-          if (l.query.isNotEmpty) MsText(t.results(l.matches), role: MsTextRole.bodyS),
-          // square button as tall as the search field beside it
-          MsButton.icon(
-            icon: MsIcons.copy,
-            label: t.copyLog,
-            size: MsButtonSize.small,
-            onPressed: () =>
-                copyText(context, MsConsole.plainText(l.lines), done: context.s.actions.copied),
-          ),
-        ],
+      empty: t.noLines,
+      toolbar: LayoutBuilder(
+        builder: (context, box) => box.maxWidth < MediaQuery.textScalerOf(context).scale(g.d(600))
+            ? MsStack(gap: 8, children: [filters, search])
+            : Row(
+                spacing: g.d(8),
+                children: [
+                  filters,
+                  Expanded(child: search),
+                ],
+              ),
       ),
-      input: Row(
-        spacing: PixelScope.of(context).d(8),
-        children: [
-          Expanded(
-            child: MsTextInput(
-              controller: _command,
-              focusNode: _commandFocus,
-              mono: true,
-              enabled: running,
-              placeholder: t.commandHint,
-              semanticLabel: t.commandLabel,
-              onSubmitted: (_) => _send(),
-            ),
-          ),
-          // as tall as the command field beside it
-          MsButton(
-            label: t.send,
-            variant: MsButtonVariant.primary,
-            onPressed: running ? _send : null,
-          ),
-        ],
+      input: MsTextInput(
+        controller: _command,
+        focusNode: _commandFocus,
+        mono: true,
+        enabled: running,
+        placeholder: t.commandHint,
+        semanticLabel: t.commandLabel,
+        onSubmitted: (_) => _send(),
+        actions: [MsButton(label: t.send, onPressed: running ? _send : null)],
       ),
       footer: MsWrap(
         children: [
-          MsText(t.quick, role: MsTextRole.bodyS, color: c.conDim),
+          MsText(t.quick, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
           for (final cmd in const ['list', 'say ', 'time set day', 'weather clear'])
             MsButton(
               label: cmd == 'say ' ? 'say …' : cmd,

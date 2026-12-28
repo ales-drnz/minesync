@@ -55,12 +55,11 @@ class _ConflictDialogState extends State<ConflictDialog> {
       return MsDialog(
         key: const ValueKey('conflict2'),
         title: t.conflict2Title,
-        step: t.conflict2Step,
+        step: context.s.takeover.step(2, 2),
         tone: MsDialogTone.danger,
         icon: MsIcons.upload,
         onDismiss: () => setState(() => _second = false),
         body: MsStack(
-          gap: 12,
           children: [
             MsText(t.conflict2Text),
             MsFacts([
@@ -72,11 +71,7 @@ class _ConflictDialogState extends State<ConflictDialog> {
           ],
         ),
         actions: [
-          MsButton(
-            label: t.noGoBack,
-            autofocus: true,
-            onPressed: () => setState(() => _second = false),
-          ),
+          MsButton(label: t.noGoBack, onPressed: () => setState(() => _second = false)),
           MsButton(
             label: t.confirmKeepMine,
             variant: MsButtonVariant.danger,
@@ -95,18 +90,30 @@ class _ConflictDialogState extends State<ConflictDialog> {
       body: MsStack(
         children: [
           MsText(t.conflictText(f.server)),
-          MsFacts([MsFact(t.changedFiles, '${f.changed}'), MsFact(t.removedFiles, '${f.removed}')]),
+          MsList(
+            columns: 2,
+            children: [
+              MsRowBox(
+                child: MsStat(value: '${f.changed}', label: t.changedFiles),
+              ),
+              MsRowBox(
+                child: MsStat(value: '${f.removed}', label: t.removedFiles),
+              ),
+            ],
+          ),
           MsList(
             semanticLabel: t.conflictTitle,
             children: [
               MsListRow(
-                leading: const MsIcon(MsIcons.download),
+                leading: const MsIcon(MsIcons.download, size: 32),
                 title: t.useHub,
+                meta: [t.useHubText],
                 onPressed: () => widget.onChoice(ConflictChoice.useHub),
               ),
               MsListRow(
-                leading: const MsIcon(MsIcons.upload),
+                leading: const MsIcon(MsIcons.upload, size: 32),
                 title: t.keepMine,
+                meta: [t.keepMineText],
                 onPressed: () => setState(() => _second = true),
               ),
             ],
@@ -116,7 +123,7 @@ class _ConflictDialogState extends State<ConflictDialog> {
       actions: [
         MsButton(
           label: context.s.actions.cancel,
-          autofocus: true,
+          variant: MsButtonVariant.text,
           onPressed: () => widget.onChoice(ConflictChoice.cancel),
         ),
       ],
