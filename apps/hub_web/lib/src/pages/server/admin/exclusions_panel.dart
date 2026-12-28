@@ -10,7 +10,7 @@ import '../../../l10n/l10n.dart';
 import '../../../widgets/feedback.dart';
 import 'patch.dart';
 
-/// Profile rows shown before "altre N".
+/// Patterns of the profile shown at first.
 const _profilePreview = 6;
 
 class ExclusionsPanel extends StatefulWidget {
@@ -66,59 +66,62 @@ class _ExclusionsPanelState extends State<ExclusionsPanel> {
     final d = widget.details;
     final profile = d.profileExclusions;
     final shownProfile = _all ? profile : profile.take(_profilePreview).toList();
+    Widget group(String title, List<Widget> chips) => MsStack(
+      gap: 8,
+      children: [
+        MsText(title, role: MsTextRole.label),
+        MsWrap(children: chips),
+      ],
+    );
     return MsStack(
+      gap: 0,
       children: [
         MsSectionHead(a.exclusionsTitle),
-        MsList(
-          dense: true,
-          children: [
-            for (final p in systemExclusions)
-              MsListRow(
-                title: p,
+        MsPane(
+          child: MsStack(
+            gap: 20,
+            children: [
+              if (d.ownExclusions.isNotEmpty)
+                group(a.ownPatterns(d.summary.name), [
+                  for (final p in d.ownExclusions)
+                    MsChip.pattern(
+                      p,
+                      removeLabel: a.removePattern(p),
+                      onRemove: () {
+                        if (_busy) return;
+                        _set([...d.ownExclusions.where((x) => x != p)], a.patternRemoved(p));
+                      },
+                    ),
+                ]),
+              MsTextInput(
+                controller: _new,
+                label: a.newPattern,
+                error: _error,
                 mono: true,
-                trailing: MsChip(a.system, icon: MsIcons.lock),
+                placeholder: a.patternPlaceholder,
+                onSubmitted: (_) => _add(),
+                actions: [
+                  MsButton(
+                    label: a.add,
+                    icon: MsIcons.plus,
+                    loading: _busy,
+                    onPressed: _busy ? null : _add,
+                  ),
+                ],
               ),
-            for (final p in shownProfile)
-              MsListRow(title: p, mono: true, enabled: false, trailing: MsChip(a.fromProfile)),
-            for (final p in d.ownExclusions)
-              MsListRow(
-                title: p,
-                mono: true,
-                trailing: MsButton.icon(
-                  icon: MsIcons.x,
-                  label: a.removePattern(p),
-                  size: MsButtonSize.small,
-                  onPressed: _busy
-                      ? null
-                      : () => _set([...d.ownExclusions.where((x) => x != p)], a.patternRemoved(p)),
-                ),
-              ),
-          ],
-        ),
-        if (profile.length > shownProfile.length)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: MsButton(
-              label: a.moreFromProfile(
-                profile.length - shownProfile.length,
-                context.s.world.profile(d.summary.profile),
-              ),
-              onPressed: () => setState(() => _all = true),
-            ),
+              if (profile.isNotEmpty)
+                group(a.profilePatterns(context.s.world.profile(d.summary.profile)), [
+                  for (final p in shownProfile) MsChip.pattern(p),
+                  if (profile.length > shownProfile.length)
+                    MsButton(
+                      label: a.moreFromProfile(profile.length - shownProfile.length),
+                      size: MsButtonSize.small,
+                      onPressed: () => setState(() => _all = true),
+                    ),
+                ]),
+              group(a.systemPatterns, [for (final p in systemExclusions) MsChip.pattern(p)]),
+            ],
           ),
-        MsTextInput(
-          controller: _new,
-          label: a.newPattern,
-          error: _error,
-          mono: true,
-          placeholder: a.patternPlaceholder,
-          onSubmitted: (_) => _add(),
-          actions: [MsButton(label: a.add, loading: _busy, onPressed: _busy ? null : _add)],
-        ),
-        MsText(
-          a.exclusionsNote(d.summary.name),
-          role: MsTextRole.bodyS,
-          tone: MsTextTone.secondary,
         ),
       ],
     );

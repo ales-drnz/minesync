@@ -18,7 +18,6 @@ abstract final class ServerAdminStrings {
   String renamed(String name);
   String get idLabel;
   String get profile;
-  String get readOnly;
   String get profileHint;
 
   // values for this server
@@ -28,7 +27,6 @@ abstract final class ServerAdminStrings {
   String get inherit;
   String get customize;
   String originOf(String what);
-  String get fromGlobal;
   String globalIs(String v);
   String get notANumber;
   String fieldLabel(String k);
@@ -56,9 +54,7 @@ abstract final class ServerAdminStrings {
 
   // exclusions
   String get exclusionsTitle;
-  String get system;
-  String get fromProfile;
-  String moreFromProfile(int n, String profile);
+  String moreFromProfile(int n);
   String removePattern(String p);
   String get newPattern;
   String get patternPlaceholder;
@@ -66,21 +62,13 @@ abstract final class ServerAdminStrings {
   String get alreadyThere;
   String patternAdded(String p);
   String patternRemoved(String p);
-  String exclusionsNote(String server);
 
   // disk and cleanup
   String get diskTitle;
   String get usagePending;
-  String get reallyUsed;
-  String get shareBar;
-  String shareOfHub(String pct);
-  String hubTotal(String size);
-  String gcButton(String server);
-  String get irreversible;
 
   // deletion
   String get dangerTitle;
-  String get deleteServer;
   String deleteText(String server, int? gens, String? size);
   String deleteButton(String server);
   String deleteTitle(String server);
@@ -90,6 +78,17 @@ abstract final class ServerAdminStrings {
   String deleted(String server);
   String get blockedTitle;
   String blockedText(String who, String since);
+
+  String get icon;
+  String get iconHint;
+  String get idHint;
+  String fromHub(String v);
+  String get systemPatterns;
+  String profilePatterns(String profile);
+  String ownPatterns(String server);
+  String used(String size);
+  String shareOfHub(String pct, String total);
+  String total(String size);
 }
 
 final class _It implements ServerAdminStrings {
@@ -111,8 +110,6 @@ final class _It implements ServerAdminStrings {
   @override
   String get profile => 'Profilo';
   @override
-  String get readOnly => 'Sola lettura';
-  @override
   String get profileHint =>
       'Scelto alla creazione. Determina il profilo da cui vengono ereditate le esclusioni.';
   @override
@@ -128,9 +125,7 @@ final class _It implements ServerAdminStrings {
   @override
   String originOf(String what) => '$what: origine';
   @override
-  String get fromGlobal => "Dal valore globale dell'hub";
-  @override
-  String globalIs(String v) => 'Globale: $v';
+  String globalIs(String v) => "Sull'hub: $v";
   @override
   String get notANumber => 'Inserisci un numero intero';
   @override
@@ -175,7 +170,7 @@ final class _It implements ServerAdminStrings {
   @override
   String get keepLastUnit => 'ultime versioni';
   @override
-  String get keepHoursUnit => 'ore tutte';
+  String get keepHoursUnit => 'ore, tutte le versioni';
   @override
   String get keepDaysUnit => 'giorni, una al giorno';
   @override
@@ -189,11 +184,7 @@ final class _It implements ServerAdminStrings {
   @override
   String get exclusionsTitle => 'Esclusioni';
   @override
-  String get system => 'Di sistema';
-  @override
-  String get fromProfile => 'Dal profilo';
-  @override
-  String moreFromProfile(int n, String profile) => '… altre $n dal profilo $profile';
+  String moreFromProfile(int n) => n == 1 ? 'Mostra un\'altra' : 'Mostra altre $n';
   @override
   String removePattern(String p) => 'Rimuovi $p';
   @override
@@ -209,28 +200,11 @@ final class _It implements ServerAdminStrings {
   @override
   String patternRemoved(String p) => '$p di nuovo sincronizzato';
   @override
-  String exclusionsNote(String server) =>
-      'Quelle in grigio sono ereditate dal profilo e seguono Admin › Esclusioni. Le altre valgono solo per $server.';
-  @override
   String get diskTitle => 'Disco e pulizia';
   @override
   String get usagePending => "Calcolo dello spazio occupato in corso.";
   @override
-  String get reallyUsed => 'occupati effettivamente';
-  @override
-  String get shareBar => "Quota dello spazio dell'hub";
-  @override
-  String shareOfHub(String pct) => "$pct dello spazio dell'hub";
-  @override
-  String hubTotal(String size) => '$size in totale';
-  @override
-  String gcButton(String server) => 'Pulisci $server…';
-  @override
-  String get irreversible => 'Irreversibile';
-  @override
   String get dangerTitle => 'Zona pericolosa';
-  @override
-  String get deleteServer => 'Elimina il server';
   @override
   String deleteText(String server, int? gens, String? size) =>
       "Elimina $server dall'hub${gens == null ? '' : ' con tutte le $gens versioni'}${size == null ? '' : ' ($size)'}. Le copie sui PC dei giocatori restano. Operazione irreversibile.";
@@ -252,6 +226,27 @@ final class _It implements ServerAdminStrings {
   @override
   String blockedText(String who, String since) =>
       '$who ospita il server da $since. Attendi la chiusura o forza il rilascio dalla Panoramica.';
+  @override
+  String get icon => 'Icona';
+  @override
+  String get iconHint => 'Dal file server-icon.png nella cartella del server.';
+  @override
+  String get idHint => 'Non cambia.';
+  @override
+  String fromHub(String v) => "Dall'hub: $v";
+  @override
+  String get systemPatterns => 'Di sistema';
+  @override
+  String profilePatterns(String profile) =>
+      'Dal profilo $profile, si cambiano in Admin, Esclusioni';
+  @override
+  String ownPatterns(String server) => 'Solo per $server';
+  @override
+  String used(String size) => '$size effettivamente occupati';
+  @override
+  String shareOfHub(String pct, String total) => "$pct dello spazio dell'hub ($total)";
+  @override
+  String total(String size) => '$size in totale';
 }
 
 final class _En implements ServerAdminStrings {
@@ -273,8 +268,6 @@ final class _En implements ServerAdminStrings {
   @override
   String get profile => 'Profile';
   @override
-  String get readOnly => 'Read only';
-  @override
   String get profileHint =>
       'Chosen at creation. Determines the profile the exclusions are inherited from.';
   @override
@@ -290,9 +283,7 @@ final class _En implements ServerAdminStrings {
   @override
   String originOf(String what) => '$what: source';
   @override
-  String get fromGlobal => 'From the hub global value';
-  @override
-  String globalIs(String v) => 'Global: $v';
+  String globalIs(String v) => 'On the hub: $v';
   @override
   String get notANumber => 'Enter a whole number';
   @override
@@ -351,11 +342,7 @@ final class _En implements ServerAdminStrings {
   @override
   String get exclusionsTitle => 'Exclusions';
   @override
-  String get system => 'System';
-  @override
-  String get fromProfile => 'From the profile';
-  @override
-  String moreFromProfile(int n, String profile) => '… $n more from the $profile profile';
+  String moreFromProfile(int n) => 'Show $n more';
   @override
   String removePattern(String p) => 'Remove $p';
   @override
@@ -371,28 +358,11 @@ final class _En implements ServerAdminStrings {
   @override
   String patternRemoved(String p) => '$p synced again';
   @override
-  String exclusionsNote(String server) =>
-      'The grey ones are inherited from the profile and follow Admin › Exclusions. The others apply only to $server.';
-  @override
   String get diskTitle => 'Disk and cleanup';
   @override
   String get usagePending => 'Calculating the space used.';
   @override
-  String get reallyUsed => 'actually used';
-  @override
-  String get shareBar => "Share of the hub's space";
-  @override
-  String shareOfHub(String pct) => "$pct of the hub's space";
-  @override
-  String hubTotal(String size) => '$size in total';
-  @override
-  String gcButton(String server) => 'Clean $server…';
-  @override
-  String get irreversible => 'Irreversible';
-  @override
   String get dangerTitle => 'Danger zone';
-  @override
-  String get deleteServer => 'Delete the server';
   @override
   String deleteText(String server, int? gens, String? size) =>
       'Deletes $server from the hub${gens == null ? '' : ' with all its $gens versions'}${size == null ? '' : ' ($size)'}. Copies on the players\' PCs are kept. This cannot be undone.';
@@ -414,4 +384,25 @@ final class _En implements ServerAdminStrings {
   @override
   String blockedText(String who, String since) =>
       '$who has been hosting the server for $since. Wait for it to close or force the release from the Overview.';
+  @override
+  String get icon => 'Icon';
+  @override
+  String get iconHint => "From server-icon.png in the server's folder.";
+  @override
+  String get idHint => 'It never changes.';
+  @override
+  String fromHub(String v) => 'From the hub: $v';
+  @override
+  String get systemPatterns => 'System';
+  @override
+  String profilePatterns(String profile) =>
+      'From the $profile profile, changed in Admin, Exclusions';
+  @override
+  String ownPatterns(String server) => 'Only for $server';
+  @override
+  String used(String size) => '$size actually used';
+  @override
+  String shareOfHub(String pct, String total) => "$pct of the hub's space ($total)";
+  @override
+  String total(String size) => '$size in total';
 }

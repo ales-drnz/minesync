@@ -157,8 +157,7 @@ class _OverridesPanelState extends State<OverridesPanel> {
     final on = _custom.contains(grp);
     return MsSettingRow(
       title: label,
-      description: on ? a.globalIs(inherited) : a.fromGlobal,
-      value: on ? null : inherited,
+      description: on ? a.globalIs(inherited) : a.fromHub(inherited),
       wideControl: true,
       control: MsSegmented<bool>(
         semanticLabel: a.originOf(label),
@@ -181,8 +180,9 @@ class _OverridesPanelState extends State<OverridesPanel> {
     final a = s.server.admin;
     final i = inh;
     return MsStack(
+      gap: 0,
       children: [
-        MsSectionHead(a.overridesTitle),
+        MsSectionHead(a.overridesTitle, text: a.overridesNote),
         MsList(
           children: [
             _row(
@@ -246,9 +246,10 @@ class _OverridesPanelState extends State<OverridesPanel> {
             ),
           ],
         ),
-        MsSplitRow(
-          start: MsText(a.overridesNote, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
-          end: MsButton(
+        SizedBox(height: PixelScope.of(context).d(16)),
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: MsButton(
             label: s.actions.save,
             variant: MsButtonVariant.primary,
             loading: _busy,
