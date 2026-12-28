@@ -49,7 +49,7 @@ void main() {
     await t.tap(find.bySemanticsLabel('Admin').first);
     await settle(t);
     expect(find.byType(AdminPage), findsOneWidget);
-    expect(documentTitle(t), 'Amministrazione (Homelab)');
+    expect(documentTitle(t), 'Admin (Homelab)');
     // navigating by URL (the browser back button changes the URL)
     // changing section updates the same page: no data reloaded and no head
     // changing height at every click
@@ -66,7 +66,7 @@ void main() {
     expect(search.top, lessThan(t.getRect(find.byType(MsNavItem).first).top));
     routerOf(t).go(HubRoutes.admin);
     await settle(t);
-    expect(documentTitle(t), 'Amministrazione (Homelab)');
+    expect(documentTitle(t), 'Admin (Homelab)');
   });
 
   testWidgets('member: no Admin tab, /admin says "riservata agli admin"', (t) async {
