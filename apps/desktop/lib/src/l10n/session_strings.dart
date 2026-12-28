@@ -2,20 +2,6 @@
 // warnings and desktop notifications during play.
 import 'package:ms_l10n/ms_l10n.dart';
 
-String _two(int v) => v.toString().padLeft(2, '0');
-
-/// Time `hh:mm`.
-String hhmm(DateTime t) => '${_two(t.hour)}:${_two(t.minute)}';
-
-/// Time `hh:mm:ss`.
-String hhmmss(DateTime t) => '${_two(t.hour)}:${_two(t.minute)}:${_two(t.second)}';
-
-/// Countdown `mm:ss`.
-String mmss(Duration d) {
-  final s = d.inSeconds.clamp(0, 359999);
-  return '${_two(s ~/ 60)}:${_two(s % 60)}';
-}
-
 abstract final class SessionStrings {
   static SessionStrings of(Lang l) => switch (l) {
     Lang.it => const _It(),
@@ -23,9 +9,6 @@ abstract final class SessionStrings {
   };
 
   // server tabs
-  String get tabOverview;
-  String get tabHistory;
-  String get tabsLabel;
 
   // state
   String get statusLabel;
@@ -74,13 +57,10 @@ abstract final class SessionStrings {
   String get stopAndSaveTip;
   String get stopping;
   String get backToServer;
-  String get retry;
-  String get playAgain;
 
   // session panel
   String get panelSession;
   String get onHub;
-  String onHubValue(String ago, String time);
   String uploadingValue(int percent);
   String get nothingYet;
   String get nextSave;
@@ -89,7 +69,7 @@ abstract final class SessionStrings {
   String autostopValue(int minutes);
   String get autostopOff;
   String uploadMeta(String done, String total, String speed);
-  String secondsLeft(int s);
+  String timeLeft(String duration);
   String get uploadProgress;
 
   /// Pill of the «Update» phase while downloading, with the percentage.
@@ -102,22 +82,8 @@ abstract final class SessionStrings {
   // addresses
   String get panelAddress;
   String get directIp;
-  String get copy;
   String copyAddress(String a);
-  String get copyDirectIp;
-  String get copied;
   String get noAddress;
-  String portState(String state);
-  String portChecked(String ago);
-  String portPendingMeta(int port);
-  String portBlockedHint(int port);
-  String get portOffMeta;
-  String get portRetry;
-  String get portRetryTip;
-  String get portRetrying;
-  String get portTooSoon;
-  String get portNotLocked;
-  String get portFeatureOff;
 
   // players
   String get panelOnline;
@@ -135,7 +101,6 @@ abstract final class SessionStrings {
   String get folderTerm;
   String get memoryFromScript;
   String get javaFromScript;
-  String gib(double g);
 
   // console
   String get consoleLabel;
@@ -191,18 +156,10 @@ abstract final class SessionStrings {
   String notifyAlert(String kind, String server);
 
   // times
-  String duration(Duration d);
-  String ago(Duration d);
 }
 
 final class _It implements SessionStrings {
   const _It();
-  @override
-  String get tabOverview => 'Panoramica';
-  @override
-  String get tabHistory => 'Storia';
-  @override
-  String get tabsLabel => 'Sezioni del server';
   @override
   String get statusLabel => 'Stato della sessione';
   @override
@@ -299,15 +256,9 @@ final class _It implements SessionStrings {
   @override
   String get backToServer => 'Torna al server';
   @override
-  String get retry => 'Riprova';
-  @override
-  String get playAgain => 'Gioca ancora';
-  @override
   String get panelSession => 'Sessione';
   @override
   String get onHub => 'Sull\'hub';
-  @override
-  String onHubValue(String ago, String time) => '$time ($ago)';
   @override
   String uploadingValue(int percent) => 'in caricamento… $percent%';
   @override
@@ -325,7 +276,7 @@ final class _It implements SessionStrings {
   @override
   String uploadMeta(String done, String total, String speed) => '$done di $total, $speed/s';
   @override
-  String secondsLeft(int s) => 'circa ${_left(s, 'h')}';
+  String timeLeft(String duration) => 'circa $duration';
   @override
   String get uploadProgress => 'Caricamento sull\'hub';
   @override
@@ -338,52 +289,16 @@ final class _It implements SessionStrings {
   String get lagTitle => 'Server sovraccarico';
   @override
   String lagText(double seconds) =>
-      'Ritardo di ${seconds.toStringAsFixed(1).replaceAll('.', ',')} s: i giocatori possono notare scatti. Chiudi i '
+      'Ritardo di ${FormatStrings.of(Lang.it).decimal(seconds)} s: i giocatori possono notare scatti. Chiudi i '
       'programmi pesanti o riduci la distanza visiva.';
   @override
   String get panelAddress => 'Come entrare';
   @override
   String get directIp => 'IP diretto';
   @override
-  String get copy => 'Copia';
-  @override
   String copyAddress(String a) => 'Copia indirizzo $a';
   @override
-  String get copyDirectIp => 'Copia IP diretto';
-  @override
-  String get copied => 'Copiato negli appunti';
-  @override
   String get noAddress => 'Indirizzo di questo PC non trovato. Controlla la rete.';
-  @override
-  String portState(String state) => switch (state) {
-    'reachable' => 'Porta raggiungibile',
-    'blocked' => 'Porta chiusa',
-    'off' => 'Verifica della porta disattivata',
-    _ => 'Verifica della porta…',
-  };
-  @override
-  String portChecked(String ago) => 'verificata dall\'hub $ago';
-  @override
-  String portPendingMeta(int port) => 'connessione dall\'hub alla porta $port in corso';
-  @override
-  String portBlockedHint(int port) =>
-      'L\'hub non riesce a collegarsi alla porta $port di questo PC: i giocatori potrebbero non '
-      'riuscire a entrare. Controlla il firewall e che il server ascolti su questa porta.';
-  @override
-  String get portOffMeta => 'disattivata da un admin';
-  @override
-  String get portRetry => 'Riprova';
-  @override
-  String get portRetryTip => 'Ripeti la verifica della porta';
-  @override
-  String get portRetrying => 'Nuova verifica della porta in corso.';
-  @override
-  String get portTooSoon => 'Verifica appena eseguita. Attendi qualche secondo.';
-  @override
-  String get portNotLocked =>
-      'Il server non è in esecuzione su questo PC: nessuna porta da verificare.';
-  @override
-  String get portFeatureOff => 'Verifica della porta disattivata sull\'hub.';
   @override
   String get panelOnline => 'Online';
   @override
@@ -410,8 +325,6 @@ final class _It implements SessionStrings {
   String get memoryFromScript => 'automatica';
   @override
   String get javaFromScript => 'automatico';
-  @override
-  String gib(double g) => '${g == g.roundToDouble() ? g.toInt() : g.toStringAsFixed(1)} GB';
   @override
   String get consoleLabel => 'Console del server';
   @override
@@ -443,7 +356,7 @@ final class _It implements SessionStrings {
   String get quick => 'Comandi rapidi';
   @override
   String note(String kind, List<Object?> a) => switch (kind) {
-    'starting' => _starting('Avvio', 'con Java', a, gib),
+    'starting' => _starting('Avvio', 'con Java', a, FormatStrings.of(Lang.it)),
     'ready' => '[MineSync] Server pronto: i giocatori possono entrare',
     'autosaved' => '[MineSync] Salvataggio automatico completato',
     'uploaded' => '[MineSync] Salvato sull\'hub',
@@ -535,26 +448,10 @@ final class _It implements SessionStrings {
     'spaceGone' => '$server eliminato dall\'hub: server arrestato.',
     _ => 'Hub pieno: i salvataggi restano su questo PC.',
   };
-  @override
-  String duration(Duration d) {
-    if (d.inMinutes < 1) return 'meno di 1 min';
-    if (d.inHours < 1) return '${d.inMinutes} min';
-    final m = d.inMinutes % 60;
-    return m == 0 ? '${d.inHours} h' : '${d.inHours} h ${_two(m)} min';
-  }
-
-  @override
-  String ago(Duration d) => d.inMinutes < 1 ? 'adesso' : '${duration(d)} fa';
 }
 
 final class _En implements SessionStrings {
   const _En();
-  @override
-  String get tabOverview => 'Overview';
-  @override
-  String get tabHistory => 'History';
-  @override
-  String get tabsLabel => 'Server sections';
   @override
   String get statusLabel => 'Session status';
   @override
@@ -650,15 +547,9 @@ final class _En implements SessionStrings {
   @override
   String get backToServer => 'Back to the server';
   @override
-  String get retry => 'Try again';
-  @override
-  String get playAgain => 'Play again';
-  @override
   String get panelSession => 'Session';
   @override
   String get onHub => 'On the hub';
-  @override
-  String onHubValue(String ago, String time) => '$time ($ago)';
   @override
   String uploadingValue(int percent) => 'uploading… $percent%';
   @override
@@ -676,7 +567,7 @@ final class _En implements SessionStrings {
   @override
   String uploadMeta(String done, String total, String speed) => '$done of $total, $speed/s';
   @override
-  String secondsLeft(int s) => 'about ${_left(s, 'h')}';
+  String timeLeft(String duration) => 'about $duration';
   @override
   String get uploadProgress => 'Uploading to the hub';
   @override
@@ -689,51 +580,16 @@ final class _En implements SessionStrings {
   String get lagTitle => 'Server overloaded';
   @override
   String lagText(double seconds) =>
-      '${seconds.toStringAsFixed(1)} s behind: players may notice stutters. Close heavy programs or lower the '
+      '${FormatStrings.of(Lang.en).decimal(seconds)} s behind: players may notice stutters. Close heavy programs or lower the '
       'view distance.';
   @override
   String get panelAddress => 'How to join';
   @override
   String get directIp => 'Direct IP';
   @override
-  String get copy => 'Copy';
-  @override
   String copyAddress(String a) => 'Copy address $a';
   @override
-  String get copyDirectIp => 'Copy direct IP';
-  @override
-  String get copied => 'Copied to the clipboard';
-  @override
   String get noAddress => 'Address of this PC not found. Check the network.';
-  @override
-  String portState(String state) => switch (state) {
-    'reachable' => 'Port reachable',
-    'blocked' => 'Port closed',
-    'off' => 'Port test off',
-    _ => 'Testing the port…',
-  };
-  @override
-  String portChecked(String ago) => 'tested by the hub $ago';
-  @override
-  String portPendingMeta(int port) => 'the hub is trying to connect to $port';
-  @override
-  String portBlockedHint(int port) =>
-      'The hub cannot connect to port $port on this PC: players may not be able to join. Check '
-      'the firewall and that the server listens on this port.';
-  @override
-  String get portOffMeta => 'switched off by an admin';
-  @override
-  String get portRetry => 'Try again';
-  @override
-  String get portRetryTip => 'Run the port test again';
-  @override
-  String get portRetrying => 'Testing the port again.';
-  @override
-  String get portTooSoon => 'Test just run. Wait a few seconds.';
-  @override
-  String get portNotLocked => 'The server is not running on this PC: no port to test.';
-  @override
-  String get portFeatureOff => 'The port test is switched off on the hub.';
   @override
   String get panelOnline => 'Online';
   @override
@@ -760,8 +616,6 @@ final class _En implements SessionStrings {
   String get memoryFromScript => 'automatic';
   @override
   String get javaFromScript => 'automatic';
-  @override
-  String gib(double g) => '${g == g.roundToDouble() ? g.toInt() : g.toStringAsFixed(1)} GB';
   @override
   String get consoleLabel => 'Server console';
   @override
@@ -792,7 +646,7 @@ final class _En implements SessionStrings {
   String get quick => 'Quick commands';
   @override
   String note(String kind, List<Object?> a) => switch (kind) {
-    'starting' => _starting('Starting', 'with Java', a, gib),
+    'starting' => _starting('Starting', 'with Java', a, FormatStrings.of(Lang.en)),
     'ready' => '[MineSync] Server ready: players can join',
     'autosaved' => '[MineSync] Autosave completed',
     'uploaded' => '[MineSync] Saved to the hub',
@@ -881,38 +735,19 @@ final class _En implements SessionStrings {
     'spaceGone' => '$server deleted from the hub: server stopped.',
     _ => 'Hub full: saves stay on this PC.',
   };
-  @override
-  String duration(Duration d) {
-    if (d.inMinutes < 1) return 'less than 1 min';
-    if (d.inHours < 1) return '${d.inMinutes} min';
-    final m = d.inMinutes % 60;
-    return m == 0 ? '${d.inHours} h' : '${d.inHours} h ${_two(m)} min';
-  }
-
-  @override
-  String ago(Duration d) => d.inMinutes < 1 ? 'just now' : '${duration(d)} ago';
 }
 
 /// Startup note in the console:
 /// «[MineSync] Starting with Java 21 (Fabric, 6.0 GB)».
 /// [a]: startup used, Java version, memory in MiB.
-String _starting(String word, String withJava, List<Object?> a, String Function(double) gib) {
+String _starting(String word, String withJava, List<Object?> a, FormatStrings f) {
   final extra = [
     if (a.isNotEmpty && a[0] != null) '${a[0]}',
-    if (a.length > 2 && a[2] != null) gib((a[2]! as int) / 1024),
+    if (a.length > 2 && a[2] != null) f.memory(a[2]! as int),
   ];
   return [
     '[MineSync] $word',
     if (a.length > 1 && a[1] != null) '$withJava ${a[1]}',
     if (extra.isNotEmpty) '(${extra.join(', ')})',
   ].join(' ');
-}
-
-/// Time remaining: seconds under a minute, then minutes, then hours and
-/// minutes (on a slow connection «circa 5400 s» is unreadable).
-String _left(int s, String h) {
-  if (s < 60) return '$s s';
-  if (s < 3600) return '${(s / 60).ceil()} min';
-  final m = (s % 3600) ~/ 60;
-  return m == 0 ? '${s ~/ 3600} $h' : '${s ~/ 3600} $h $m min';
 }

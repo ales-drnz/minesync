@@ -176,11 +176,11 @@ void main() {
     testWidgets('minimum space: the higher of the two applies, with today\'s value', (t) async {
       final (s, api) = adminState();
       await openAdmin(t, s, 'history');
-      // 2 % of 2 TB = 40 GB > 1 GiB
+      // 2 % of 2 TB = 40 GB > 1 GB
       expect(msText('attualmente 40 GB (il 2 % di 2,0 TB)'), findsOneWidget);
-      await t.enterText(input('Spazio libero minimo GiB'), '100');
+      await t.enterText(input('Spazio libero minimo GB'), '100');
       await t.pump();
-      expect(msText('attualmente 100 GB (i 100 GiB)'), findsOneWidget);
+      expect(msText('attualmente 100 GB (i 100 GB)'), findsOneWidget);
       await autosave(t);
       expectPatch(api.patches.single, 'disk', {'minFreeGiB': 100});
     });

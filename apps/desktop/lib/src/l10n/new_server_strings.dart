@@ -25,7 +25,6 @@ abstract final class NewServerStrings {
   String get modpackText;
   String get folder;
   String get folderText;
-  String get cancel;
   String get next;
   String get back;
   String get adminOnly;
@@ -40,7 +39,6 @@ abstract final class NewServerStrings {
   String get wait;
 
   String get versionTitle;
-  String get minecraft;
   String latest(String v);
   String get popular;
   String get releasesOnly;
@@ -76,7 +74,6 @@ abstract final class NewServerStrings {
   String get folderIntro;
   String get folderPath;
   String get check;
-  String get world;
   String get start;
   String folderMods(int n);
   String folderCopy(String dest);
@@ -110,14 +107,12 @@ abstract final class NewServerStrings {
   String get failedText;
   String get nothingOnHub;
   String nothingOnHubText(String name);
-  String get retry;
   String get copyDetails;
   String get copied;
   String readyTitle(String name);
   String get readyText;
   String get onPc;
   String get addMods;
-  String get play;
   String get goToServer;
 }
 
@@ -158,8 +153,6 @@ final class _It extends NewServerStrings {
   @override
   String get folderText => 'Un server già presente su questo PC, caricato sull\'hub così com\'è.';
   @override
-  String get cancel => 'Annulla';
-  @override
   String get next => 'Avanti';
   @override
   String get back => 'Indietro';
@@ -183,8 +176,6 @@ final class _It extends NewServerStrings {
 
   @override
   String get versionTitle => 'Nome e versione';
-  @override
-  String get minecraft => 'Minecraft';
   @override
   String latest(String v) => '$v (ultima)';
   @override
@@ -263,8 +254,6 @@ final class _It extends NewServerStrings {
   @override
   String get check => 'Controlla';
   @override
-  String get world => 'Mondo';
-  @override
   String get start => 'Avvio';
   @override
   String folderMods(int n) => n == 1 ? '1 mod' : '$n mod';
@@ -341,8 +330,6 @@ final class _It extends NewServerStrings {
   String nothingOnHubText(String name) =>
       '$name non è stato creato. I file già scaricati restano: Riprova riparte da qui.';
   @override
-  String get retry => 'Riprova';
-  @override
   String get copyDetails => 'Copia dettagli';
   @override
   String get copied => 'Dettagli copiati';
@@ -355,8 +342,6 @@ final class _It extends NewServerStrings {
   String get onPc => 'Su questo PC';
   @override
   String get addMods => 'Aggiungi mod';
-  @override
-  String get play => 'Gioca';
   @override
   String get goToServer => 'Vai al server';
 }
@@ -398,8 +383,6 @@ final class _En extends NewServerStrings {
   @override
   String get folderText => 'A server already on this PC, uploaded to the hub as it is.';
   @override
-  String get cancel => 'Cancel';
-  @override
   String get next => 'Next';
   @override
   String get back => 'Back';
@@ -423,8 +406,6 @@ final class _En extends NewServerStrings {
 
   @override
   String get versionTitle => 'Name and version';
-  @override
-  String get minecraft => 'Minecraft';
   @override
   String latest(String v) => '$v (latest)';
   @override
@@ -499,8 +480,6 @@ final class _En extends NewServerStrings {
   String get folderPath => 'Server folder';
   @override
   String get check => 'Check';
-  @override
-  String get world => 'World';
   @override
   String get start => 'Start';
   @override
@@ -578,8 +557,6 @@ final class _En extends NewServerStrings {
   String nothingOnHubText(String name) =>
       '$name was not created. Files already downloaded are kept: Try again resumes from here.';
   @override
-  String get retry => 'Try again';
-  @override
   String get copyDetails => 'Copy details';
   @override
   String get copied => 'Details copied';
@@ -592,8 +569,6 @@ final class _En extends NewServerStrings {
   String get onPc => 'On this PC';
   @override
   String get addMods => 'Add mods';
-  @override
-  String get play => 'Play';
   @override
   String get goToServer => 'Go to the server';
 }

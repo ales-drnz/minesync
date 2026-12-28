@@ -4,32 +4,20 @@
 import 'package:ms_l10n/ms_l10n.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 
-import 'format_strings.dart';
 import 'history_strings.dart';
 import 'server_admin_strings.dart';
 
 export 'history_strings.dart';
 export 'server_admin_strings.dart';
 
-/// Number with the thousands separator: 1.842 (IT) / 1,842 (EN).
-String groupInt(Lang l, int n) {
-  final d = n.abs().toString();
-  final sep = l == Lang.it ? '.' : ',';
-  final b = StringBuffer(n < 0 ? '−' : '');
-  for (var i = 0; i < d.length; i++) {
-    if (i > 0 && (d.length - i) % 3 == 0) b.write(sep);
-    b.write(d[i]);
-  }
-  return b.toString();
-}
-
 /// Whole hours from game ticks (20 per second); under an hour the duration.
 String _hours(FormatStrings f, int ticks) =>
     ticks >= 72000 ? '${ticks ~/ 72000} h' : f.duration(Duration(seconds: ticks ~/ 20));
 
 /// Distance from centimeters: km above a kilometer, otherwise meters.
-String _distance(Lang l, int cm) =>
-    cm >= 100000 ? '${groupInt(l, cm ~/ 100000)} km' : '${groupInt(l, cm ~/ 100)} m';
+String _distance(Lang l, int cm) => cm >= 100000
+    ? '${FormatStrings.of(l).number(cm ~/ 100000)} km'
+    : '${FormatStrings.of(l).number(cm ~/ 100)} m';
 
 abstract final class ServerStrings {
   static ServerStrings of(Lang l) => switch (l) {
@@ -60,7 +48,6 @@ abstract final class ServerStrings {
 
   // Overview: session and address
   String get lockTitle;
-  String get lockPush;
   String get sessionSince;
   String get pushSince;
   String onlineList(int n);
@@ -69,11 +56,6 @@ abstract final class ServerStrings {
   String get fixedAddress;
   String get directIp;
   String get copyFixed;
-  String get copyDirect;
-  String portState(PortState s);
-  String portText(PortState s, int port, String? at);
-  String get portRetry;
-  String get portRetryTip;
   String get forceRelease;
   String forceAdminNote(String who);
   String forceMemberNote(String who);
@@ -93,7 +75,6 @@ abstract final class ServerStrings {
   String get nobodyHosts;
   String lastSession(String who, String start, String? end);
   String get freeHowTo1;
-  String get play;
   String freeHowTo2(String? address);
 
   // Overview: world and server
@@ -171,9 +152,7 @@ abstract final class ServerStrings {
   String get sortDistance;
   String get noPlayersTitle;
   String get noPlayersText;
-  String get playingNow;
   String get hostShort;
-  String get notWhitelisted;
   String get online;
   String get op;
   String get outsideWhitelist;
@@ -262,8 +241,6 @@ final class _It implements ServerStrings {
   @override
   String get lockTitle => 'Sessione e indirizzo';
   @override
-  String get lockPush => 'Salvataggio';
-  @override
   String get sessionSince => 'in sessione da ';
   @override
   String get pushSince => "salvataggio dall'app in corso da ";
@@ -279,28 +256,6 @@ final class _It implements ServerStrings {
   String get directIp => 'IP diretto del PC di chi ospita, se il nome non funziona';
   @override
   String get copyFixed => 'Copia indirizzo fisso';
-  @override
-  String get copyDirect => 'Copia IP diretto';
-  @override
-  String portState(PortState s) => switch (s) {
-    PortState.reachable => 'Porta raggiungibile',
-    PortState.blocked => 'Porta chiusa',
-    PortState.pending => 'Verifica della porta…',
-    PortState.off => 'Verifica della porta disattivata',
-  };
-  @override
-  String portText(PortState s, int port, String? at) => switch (s) {
-    PortState.reachable =>
-      at == null ? "porta $port verificata dall'hub" : "porta $port verificata dall'hub alle $at",
-    PortState.blocked =>
-      "porta $port non raggiungibile dall'hub: controlla il firewall di chi ospita",
-    PortState.pending => 'verifica della porta $port in corso',
-    PortState.off => 'verifica della porta disattivata in Admin › Sessioni',
-  };
-  @override
-  String get portRetry => 'Riprova';
-  @override
-  String get portRetryTip => 'Ripeti la verifica della porta';
   @override
   String get forceRelease => 'Forza rilascio';
   @override
@@ -348,8 +303,6 @@ final class _It implements ServerStrings {
       'Nessuno ospita. Ultima sessione: $who, $start${end == null ? '' : '–$end'}.';
   @override
   String get freeHowTo1 => "Apri l'app e premi ";
-  @override
-  String get play => 'Gioca';
   @override
   String freeHowTo2(String? address) =>
       ": l'app scarica l'ultima versione e il tuo PC diventa l'host.${address == null ? '' : ' Gli altri giocatori entrano su $address.'}";
@@ -509,11 +462,7 @@ final class _It implements ServerStrings {
   String get noPlayersText =>
       'I giocatori compaiono dopo la prima partita salvata sull\'hub. Nomi e statistiche provengono dai file del mondo.';
   @override
-  String get playingNow => 'in gioco ora';
-  @override
   String get hostShort => 'host';
-  @override
-  String get notWhitelisted => 'non in whitelist';
   @override
   String get online => 'Online';
   @override
@@ -650,8 +599,6 @@ final class _En implements ServerStrings {
   @override
   String get lockTitle => 'Session and address';
   @override
-  String get lockPush => 'Saving';
-  @override
   String get sessionSince => 'in session for ';
   @override
   String get pushSince => 'saving from the app for ';
@@ -667,27 +614,6 @@ final class _En implements ServerStrings {
   String get directIp => "Direct IP of the host's PC, if the name does not work";
   @override
   String get copyFixed => 'Copy fixed address';
-  @override
-  String get copyDirect => 'Copy direct IP';
-  @override
-  String portState(PortState s) => switch (s) {
-    PortState.reachable => 'Port reachable',
-    PortState.blocked => 'Port closed',
-    PortState.pending => 'Testing the port…',
-    PortState.off => 'Port test off',
-  };
-  @override
-  String portText(PortState s, int port, String? at) => switch (s) {
-    PortState.reachable =>
-      at == null ? 'port $port checked by the hub' : 'port $port checked by the hub at $at',
-    PortState.blocked => "port $port not reachable from the hub: check the host's firewall",
-    PortState.pending => 'testing port $port',
-    PortState.off => 'port test turned off in Admin › Sessions',
-  };
-  @override
-  String get portRetry => 'Try again';
-  @override
-  String get portRetryTip => 'Run the port test again';
   @override
   String get forceRelease => 'Force release';
   @override
@@ -735,8 +661,6 @@ final class _En implements ServerStrings {
       'Nobody is hosting. Last session: $who, $start${end == null ? '' : '–$end'}.';
   @override
   String get freeHowTo1 => 'Open the app and press ';
-  @override
-  String get play => 'Play';
   @override
   String freeHowTo2(String? address) =>
       ': the app downloads the latest version and your PC becomes the host.${address == null ? '' : ' Other players join at $address.'}';
@@ -895,11 +819,7 @@ final class _En implements ServerStrings {
   String get noPlayersText =>
       'Players appear after the first game saved to the hub. Names and statistics come from the world files.';
   @override
-  String get playingNow => 'playing now';
-  @override
   String get hostShort => 'host';
-  @override
-  String get notWhitelisted => 'not whitelisted';
   @override
   String get online => 'Online';
   @override

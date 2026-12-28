@@ -85,7 +85,13 @@ class _LockPanelState extends State<LockPanel> {
         _portSince = sp.lock?.since;
       });
     } on Object catch (e) {
-      if (mounted) toastError(context, e);
+      if (mounted) {
+        // the hub's expected refusals are gentle notices, as in the app
+        final expected = e is ApiError ? context.s.port.refused(e.code) : null;
+        expected == null
+            ? toastError(context, e)
+            : toast(context, expected, tone: MsToastTone.warn);
+      }
     } finally {
       if (mounted) setState(() => _testing = false);
     }
@@ -109,7 +115,7 @@ class _LockPanelState extends State<LockPanel> {
         first: MsConfirmStep(
           title: v.forceTitle(sp.name),
           body: MsText(v.forceBody1(l.name, l.info.players.length)),
-          cancelLabel: s.common.cancel,
+          cancelLabel: s.actions.cancel,
           confirmLabel: v.forceContinue,
           step: v.step(1, 2),
           icon: const MsIcon(MsIcons.warn),
@@ -117,7 +123,7 @@ class _LockPanelState extends State<LockPanel> {
         second: MsConfirmStep(
           title: v.forceTitle2,
           body: MsText(v.forceBody2(l.name, s.fmt.gen(sp.headN))),
-          cancelLabel: s.common.cancel,
+          cancelLabel: s.actions.cancel,
           confirmLabel: v.forceRelease,
           step: v.step(2, 2),
           icon: const MsIcon(MsIcons.unlock),
@@ -190,12 +196,7 @@ class _LockPanelState extends State<LockPanel> {
           MsRow(
             gap: 12,
             children: [
-              MsLock(
-                label: s.overview.lockStale,
-                state: MsLockState.stale,
-                meta: l!.name,
-                big: true,
-              ),
+              MsLock(label: s.lock.stale, state: MsLockState.stale, meta: l!.name, big: true),
               MsText.small(
                 v.staleSince(
                   l.lastBeat <= 0 ? null : f.duration(now.difference(app.localTime(l.lastBeat))),
@@ -221,14 +222,14 @@ class _LockPanelState extends State<LockPanel> {
           MsRow(
             gap: 12,
             children: [
-              MsLock(label: s.overview.lockFree, big: true),
+              MsLock(label: s.lock.free, big: true),
               MsText.small(_lastSession(context, now), tone: MsTextTone.secondary),
             ],
           ),
           MsSlot(
             child: MsText.rich([
               MsSpan(v.freeHowTo1),
-              MsSpan(v.play, strong: true),
+              MsSpan(s.actions.play, strong: true),
               MsSpan(v.freeHowTo2(sp.dnsName)),
             ], kind: MsTextKind.small),
           ),
@@ -275,7 +276,7 @@ class _LockPanelState extends State<LockPanel> {
           gap: 12,
           children: [
             MsLock(
-              label: push ? v.lockPush : s.overview.lockPlay,
+              label: push ? s.lock.saving : s.lock.playing,
               state: MsLockState.play,
               meta: l.name,
               big: true,
@@ -325,7 +326,7 @@ class _LockPanelState extends State<LockPanel> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     MsText.small(v.directIp, tone: MsTextTone.secondary),
-                    CopyValue(value: '$ip:$port', copyLabel: v.copyDirect),
+                    CopyValue(value: '$ip:$port', copyLabel: s.actions.copyDirectIp),
                   ],
                 ),
             ],
@@ -337,7 +338,7 @@ class _LockPanelState extends State<LockPanel> {
               gap: 12,
               children: [
                 MsPill(
-                  v.portState(check.state),
+                  s.port.state(check.state),
                   tone: switch (check.state) {
                     PortState.reachable => MsStatusTone.ok,
                     PortState.blocked => MsStatusTone.err,
@@ -346,22 +347,27 @@ class _LockPanelState extends State<LockPanel> {
                   },
                 ),
                 MsText.small(
-                  v.portText(
-                    check.state,
-                    check.port ?? port,
-                    check.checkedAt == null ? null : f.clock(app.localTime(check.checkedAt!)),
-                  ),
+                  check.state == PortState.blocked
+                      ? s.port.blockedHint(check.port ?? port, here: false)
+                      : s.port.detail(
+                          check.state,
+                          check.port ?? port,
+                          ago: check.checkedAt == null
+                              ? null
+                              : f.ago(app.localTime(check.checkedAt!), app.now()),
+                        ),
                   tone: MsTextTone.secondary,
                 ),
                 if (check.state != PortState.off)
                   MsButton(
-                    label: v.portRetry,
-                    semanticLabel: v.portRetryTip,
+                    label: s.actions.retry,
+                    semanticLabel: s.port.retryTip,
                     size: MsButtonSize.sm,
                     variant: MsButtonVariant.ghost,
                     icon: const MsIcon(MsIcons.refresh),
                     loading: _testing,
-                    onPressed: _testing ? null : _retest,
+                    // during the test the hub already retries by itself
+                    onPressed: _testing || check.state == PortState.pending ? null : _retest,
                   ),
               ],
             ),
@@ -378,7 +384,7 @@ Future<bool> _confirmOnce(
   required Widget body,
   required String confirm,
 }) async {
-  final s = context.s.common;
+  final s = context.s.actions;
   final r = await showMsDialog<bool>(
     context: context,
     builder: (c) => MsDialog(
@@ -423,7 +429,7 @@ class _WorldPanel extends StatelessWidget {
       final lv = w.level!;
       final version = [
         lv.version ?? w.chip.mcVersion,
-        if (w.chip.loader case final lo?) loaderName(lo),
+        if (w.chip.loader case final lo?) s.world.loader(lo.name),
       ].nonNulls.toList();
       child = MsFacts([
         if (lv.name != null) MsFact(v.worldName, lv.name!),
@@ -445,10 +451,7 @@ class _WorldPanel extends StatelessWidget {
         if (lv.day != null)
           MsFact(
             v.worldTime,
-            v.dayLine(
-              groupInt(s.lang, lv.day!),
-              lv.timeTicks == null ? null : lv.timeTicks! ~/ 72000,
-            ),
+            v.dayLine(s.fmt.number(lv.day!), lv.timeTicks == null ? null : lv.timeTicks! ~/ 72000),
           ),
         if (lv.spawn case final p?)
           MsFact(
@@ -762,7 +765,7 @@ class _RecentPanelState extends State<_RecentPanel> {
               for (final g in gens)
                 MsListRow(
                   lead: GenLevel(text: s.fmt.gen(g.n), kind: g.kind),
-                  title: h.title(g),
+                  title: s.versions.title(g),
                   metaChild: GenMeta(
                     author: g.author,
                     items: [s.fmt.when(app.localTime(g.ts), now), s.fmt.size(g.stats.size)],

@@ -117,7 +117,7 @@ class _Gone extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = AppStateScope.of(context);
     final s = context.s;
-    final t = s.common.errSpaceGone;
+    final t = s.sync.errSpaceGone;
     return ScreenBody(
       children: [
         MsPanel(
@@ -171,11 +171,12 @@ class _Header extends StatelessWidget {
               MsRow(
                 gap: 8,
                 children: [
-                  if (space.profile == Profile.generic) MsChip(s.genericFolder),
-                  if (mcVersion != null) MsChip(s.minecraft(mcVersion)),
+                  if (space.profile == Profile.generic) MsChip(context.s.world.genericFolder),
+                  if (mcVersion != null) MsChip(context.s.world.minecraft(mcVersion)),
                   if (loader != null && loader != 'vanilla')
-                    MsChip([s.loaderName(loader), ?loaderVersion].join(' ')),
-                  if (mods > 0) MsChip(s.mods(mods), icon: const MsIcon(MsIcons.mods)),
+                    MsChip(context.s.world.loader(loader, loaderVersion)),
+                  if (mods > 0)
+                    MsChip(context.s.world.mods(mods), icon: const MsIcon(MsIcons.mods)),
                 ],
               ),
             ],
@@ -311,12 +312,12 @@ class _FreePanel extends StatelessWidget {
         ? '${s.lastSave}: ${s.lastSaveValue(head.author, strings.fmt.ago(app.localTime(head.ts), app.now()))}'
         : null;
     return _PlayFrame(
-      label: s.play,
+      label: strings.actions.play,
       title: MsRow(gap: 12, children: [MsText.h3(s.freeTitle), lockBadge(context, space)]),
       text: s.freeText(space.name),
       value: value,
       primary: MsButton(
-        label: s.play,
+        label: strings.actions.play,
         variant: MsButtonVariant.primary,
         size: MsButtonSize.lg,
         icon: const MsIcon(MsIcons.play),
@@ -351,12 +352,12 @@ class _OtherPanel extends StatelessWidget {
       secondary: address == null
           ? null
           : MsButton(
-              label: s.copy,
+              label: strings.actions.copy,
               // as tall as the main action beside it
               size: MsButtonSize.lg,
               icon: const MsIcon(MsIcons.copy),
               semanticLabel: s.copyAddressLabel(address),
-              onPressed: () => copyText(context, address, s.copied),
+              onPressed: () => copyText(context, address, strings.actions.copied),
             ),
       primary: MsButton(
         label: notify ? s.notifyOn : s.notifyMe,
@@ -482,7 +483,7 @@ class _Outcome extends StatelessWidget {
     final strings = context.s;
     final s = strings.server;
     final close = MsButton(
-      label: s.close,
+      label: strings.actions.close,
       variant: MsButtonVariant.ghost,
       size: MsButtonSize.sm,
       onPressed: state.clearOutcome,
@@ -601,12 +602,7 @@ class GenerationRow extends StatelessWidget {
           child: MsLevel('#${gen.n}', tone: tone),
         ),
       ),
-      title: s.genTitle(
-        kind: gen.kind.name,
-        author: gen.author,
-        message: gen.message,
-        restoredFrom: gen.restoredFrom,
-      ),
+      title: strings.versions.title(gen),
       // who (in their colour), when, how much and what changed: a single
       // row of labels that wraps, so the name stays on the first line
       metaChild: Wrap(
@@ -622,7 +618,7 @@ class GenerationRow extends StatelessWidget {
             MsMeta([m]),
         ],
       ),
-      trail: isHead ? MsPill(s.head, tone: MsStatusTone.ok) : null,
+      trail: isHead ? MsPill(strings.versions.current, tone: MsStatusTone.ok) : null,
     );
   }
 }
@@ -799,7 +795,7 @@ class _TransferPanel extends StatelessWidget {
       actions: [
         if (t.background) MsText.small(s.inBackground, tone: MsTextTone.secondary),
         MsButton(
-          label: s.cancel,
+          label: strings.actions.cancel,
           variant: MsButtonVariant.ghost,
           size: MsButtonSize.sm,
           onPressed: state.cancel,
@@ -829,7 +825,7 @@ class _TransferPanel extends StatelessWidget {
                 ),
                 tabular: true,
               ),
-              end: eta == null ? null : MsText.small(s.eta(f.duration(eta)), tabular: true),
+              end: eta == null ? null : MsText.small(s.eta(f.timeLeft(eta)), tabular: true),
             ),
         ],
       ),

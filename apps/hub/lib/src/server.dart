@@ -720,7 +720,7 @@ final class Hub {
   }
 
   Future<SystemInfo> systemInfo() async => SystemInfo(
-    version: hubVersion,
+    version: minesyncVersion,
     startedAt: startedAt,
     time: store.clock.wallMs(),
     disk: store.diskInfo(),
@@ -835,7 +835,7 @@ final class Hub {
           req,
           HubInfo(
             name: settings.hubName,
-            version: hubVersion,
+            version: minesyncVersion,
             api: apiVersion,
             time: store.clock.wallMs(),
             disk: store.diskInfo(),

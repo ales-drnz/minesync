@@ -129,7 +129,9 @@ class _ModpackScreenState extends State<ModpackScreen> {
               title: s.loadError,
               text: '${mp.loadError ?? ''}',
               tone: MsAlertTone.err,
-              actions: [MsButton(label: s.retry, onPressed: () => mp.load(force: true))],
+              actions: [
+                MsButton(label: context.s.actions.retry, onPressed: () => mp.load(force: true)),
+              ],
             ),
         ];
       case PackPhase.ready:
@@ -213,7 +215,7 @@ class _Header extends StatelessWidget {
     final parts = client && mp.packIsNew
         ? const <String>[]
         : [
-            if (mc != null) context.s.server.minecraft(mc),
+            if (mc != null) context.s.world.minecraft(mc),
             if (loader != null && loader != Loader.vanilla)
               [loaderLabel(context, loader), ?lv].join(' '),
             if (client)
@@ -328,7 +330,7 @@ class _ModrinthDown extends StatelessWidget {
       tone: MsAlertTone.warn,
       actions: [
         MsButton(
-          label: s.retry,
+          label: context.s.actions.retry,
           size: MsButtonSize.sm,
           icon: const MsIcon(MsIcons.refresh),
           onPressed: mp.retryModrinth,
@@ -832,7 +834,7 @@ class _ModDetailDialogState extends State<_ModDetailDialog> {
       ],
       actions: [
         MsButton(
-          label: s.close,
+          label: context.s.actions.close,
           variant: MsButtonVariant.primary,
           autofocus: true,
           onPressed: _close,
@@ -912,7 +914,7 @@ class _AddJarDialogState extends State<_AddJarDialog> {
         ],
       ),
       actions: [
-        MsButton(label: s.cancel, onPressed: () => Navigator.of(context).pop()),
+        MsButton(label: context.s.actions.cancel, onPressed: () => Navigator.of(context).pop()),
         MsButton(label: s.addButton(1), variant: MsButtonVariant.primary, onPressed: _add),
       ],
     );
@@ -1030,7 +1032,7 @@ class _SearchPanelState extends State<SearchPanel> {
               text: s.searchDownText,
               art: const MsArt(MsArts.crackedBlock),
               error: true,
-              action: MsButton(label: s.retry, onPressed: mp.retryModrinth),
+              action: MsButton(label: context.s.actions.retry, onPressed: mp.retryModrinth),
             )
           else if (mp.searching && mp.results.isEmpty)
             const MsRow(children: [MsSpinner()])
@@ -1138,7 +1140,13 @@ class PendingBar extends StatelessWidget {
           title: n == null ? s.appliedNothing : s.applied(n),
           text: s.appliedText,
           tone: MsAlertTone.ok,
-          actions: [MsButton(label: s.close, size: MsButtonSize.sm, onPressed: mp.clearApply)],
+          actions: [
+            MsButton(
+              label: context.s.actions.close,
+              size: MsButtonSize.sm,
+              onPressed: mp.clearApply,
+            ),
+          ],
         );
       case ApplyFailed(:final reason, :final error, :final mods)
           when !mp.dirty || reason != 'locked':
@@ -1164,8 +1172,16 @@ class PendingBar extends StatelessWidget {
                   ),
                 ),
             if (mp.dirty)
-              MsButton(label: s.retry, size: MsButtonSize.sm, onPressed: () => _apply(context)),
-            MsButton(label: s.close, size: MsButtonSize.sm, onPressed: mp.clearApply),
+              MsButton(
+                label: context.s.actions.retry,
+                size: MsButtonSize.sm,
+                onPressed: () => _apply(context),
+              ),
+            MsButton(
+              label: context.s.actions.close,
+              size: MsButtonSize.sm,
+              onPressed: mp.clearApply,
+            ),
           ],
         );
       default:
@@ -1399,7 +1415,7 @@ class _RetargetPanelState extends State<RetargetPanel> {
       actions: [
         MsButton.icon(
           icon: const MsIcon(MsIcons.x),
-          semanticLabel: s.cancel,
+          semanticLabel: context.s.actions.cancel,
           size: MsButtonSize.sm,
           variant: MsButtonVariant.ghost,
           onPressed: widget.onClose,
@@ -1415,13 +1431,13 @@ class _RetargetPanelState extends State<RetargetPanel> {
               (
                 1,
                 MsField(
-                  label: s.minecraft,
+                  label: 'Minecraft',
                   help: s.nowOn(d.mcVersion),
                   child: MsStack(
                     gap: 8,
                     children: [
                       MsSelect<String>(
-                        semanticLabel: s.minecraft,
+                        semanticLabel: 'Minecraft',
                         value: _mc,
                         options: [
                           for (final v in versions)
@@ -1559,7 +1575,11 @@ class _RetargetPanelState extends State<RetargetPanel> {
                   onPressed: () => _change(removeBlocked: true),
                 ),
               ],
-              MsButton(label: s.cancel, variant: MsButtonVariant.ghost, onPressed: widget.onClose),
+              MsButton(
+                label: context.s.actions.cancel,
+                variant: MsButtonVariant.ghost,
+                onPressed: widget.onClose,
+              ),
             ],
           ),
         ],

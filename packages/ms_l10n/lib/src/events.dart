@@ -1,12 +1,14 @@
-// Hub event texts (Overview Activity feed, later History and Admin): badge
-// label, sentence with names in bold, line below. An unknown type is shown as
-// is.
-import 'package:ms_l10n/ms_l10n.dart';
+// Texts of the hub events, in the activity of the app and of the web hub: label
+// of the badge, sentence with the names in bold, line below. A type unknown to
+// this version is shown as it is.
 import 'package:ms_protocol/ms_protocol.dart';
 
-import 'format_strings.dart';
+import 'format.dart';
+import 'lang.dart';
 
 abstract final class EventStrings {
+  const EventStrings();
+
   static EventStrings of(Lang l) => switch (l) {
     Lang.it => const _It(),
     Lang.en => const _En(),
@@ -15,15 +17,29 @@ abstract final class EventStrings {
   /// Short badge label (`EventType`).
   String badge(String type, {bool upload = false, bool resume = false});
 
-  /// The sentence: [space] is the server name (or the id if it no longer
-  /// exists).
+  /// The sentence. [space] is the name of the server, for the events that are
+  /// about the server itself (created, changed, deleted); without it the id.
   Rich text(HubEvent e, String? space, FormatStrings f);
 
-  /// Line below the sentence: server and detail, or «Hub» / «Admin».
-  List<String> meta(HubEvent e, String? space, {String? dnsName});
+  /// Line below the sentence: server and detail, or «Hub» or «Admin» for the
+  /// events of no server. A list about one server alone passes [showServer]
+  /// false and gets only the detail.
+  List<String> meta(HubEvent e, String? space, {bool showServer = true}) {
+    final server = space ?? e.space;
+    return [
+      if (server == null)
+        switch (e.type) {
+          EventType.settings || EventType.memberRole => 'Admin',
+          _ => 'Hub',
+        }
+      else if (showServer)
+        server,
+      if (server != null && e.type == EventType.push) _kind(e.data['kind']),
+    ];
+  }
 
-  /// Name of a settings section (`settings.section`).
-  String section(String s);
+  /// Kind of the saved version (`push.kind`).
+  String _kind(Object? kind);
 }
 
 int _int(Object? v) => v is int ? v : 0;
@@ -32,7 +48,7 @@ int _int(Object? v) => v is int ? v : 0;
 String _v(Map<String, Object?> d, String k) => '${d[k] ?? '?'}';
 String _str(Object? v, [String fallback = '?']) => v is String && v.isNotEmpty ? v : fallback;
 
-final class _It implements EventStrings {
+final class _It extends EventStrings {
   const _It();
 
   @override
@@ -59,8 +75,8 @@ final class _It implements EventStrings {
     _ => type,
   };
 
-  @override
-  String section(String s) => switch (s) {
+  /// Name of a settings section (`settings.section`).
+  String _section(String s) => switch (s) {
     'general' => 'Generale',
     'members' => 'Accesso e membri',
     'history' => 'Storia',
@@ -158,7 +174,7 @@ final class _It implements EventStrings {
               ],
       EventType.settings => [
         (a, true),
-        (' ha cambiato le impostazioni: ${section(_str(d['section']))}', false),
+        (' ha cambiato le impostazioni: ${_section(_str(d['section']))}', false),
       ],
       EventType.memberRole => [
         (a, true),
@@ -177,29 +193,14 @@ final class _It implements EventStrings {
   }
 
   @override
-  List<String> meta(HubEvent e, String? space, {String? dnsName}) {
-    final sp = space ?? e.space;
-    if (sp == null) {
-      return switch (e.type) {
-        EventType.settings || EventType.memberRole => ['Admin'],
-        _ => ['Hub'],
-      };
-    }
-    return switch (e.type) {
-      EventType.push => [sp, _kind(e.data['kind'])],
-      EventType.lock when dnsName != null => [sp, dnsName],
-      _ => [sp],
-    };
-  }
-
-  static String _kind(Object? k) => switch (k) {
+  String _kind(Object? k) => switch (k) {
     'autosave' => 'autosave',
     'restore' => 'ripristino',
     _ => 'salvataggio',
   };
 }
 
-final class _En implements EventStrings {
+final class _En extends EventStrings {
   const _En();
 
   @override
@@ -226,8 +227,8 @@ final class _En implements EventStrings {
     _ => type,
   };
 
-  @override
-  String section(String s) => switch (s) {
+  /// Name of a settings section (`settings.section`).
+  String _section(String s) => switch (s) {
     'general' => 'General',
     'members' => 'Access and members',
     'history' => 'History',
@@ -320,7 +321,7 @@ final class _En implements EventStrings {
               ],
       EventType.settings => [
         (a, true),
-        (' changed the settings: ${section(_str(d['section']))}', false),
+        (' changed the settings: ${_section(_str(d['section']))}', false),
       ],
       EventType.memberRole => [
         (a, true),
@@ -338,22 +339,7 @@ final class _En implements EventStrings {
   }
 
   @override
-  List<String> meta(HubEvent e, String? space, {String? dnsName}) {
-    final sp = space ?? e.space;
-    if (sp == null) {
-      return switch (e.type) {
-        EventType.settings || EventType.memberRole => ['Admin'],
-        _ => ['Hub'],
-      };
-    }
-    return switch (e.type) {
-      EventType.push => [sp, _kind(e.data['kind'])],
-      EventType.lock when dnsName != null => [sp, dnsName],
-      _ => [sp],
-    };
-  }
-
-  static String _kind(Object? k) => switch (k) {
+  String _kind(Object? k) => switch (k) {
     'autosave' => 'autosave',
     'restore' => 'restore',
     _ => 'save',

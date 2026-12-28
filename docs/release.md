@@ -35,11 +35,11 @@ user must install the next version by hand.
 
 ## Steps
 
-1. **Version.** Set the new version in `VERSION` and in every copy that
-   `tools/check_version.sh` checks (the version constants of hub, CLI,
-   desktop app, web UI and session, client user agents, and the `version:`
-   of every workspace `pubspec.yaml`). Run it until it says the version is
-   consistent:
+1. **Version.** Set the new version in `VERSION`, in `minesyncVersion`
+   (`packages/ms_protocol/lib/src/version.dart`, the only constant in the
+   code) and in the `version:` of every workspace `pubspec.yaml`. Run the
+   check until it says the version is consistent; it also rejects a version
+   typed by hand anywhere else in the code:
 
    ```sh
    tools/check_version.sh

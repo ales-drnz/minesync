@@ -27,20 +27,12 @@ abstract final class OverviewStrings {
 
   String get worlds;
   String openServer(String name);
-  String minecraft(String? version);
-  String loader(String loader, String? version);
-  String mods(int n);
-  String get genericFolder;
-  String get lockFree;
-  String get lockPlay;
-  String get lockStale;
   String online(int n);
   String get openSince;
   String lastSave(String ago);
   String get lastSaved;
   String get neverSaved;
   String staleText(String who, String? since);
-  String get addHint;
 
   String get emptyTitle;
   String get emptyAdmin;
@@ -61,8 +53,6 @@ abstract final class OverviewStrings {
   String get nsNameHint;
   String nsCounter(int n, int max);
   String get nsType;
-  String get nsMinecraft;
-  String get nsGeneric;
   String get nsMinecraftHint;
   String get nsGenericHint;
   String get nsAfter;
@@ -108,20 +98,6 @@ final class _It implements OverviewStrings {
   @override
   String openServer(String name) => 'Apri $name';
   @override
-  String minecraft(String? version) => version == null ? 'Minecraft' : 'Minecraft $version';
-  @override
-  String loader(String loader, String? version) => version == null ? loader : '$loader $version';
-  @override
-  String mods(int n) => '$n mod';
-  @override
-  String get genericFolder => 'Cartella generica';
-  @override
-  String get lockFree => 'Libero';
-  @override
-  String get lockPlay => 'In gioco';
-  @override
-  String get lockStale => 'Non risponde';
-  @override
   String online(int n) => '$n online';
   @override
   String get openSince => 'Aperto da ';
@@ -135,9 +111,6 @@ final class _It implements OverviewStrings {
   String staleText(String who, String? since) =>
       'Nessun segnale dal PC di $who${since == null ? '' : ' da $since'}. '
       'Si può liberare dalla pagina del server.';
-  @override
-  String get addHint =>
-      'Nome fino a 40 caratteri. Il mondo arriva con il primo salvataggio dall\'app.';
   @override
   String get emptyTitle => 'Ancora nessun server';
   @override
@@ -173,10 +146,6 @@ final class _It implements OverviewStrings {
   String nsCounter(int n, int max) => '$n/$max';
   @override
   String get nsType => 'Tipo';
-  @override
-  String get nsMinecraft => 'Minecraft';
-  @override
-  String get nsGeneric => 'Cartella generica';
   @override
   String get nsMinecraftHint => 'Esclude log, cache e file di sessione di Minecraft.';
   @override
@@ -228,20 +197,6 @@ final class _En implements OverviewStrings {
   @override
   String openServer(String name) => 'Open $name';
   @override
-  String minecraft(String? version) => version == null ? 'Minecraft' : 'Minecraft $version';
-  @override
-  String loader(String loader, String? version) => version == null ? loader : '$loader $version';
-  @override
-  String mods(int n) => n == 1 ? '1 mod' : '$n mods';
-  @override
-  String get genericFolder => 'Generic folder';
-  @override
-  String get lockFree => 'Free';
-  @override
-  String get lockPlay => 'Playing';
-  @override
-  String get lockStale => 'Not responding';
-  @override
   String online(int n) => '$n online';
   @override
   String get openSince => 'Open for ';
@@ -255,9 +210,6 @@ final class _En implements OverviewStrings {
   String staleText(String who, String? since) =>
       'No signal from $who\'s PC${since == null ? '' : ' for $since'}. '
       'It can be freed from the server page.';
-  @override
-  String get addHint =>
-      'Name up to 40 characters. The world arrives with the first save from the app.';
   @override
   String get emptyTitle => 'No servers yet';
   @override
@@ -293,10 +245,6 @@ final class _En implements OverviewStrings {
   String nsCounter(int n, int max) => '$n/$max';
   @override
   String get nsType => 'Type';
-  @override
-  String get nsMinecraft => 'Minecraft';
-  @override
-  String get nsGeneric => 'Generic folder';
   @override
   String get nsMinecraftHint => 'Leaves out Minecraft logs, caches and session files.';
   @override

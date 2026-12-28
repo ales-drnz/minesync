@@ -3,7 +3,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:minesync_desktop/src/l10n/l10n.dart';
 import 'package:minesync_desktop/src/screens/common.dart' show eventBadgeKind;
 import 'package:minesync_desktop/src/screens/screens.dart';
 import 'package:minesync_desktop/src/state/app_state.dart';
@@ -215,7 +214,7 @@ void main() {
     expect(msButton('Cosa fare'), findsOneWidget);
     // prefetch in progress on the linked server
     expect(msText('Download degli aggiornamenti'), findsOneWidget);
-    expect(msMeta(['Vanilla', 'Minecraft 1.21.4']), findsOneWidget);
+    expect(msMeta(['Minecraft 1.21.4', 'Vanilla']), findsOneWidget);
     await t.tap(msText('Gioca'));
     await t.pump();
     expect(s.route, const ServerRoute('creativo'));
@@ -264,7 +263,7 @@ void main() {
   testWidgets('live activity with the server names', (t) async {
     await pumpApp(t, homeState());
     expect(msTextContaining('ha salvato'), findsOneWidget);
-    expect(msText('salvato'), findsWidgets);
+    expect(msText('Salvato'), findsWidgets);
     expect(msText('ieri'), findsOneWidget);
   });
 
@@ -313,9 +312,9 @@ void main() {
 
   testWidgets('card: world from the hub, fixed address, last session', (t) async {
     await pumpApp(t, homeState());
-    // unlinked servers: version and loader from the hub's HEAD
-    expect(msMeta(['Fabric', 'Minecraft 1.21.1']), findsOneWidget);
-    expect(msMeta(['NeoForge', 'Minecraft 1.21.1']), findsOneWidget);
+    // unlinked servers: in the order of the web hub, from the hub's HEAD
+    expect(msMeta(['Minecraft 1.21.1', 'Fabric']), findsOneWidget);
+    expect(msMeta(['Minecraft 1.21.1', 'NeoForge']), findsOneWidget);
     // B-DNS-01: you join by the fixed name, not by the host's IP
     expect(msText('zerotier.survival.internal'), findsWidgets);
     expect(msTextContaining('192.0.2.31'), findsNothing);
@@ -421,110 +420,31 @@ void main() {
     await pumpApp(t, s, size: const Size(1280, 1800));
     await t.tap(msButton('Tutta l\'attività'));
     await t.pump();
-    expect(msText('Avventura: l\'app di carol non risponde'), findsOneWidget);
+    expect(msText('Il PC di carol non risponde'), findsOneWidget);
+    expect(msText('Porta 25565 chiusa: server non raggiungibile dall\'esterno'), findsOneWidget);
     expect(
-      msTextContaining('La porta di Survival non è raggiungibile dall\'esterno'),
+      msText('alice ha ripristinato world/region/r.0.0.mca dalla versione 127'),
       findsOneWidget,
     );
-    expect(
-      msText('alice ha ripreso r.0.0.mca di Survival dalla #127 (nuova #130)'),
-      findsOneWidget,
-    );
-    expect(msText('alice ha eliminato la #90 di Survival, liberati 3,0 MB'), findsOneWidget);
-    expect(msText('alice ha reso bob admin'), findsOneWidget);
-    expect(msTextContaining('La rete del gruppo non risponde'), findsOneWidget);
-    expect(msTextContaining('Il bot Telegram'), findsOneWidget);
-    expect(msText('bob ha chiuso Creativo dopo 2 h 05 min'), findsOneWidget);
+    expect(msText('alice ha eliminato la versione 90 (3,0 MB liberati)'), findsOneWidget);
+    expect(msText('alice ha reso admin bob'), findsOneWidget);
+    expect(msTextContaining('ZTNET non risponde'), findsOneWidget);
+    expect(msTextContaining('Invio del bot Telegram non riuscito'), findsOneWidget);
+    expect(msText('bob ha chiuso il server dopo 2 h 05 min'), findsOneWidget);
     final badges = t.widgetList<MsBadge>(find.byType(MsBadge)).toList();
     MsBadgeKind kindOf(String label) => badges.firstWhere((b) => b.label == label).kind;
     // color only where needed: warnings and problems, the rest neutral
-    expect(kindOf('non risponde'), MsBadgeKind.disk);
-    expect(kindOf('porta'), MsBadgeKind.force);
-    expect(kindOf('ripristino'), MsBadgeKind.restore);
-    expect(kindOf('membri'), MsBadgeKind.neutral);
+    expect(kindOf('Non risponde'), MsBadgeKind.disk);
+    expect(kindOf('Porta'), MsBadgeKind.force);
+    expect(kindOf('Ripristino'), MsBadgeKind.restore);
+    expect(kindOf('Membri'), MsBadgeKind.neutral);
   });
 
-  test('texts of the new events in English too', () {
-    final s = AppStrings(Lang.en);
-    String text(String type, Map<String, Object?> data, {String? actor, String? space}) =>
-        s.home.eventText(type, actor, space, data, s.fmt).map((p) => p.$1).join();
-    expect(
-      text(EventType.stale, const {'holder': 'carol'}, space: 'Avventura'),
-      'Avventura: carol\'s app is not responding',
-    );
-    expect(
-      text(EventType.port, const {'state': 'reachable'}, space: 'Survival'),
-      'The port of Survival is reachable: friends can join',
-    );
-    expect(
-      text(EventType.memberRole, const {'member': 'bob', 'role': 'member'}, actor: 'alice'),
-      'alice made bob a member',
-    );
-    expect(
-      text(
-        EventType.lock,
-        const {'action': 'play', 'tookOver': 'carol'},
-        actor: 'alice',
-        space: 'Avventura',
-      ),
-      'alice is playing on Avventura (was carol\'s)',
-    );
-    expect(
-      text(
-        EventType.lock,
-        const {'action': 'play', 'tookOver': 'alice'},
-        actor: 'alice',
-        space: 'Avventura',
-      ),
-      'alice resumes Avventura',
-    );
-    final it = AppStrings(Lang.it);
-    String testo(Map<String, Object?> data) => it.home
-        .eventText(EventType.lock, 'alice', 'Avventura', data, it.fmt)
-        .map((p) => p.$1)
-        .join();
-    expect(testo(const {'action': 'play'}), 'alice gioca su Avventura');
-    expect(testo(const {'tookOver': 'carol'}), 'alice gioca su Avventura (era di carol)');
-    expect(testo(const {'tookOver': 'alice'}), 'alice riprende Avventura');
-    // lock to upload the mods: not a game
-    expect(testo(const {'action': 'push'}), 'alice carica Avventura dall\'app');
-    expect(it.home.eventBadge(EventType.lock, upload: true), 'carica');
-    // «Resume» one's own hung session: not a forcing
-    const resumed = HubEvent(
-      seq: 3,
-      ts: 0,
-      type: EventType.force,
-      actor: 'dave',
-      data: {'from': 'dave', 'released': true},
-    );
-    expect(resumed.isResume, isTrue);
-    expect(it.home.eventBadge(EventType.force, resume: true), 'ripresa');
-    expect(eventBadgeKind(resumed), MsBadgeKind.neutral);
-    expect(
-      it.home
-          .eventText(EventType.force, 'dave', 'Avventura', resumed.data, it.fmt)
-          .map((p) => p.$1)
-          .join(),
-      'dave riprende Avventura',
-    );
-    const forced = HubEvent(
-      seq: 4,
-      ts: 0,
-      type: EventType.force,
-      actor: 'alice',
-      data: {'from': 'dave'},
-    );
-    expect(forced.isResume, isFalse);
-    expect(eventBadgeKind(forced), MsBadgeKind.force);
-    expect(s.home.eventBadge(EventType.lock, upload: true), 'upload');
-    const up = HubEvent(seq: 1, ts: 0, type: EventType.unlock, data: {'action': 'push'});
-    expect(up.isUpload, isTrue);
-    expect(const HubEvent(seq: 2, ts: 0, type: EventType.unlock).isUpload, isFalse);
-    expect(s.home.eventBadge(EventType.ztnet), 'network');
-    for (final type in EventType.all) {
-      expect(s.home.eventBadge(type), isNotEmpty);
-      expect(AppStrings(Lang.it).home.eventBadge(type), isNotEmpty);
-    }
+  test('event colours: resuming your own session is not a takeover', () {
+    HubEvent force(Map<String, Object?> data) =>
+        HubEvent(seq: 3, ts: 0, type: EventType.force, actor: 'dave', data: data);
+    expect(eventBadgeKind(force({'from': 'dave', 'released': true})), MsBadgeKind.neutral);
+    expect(eventBadgeKind(force({'from': 'carol'})), MsBadgeKind.force);
   });
 
   testWidgets('home: golden', (t) async {

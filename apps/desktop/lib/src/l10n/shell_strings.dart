@@ -11,16 +11,12 @@ abstract final class ShellStrings {
   String get appName;
   String get minimize;
   String get maximize;
-  String get close;
   String get home;
   String get servers;
   String get newServer;
   String get settings;
   String get background;
   String prefetching(String server, int percent);
-  String get lockFree;
-  String lockPlaying(String who);
-  String get lockStale;
   String connected(String hub, int latencyMs);
   String get offline;
   String get connecting;
@@ -39,8 +35,6 @@ final class _It implements ShellStrings {
   @override
   String get maximize => 'Ingrandisci';
   @override
-  String get close => 'Chiudi';
-  @override
   String get home => 'Home';
   @override
   String get servers => 'Server';
@@ -52,12 +46,6 @@ final class _It implements ShellStrings {
   String get background => 'In background';
   @override
   String prefetching(String server, int percent) => 'Download anticipato $server $percent%';
-  @override
-  String get lockFree => 'libero';
-  @override
-  String lockPlaying(String who) => who;
-  @override
-  String get lockStale => 'non risponde';
   @override
   String connected(String hub, int latencyMs) => '$hub ($latencyMs ms)';
   @override
@@ -84,8 +72,6 @@ final class _En implements ShellStrings {
   @override
   String get maximize => 'Maximise';
   @override
-  String get close => 'Close';
-  @override
   String get home => 'Home';
   @override
   String get servers => 'Servers';
@@ -97,12 +83,6 @@ final class _En implements ShellStrings {
   String get background => 'In the background';
   @override
   String prefetching(String server, int percent) => 'Pre-downloading $server $percent%';
-  @override
-  String get lockFree => 'free';
-  @override
-  String lockPlaying(String who) => who;
-  @override
-  String get lockStale => 'not responding';
   @override
   String connected(String hub, int latencyMs) => '$hub ($latencyMs ms)';
   @override

@@ -3,8 +3,6 @@
 // Lock labels, tabs and version titles also apply to Home and History.
 import 'package:ms_l10n/ms_l10n.dart';
 
-import 'format_strings.dart';
-
 /// Sync operation (for the outcome titles).
 enum SyncOpName { pull, push, verify }
 
@@ -15,33 +13,11 @@ abstract final class ServerStrings {
   };
 
   // --- common ---
-  String get lockFree;
-  String get lockPlay;
-  String get lockStale;
-  String get you;
   String get tabsLabel;
   String get tabOverview;
   String get tabHistory;
-  String get play;
   String get details;
-  String get copy;
-  String get copied;
-  String get close;
-  String get cancel;
-  String get head;
-  String loaderName(String loader);
-  String minecraft(String version);
-  String get genericFolder;
-  String mods(int n);
-  String gen(int n);
 
-  /// Title of a version.
-  String genTitle({
-    required String kind,
-    required String author,
-    required String message,
-    int? restoredFrom,
-  });
   String statsLabel(int added, int changed, int removed);
 
   // --- «Play» ---
@@ -50,7 +26,6 @@ abstract final class ServerStrings {
   String playingTitle(String who);
   String playingText(String since, int online);
   String copyAddressLabel(String address);
-  String get noAddress;
   String get notifyMe;
   String get notifyOn;
   String lastSignal(String ago);
@@ -58,7 +33,6 @@ abstract final class ServerStrings {
   String get forceAdmin;
   String get mineTitle;
   String get mineText;
-  String get openSession;
   String staleTitle(String who);
   String get staleMineTitle;
   String get staleMineText;
@@ -76,21 +50,14 @@ abstract final class ServerStrings {
   String get willNotify;
 
   // --- on the hub ---
-  String get onHub;
-  String get noVersions;
   String get lastSave;
   String lastSaveValue(String who, String ago);
-  String get status;
-  String get online;
-  String players(int n);
 
   // --- on the PC ---
   String get onPc;
   String toDownload(int files);
   String get upToDate;
   String get folder;
-  String get modpack;
-  String get launch;
   String get launchMissing;
   String copyBehind(int base, int head);
   String get copyNever;
@@ -125,21 +92,17 @@ abstract final class ServerStrings {
   String dirtyText({required bool diverged, required int changed, required int removed});
   String get uploadMine;
   String get downloadAnyway;
-  String get unreachable;
 
   // --- other actions ---
   String get more;
   String get change;
   String get folderLater;
   String firstDownload(String size);
-  String get address;
   String get pull;
   String get push;
   String get verify;
   String get java;
-  String get javaHint;
   String get openFolder;
-  String get settings;
 
   // --- Java dialog ---
   String javaTitle(String name);
@@ -155,7 +118,6 @@ abstract final class ServerStrings {
   String settingsTitle(String name);
   String get folderLabel;
   String get folderHint;
-  String get save;
 
   // --- force and play ---
   String get forceStepAdmin;
@@ -176,7 +138,6 @@ abstract final class ServerStrings {
   String get mayLoseValue;
   String get lastOnHub;
   String get then;
-  String thenValue(String name, int n);
   String get noWait;
   String get yesForce;
   String get forceFailed;
@@ -185,57 +146,13 @@ abstract final class ServerStrings {
 final class _It implements ServerStrings {
   const _It();
   @override
-  String get lockFree => 'Libero';
-  @override
-  String get lockPlay => 'In gioco';
-  @override
-  String get lockStale => 'Non risponde';
-  @override
-  String get you => 'tu';
-  @override
   String get tabsLabel => 'Sezioni del server';
   @override
   String get tabOverview => 'Panoramica';
   @override
   String get tabHistory => 'Storia';
   @override
-  String get play => 'Gioca';
-  @override
   String get details => 'Dettagli';
-  @override
-  String get copy => 'Copia';
-  @override
-  String get copied => 'Copiato negli appunti';
-  @override
-  String get close => 'Chiudi';
-  @override
-  String get cancel => 'Annulla';
-  @override
-  String get head => 'attuale';
-  @override
-  String loaderName(String loader) => _loader(loader);
-  @override
-  String minecraft(String version) => 'Minecraft $version';
-  @override
-  String get genericFolder => 'Cartella generica';
-  @override
-  String mods(int n) => n == 1 ? '1 mod' : '$n mod';
-  @override
-  String gen(int n) => 'versione $n';
-  @override
-  String genTitle({
-    required String kind,
-    required String author,
-    required String message,
-    int? restoredFrom,
-  }) => switch (kind) {
-    'autosave' => 'Salvataggio automatico',
-    'restore' => 'Ripristino della versione ${restoredFrom ?? '?'}',
-    _ =>
-      message.isNotEmpty
-          ? Strings.of(Lang.it).autoMessage(message) ?? message
-          : 'Salvataggio di $author',
-  };
   @override
   String statsLabel(int added, int changed, int removed) => _stats(
     added + changed + removed,
@@ -257,9 +174,6 @@ final class _It implements ServerStrings {
   String copyAddressLabel(String address) => 'Copia indirizzo $address';
 
   @override
-  String get noAddress => 'Indirizzo disponibile quando il server è pronto.';
-
-  @override
   String get notifyMe => 'Avvisa quando è libero';
 
   @override
@@ -275,8 +189,6 @@ final class _It implements ServerStrings {
   @override
   String get mineText =>
       'Se MineSync si è chiuso durante la partita, entro 90 secondi il server risulta «Non risponde» e si può riavviare.';
-  @override
-  String get openSession => 'Apri la sessione';
   @override
   String staleTitle(String who) => 'L\'app di $who non risponde';
   @override
@@ -309,19 +221,9 @@ final class _It implements ServerStrings {
   String get willNotify => 'Riceverai una notifica quando il server sarà libero.';
 
   @override
-  String get onHub => 'Sull\'hub';
-  @override
-  String get noVersions => 'nessuna versione';
-  @override
   String get lastSave => 'Ultimo salvataggio';
   @override
   String lastSaveValue(String who, String ago) => '$who, $ago';
-  @override
-  String get status => 'Stato';
-  @override
-  String get online => 'Online';
-  @override
-  String players(int n) => n == 1 ? '1 giocatore' : '$n giocatori';
 
   @override
   String get onPc => 'Sul tuo PC';
@@ -331,10 +233,6 @@ final class _It implements ServerStrings {
   String get upToDate => 'aggiornato';
   @override
   String get folder => 'Cartella';
-  @override
-  String get modpack => 'Modpack';
-  @override
-  String get launch => 'Avvio';
   @override
   String get launchMissing => 'non trovato';
   @override
@@ -432,8 +330,6 @@ final class _It implements ServerStrings {
   String get uploadMine => 'Carica le modifiche locali';
   @override
   String get downloadAnyway => 'Scarica e tieni un backup';
-  @override
-  String get unreachable => 'Hub non raggiungibile. Controlla che ZeroTier sia attivo.';
 
   @override
   String get more => 'Altro';
@@ -445,8 +341,6 @@ final class _It implements ServerStrings {
   String firstDownload(String size) => '$size da scaricare al primo avvio';
 
   @override
-  String get address => 'Indirizzo';
-  @override
   String get pull => 'Scarica dall\'hub';
   @override
   String get push => 'Carica sull\'hub';
@@ -455,11 +349,7 @@ final class _It implements ServerStrings {
   @override
   String get java => 'Java';
   @override
-  String get javaHint => 'Scegli quale Java usare per questo server.';
-  @override
   String get openFolder => 'Apri cartella';
-  @override
-  String get settings => 'Impostazioni server';
 
   @override
   String javaTitle(String name) => 'Java per $name';
@@ -487,8 +377,6 @@ final class _It implements ServerStrings {
   @override
   String get folderHint =>
       'Per spostare il server, sposta prima la cartella e poi indicala qui. Nessun file viene copiato.';
-  @override
-  String get save => 'Salva';
 
   @override
   String get forceStepAdmin => 'Conferma 1 di 2, solo admin';
@@ -549,8 +437,6 @@ final class _It implements ServerStrings {
   @override
   String get then => 'Poi';
   @override
-  String thenValue(String name, int n) => '$name riparte su questo PC dalla versione $n';
-  @override
   String get noWait => 'Attendi';
   @override
   String get yesForce => 'Forza e gioca';
@@ -561,55 +447,13 @@ final class _It implements ServerStrings {
 final class _En implements ServerStrings {
   const _En();
   @override
-  String get lockFree => 'Free';
-  @override
-  String get lockPlay => 'Playing';
-  @override
-  String get lockStale => 'Not responding';
-  @override
-  String get you => 'you';
-  @override
   String get tabsLabel => 'Server sections';
   @override
   String get tabOverview => 'Overview';
   @override
   String get tabHistory => 'History';
   @override
-  String get play => 'Play';
-  @override
   String get details => 'Details';
-  @override
-  String get copy => 'Copy';
-  @override
-  String get copied => 'Copied to the clipboard';
-  @override
-  String get close => 'Close';
-  @override
-  String get cancel => 'Cancel';
-  @override
-  String get head => 'current';
-  @override
-  String loaderName(String loader) => _loader(loader);
-  @override
-  String minecraft(String version) => 'Minecraft $version';
-  @override
-  String get genericFolder => 'Generic folder';
-  @override
-  String mods(int n) => n == 1 ? '1 mod' : '$n mods';
-  @override
-  String gen(int n) => 'version $n';
-  @override
-  String genTitle({
-    required String kind,
-    required String author,
-    required String message,
-    int? restoredFrom,
-  }) => switch (kind) {
-    'autosave' => 'Autosave',
-    'restore' => 'Restore of version ${restoredFrom ?? '?'}',
-    _ =>
-      message.isNotEmpty ? Strings.of(Lang.en).autoMessage(message) ?? message : 'Saved by $author',
-  };
   @override
   String statsLabel(int added, int changed, int removed) => _stats(
     added + changed + removed,
@@ -631,9 +475,6 @@ final class _En implements ServerStrings {
   String copyAddressLabel(String address) => 'Copy address $address';
 
   @override
-  String get noAddress => 'Address available when the server is ready.';
-
-  @override
   String get notifyMe => 'Notify when free';
 
   @override
@@ -649,8 +490,6 @@ final class _En implements ServerStrings {
   @override
   String get mineText =>
       'If MineSync closed during the session, within 90 seconds the server shows «Not responding» and can be restarted.';
-  @override
-  String get openSession => 'Open the session';
   @override
   String staleTitle(String who) => '$who\'s app is not responding';
   @override
@@ -683,19 +522,9 @@ final class _En implements ServerStrings {
   String get willNotify => 'You will be notified when the server is free.';
 
   @override
-  String get onHub => 'On the hub';
-  @override
-  String get noVersions => 'no versions yet';
-  @override
   String get lastSave => 'Last save';
   @override
   String lastSaveValue(String who, String ago) => '$who, $ago';
-  @override
-  String get status => 'Status';
-  @override
-  String get online => 'Online';
-  @override
-  String players(int n) => n == 1 ? '1 player' : '$n players';
 
   @override
   String get onPc => 'On your PC';
@@ -705,10 +534,6 @@ final class _En implements ServerStrings {
   String get upToDate => 'up to date';
   @override
   String get folder => 'Folder';
-  @override
-  String get modpack => 'Modpack';
-  @override
-  String get launch => 'Start';
   @override
   String get launchMissing => 'not found';
   @override
@@ -805,8 +630,6 @@ final class _En implements ServerStrings {
   String get uploadMine => 'Upload local changes';
   @override
   String get downloadAnyway => 'Download and keep a backup';
-  @override
-  String get unreachable => 'Hub not reachable. Check that ZeroTier is running.';
 
   @override
   String get more => 'More';
@@ -818,8 +641,6 @@ final class _En implements ServerStrings {
   String firstDownload(String size) => '$size to download on first start';
 
   @override
-  String get address => 'Address';
-  @override
   String get pull => 'Download from the hub';
   @override
   String get push => 'Upload to the hub';
@@ -828,11 +649,7 @@ final class _En implements ServerStrings {
   @override
   String get java => 'Java';
   @override
-  String get javaHint => 'Choose which Java to use for this server.';
-  @override
   String get openFolder => 'Open folder';
-  @override
-  String get settings => 'Server settings';
 
   @override
   String javaTitle(String name) => 'Java for $name';
@@ -860,8 +677,6 @@ final class _En implements ServerStrings {
   @override
   String get folderHint =>
       'To move the server, move the folder first and then select it here. No files are copied.';
-  @override
-  String get save => 'Save';
 
   @override
   String get forceStepAdmin => 'Confirmation 1 of 2, admins only';
@@ -918,23 +733,11 @@ final class _En implements ServerStrings {
   @override
   String get then => 'Then';
   @override
-  String thenValue(String name, int n) => '$name restarts on this PC from version $n';
-  @override
   String get noWait => 'Wait';
   @override
   String get yesForce => 'Force and play';
   @override
   String get forceFailed => 'Unable to free the server';
 }
-
-String _loader(String loader) => switch (loader) {
-  'fabric' => 'Fabric',
-  'forge' => 'Forge',
-  'neoforge' => 'NeoForge',
-  'quilt' => 'Quilt',
-  'vanilla' => 'Vanilla',
-  'paper' => 'Paper',
-  _ => loader,
-};
 
 String _stats(int n, String Function(int) some, String none) => n == 0 ? none : some(n);

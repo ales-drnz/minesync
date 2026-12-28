@@ -8,7 +8,6 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:ms_core/ms_core.dart';
-import 'package:ms_l10n/ms_l10n.dart';
 import 'package:ms_minecraft/ms_minecraft.dart' show JavaRuntime;
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
@@ -102,7 +101,7 @@ final class AppDeps {
     this.env = const {},
     this.session = const SessionEnv(),
     this.modpack,
-  }) : makeClient = client ?? ((u) => HubClient(u, userAgent: 'minesync/0.1.8'));
+  }) : makeClient = client ?? ((u) => HubClient(u, userAgent: 'minesync/$minesyncVersion'));
 
   final String configDir;
   final PlatformServices platform;

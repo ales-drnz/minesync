@@ -2,7 +2,6 @@
 // inherited values, exclusions, disk and cleanup, deletion. Different from the
 // hub's Admin area (admin_strings.dart).
 import 'package:ms_l10n/ms_l10n.dart';
-import 'package:ms_protocol/ms_protocol.dart';
 
 abstract final class ServerAdminStrings {
   static ServerAdminStrings of(Lang l) => switch (l) {
@@ -19,7 +18,6 @@ abstract final class ServerAdminStrings {
   String renamed(String name);
   String get idLabel;
   String get profile;
-  String profileName(Profile p);
   String get readOnly;
   String get profileHint;
 
@@ -73,24 +71,12 @@ abstract final class ServerAdminStrings {
   // disk and cleanup
   String get diskTitle;
   String get usagePending;
-  String generations(int n);
   String get reallyUsed;
   String get shareBar;
   String shareOfHub(String pct);
   String hubTotal(String size);
-  String get keepBefore;
-  String get keepAfter;
-  String get keepLabel;
-  String get keepInvalid;
   String gcButton(String server);
-  String gcWould(int n, String size);
-  String get gcNothing;
-  String gcTitle(String server);
   String get irreversible;
-  String gcBody(int keep, int n, String size);
-  String get gcConfirm;
-  String get gcDone;
-  String gcDoneText(int n, String size);
 
   // deletion
   String get dangerTitle;
@@ -124,8 +110,6 @@ final class _It implements ServerAdminStrings {
   String get idLabel => 'id';
   @override
   String get profile => 'Profilo';
-  @override
-  String profileName(Profile p) => p == Profile.minecraft ? 'Minecraft' : 'Cartella generica';
   @override
   String get readOnly => 'sola lettura';
   @override
@@ -232,8 +216,6 @@ final class _It implements ServerAdminStrings {
   @override
   String get usagePending => "Calcolo dello spazio occupato in corso.";
   @override
-  String generations(int n) => n == 1 ? '1 versione' : '$n versioni';
-  @override
   String get reallyUsed => 'occupati effettivamente';
   @override
   String get shareBar => "Quota dello spazio dell'hub";
@@ -242,34 +224,9 @@ final class _It implements ServerAdminStrings {
   @override
   String hubTotal(String size) => '$size in totale';
   @override
-  String get keepBefore => 'Pulizia: mantieni le ultime';
-  @override
-  String get keepAfter => 'versioni';
-  @override
-  String get keepLabel => 'Versioni da mantenere';
-  @override
-  String get keepInvalid => 'Inserisci un numero maggiore di 0';
-  @override
   String gcButton(String server) => 'Pulisci $server…';
   @override
-  String gcWould(int n, String size) =>
-      n == 1 ? 'eliminerebbe 1 versione, ~$size' : 'eliminerebbe $n versioni, ~$size';
-  @override
-  String get gcNothing => 'nessuna versione da eliminare';
-  @override
-  String gcTitle(String server) => 'Pulire $server?';
-  @override
   String get irreversible => 'Irreversibile';
-  @override
-  String gcBody(int keep, int n, String size) =>
-      'Restano le ultime $keep versioni: ne vengono eliminate $n e si liberano circa $size. Operazione irreversibile.';
-  @override
-  String get gcConfirm => 'Pulisci';
-  @override
-  String get gcDone => 'Pulizia completata';
-  @override
-  String gcDoneText(int n, String size) =>
-      n == 1 ? 'Eliminata 1 versione, liberati $size' : 'Eliminate $n versioni, liberati $size';
   @override
   String get dangerTitle => 'Zona pericolosa';
   @override
@@ -315,8 +272,6 @@ final class _En implements ServerAdminStrings {
   String get idLabel => 'id';
   @override
   String get profile => 'Profile';
-  @override
-  String profileName(Profile p) => p == Profile.minecraft ? 'Minecraft' : 'Generic folder';
   @override
   String get readOnly => 'read only';
   @override
@@ -423,8 +378,6 @@ final class _En implements ServerAdminStrings {
   @override
   String get usagePending => 'Calculating the space used.';
   @override
-  String generations(int n) => n == 1 ? '1 version' : '$n versions';
-  @override
   String get reallyUsed => 'actually used';
   @override
   String get shareBar => "Share of the hub's space";
@@ -433,34 +386,9 @@ final class _En implements ServerAdminStrings {
   @override
   String hubTotal(String size) => '$size in total';
   @override
-  String get keepBefore => 'Cleanup: keep the last';
-  @override
-  String get keepAfter => 'versions';
-  @override
-  String get keepLabel => 'Versions to keep';
-  @override
-  String get keepInvalid => 'Enter a number greater than 0';
-  @override
   String gcButton(String server) => 'Clean $server…';
   @override
-  String gcWould(int n, String size) =>
-      n == 1 ? 'would delete 1 version, ~$size' : 'would delete $n versions, ~$size';
-  @override
-  String get gcNothing => 'no versions to delete';
-  @override
-  String gcTitle(String server) => 'Clean $server?';
-  @override
   String get irreversible => 'Irreversible';
-  @override
-  String gcBody(int keep, int n, String size) =>
-      'The last $keep versions stay: $n are deleted and about $size is freed. This cannot be undone.';
-  @override
-  String get gcConfirm => 'Clean';
-  @override
-  String get gcDone => 'Cleanup done';
-  @override
-  String gcDoneText(int n, String size) =>
-      n == 1 ? '1 version deleted, $size freed' : '$n versions deleted, $size freed';
   @override
   String get dangerTitle => 'Danger zone';
   @override

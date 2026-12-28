@@ -121,25 +121,25 @@ class _Heading extends StatelessWidget {
     final lock = sp == null
         ? null
         : switch (lockViewOf(sp)) {
-            LockView.free => MsLock(label: o.lockFree),
+            LockView.free => MsLock(label: s.lock.free),
             LockView.play => MsLock(
-              label: o.lockPlay,
+              label: s.lock.playing,
               state: MsLockState.play,
               meta: l!.info.players.isEmpty
                   ? l.name
                   : '${l.name}, ${o.online(l.info.players.length)}',
             ),
-            LockView.stale => MsLock(label: o.lockStale, state: MsLockState.stale, meta: l!.name),
+            LockView.stale => MsLock(label: s.lock.stale, state: MsLockState.stale, meta: l!.name),
           };
     final chips = <Widget>[
       if (sp?.profile == Profile.generic)
-        MsChip(o.genericFolder)
+        MsChip(s.world.genericFolder)
       else ...[
-        if (w?.mcVersion != null) MsChip(o.minecraft(w!.mcVersion)),
-        if (w?.loader case final lo? when lo != Loader.vanilla)
-          MsChip(o.loader(loaderName(lo), w!.loaderVersion)),
-        if (w?.loader == Loader.vanilla) MsChip(loaderName(Loader.vanilla)),
-        if (w != null && w.mods > 0) MsChip(o.mods(w.mods)),
+        if (w?.mcVersion != null) MsChip(s.world.minecraft(w!.mcVersion)),
+        if (w?.loader case final lo?)
+          // the version of a vanilla server is the one of Minecraft
+          MsChip(s.world.loader(lo.name, lo == Loader.vanilla ? null : w!.loaderVersion)),
+        if (w != null && w.mods > 0) MsChip(s.world.mods(w.mods)),
       ],
       if (usage != null) MsChip(sv.onHub(s.fmt.size(usage.logical))),
     ];

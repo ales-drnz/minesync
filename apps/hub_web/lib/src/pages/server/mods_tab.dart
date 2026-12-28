@@ -9,7 +9,6 @@ import 'package:ms_ui/ms_ui.dart';
 import '../../api/pack_file.dart';
 import '../../l10n/l10n.dart';
 import '../../state/hub_state.dart';
-import '../../widgets/lock_view.dart';
 import '../../widgets/page.dart';
 import 'pack_card.dart';
 import 'server_data.dart';
@@ -159,7 +158,7 @@ class _ModsTabState extends State<ModsTab> {
             iconTone: MsTextTone.info,
           ),
           MsStat(
-            value: lo == null ? '—' : loaderName(lo),
+            value: lo == null ? '—' : s.world.loader(lo.name),
             label: v.loaderLabel(list.chip.loaderVersion),
             icon: const MsIcon(MsIcons.gear),
           ),
@@ -406,7 +405,7 @@ class ModDetail extends StatelessWidget {
                         gap: 8,
                         children: [
                           if (m.version != null) MsChip(m.version!, tone: MsChipTone.accent),
-                          if (m.loader != null) MsChip(loaderName(m.loader!)),
+                          if (m.loader != null) MsChip(context.s.world.loader(m.loader!.name)),
                           if (m.mcVersion != null) MsChip('MC ${m.mcVersion}'),
                         ],
                       ),

@@ -9,8 +9,7 @@ import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 import 'package:ms_log/ms_log.dart';
-
-import '../state/session_state.dart' show appVersion;
+import 'package:ms_protocol/ms_protocol.dart';
 
 /// An error to show: reference (also in the log), error and stack.
 final class ReportedError {
@@ -103,7 +102,7 @@ Map<String, String> diagnosticsHeader({
   final up = sys == null ? null : DateTime.now().difference(sys.startedAt);
   return {
     'MineSync':
-        '$appVersion${env['MINESYNC_VERSION'] == null ? '' : ' (installata ${env['MINESYNC_VERSION']})'}',
+        '$minesyncVersion${env['MINESYNC_VERSION'] == null ? '' : ' (installata ${env['MINESYNC_VERSION']})'}',
     'sistema': '${Platform.operatingSystem} ${Platform.operatingSystemVersion}',
     'dart': Platform.version.split(' ').first,
     'lingua': Platform.localeName,

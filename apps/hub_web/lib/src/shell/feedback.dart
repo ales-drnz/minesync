@@ -33,14 +33,14 @@ Future<void> copyText(BuildContext context, String text) async {
   final s = context.s;
   final toasts = ToastScope.of(context);
   await HubStateScope.read(context).platform.copy(text);
-  toasts.show(MsToastData(title: s.shell.copied, tone: MsToastTone.ok));
+  toasts.show(MsToastData(title: s.actions.copied, tone: MsToastTone.ok));
 }
 
 /// User text for an error.
 String errorText(WebStrings s, Object e) => switch (e) {
-  ApiError() => s.common.apiError(e.code, e.details),
-  HubOffline() => s.common.offlineError,
-  _ => s.common.unexpected('$e'),
+  ApiError() => s.errors.api(e.code, e.details),
+  HubOffline() => s.errors.offline,
+  _ => s.errors.unexpected('$e'),
 };
 
 /// Confirms an irreversible action by making the user type [name] (e.g.
@@ -53,7 +53,7 @@ Future<bool> confirmByName(
   required String confirmLabel,
   String? help,
 }) {
-  final s = context.s.common;
+  final s = context.s.actions;
   return showMsTypeToConfirm(
     context: context,
     title: title,

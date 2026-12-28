@@ -79,13 +79,11 @@ host_platform() {
 HOST=$(host_platform)
 [[ $HOST == "$PLATFORM" ]] || die "$PLATFORM is built on $PLATFORM (here: $HOST)"
 
-# The version constants in the code must match VERSION: the app shows it and
+# The version constant in the code must match VERSION: the app shows it and
 # sends it to the hub, the launcher uses the one of the folder.
-for f in apps/desktop/lib/src/state/session_state.dart:appVersion apps/cli/lib/minesync_cli.dart:cliVersion; do
-	file=${f%%:*} name=${f##*:}
-	got=$(sed -n "s/^const String $name = '\(.*\)';/\1/p" "$REPO/$file")
-	[[ $got == "$VERSION" ]] || die "$file: $name = '$got', VERSION = '$VERSION'"
-done
+version_dart=packages/ms_protocol/lib/src/version.dart
+got=$(sed -n "s/^const String minesyncVersion = '\(.*\)';/\1/p" "$REPO/$version_dart")
+[[ $got == "$VERSION" ]] || die "$version_dart: minesyncVersion = '$got', VERSION = '$VERSION'"
 
 if [[ -z ${MINESYNC_UPDATE_PUBKEY:-} ]]; then
 	log "WARNING: MINESYNC_UPDATE_PUBKEY is empty, the app will not self-update"

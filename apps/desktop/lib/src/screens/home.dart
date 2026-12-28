@@ -107,7 +107,7 @@ class _OfflineAlert extends StatelessWidget {
       text: s.offlineText(app.deps.retryEvery.inSeconds),
       actions: [
         MsButton(
-          label: s.retry,
+          label: context.s.actions.retry,
           size: MsButtonSize.sm,
           icon: const MsIcon(MsIcons.refresh),
           onPressed: app.retry,
@@ -213,12 +213,7 @@ class _ServerCardState extends State<_ServerCard> {
     // the copy on this PC if there is one, otherwise what the hub knows of HEAD
     final loader = layout?.loader ?? sp.world?.loader?.name;
     final mc = layout?.mcVersion ?? sp.world?.mcVersion;
-    final kind = sp.profile == Profile.generic
-        ? [sv.genericFolder]
-        : [
-            if (loader != null) sv.loaderName(loader),
-            if (mc != null) sv.minecraft(mc) else 'Minecraft',
-          ];
+    final kind = strings.world.facts(profile: sp.profile, minecraft: mc, loader: loader);
     final last = sp.lastSession;
     // as tall as the button beside it («Play», «Copy address»…)
     final details = MsButton(
@@ -313,7 +308,7 @@ class _ServerCardState extends State<_ServerCard> {
             children: switch (view) {
               LockView.free => [
                 MsButton(
-                  label: sv.play,
+                  label: strings.actions.play,
                   variant: MsButtonVariant.primary,
                   icon: const MsIcon(MsIcons.play),
                   onPressed: () => startPlay(app, sp.id),
@@ -323,9 +318,9 @@ class _ServerCardState extends State<_ServerCard> {
               LockView.play => [
                 if (address != null)
                   MsButton(
-                    label: s.copyAddress,
+                    label: strings.actions.copyAddress,
                     icon: const MsIcon(MsIcons.copy),
-                    onPressed: () => copyText(context, address, sv.copied),
+                    onPressed: () => copyText(context, address, strings.actions.copied),
                   ),
                 details,
               ],
@@ -452,28 +447,25 @@ class _ActivityPanelState extends State<_ActivityPanel> {
                         SizedBox(
                           width: PixelScope.of(context).d(116),
                           child: MsBadge(
-                            s.eventBadge(e.type, upload: e.isUpload, resume: e.isResume),
+                            strings.events.badge(e.type, upload: e.isUpload, resume: e.isResume),
                             kind: eventBadgeKind(e),
                           ),
                         ),
                       ],
                     ),
                     titleSpans: [
-                      for (final p in s.eventText(
-                        e.type,
-                        e.actor,
-                        e.space == null ? null : (app.space(e.space!)?.name ?? e.space),
-                        e.data,
-                        strings.fmt,
-                      ))
+                      for (final p in strings.events.text(e, _serverName(app, e), strings.fmt))
                         MsSpan(p.$1, strong: p.$2),
                     ],
+                    meta: listMeta(strings.events.meta(e, _serverName(app, e))),
                   ),
               ],
             ),
     );
   }
 }
+
+String? _serverName(AppState app, HubEvent e) => e.space == null ? null : app.space(e.space!)?.name;
 
 class _EmptyHome extends StatelessWidget {
   const _EmptyHome();

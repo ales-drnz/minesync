@@ -65,17 +65,15 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 
   List<GenerationSummary> _visible(SpaceState ss) {
-    final q = _query.text.trim().toLowerCase();
+    final versions = context.s.versions;
     return [
       for (final g in ss.history)
         if (switch (_filter) {
               _Filter.all => true,
-              _Filter.saves => g.kind == GenerationKind.push,
+              _Filter.saves => g.kind != GenerationKind.restore,
               _Filter.restores => g.kind == GenerationKind.restore,
             } &&
-            (q.isEmpty ||
-                g.author.toLowerCase().contains(q) ||
-                g.message.toLowerCase().contains(q)))
+            versions.matches(g, _query.text))
           g,
     ];
   }
@@ -184,7 +182,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     return MsPanel(
       fillBody: scroll,
       title: s.versions,
-      actions: [MsText.small(s.count(sp.headN), tone: MsTextTone.secondary)],
+      actions: [MsText.small(strings.versions.count(sp.headN), tone: MsTextTone.secondary)],
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -202,17 +200,17 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 semanticLabel: s.filterLabel,
                 value: _filter,
                 segments: [
-                  MsSegment(value: _Filter.all, label: s.all),
-                  MsSegment(value: _Filter.saves, label: s.sessions),
-                  MsSegment(value: _Filter.restores, label: s.restores),
+                  MsSegment(value: _Filter.all, label: strings.versions.filterAll),
+                  MsSegment(value: _Filter.saves, label: strings.versions.filterSaves),
+                  MsSegment(value: _Filter.restores, label: strings.versions.filterRestores),
                 ],
                 onChanged: (f) => setState(() => _filter = f),
               );
               final search = MsTextInput(
                 controller: _query,
                 dense: true,
-                placeholder: s.searchPlaceholder,
-                semanticLabel: s.searchLabel,
+                placeholder: strings.versions.searchHint,
+                semanticLabel: strings.versions.searchLabel,
               );
               if (box.maxWidth < g.d(560)) {
                 return MsStack(
@@ -236,7 +234,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
             MsAlert(
               tone: MsAlertTone.err,
               title: s.loadError,
-              actions: [MsButton(label: s.retry, size: MsButtonSize.sm, onPressed: ss.loadHistory)],
+              actions: [
+                MsButton(
+                  label: strings.actions.retry,
+                  size: MsButtonSize.sm,
+                  onPressed: ss.loadHistory,
+                ),
+              ],
             )
           else if (list.isEmpty)
             Padding(
@@ -251,10 +255,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
           else if (scroll)
             // down to the bottom of the panel, with the rows scrolling inside
             Expanded(
-              child: MsList(fill: true, semanticLabel: s.listLabel(sp.name), children: rows),
+              child: MsList(
+                fill: true,
+                semanticLabel: strings.versions.listLabel(sp.name),
+                children: rows,
+              ),
             )
           else
-            MsList(semanticLabel: s.listLabel(sp.name), children: rows),
+            MsList(semanticLabel: strings.versions.listLabel(sp.name), children: rows),
           // the actions sit on the right, as in the panel footers
           if (!ss.historyEnd && ss.history.isNotEmpty)
             Align(
@@ -321,19 +329,13 @@ class _Detail extends StatelessWidget {
     final app = AppStateScope.of(context);
     final strings = context.s;
     final s = strings.history;
-    final sv = strings.server;
     final f = strings.fmt;
     final admin = app.me?.admin ?? false;
     final isHead = gen.n == space.headN;
     final free = space.lock == null || space.lock!.stale;
     // restore is offered only to admins and never for the current version
     final canOffer = admin && !isHead;
-    final title = sv.genTitle(
-      kind: gen.kind.name,
-      author: gen.author,
-      message: gen.message,
-      restoredFrom: gen.restoredFrom,
-    );
+    final title = strings.versions.title(gen);
     return MsPanel(
       fillBody: scroll,
       raised: true,
@@ -404,7 +406,7 @@ class _Detail extends StatelessWidget {
                     MsMeta([
                       f.whenLong(app.localTime(gen.ts), app.now()),
                       f.size(gen.stats.size),
-                      s.filesN(gen.stats.files),
+                      strings.versions.files(gen.stats.files),
                       gen.parent > 0 ? s.fromN(gen.parent) : s.firstVersion,
                     ]),
                   ],
@@ -433,7 +435,7 @@ class _Detail extends StatelessWidget {
   Widget _diff(BuildContext context, AsyncSnapshot<GenerationDiff> snap) {
     final strings = context.s;
     final s = strings.history;
-    if (snap.hasError) return MsText.small(s.diffError, tone: MsTextTone.err);
+    if (snap.hasError) return MsText.small(strings.versions.diffError, tone: MsTextTone.err);
     final d = snap.data;
     if (d == null) return const MsSkeleton.text();
     final files = switch (tab) {
@@ -474,13 +476,22 @@ class _Detail extends StatelessWidget {
           alignment: Alignment.centerLeft,
           child: MsSegmented<_DiffTab>(
             expand: true,
-            semanticLabel: s.diffLabel(d.parent),
+            semanticLabel: strings.versions.diffWith(d.parent),
             value: tab,
             onChanged: onTab,
             segments: [
-              MsSegment(value: _DiffTab.added, label: '${s.added} ${d.added.length}'),
-              MsSegment(value: _DiffTab.changed, label: '${s.changed} ${d.changed.length}'),
-              MsSegment(value: _DiffTab.removed, label: '${s.removed} ${d.removed.length}'),
+              MsSegment(
+                value: _DiffTab.added,
+                label: '${strings.versions.added} ${d.added.length}',
+              ),
+              MsSegment(
+                value: _DiffTab.changed,
+                label: '${strings.versions.changed} ${d.changed.length}',
+              ),
+              MsSegment(
+                value: _DiffTab.removed,
+                label: '${strings.versions.removed} ${d.removed.length}',
+              ),
             ],
           ),
         ),
@@ -497,27 +508,35 @@ class _Detail extends StatelessWidget {
     final ok = await showMsDialog<bool>(
       context: context,
       builder: (ctx) => MsDialog(
-        title: s.restoreTitle(gen.n),
+        title: strings.versions.restoreTitle(gen.n),
         icon: const MsIcon(MsIcons.history),
         onDismiss: () => Navigator.of(ctx).pop(false),
         body: MsStack(
           children: [
-            RichLine(s.restoreBody(n: gen.n, next: next, head: space.headN, who: gen.author)),
-            MsFacts([MsFact(s.nextPlayer, s.nextPlayerValue)]),
+            RichLine(
+              strings.versions.restoreBody(
+                gen,
+                head: space.headN,
+                when: strings.fmt.when(app.localTime(gen.ts), app.now()),
+              ),
+            ),
+            MsFacts([MsFact(strings.versions.nextPlayer, strings.versions.startsFrom(next))]),
             MsText.small(
-              l == null ? s.lockFree(space.name) : s.lockBusy(space.name, l.name),
+              l == null
+                  ? s.lockFree(space.name)
+                  : strings.versions.restoreBlocked(l.name, space.name),
               tone: MsTextTone.secondary,
             ),
           ],
         ),
         actions: [
           MsButton(
-            label: strings.server.cancel,
+            label: strings.actions.cancel,
             autofocus: true,
             onPressed: () => Navigator.of(ctx).pop(false),
           ),
           MsButton(
-            label: s.restoreConfirm(next),
+            label: strings.versions.restoreConfirm(next),
             variant: MsButtonVariant.primary,
             onPressed: () => Navigator.of(ctx).pop(true),
           ),
@@ -527,7 +546,7 @@ class _Detail extends StatelessWidget {
     if (ok != true || !context.mounted) return;
     try {
       final g = await app.restore(space.id, gen.n);
-      if (context.mounted) toast(context, s.restored(gen.n, g.n));
+      if (context.mounted) toast(context, strings.versions.restored(gen.n, g.n));
       unawaited(state.loadHistory());
     } on Object catch (e) {
       if (context.mounted) {

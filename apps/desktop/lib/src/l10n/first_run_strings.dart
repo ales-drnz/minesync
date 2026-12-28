@@ -1,8 +1,6 @@
 // First-run texts: welcome, connecting to the hub, errors, ready.
 import 'package:ms_l10n/ms_l10n.dart';
 
-import 'format_strings.dart';
-
 abstract final class FirstRunStrings {
   static FirstRunStrings of(Lang l) => switch (l) {
     Lang.it => const _It(),
@@ -32,7 +30,6 @@ abstract final class FirstRunStrings {
   String get checkReach;
   String get checkWho;
   String get connectingButton;
-  String get cancel;
 
   String get errNotMemberTitle;
   String get errNotMemberText;
@@ -45,7 +42,6 @@ abstract final class FirstRunStrings {
   String get whatToDo;
   List<Rich> get todo;
   String get untouched;
-  String get retry;
   String get changeAddress;
   String get copyDetails;
   String get copied;
@@ -113,8 +109,6 @@ final class _It implements FirstRunStrings {
   String get checkWho => 'Identificazione tramite la rete ZeroTier';
   @override
   String get connectingButton => 'Connessione…';
-  @override
-  String get cancel => 'Annulla';
 
   @override
   String get errNotMemberTitle => 'PC non presente nella rete ZeroTier';
@@ -147,8 +141,6 @@ final class _It implements FirstRunStrings {
   ];
   @override
   String get untouched => 'Nessuna modifica su questo PC.';
-  @override
-  String get retry => 'Riprova';
   @override
   String get changeAddress => 'Cambia indirizzo';
   @override
@@ -245,8 +237,6 @@ final class _En implements FirstRunStrings {
   String get checkWho => 'Identifying through the ZeroTier network';
   @override
   String get connectingButton => 'Connecting…';
-  @override
-  String get cancel => 'Cancel';
 
   @override
   String get errNotMemberTitle => 'PC not on the ZeroTier network';
@@ -278,8 +268,6 @@ final class _En implements FirstRunStrings {
   ];
   @override
   String get untouched => 'No changes were made on this PC.';
-  @override
-  String get retry => 'Try again';
   @override
   String get changeAddress => 'Change address';
   @override

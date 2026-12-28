@@ -33,13 +33,11 @@ abstract final class PackStrings {
   String get noPackTitle;
   String vanillaText(String server, String mc, String address);
   String get notManagedText;
-  String get copyAddress;
   String missingTitle(int n);
   String missingText(String names);
   String openPage(String name);
   String get adminNote;
   String get loadError;
-  String side(String side);
   String get optional;
   String get disabled;
 
@@ -48,7 +46,6 @@ abstract final class PackStrings {
 
   /// Tooltip of the icon of a players-only mod.
   String get sideClientTip;
-  String get manual;
 }
 
 final class _It extends PackStrings {
@@ -105,8 +102,6 @@ final class _It extends PackStrings {
   String get notManagedText =>
       'Le mod di questo server non sono ancora gestite dall\'app. Un admin deve aprire la scheda Mod nell\'app MineSync e applicare una volta.';
   @override
-  String get copyAddress => 'Copia indirizzo';
-  @override
   String missingTitle(int n) => n == 1 ? '1 mod non è nel file' : '$n mod non sono nel file';
   @override
   String missingText(String names) =>
@@ -119,12 +114,6 @@ final class _It extends PackStrings {
   @override
   String get loadError => 'Impossibile leggere il pacchetto.';
   @override
-  String side(String side) => switch (side) {
-    'client' => 'client',
-    'server' => 'server',
-    _ => 'client e server',
-  };
-  @override
   String get optional => 'facoltativa per i giocatori';
   @override
   String get disabled => 'disattivata';
@@ -132,8 +121,6 @@ final class _It extends PackStrings {
   String get sideServerTip => 'Solo sul server: i giocatori non la scaricano';
   @override
   String get sideClientTip => 'Solo per i giocatori: il server non la carica';
-  @override
-  String get manual => 'aggiunta a mano';
 }
 
 final class _En extends PackStrings {
@@ -191,8 +178,6 @@ final class _En extends PackStrings {
   String get notManagedText =>
       'The mods of this server are not managed by the app yet. An admin needs to open the Mods tab in the MineSync app and apply once.';
   @override
-  String get copyAddress => 'Copy address';
-  @override
   String missingTitle(int n) => n == 1 ? '1 mod is not in the file' : '$n mods are not in the file';
   @override
   String missingText(String names) =>
@@ -205,12 +190,6 @@ final class _En extends PackStrings {
   @override
   String get loadError => 'Unable to read the pack.';
   @override
-  String side(String side) => switch (side) {
-    'client' => 'client',
-    'server' => 'server',
-    _ => 'client and server',
-  };
-  @override
   String get optional => 'optional for players';
   @override
   String get disabled => 'off';
@@ -218,6 +197,4 @@ final class _En extends PackStrings {
   String get sideServerTip => 'Server only: players do not download it';
   @override
   String get sideClientTip => 'Players only: the server does not load it';
-  @override
-  String get manual => 'added by hand';
 }

@@ -207,12 +207,14 @@ class ProtectionSection extends StatelessWidget {
     if (ex != null) {
       final files = ex.head!.stats.files;
       example = files < minFiles
-          ? MsText.small(s.exampleSmall(ex.name, s.number(files), s.number(minFiles)))
+          ? MsText.small(
+              s.exampleSmall(ex.name, context.s.fmt.number(files), context.s.fmt.number(minFiles)),
+            )
           : MsText.rich([
               for (final (t, b) in s.example(
                 ex.name,
-                s.number(files),
-                s.number(files * pct ~/ 100),
+                context.s.fmt.number(files),
+                context.s.fmt.number(files * pct ~/ 100),
               ))
                 MsSpan(t, strong: b),
             ], kind: MsTextKind.small);
@@ -270,7 +272,7 @@ class ProtectionSection extends StatelessWidget {
           label: s.minFiles,
           hint: s.minFilesHint,
           unit: s.unitFiles,
-          text: (v) => s.number(v! as int),
+          text: (v) => context.s.fmt.number(v! as int),
           last: true,
         ),
         OwnValuesAlert(

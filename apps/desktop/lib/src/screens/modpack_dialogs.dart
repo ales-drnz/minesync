@@ -46,7 +46,7 @@ List<MsSegment<PackSide>> sideSegments(ModpackStrings s) => [
 ];
 
 /// Name of a loader.
-String loaderLabel(BuildContext context, Loader l) => context.s.server.loaderName(l.name);
+String loaderLabel(BuildContext context, Loader l) => context.s.world.loader(l.name);
 
 /// Reason for a block in words.
 String blockerText(ModpackStrings s, Blocker b, String Function(String id) name) => s.blockReason(
@@ -124,7 +124,7 @@ class AddDialog extends StatelessWidget {
         ),
         actions: [
           MsButton(
-            label: s.close,
+            label: context.s.actions.close,
             variant: MsButtonVariant.primary,
             onPressed: () => Navigator.of(context).pop(false),
           ),
@@ -162,7 +162,10 @@ class AddDialog extends StatelessWidget {
         ],
       ),
       actions: [
-        MsButton(label: s.cancel, onPressed: () => Navigator.of(context).pop(false)),
+        MsButton(
+          label: context.s.actions.cancel,
+          onPressed: () => Navigator.of(context).pop(false),
+        ),
         MsButton(
           label: s.addButton(n),
           variant: MsButtonVariant.primary,
@@ -400,7 +403,10 @@ class _CurseForgeDialogState extends State<CurseForgeDialog> {
         ],
       ),
       actions: [
-        MsButton(label: s.cancel, onPressed: () => Navigator.of(context).pop(false)),
+        MsButton(
+          label: context.s.actions.cancel,
+          onPressed: () => Navigator.of(context).pop(false),
+        ),
         MsButton(label: s.cfHaveFile, loading: _busy, onPressed: _busy ? null : _use),
         if (page != null)
           MsButton(
@@ -491,7 +497,7 @@ class _LockedApplyDialogState extends State<LockedApplyDialog> {
         ],
       ),
       actions: [
-        MsButton(label: s.close, onPressed: () => Navigator.of(context).pop(false)),
+        MsButton(label: context.s.actions.close, onPressed: () => Navigator.of(context).pop(false)),
         MsButton(
           label: s.wait,
           variant: MsButtonVariant.primary,
@@ -595,7 +601,10 @@ class ApplyConfirmDialog extends StatelessWidget {
         ],
       ),
       actions: [
-        MsButton(label: s.cancel, onPressed: () => Navigator.of(context).pop(false)),
+        MsButton(
+          label: context.s.actions.cancel,
+          onPressed: () => Navigator.of(context).pop(false),
+        ),
         MsButton(
           label: s.confirmApply,
           variant: MsButtonVariant.primary,
@@ -656,7 +665,7 @@ class RemoveDialog extends StatelessWidget {
       ),
       actions: [
         MsButton(
-          label: s.cancel,
+          label: context.s.actions.cancel,
           autofocus: true,
           onPressed: () => Navigator.of(context).pop(false),
         ),

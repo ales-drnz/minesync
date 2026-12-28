@@ -7,12 +7,12 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter/widgets.dart';
 import 'package:ms_core/ms_core.dart';
-import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
 
 import '../app.dart' show ToastScope;
 import '../l10n/l10n.dart';
 import '../platform/platform.dart' show UpdateService;
+import '../screens/common.dart' show errorText;
 import '../state/app_state.dart';
 
 /// Body paragraph of a dialog.
@@ -138,7 +138,10 @@ class _ConflictDialogState extends State<ConflictDialog> {
         ),
         Align(
           alignment: Alignment.centerRight,
-          child: MsButton(label: t.cancel, onPressed: () => widget.onChoice(ConflictChoice.cancel)),
+          child: MsButton(
+            label: context.s.actions.cancel,
+            onPressed: () => widget.onChoice(ConflictChoice.cancel),
+          ),
         ),
       ],
     );
@@ -152,78 +155,6 @@ Future<ConflictChoice> showConflictDialog(BuildContext context, ConflictFacts fa
     builder: (ctx) => ConflictDialog(facts: facts, onChoice: (c) => Navigator.of(ctx).pop(c)),
   );
   return r ?? ConflictChoice.cancel;
-}
-
-// --- 3-4 · force and play ----------------------------------------------------
-
-/// Double confirmation to take someone else's lock (without typing the name).
-/// True only after the second confirmation.
-Future<bool> showForceDialog(
-  BuildContext context, {
-  required String server,
-  required LockHolder lock,
-  GenerationSummary? head,
-  DateTime? now,
-}) {
-  final t = context.s.dialogs;
-  final ss = context.s.session;
-  final friends = lock.info.players.where((p) => p != lock.name).length;
-  final at = now ?? DateTime.now();
-  final headAt = head == null ? null : DateTime.fromMillisecondsSinceEpoch(head.ts);
-  final f = context.s.fmt;
-  final ago = headAt == null || f.otherDay(headAt, at) ? null : ss.ago(at.difference(headAt));
-  return showMsTwoStepConfirm(
-    context: context,
-    secondCancelGoesBack: false,
-    first: MsConfirmStep(
-      step: lock.stale ? t.forceStep1Stale : t.forceStep1,
-      title: t.forceTitle(server),
-      icon: const MsIcon(MsIcons.unlock),
-      cancelLabel: t.cancel,
-      confirmLabel: t.continueLabel,
-      body: MsStack(
-        gap: 12,
-        children: [
-          MsRow(
-            wrap: false,
-            children: [
-              MsAvatar(lock.name, semanticLabel: ss.avatarOf(lock.name)),
-              Expanded(
-                child: _p(
-                  lock.stale ? t.forceTextStale(lock.name) : t.forceText(lock.name, friends),
-                ),
-              ),
-            ],
-          ),
-          MsFacts([
-            if (headAt != null) MsFact(t.lastSafe, t.lastSafeValue(ago, f.clockOn(headAt, at))),
-            MsFact(t.risk, t.riskValue(lock.name)),
-          ]),
-          if (!lock.stale) _p(t.forceHint, tone: MsTextTone.secondary, small: true),
-        ],
-      ),
-    ),
-    second: MsConfirmStep(
-      step: t.forceStep2,
-      title: t.forceTitle2,
-      icon: const MsIcon(MsIcons.warn),
-      cancelLabel: t.noWait,
-      confirmLabel: t.yesForce,
-      confirmIcon: const MsIcon(MsIcons.play),
-      body: MsStack(
-        gap: 12,
-        children: [
-          _p(t.forceText2),
-          MsFacts([
-            MsFact(lock.name, t.disconnected(friends)),
-            MsFact(t.mayLose, t.mayLoseValue),
-            if (headAt != null && ago != null) MsFact(t.lastHubSave, '${hhmm(headAt)} ($ago)'),
-            if (head != null) MsFact(t.then, t.thenValue(server)),
-          ]),
-        ],
-      ),
-    ),
-  );
 }
 
 // --- 5 · close with an active session ----------------------------------------
@@ -532,7 +463,7 @@ class EulaDialog extends StatelessWidget {
         ],
       ),
       actions: [
-        MsButton(label: t.cancel, onPressed: () => onAnswer(false)),
+        MsButton(label: context.s.actions.cancel, onPressed: () => onAnswer(false)),
         MsButton(
           label: t.eulaAccept,
           variant: MsButtonVariant.primary,
@@ -581,7 +512,7 @@ class StartErrorDialog extends StatelessWidget {
       EulaDeclined() => t.eulaDeclinedText,
       GuardMissing() => t.guardMissingText,
       ServerStillRunning() => t.serverStillRunningText,
-      _ => t.describeError(context.s.common, e),
+      _ => errorText(context.s, e),
     };
     final disk = e is SyncException && e.kind == SyncErrorKind.localDiskFull;
     return MsDialog(
@@ -610,9 +541,9 @@ class StartErrorDialog extends StatelessWidget {
             icon: const MsIcon(MsIcons.gear),
             onPressed: () => onAction(StartErrorAction.settings),
           ),
-        MsButton(label: t.close, onPressed: () => onAction(StartErrorAction.close)),
+        MsButton(label: context.s.actions.close, onPressed: () => onAction(StartErrorAction.close)),
         MsButton(
-          label: t.retry,
+          label: context.s.actions.retry,
           variant: MsButtonVariant.primary,
           icon: const MsIcon(MsIcons.refresh),
           autofocus: true,
@@ -659,7 +590,7 @@ class CrashDialog extends StatelessWidget {
       body: MsStack(
         gap: 12,
         children: [
-          _p(t.crashText(server, hhmm(crash.at), crash.savedN, r)),
+          _p(t.crashText(server, context.s.fmt.clock(crash.at), crash.savedN, r)),
           if (r)
             MsStack(
               gap: 4,
@@ -685,7 +616,12 @@ class CrashDialog extends StatelessWidget {
                 liveLabel: (_) => '',
                 lines: [
                   for (final l in crash.lastErrors)
-                    MsConsoleLine(l, time: hhmmss(crash.at), level: 'ERR', kind: MsLineKind.err),
+                    MsConsoleLine(
+                      l,
+                      time: context.s.fmt.clockSeconds(crash.at),
+                      level: 'ERR',
+                      kind: MsLineKind.err,
+                    ),
                 ],
               ),
             ),
@@ -704,7 +640,11 @@ class CrashDialog extends StatelessWidget {
         if (r)
           MsButton(label: t.dontRestart, onPressed: () => onAction(CrashAction.dontRestart))
         else
-          MsButton(label: t.close, autofocus: true, onPressed: () => onAction(CrashAction.close)),
+          MsButton(
+            label: context.s.actions.close,
+            autofocus: true,
+            onPressed: () => onAction(CrashAction.close),
+          ),
       ],
     );
   }
@@ -749,7 +689,6 @@ class SessionEndedDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.s.dialogs;
-    final ss = context.s.session;
     final s = session;
     final start = s.startedAt;
     final end = s.endedAt ?? s.now();
@@ -763,14 +702,15 @@ class SessionEndedDialog extends StatelessWidget {
         children: [
           _p(s.finalUploadFailed ? t.endedNotUploaded(s.name) : t.endedText(s.name)),
           MsFacts([
-            if (start != null) MsFact(t.endedDuration, ss.duration(end.difference(start))),
+            if (start != null)
+              MsFact(t.endedDuration, context.s.fmt.duration(end.difference(start))),
             if (s.seenPlayers.isNotEmpty) MsFact(t.endedPlayers, s.seenPlayers.join(', ')),
-            MsFact(t.endedLastSave, saved == null ? t.endedNoSave : hhmm(saved.at)),
+            MsFact(t.endedLastSave, saved == null ? t.endedNoSave : context.s.fmt.clock(saved.at)),
           ]),
         ],
       ),
       actions: [
-        MsButton(label: t.close, autofocus: true, onPressed: onClose),
+        MsButton(label: context.s.actions.close, autofocus: true, onPressed: onClose),
         MsButton(
           label: t.playAgain,
           variant: MsButtonVariant.primary,
@@ -835,7 +775,7 @@ class ErrorReportDialog extends StatelessWidget {
       ),
       actions: [
         MsButton(label: t.openLogs, variant: MsButtonVariant.ghost, onPressed: onOpenLogs),
-        MsButton(label: t.close, onPressed: onClose),
+        MsButton(label: context.s.actions.close, onPressed: onClose),
         MsButton(
           label: t.copyDetails,
           variant: MsButtonVariant.primary,

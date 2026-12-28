@@ -88,7 +88,7 @@ class AccessDeniedPage extends StatelessWidget {
                         MsRow(
                           children: [
                             MsButton(
-                              label: s.retry,
+                              label: context.s.actions.retry,
                               variant: MsButtonVariant.primary,
                               icon: const MsIcon(MsIcons.refresh),
                               onPressed: app.retry,

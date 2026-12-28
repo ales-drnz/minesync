@@ -10,7 +10,6 @@ import 'package:ms_ui/ms_ui.dart';
 
 import '../../l10n/l10n.dart';
 import '../../state/hub_state.dart';
-import '../../widgets/lock_view.dart';
 import '../../widgets/page.dart';
 import 'mods_tab.dart' show safeHomepage;
 import 'server_data.dart';
@@ -40,12 +39,12 @@ class PackCard extends StatelessWidget {
               vanilla ? v.vanillaText(space.name, w?.mcVersion ?? '?', address) : v.notManagedText,
             ),
             if (vanilla && space.dnsName != null)
-              CopyValue(value: space.dnsName!, copyLabel: v.copyAddress, strong: true),
+              CopyValue(value: space.dnsName!, copyLabel: s.actions.copyAddress, strong: true),
           ],
         ),
       );
     }
-    final loader = [loaderName(pack.loader ?? Loader.vanilla), ?pack.loaderVersion].join(' ');
+    final loader = context.s.world.loader((pack.loader ?? Loader.vanilla).name, pack.loaderVersion);
     final mc = pack.mcVersion ?? '?';
     final players = pack.required + pack.optional;
     final missing = pack.missing;

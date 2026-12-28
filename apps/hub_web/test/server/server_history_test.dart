@@ -43,10 +43,7 @@ void main() {
     expect(msText('41 versioni'), findsOneWidget);
     expect(msTextContaining('18 GB in totale, 6,0 GB occupati sull\'hub'), findsOneWidget);
     expect(find.byWidgetPredicate((w) => w is MsPill && w.label == 'Attuale'), findsOneWidget);
-    expect(
-      find.byWidgetPredicate((w) => w is MsChip && w.label == 'ripristino di #37'),
-      findsOneWidget,
-    );
+    expect(msText('Ripristino della versione 37'), findsOneWidget);
     expect(
       find.byWidgetPredicate((w) => w is MsPill && w.label == '2 region danneggiati'),
       findsOneWidget,
@@ -80,7 +77,7 @@ void main() {
     await settle(t);
     await tapOn(t, msButtonSem('Mostra le differenze di #40'));
     expect(fakeApi(s).calls, contains('diff survival 40'));
-    expect(msText('Differenze con #39'), findsOneWidget);
+    expect(msText('Differenze con la #39'), findsOneWidget);
     expect(msText('fino a 120 file per gruppo'), findsOneWidget);
     expect(msText('Nessun file aggiunto'), findsOneWidget);
     expect(msText('mostrati 2 di 48'), findsOneWidget);
@@ -91,7 +88,7 @@ void main() {
     expect(disabled(t, msButtonSem('Ripristina world/region/r.-1.2.mca da #39')), isFalse);
     expect(disabled(t, msButtonSem('Ripristina integro')), isTrue);
     await tapOn(t, msButtonSem('Nascondi le differenze di #40'));
-    expect(msText('Differenze con #39'), findsNothing);
+    expect(msText('Differenze con la #39'), findsNothing);
   });
 
   testWidgets('member: damaged files ask for an admin', (t) async {
@@ -112,7 +109,7 @@ void main() {
     await pumpHub(t, s, location: _loc, size: _tall);
     await settle(t);
     await tapOn(t, msButtonSem('Ripristina #39'));
-    expect(msText('Ripristinare #39?'), findsOneWidget);
+    expect(msText('Ripristinare la #39?'), findsOneWidget);
     expect(msText('Operazione non disponibile'), findsOneWidget);
     expect(disabled(t, _dialogButton('Ripristina')), isTrue);
     await tapOn(t, _dialogButton('Annulla'));
@@ -125,7 +122,7 @@ void main() {
     await settle(t);
     await tapOn(t, msButtonSem('Ripristina #37'));
     expect(msTextContaining('diventa la nuova versione #42'), findsOneWidget);
-    expect(msTextContaining('#38–#41 restano nella storia'), findsOneWidget);
+    expect(msTextContaining('dalla #38 alla #41 restano nella storia'), findsOneWidget);
     await tapOn(t, _dialogButton('Ripristina'));
     expect(fakeApi(s).calls, contains('restore survival 37'));
     expect(toasts(t), contains('#37 ripristinata come #42'));
@@ -183,7 +180,7 @@ void main() {
     await t.enterText(find.byType(EditableText).first, '');
     await settle(t);
     await tapOn(t, find.bySemanticsLabel('Ripristini'));
-    expect(msText('Ripristino'), findsOneWidget);
+    expect(msText('Ripristino della versione 37'), findsOneWidget);
     expect(msText('Prima del drago'), findsNothing);
     await tapOn(t, find.bySemanticsLabel('Con problemi'));
     expect(find.byWidgetPredicate((w) => w is MsLevel && w.text == '#40'), findsOneWidget);

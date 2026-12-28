@@ -40,7 +40,7 @@ Future<void> showForceDialog(BuildContext context, String id) async {
     title: l.stale ? s.releaseTitle(sp.name) : s.forceTitle(sp.name),
     step: l.stale ? s.forceStep : s.forceStepAdmin,
     icon: const MsIcon(MsIcons.warn),
-    cancelLabel: s.cancel,
+    cancelLabel: strings.actions.cancel,
     confirmLabel: s.continueLabel,
     body: MsStack(
       children: [
@@ -164,7 +164,7 @@ class JavaDialog extends StatelessWidget {
               onPressed: state.javaLoading ? null : () => state.ensureJava(force: true),
             ),
             MsButton(
-              label: s.close,
+              label: context.s.actions.close,
               variant: MsButtonVariant.primary,
               onPressed: () => Navigator.of(context).pop(),
             ),
@@ -238,18 +238,14 @@ class _ServerSettingsDialogState extends State<ServerSettingsDialog> {
         ),
       ),
       actions: [
-        MsButton(label: s.cancel, onPressed: () => Navigator.of(context).pop()),
-        MsButton(label: s.save, variant: MsButtonVariant.primary, onPressed: _save),
+        MsButton(label: context.s.actions.cancel, onPressed: () => Navigator.of(context).pop()),
+        MsButton(label: context.s.actions.save, variant: MsButtonVariant.primary, onPressed: _save),
       ],
     );
   }
 }
 
 // --- hub cleanup (admin) -----------------------------------------------------
-
-/// Versions kept per server by default, like the manual cleanup in
-/// «Admin › History and disk».
-const gcKeepDefault = 20;
 
 /// Choices of the dialog (versions to keep per server).
 const gcKeepChoices = [5, 10, 20, 50];
@@ -264,7 +260,7 @@ Future<void> showGcDialog(BuildContext context) async {
     builder: (_) => GcDialog(preview: app.gcPreview, run: app.runGc),
   );
   if (r != null && context.mounted) {
-    toast(context, s.home.gcDone(r.generations, s.fmt.size(r.bytes)));
+    toast(context, s.cleanup.done(r.generations, s.fmt.size(r.bytes)));
   }
 }
 
@@ -279,7 +275,7 @@ class GcDialog extends StatefulWidget {
 }
 
 class _GcDialogState extends State<GcDialog> {
-  var _keep = gcKeepDefault;
+  var _keep = CleanupKeep.preset;
   GcPreview? _preview;
   Object? _error;
   var _running = false;
@@ -340,9 +336,9 @@ class _GcDialogState extends State<GcDialog> {
         children: [
           MsText(s.gcText, tone: MsTextTone.secondary),
           MsField(
-            label: s.gcKeep,
+            label: strings.cleanup.keepLabel,
             child: MsSegmented<int>(
-              semanticLabel: s.gcKeep,
+              semanticLabel: strings.cleanup.keepLabel,
               value: _keep,
               segments: [for (final n in gcKeepChoices) MsSegment(value: n, label: s.gcKeepN(n))],
               onChanged: _running
@@ -364,29 +360,35 @@ class _GcDialogState extends State<GcDialog> {
           if (p != null) ...[
             MsFacts([
               MsFact(s.gcVersions, s.gcVersionsValue(p.now, p.after)),
-              MsFact(s.gcFreed, f.size(p.bytes)),
+              MsFact(strings.cleanup.freed, f.size(p.bytes)),
               for (final r in p.spaces.where((r) => r.now != r.after || r.ownRules))
                 _metaFact(r.name, [
                   s.gcVersionsValue(r.now, r.after),
                   f.size(r.bytes),
-                  if (r.ownRules) s.gcOwnRules,
+                  if (r.ownRules) strings.cleanup.ownRules,
                 ]),
             ]),
-            MsText.small(nothing ? s.gcNothing : s.gcForever, tone: MsTextTone.secondary),
+            MsText.small(
+              nothing ? strings.cleanup.nothing : strings.cleanup.forever,
+              tone: MsTextTone.secondary,
+            ),
           ],
           if (_error != null)
             MsAlert(
               tone: MsAlertTone.err,
               icon: const MsIcon(MsIcons.warn),
-              title: s.gcFailed,
+              title: strings.cleanup.failed,
               text: errorText(strings, _error!),
             ),
         ],
       ),
       actions: [
-        MsButton(label: s.gcCancel, onPressed: _running ? null : () => Navigator.of(context).pop()),
         MsButton(
-          label: s.gcRun,
+          label: strings.actions.cancel,
+          onPressed: _running ? null : () => Navigator.of(context).pop(),
+        ),
+        MsButton(
+          label: strings.cleanup.run,
           variant: MsButtonVariant.danger,
           icon: const MsIcon(MsIcons.trash),
           loading: _running,

@@ -23,15 +23,12 @@ abstract final class ShellStrings {
   String get langLabel;
   String get toLight;
   String get toDark;
-  String get close;
-  String get copied;
 
   /// Browser tab title: «Servers (Home hub)».
   String pageTitle(String page, String? hub);
 
   String get offlineTitle;
   String offlineText(int retrySeconds);
-  String get retry;
 
   String get deniedTitle;
   String get deniedText;
@@ -52,8 +49,6 @@ abstract final class ShellStrings {
 
   String get adminOnlyTitle;
   String get adminOnlyText;
-
-  String get comingSoon;
 }
 
 final class _It implements ShellStrings {
@@ -89,10 +84,6 @@ final class _It implements ShellStrings {
   @override
   String get toDark => 'Passa al tema scuro';
   @override
-  String get close => 'Chiudi';
-  @override
-  String get copied => 'Copiato negli appunti';
-  @override
   String pageTitle(String page, String? hub) => '$page (${hub ?? 'MineSync'})';
   @override
   String get offlineTitle => 'Hub non raggiungibile';
@@ -100,8 +91,6 @@ final class _It implements ShellStrings {
   String offlineText(int retrySeconds) =>
       'Controlla che ZeroTier sia attivo su questo dispositivo. Nuovo tentativo ogni '
       '$retrySeconds s. I dati mostrati sono gli ultimi ricevuti.';
-  @override
-  String get retry => 'Riprova';
   @override
   String get deniedTitle => 'Dispositivo non riconosciuto';
   @override
@@ -140,8 +129,6 @@ final class _It implements ShellStrings {
   @override
   String get adminOnlyText =>
       'Solo gli admin possono modificare le impostazioni dell\'hub. Per richieste, rivolgiti a un admin.';
-  @override
-  String get comingSoon => 'Sezione non ancora disponibile.';
 }
 
 final class _En implements ShellStrings {
@@ -177,10 +164,6 @@ final class _En implements ShellStrings {
   @override
   String get toDark => 'Switch to dark theme';
   @override
-  String get close => 'Close';
-  @override
-  String get copied => 'Copied to the clipboard';
-  @override
   String pageTitle(String page, String? hub) => '$page (${hub ?? 'MineSync'})';
   @override
   String get offlineTitle => 'Hub not reachable';
@@ -188,8 +171,6 @@ final class _En implements ShellStrings {
   String offlineText(int retrySeconds) =>
       'Check that ZeroTier is running on this device. Retrying every $retrySeconds s. '
       'The data shown is the last received.';
-  @override
-  String get retry => 'Retry';
   @override
   String get deniedTitle => 'Device not recognised';
   @override
@@ -227,6 +208,4 @@ final class _En implements ShellStrings {
   @override
   String get adminOnlyText =>
       'Only admins can change the hub settings. For requests, contact an admin.';
-  @override
-  String get comingSoon => 'Section not available yet.';
 }

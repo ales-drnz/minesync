@@ -245,13 +245,13 @@ class PlayerCard extends StatelessWidget {
                 spacing: g.d(8),
                 children: [
                   Expanded(child: stat(v.playTime, v.playTimeValue(s.fmt, p.playTicks))),
-                  Expanded(child: stat(v.deaths, groupInt(s.lang, p.deaths))),
+                  Expanded(child: stat(v.deaths, s.fmt.number(p.deaths))),
                 ],
               ),
               Row(
                 spacing: g.d(8),
                 children: [
-                  Expanded(child: stat(v.mobKills, groupInt(s.lang, p.mobKills))),
+                  Expanded(child: stat(v.mobKills, s.fmt.number(p.mobKills))),
                   Expanded(child: stat(v.distance, v.distanceValue(s.lang, p.distanceCm))),
                 ],
               ),
@@ -308,13 +308,13 @@ class _Leaderboards extends StatelessWidget {
           minWidth: 280,
           children: [
             board(PlayerSort.time, v.playTime, (p) => v.hoursValue(s.fmt, p.playTicks)),
-            board(PlayerSort.mobs, v.mobKills, (p) => groupInt(s.lang, p.mobKills)),
+            board(PlayerSort.mobs, v.mobKills, (p) => s.fmt.number(p.mobKills)),
             board(
               PlayerSort.distance,
               v.distanceWalked,
               (p) => v.distanceValue(s.lang, p.distanceCm),
             ),
-            board(PlayerSort.deaths, v.deaths, (p) => groupInt(s.lang, p.deaths)),
+            board(PlayerSort.deaths, v.deaths, (p) => s.fmt.number(p.deaths)),
           ],
         ),
       ],

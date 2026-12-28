@@ -61,7 +61,7 @@ class _ClientPackViewState extends State<ClientPackView> {
           text: s.cpVanillaText(sp.name, pack.mcVersion, _address(sp)),
           art: const MsArt(MsArts.emptyIsland),
           action: MsButton(
-            label: s.copyAddress,
+            label: context.s.actions.copyAddress,
             icon: const MsIcon(MsIcons.copy),
             onPressed: () => copyText(context, _address(sp), s.copied),
           ),

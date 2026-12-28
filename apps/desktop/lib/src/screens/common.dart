@@ -214,14 +214,14 @@ String listMeta(Iterable<String?> items) => [
 /// The lock of [sp] as an [MsLock].
 Widget lockBadge(BuildContext context, SpaceSummary sp, {bool big = false}) {
   final app = AppStateScope.of(context);
-  final s = context.s.server;
+  final s = context.s.lock;
   final l = sp.lock;
   return switch (lockViewOf(sp, app.me)) {
-    LockView.free => MsLock(label: s.lockFree, big: big),
-    LockView.play => MsLock(label: s.lockPlay, state: MsLockState.play, meta: l!.name, big: big),
-    LockView.mine => MsLock(label: s.lockPlay, state: MsLockState.play, meta: s.you, big: big),
+    LockView.free => MsLock(label: s.free, big: big),
+    LockView.play => MsLock(label: s.playing, state: MsLockState.play, meta: l!.name, big: big),
+    LockView.mine => MsLock(label: s.playing, state: MsLockState.play, meta: s.you, big: big),
     LockView.stale => MsLock(
-      label: s.lockStale,
+      label: s.stale,
       state: MsLockState.stale,
       meta: l!.memberId == app.me?.id ? s.you : l.name,
       big: big,
@@ -375,7 +375,7 @@ void toast(BuildContext context, String title, {String? text, MsToastTone tone =
 
 /// User-facing text of a sync or hub error.
 String errorText(AppStrings s, Object e) {
-  final c = s.common;
+  final c = s.sync;
   String cap(String t) => t.isEmpty ? t : t[0].toUpperCase() + t.substring(1);
   if (e is SyncException) {
     return cap(switch (e.kind) {
@@ -400,25 +400,10 @@ String errorText(AppStrings s, Object e) {
       SyncErrorKind.cancelled => c.errCancelled,
     });
   }
-  if (e is HubUnreachable) return s.server.unreachable;
+  if (e is HubUnreachable) return s.errors.offline;
   if (e is TransferStalled) return cap(c.errStalled);
-  if (e is ApiError) {
-    return cap(switch (e.code) {
-      ErrorCode.locked => c.errLocked(_holder(e) ?? '?'),
-      ErrorCode.lockLost => c.errLockLost,
-      ErrorCode.unauthenticated => c.errUnauthenticated,
-      ErrorCode.forbidden => c.errForbidden,
-      ErrorCode.spaceGone || ErrorCode.notFound => c.errSpaceGone,
-      ErrorCode.diskFull => c.errHubDiskFull,
-      _ => e.message,
-    });
-  }
+  if (e is ApiError) return s.errors.api(e.code, e.details);
   return '$e';
-}
-
-String? _holder(ApiError e) {
-  final l = e.details['lock'];
-  return l is Map<String, Object?> ? l['name'] as String? : null;
 }
 
 /// Keyboard shortcuts of a screen. A shortcut without a callback is off;

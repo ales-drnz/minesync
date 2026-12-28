@@ -7,7 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minesync_desktop/src/dialogs/app_dialogs.dart';
-import 'package:minesync_desktop/src/screens/dialogs.dart' show GcDialog, gcKeepDefault;
+import 'package:minesync_desktop/src/l10n/l10n.dart';
+import 'package:minesync_desktop/src/screens/dialogs.dart' show GcDialog;
 import 'package:minesync_desktop/src/state/app_state.dart';
 import 'package:ms_core/ms_core.dart';
 import 'package:ms_protocol/ms_protocol.dart';
@@ -33,15 +34,6 @@ const _conflict = SyncException(
   changed: ['world/level.dat'],
   base: 127,
   head: 131,
-);
-
-final _lock = LockHolder(
-  memberId: 'b2',
-  name: 'bob',
-  since: at(17, 30).millisecondsSinceEpoch,
-  lastBeat: at(18, 40).millisecondsSinceEpoch,
-  stale: false,
-  info: const LockInfo(action: 'play', players: ['bob', 'carol', 'dave']),
 );
 
 BuildContext _ctx(WidgetTester t) => t.element(find.byType(MsSidebar));
@@ -146,42 +138,6 @@ void main() {
         (c) => showConflictDialog(c, _facts),
         then: (t) =>
             t.tap(find.bySemanticsLabel('Carica le modifiche locali come nuova versione…').first),
-      );
-    });
-  });
-
-  group('force and play', () {
-    testWidgets('two button confirmations, without typing the name', (t) async {
-      await pumpApp(t, _app());
-      var r = showForceDialog(_ctx(t), server: 'Survival', lock: _lock, now: sampleNow);
-      await _settle(t);
-      await t.tap(find.bySemanticsLabel('Continua…').first);
-      await _settle(t);
-      expect(find.text('Conferma definitiva'), findsOneWidget);
-      expect(find.byType(EditableText), findsNothing);
-      await t.tap(find.bySemanticsLabel('Forza e gioca').first);
-      await _settle(t);
-      expect(await r, isTrue);
-
-      r = showForceDialog(_ctx(t), server: 'Survival', lock: _lock, now: sampleNow);
-      await _settle(t);
-      await t.tap(find.bySemanticsLabel('Annulla').first);
-      await _settle(t);
-      expect(await r, isFalse);
-    });
-
-    testWidgets('golden, first and second step', (t) async {
-      final head = sampleGen(131);
-      await _golden(
-        t,
-        'force',
-        (c) => showForceDialog(c, server: 'Survival', lock: _lock, head: head, now: sampleNow),
-      );
-      await _golden(
-        t,
-        'force_confirm',
-        (c) => showForceDialog(c, server: 'Survival', lock: _lock, head: head, now: sampleNow),
-        then: (t) => t.tap(find.bySemanticsLabel('Continua…').first),
       );
     });
   });
@@ -394,7 +350,7 @@ void main() {
       final asked = <int>[];
       final r = (await open(t, asked: asked)).result;
       await _settle(t);
-      expect(asked, [gcKeepDefault]);
+      expect(asked, [CleanupKeep.preset]);
       expect(find.textContaining('da 400 a 60'), findsOneWidget);
       expect(find.textContaining('18 GB'), findsWidgets);
       expect(msText('regole proprie'), findsOneWidget);

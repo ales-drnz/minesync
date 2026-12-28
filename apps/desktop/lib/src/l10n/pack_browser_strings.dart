@@ -24,7 +24,6 @@ abstract final class PackBrowserStrings {
   String sortName(String s);
   String get loader;
   String get anyLoader;
-  String get minecraft;
   String get anyMc;
   String get listLabel;
   String results(int n);
@@ -32,7 +31,6 @@ abstract final class PackBrowserStrings {
   String downloads(int n);
   String get loadMore;
   String get moreError;
-  String get retry;
   String get emptyTitle;
   String get emptyText;
   String get clearFilters;
@@ -54,7 +52,6 @@ abstract final class PackBrowserStrings {
   /// Modpack download; [progress] is «45 MB / 101 MB» when known.
   String downloading(String? done, String? total);
   String get openPage;
-  String get links;
   String get issues;
   String get source;
   String get wiki;
@@ -79,19 +76,8 @@ abstract final class PackBrowserStrings {
   String get keepOnServer;
 }
 
-String _group(int n, String sep) {
-  final s = n.toString();
-  final b = StringBuffer();
-  for (var i = 0; i < s.length; i++) {
-    if (i > 0 && (s.length - i) % 3 == 0) b.write(sep);
-    b.write(s[i]);
-  }
-  return b.toString();
-}
-
 /// 41,2 / 41.2 with one decimal digit below 100.
-String _short(double v, String dec) =>
-    (v < 100 ? v.toStringAsFixed(1) : v.toStringAsFixed(0)).replaceAll('.', dec);
+String _short(double v, FormatStrings f) => v < 100 ? f.decimal(v) : v.toStringAsFixed(0);
 
 final class _It extends PackBrowserStrings {
   const _It();
@@ -124,19 +110,17 @@ final class _It extends PackBrowserStrings {
   @override
   String get anyLoader => 'Tutti';
   @override
-  String get minecraft => 'Minecraft';
-  @override
   String get anyMc => 'Tutte';
   @override
   String get listLabel => 'Modpack su Modrinth';
   @override
-  String results(int n) => n == 1 ? '1 modpack' : '${_group(n, '.')} modpack';
+  String results(int n) => n == 1 ? '1 modpack' : '${FormatStrings.of(Lang.it).number(n)} modpack';
   @override
   String by(String author) => 'di $author';
   @override
   String downloads(int n) {
-    if (n >= 1000000) return '${_short(n / 1000000, ',')} mln download';
-    if (n >= 1000) return '${_short(n / 1000, ',')} mila download';
+    if (n >= 1000000) return '${_short(n / 1000000, FormatStrings.of(Lang.it))} mln download';
+    if (n >= 1000) return '${_short(n / 1000, FormatStrings.of(Lang.it))} mila download';
     return '$n download';
   }
 
@@ -144,8 +128,6 @@ final class _It extends PackBrowserStrings {
   String get loadMore => 'Carica altri';
   @override
   String get moreError => 'Impossibile caricare altri modpack.';
-  @override
-  String get retry => 'Riprova';
   @override
   String get emptyTitle => 'Nessun modpack trovato';
   @override
@@ -187,8 +169,6 @@ final class _It extends PackBrowserStrings {
       : 'Download del modpack ($done di $total)';
   @override
   String get openPage => 'Pagina su Modrinth';
-  @override
-  String get links => 'Link';
   @override
   String get issues => 'Segnalazioni';
   @override
@@ -274,19 +254,17 @@ final class _En extends PackBrowserStrings {
   @override
   String get anyLoader => 'All';
   @override
-  String get minecraft => 'Minecraft';
-  @override
   String get anyMc => 'All';
   @override
   String get listLabel => 'Modpacks on Modrinth';
   @override
-  String results(int n) => n == 1 ? '1 modpack' : '${_group(n, ',')} modpacks';
+  String results(int n) => n == 1 ? '1 modpack' : '${FormatStrings.of(Lang.en).number(n)} modpacks';
   @override
   String by(String author) => 'by $author';
   @override
   String downloads(int n) {
-    if (n >= 1000000) return '${_short(n / 1000000, '.')}M downloads';
-    if (n >= 1000) return '${_short(n / 1000, '.')}K downloads';
+    if (n >= 1000000) return '${_short(n / 1000000, FormatStrings.of(Lang.en))}M downloads';
+    if (n >= 1000) return '${_short(n / 1000, FormatStrings.of(Lang.en))}K downloads';
     return n == 1 ? '1 download' : '$n downloads';
   }
 
@@ -294,8 +272,6 @@ final class _En extends PackBrowserStrings {
   String get loadMore => 'Load more';
   @override
   String get moreError => 'Unable to load more modpacks.';
-  @override
-  String get retry => 'Try again';
   @override
   String get emptyTitle => 'No modpack found';
   @override
@@ -337,8 +313,6 @@ final class _En extends PackBrowserStrings {
       : 'Downloading the modpack ($done of $total)';
   @override
   String get openPage => 'Page on Modrinth';
-  @override
-  String get links => 'Links';
   @override
   String get issues => 'Issues';
   @override

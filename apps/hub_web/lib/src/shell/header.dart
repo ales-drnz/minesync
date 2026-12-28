@@ -5,16 +5,13 @@
 // with the wide header.
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
-import 'package:ms_protocol/ms_protocol.dart' show Me;
+import 'package:ms_protocol/ms_protocol.dart' show Me, minesyncVersion;
 import 'package:ms_ui/ms_ui.dart';
 
 import '../l10n/l10n.dart';
 import '../router.dart';
 import '../state/hub_state.dart';
 import '../widgets/page.dart';
-
-/// Web UI version (the package's).
-const webVersion = '0.1.8';
 
 /// Current main tab from a path.
 enum HubNav { servers, download, admin, none }
@@ -70,7 +67,7 @@ class HubHeader extends StatelessWidget {
         final brand = MsHeaderBrand(
           // on the phone only the logo: the hub name is at the top of the page
           name: tiny ? '' : _short(app.hub?.name ?? 'MineSync', narrow ? 18 : 28),
-          version: narrow ? null : s.version(app.hub?.version ?? webVersion),
+          version: narrow ? null : s.version(app.hub?.version ?? minesyncVersion),
           logo: const MsLogo(size: 32),
           onTap: denied ? null : () => context.go(HubRoutes.overview),
         );

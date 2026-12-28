@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Checks that there is a single version: VERSION at the repository root and
-# the copies the Dart code must hold as constants (version of the hub, the
-# CLI, the desktop app and the web UI, client user agents) plus the version
-# of every workspace pubspec. Runs in tools/check.sh and in the release CI;
-# needs no SDK.
+# Checks that there is a single version: VERSION at the repository root, the
+# one constant of the Dart code (minesyncVersion in ms_protocol) and the
+# version of every workspace pubspec. A version typed by hand anywhere else in
+# the code is an error, even if it is the right one. Runs in tools/check.sh
+# and in the release CI; needs no SDK.
 #
 #   tools/check_version.sh [--tag <vX.Y.Z>]
 set -euo pipefail
@@ -25,33 +25,20 @@ if [ "${1:-}" = --tag ]; then
 	[ "$tag" = "v$version" ] || bad "tag $tag (expected v$version)"
 fi
 
-# Constants: file, expression with one group that captures the version
-consts=(
-	"apps/hub/lib/src/config.dart|const String hubVersion = '([^']*)'"
-	"apps/cli/lib/minesync_cli.dart|const String cliVersion = '([^']*)'"
-	"apps/desktop/lib/src/state/session_state.dart|const String appVersion = '([^']*)'"
-	"apps/hub_web/lib/src/shell/header.dart|const webVersion = '([^']*)'"
-	"packages/ms_session/lib/src/session.dart|this.clientVersion = '([^']*)'"
-)
-for c in "${consts[@]}"; do
-	f=${c%%|*}
-	re=${c#*|}
-	[ -f "$f" ] || { bad "$f does not exist"; continue; }
-	found=$(sed -nE "s/.*$re.*/\1/p" "$f" | head -1)
-	if [ -z "$found" ]; then
-		bad "$f: constant not found ($re)"
-	elif [ "$found" != "$version" ]; then
-		bad "$f: $found"
-	fi
-done
+# The constant that all the code uses
+const=packages/ms_protocol/lib/src/version.dart
+found=$(sed -nE "s/^const String minesyncVersion = '([^']*)';/\1/p" "$const")
+[ "$found" = "$version" ] || bad "$const: ${found:-constant not found}"
 
-# User agents and versions written as literals in the client code
-# (minesync/<v>, minesync-cli/<v>, version: '<v>'), tests excluded
+# Versions typed by hand: the current one in quotes, a user agent
+# (minesync/<v>, minesync-cli/<v>, minesync-desktop/<v>) or anything called
+# "version" set to a literal. Test doubles (lib/testing) are excluded.
+semver='[0-9]+\.[0-9]+\.[0-9]+'
 while IFS= read -r line; do
-	v=$(sed -nE "s/.*(minesync(-cli)?\/|version: ')([0-9]+\.[0-9]+\.[0-9]+[0-9A-Za-z.-]*).*/\3/p" <<<"$line")
-	[ -n "$v" ] && [ "$v" != "$version" ] && bad "$line"
-done < <(grep -rnE "(minesync(-cli)?/|version: ')[0-9]+\.[0-9]+\.[0-9]+" \
-	--include='*.dart' packages/*/lib apps/*/lib apps/*/bin 2>/dev/null || true)
+	bad "typed by hand, use minesyncVersion: $line"
+done < <(grep -rnE --include='*.dart' --exclude-dir=testing \
+	"['\"]${version//./\\.}['\"]|minesync(-[a-z]+)*/$semver|[vV]ersion['\"]? *[:=] *['\"]$semver" \
+	packages/*/lib apps/*/lib apps/*/bin 2>/dev/null | grep -v "^$const:" || true)
 
 # pubspecs of the workspace members
 for p in packages/*/pubspec.yaml apps/*/pubspec.yaml; do

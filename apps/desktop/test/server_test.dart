@@ -4,8 +4,8 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show RichText;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:minesync_desktop/src/l10n/format_strings.dart';
-import 'package:minesync_desktop/src/l10n/l10n.dart' show Lang;
+import 'package:minesync_desktop/src/l10n/l10n.dart';
+import 'package:minesync_desktop/src/screens/common.dart' show errorText;
 import 'package:minesync_desktop/src/state/app_state.dart';
 import 'package:minesync_desktop/src/state/space_state.dart';
 import 'package:ms_core/ms_core.dart';
@@ -323,20 +323,17 @@ void main() {
     }
   });
 
-  test('time with the day: today, yesterday, week, further back', () {
-    final it = FormatStrings.of(Lang.it);
-    final en = FormatStrings.of(Lang.en);
-    final now = DateTime(2026, 11, 22, 18); // Sunday
-    expect(it.clockOn(DateTime(2026, 11, 22, 9, 5), now), '09:05');
-    expect(it.clockOn(DateTime(2026, 11, 21, 23, 10), now), '23:10 di ieri');
-    expect(it.clockOn(DateTime(2026, 11, 17, 8), now), '08:00 di martedì');
-    expect(it.clockOn(DateTime(2026, 11, 3, 8), now), '08:00 del 3 nov');
-    expect(it.clockOn(DateTime(2026, 11, 8, 8), now), "08:00 dell'8 nov");
-    expect(it.clockOn(DateTime(2026, 10, 1, 8), now), "08:00 dell'1 ott");
-    expect(en.clockOn(DateTime(2026, 11, 22, 9, 5), now), '09:05');
-    expect(en.clockOn(DateTime(2026, 11, 21, 23, 10), now), '23:10 yesterday');
-    expect(en.clockOn(DateTime(2026, 11, 17, 8), now), '08:00 on Tuesday');
-    expect(en.clockOn(DateTime(2026, 11, 3, 8), now), '08:00 on 3 Nov');
+  test('every hub error is in the language of the app, never the raw message', () {
+    for (final lang in Lang.values) {
+      final s = AppStrings(lang);
+      for (final c in ErrorCode.values) {
+        expect(
+          errorText(s, ApiError(c, 'raw message')),
+          s.errors.api(c, const {}),
+          reason: '$lang ${c.wire}',
+        );
+      }
+    }
   });
 
   testWidgets('stale: double confirmation before forcing', (t) async {

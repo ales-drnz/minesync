@@ -223,9 +223,9 @@ class _PackBrowserViewState extends State<PackBrowserView> {
       ),
     );
     final mc = MsField(
-      label: s.minecraft,
+      label: 'Minecraft',
       child: MsSelect<String?>(
-        semanticLabel: s.minecraft,
+        semanticLabel: 'Minecraft',
         value: b.mcVersion,
         options: [
           MsSelectOption<String?>(value: null, label: s.anyMc),
@@ -278,7 +278,7 @@ class _PackBrowserViewState extends State<PackBrowserView> {
             gap: 8,
             children: [
               MsButton(
-                label: s.retry,
+                label: context.s.actions.retry,
                 variant: MsButtonVariant.primary,
                 icon: const MsIcon(MsIcons.refresh),
                 onPressed: b.reload,
@@ -357,7 +357,7 @@ class _PackBrowserViewState extends State<PackBrowserView> {
       return MsRow(
         children: [
           MsText.small(s.moreError, tone: MsTextTone.err),
-          MsButton(label: s.retry, size: MsButtonSize.sm, onPressed: b.loadMore),
+          MsButton(label: context.s.actions.retry, size: MsButtonSize.sm, onPressed: b.loadMore),
         ],
       );
     }
@@ -556,7 +556,13 @@ class _Details extends StatelessWidget {
           MsAlert(
             title: s.detailsError,
             tone: MsAlertTone.err,
-            actions: [MsButton(label: s.retry, size: MsButtonSize.sm, onPressed: b.retryDetails)],
+            actions: [
+              MsButton(
+                label: context.s.actions.retry,
+                size: MsButtonSize.sm,
+                onPressed: b.retryDetails,
+              ),
+            ],
           )
         else
           _versionPicker(context),
@@ -630,7 +636,13 @@ class _Details extends StatelessWidget {
       return MsAlert(
         title: s.versionsError,
         tone: MsAlertTone.err,
-        actions: [MsButton(label: s.retry, size: MsButtonSize.sm, onPressed: b.retryDetails)],
+        actions: [
+          MsButton(
+            label: context.s.actions.retry,
+            size: MsButtonSize.sm,
+            onPressed: b.retryDetails,
+          ),
+        ],
       );
     }
     if (vs.isEmpty) return MsAlert(title: s.noVersions, tone: MsAlertTone.warn);

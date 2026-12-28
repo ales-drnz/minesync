@@ -124,7 +124,6 @@ class _HistoryTabState extends State<HistoryTab> {
   Future<void> _restore(GenerationSummary g) async {
     final app = HubStateScope.read(context);
     final s = context.s;
-    final h = s.server.history;
     final ok = await showMsDialog<bool>(
       context: context,
       builder: (c) => _RestoreDialog(space: sp, gen: g, next: sp.headN + 1),
@@ -133,7 +132,7 @@ class _HistoryTabState extends State<HistoryTab> {
     try {
       final r = await app.api.restore(sp.id, g.n);
       if (!mounted) return;
-      toast(context, h.restored(s.fmt.gen(g.n), s.fmt.gen(r.n)));
+      toast(context, s.versions.restored(g.n, r.n));
       await _afterChange();
     } on Object catch (e) {
       if (mounted) toastError(context, e);
@@ -192,12 +191,7 @@ class _HistoryTabState extends State<HistoryTab> {
       HistoryFilter.restores => g.kind == GenerationKind.restore,
       HistoryFilter.damaged => g.damaged.isNotEmpty,
     };
-    if (!ok) return false;
-    if (q.isEmpty) return true;
-    final n = q.startsWith('#') ? q.substring(1) : q;
-    return '${g.n}' == n ||
-        g.message.toLowerCase().contains(q) ||
-        g.author.toLowerCase().contains(q);
+    return ok && context.s.versions.matches(g, q);
   }
 
   @override
@@ -239,7 +233,7 @@ class _HistoryTabState extends State<HistoryTab> {
               gap: 4,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                MsText.h2(h.count(total)),
+                MsText.h2(s.versions.count(total)),
                 if (usage != null)
                   MsText(
                     h.lead(f.size(usage.logical), f.size(usage.referenced)),
@@ -254,8 +248,8 @@ class _HistoryTabState extends State<HistoryTab> {
                   width: PixelScope.of(context).d(260),
                   child: MsTextInput(
                     controller: _query,
-                    placeholder: h.search,
-                    semanticLabel: h.searchLabel,
+                    placeholder: s.versions.searchHint,
+                    semanticLabel: s.versions.searchLabel,
                   ),
                 ),
                 MsScrollX(
@@ -267,9 +261,9 @@ class _HistoryTabState extends State<HistoryTab> {
                         MsSegment(
                           value: k,
                           label: switch (k) {
-                            HistoryFilter.all => h.filterAll,
-                            HistoryFilter.saves => h.filterSaves,
-                            HistoryFilter.restores => h.filterRestores,
+                            HistoryFilter.all => s.versions.filterAll,
+                            HistoryFilter.saves => s.versions.filterSaves,
+                            HistoryFilter.restores => s.versions.filterRestores,
                             HistoryFilter.damaged => h.filterDamaged,
                           },
                         ),
@@ -305,7 +299,7 @@ class _HistoryTabState extends State<HistoryTab> {
           MsText(s.server.noMatch, tone: MsTextTone.secondary)
         else
           Semantics(
-            label: h.listLabel(sp.name),
+            label: s.versions.listLabel(sp.name),
             container: true,
             child: MsStack(
               gap: 12,
@@ -387,15 +381,12 @@ class _GenerationRow extends StatelessWidget {
           child: MsRow(
             gap: 8,
             children: [
-              MsText(h.title(g), weight: 700),
+              MsText(s.versions.title(g), weight: 700),
               // as in the app: «Current», not the technical term
-              if (head) MsPill(h.current, tone: MsStatusTone.ok),
-              if (g.restoredFrom != null)
-                MsChip(
-                  g.restoredPath == null
-                      ? h.restoreOf(f.gen(g.restoredFrom!))
-                      : h.fileRestoreOf(g.restoredPath!, f.gen(g.restoredFrom!)),
-                ),
+              if (head) MsPill(s.versions.current, tone: MsStatusTone.ok),
+              // the title says from which version; the chip adds which file
+              if (g.restoredFrom != null && g.restoredPath != null)
+                MsChip(h.fileRestoreOf(g.restoredPath!, f.gen(g.restoredFrom!))),
               if (damaged > 0) MsPill(h.damagedCount(damaged, regions), tone: MsStatusTone.warn),
             ],
           ),
@@ -404,7 +395,7 @@ class _GenerationRow extends StatelessWidget {
           author: g.author,
           items: [
             f.when(app.localTime(g.ts), app.now()),
-            h.files(groupInt(s.lang, g.stats.files)),
+            s.versions.files(g.stats.files),
             f.size(g.stats.size),
           ],
         ),
@@ -524,7 +515,7 @@ class _DiffView extends StatelessWidget {
         if (snap.hasError) {
           return MsAlert(
             tone: MsAlertTone.err,
-            title: h.diffError,
+            title: s.versions.diffError,
             text: errorText(s, snap.error!),
           );
         }
@@ -536,7 +527,7 @@ class _DiffView extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               MsText.rich(
-                [MsSpan('$title '), MsSpan(groupInt(s.lang, sec.total), strong: true)],
+                [MsSpan('$title '), MsSpan(s.fmt.number(sec.total), strong: true)],
                 kind: MsTextKind.label,
                 tone: tone,
               ),
@@ -566,7 +557,7 @@ class _DiffView extends StatelessWidget {
               ),
               MsText.small(
                 sec.truncated
-                    ? h.shownOf(groupInt(s.lang, sec.items.length), groupInt(s.lang, sec.total))
+                    ? h.shownOf(s.fmt.number(sec.items.length), s.fmt.number(sec.total))
                     : h.allShown,
                 tone: MsTextTone.secondary,
               ),
@@ -581,19 +572,16 @@ class _DiffView extends StatelessWidget {
             MsRow(
               gap: 12,
               children: [
-                MsText.label(
-                  d.parent == 0 ? h.diffWithEmpty : h.diffWith(f.gen(d.parent)),
-                  tone: MsTextTone.secondary,
-                ),
+                MsText.label(s.versions.diffWith(d.parent), tone: MsTextTone.secondary),
                 MsText.small(h.diffLimit(diffDefaultLimit), tone: MsTextTone.secondary),
               ],
             ),
             LayoutBuilder(
               builder: (context, c) {
                 final cols = [
-                  section(h.added, MsTextTone.ok, '+', d.added, h.noneAdded),
-                  section(h.changed, MsTextTone.warn, '~', d.changed, h.noneChanged),
-                  section(h.removed, MsTextTone.err, '−', d.removed, h.noneRemoved),
+                  section(s.versions.added, MsTextTone.ok, '+', d.added, h.noneAdded),
+                  section(s.versions.changed, MsTextTone.warn, '~', d.changed, h.noneChanged),
+                  section(s.versions.removed, MsTextTone.err, '−', d.removed, h.noneRemoved),
                 ];
                 final g = PixelScope.of(context);
                 if (c.maxWidth < g.d(3 * 260 + 2 * 16)) return MsStack(gap: 16, children: cols);
@@ -630,10 +618,10 @@ class _DiffView extends StatelessWidget {
                               r.file.bad == null
                                   ? '—'
                                   : r.file.total == null
-                                  ? groupInt(s.lang, r.file.bad!)
+                                  ? s.fmt.number(r.file.bad!)
                                   : h.chunksOf(
-                                      groupInt(s.lang, r.file.bad!),
-                                      groupInt(s.lang, r.file.total!),
+                                      s.fmt.number(r.file.bad!),
+                                      s.fmt.number(r.file.total!),
                                     ),
                             ),
                             r.lastIntact == null
@@ -664,14 +652,14 @@ class _DiffView extends StatelessWidget {
 }
 
 /// «Not available now» notice when someone holds a live lock.
-Widget? _lockedAlert(BuildContext context, SpaceSummary sp, String what) {
+Widget? _lockedAlert(BuildContext context, SpaceSummary sp) {
   final l = sp.lock;
   if (l == null || l.stale) return null;
-  final h = context.s.server.history;
+  final s = context.s.versions;
   return MsAlert(
     tone: MsAlertTone.err,
-    title: h.notNowTitle,
-    text: h.notNowText(l.name, sp.name, what),
+    title: s.restoreBlockedTitle,
+    text: s.restoreBlocked(l.name, sp.name),
   );
 }
 
@@ -687,32 +675,29 @@ class _RestoreDialog extends StatelessWidget {
     final app = HubStateScope.of(context);
     final s = context.s;
     final h = s.server.history;
-    final f = s.fmt;
     final g = gen;
-    final blocked = _lockedAlert(context, space, h.restoreWhat);
-    final between = space.headN > g.n + 1
-        ? h.rangeKept(f.gen(g.n + 1), f.gen(space.headN))
-        : h.oneKept(f.gen(space.headN));
+    final blocked = _lockedAlert(context, space);
     return MsDialog(
-      title: h.restoreTitle(f.gen(g.n)),
+      title: s.versions.restoreTitle(g.n),
       icon: const MsIcon(MsIcons.history),
       onDismiss: () => Navigator.of(context).pop(false),
       body: MsStack(
         gap: 16,
         children: [
           MsText.rich([
-            MsSpan(h.restoreBody1),
-            MsSpan(h.title(g), strong: true),
-            MsSpan(h.restoreBody2(g.author, f.when(app.localTime(g.ts), app.now()))),
-            MsSpan(f.gen(next), strong: true),
-            MsSpan(h.restoreBody3(between)),
+            for (final p in s.versions.restoreBody(
+              g,
+              head: space.headN,
+              when: s.fmt.when(app.localTime(g.ts), app.now()),
+            ))
+              MsSpan(p.$1, strong: p.$2),
           ]),
-          MsFacts([MsFact(h.nextPlayer, h.startsFrom(f.gen(next)))]),
+          MsFacts([MsFact(s.versions.nextPlayer, s.versions.startsFrom(next))]),
           ?blocked,
         ],
       ),
       actions: [
-        MsButton(label: s.common.cancel, onPressed: () => Navigator.of(context).pop(false)),
+        MsButton(label: s.actions.cancel, onPressed: () => Navigator.of(context).pop(false)),
         MsButton(
           label: h.restore,
           variant: MsButtonVariant.primary,
@@ -759,14 +744,14 @@ class _DeleteDialogState extends State<_DeleteDialog> {
         future: _freed,
         builder: (context, snap) => MsText.rich([
           MsSpan(h.deleteBody1),
-          MsSpan('$n (${h.title(g)})', strong: true),
+          MsSpan('$n (${s.versions.title(g)})', strong: true),
           MsSpan(h.deleteBody2(g.author)),
           MsSpan(snap.hasData ? f.size(snap.data!) : (snap.hasError ? '?' : '…'), strong: true),
           const MsSpan('.'),
         ]),
       ),
       actions: [
-        MsButton(label: s.common.cancel, onPressed: () => Navigator.of(context).pop(false)),
+        MsButton(label: s.actions.cancel, onPressed: () => Navigator.of(context).pop(false)),
         MsButton(
           label: h.deleteConfirm(n),
           variant: MsButtonVariant.danger,
@@ -790,7 +775,7 @@ class _RestoreFileDialog extends StatelessWidget {
     final h = s.server.history;
     final f = s.fmt;
     final from = f.gen(report.lastIntact!);
-    final blocked = _lockedAlert(context, space, h.restoreFileWhat);
+    final blocked = _lockedAlert(context, space);
     return MsDialog(
       title: h.restoreFileTitle,
       icon: const MsIcon(MsIcons.warn),
@@ -804,7 +789,7 @@ class _RestoreFileDialog extends StatelessWidget {
         ],
       ),
       actions: [
-        MsButton(label: s.common.cancel, onPressed: () => Navigator.of(context).pop(false)),
+        MsButton(label: s.actions.cancel, onPressed: () => Navigator.of(context).pop(false)),
         MsButton(
           label: h.restoreFileConfirm,
           variant: MsButtonVariant.primary,

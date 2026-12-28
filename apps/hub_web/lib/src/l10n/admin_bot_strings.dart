@@ -93,10 +93,6 @@ abstract final class AdminBotStrings {
   String get pushWarnHint;
   String get topics;
   String get topicsHint;
-  String get colServer;
-  String get colTopic;
-  String get colTest;
-  String get colResult;
   String topicPlaceholder(String name);
 
   /// Short placeholder of the topic box.
@@ -300,14 +296,6 @@ final class _It extends AdminBotStrings {
   String get topicsHint =>
       'In un gruppo con i topic ogni server può avere il suo thread: numero o link t.me. '
       'Vuoto = chat principale.';
-  @override
-  String get colServer => 'Server';
-  @override
-  String get colTopic => 'ID del topic';
-  @override
-  String get colTest => 'Verifica';
-  @override
-  String get colResult => 'Esito';
   @override
   String topicPlaceholder(String name) => 'Topic di $name';
   @override
@@ -521,14 +509,6 @@ final class _En extends AdminBotStrings {
   String get topicsHint =>
       'In a group with topics each server can have its own thread: number or t.me link. '
       'Empty = main chat.';
-  @override
-  String get colServer => 'Server';
-  @override
-  String get colTopic => 'Topic ID';
-  @override
-  String get colTest => 'Test';
-  @override
-  String get colResult => 'Result';
   @override
   String topicPlaceholder(String name) => '$name topic';
   @override

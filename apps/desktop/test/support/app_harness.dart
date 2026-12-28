@@ -44,7 +44,11 @@ HubInfo sampleHub({bool admin = true}) => HubInfo(
   me: Me(id: sampleMe.id, name: sampleMe.name, admin: admin),
 );
 
-GenerationSummary sampleGen(int n, {String author = 'bob'}) => GenerationSummary(
+GenerationSummary sampleGen(
+  int n, {
+  String author = 'bob',
+  GenerationKind kind = GenerationKind.autosave,
+}) => GenerationSummary(
   n: n,
   parent: n - 1,
   digest: n.toRadixString(16).padLeft(64, '0'),
@@ -52,7 +56,7 @@ GenerationSummary sampleGen(int n, {String author = 'bob'}) => GenerationSummary
   author: author,
   message: '',
   ts: DateTime.utc(2026, 11, 22, 17, 30).millisecondsSinceEpoch,
-  kind: GenerationKind.autosave,
+  kind: kind,
   stats: const GenerationStats(files: 1200, size: 900 << 20, added: 3, changed: 40),
 );
 

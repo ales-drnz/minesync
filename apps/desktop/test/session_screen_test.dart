@@ -261,7 +261,7 @@ void main() {
     expect(find.text('zerotier.survival.internal'), findsOneWidget);
     expect(msText('192.0.2.10:25565'), findsWidgets);
     expect(_pill('Porta raggiungibile'), findsOneWidget);
-    expect(find.text('verificata dall\'hub 1 min fa'), findsOneWidget);
+    expect(find.text('porta 25565 verificata dall\'hub 1 min fa'), findsOneWidget);
     expect(msButton('Riprova'), findsOneWidget);
   });
 

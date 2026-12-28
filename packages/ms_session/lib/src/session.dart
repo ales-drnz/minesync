@@ -179,7 +179,6 @@ final class Session {
     required this.parse,
     this.config = const SessionConfig(),
     this.followHub = false,
-    this.clientVersion = '0.1.8',
     this.address,
     this.port,
   });
@@ -194,7 +193,6 @@ final class Session {
   /// Uses the space's effective `sessions` settings (`GET /spaces/{id}`),
   /// read at start and after every automatic save.
   final bool followHub;
-  final String clientVersion;
   String? address;
 
   /// Server port for the players (known after the pull, from
@@ -287,7 +285,7 @@ final class Session {
   }
 
   LockInfo _info() => LockInfo(
-    client: 'minesync/$clientVersion',
+    client: 'minesync/$minesyncVersion',
     action: 'play',
     players: _players.toList(),
     port: port,

@@ -16,9 +16,6 @@ import '../admin_data.dart';
 import '../admin_dialogs.dart';
 import '../admin_widgets.dart';
 
-/// Generations kept by the manual cleanup, if not changed.
-const defaultManualKeep = 20;
-
 class HistorySection extends StatefulWidget {
   const HistorySection({super.key, this.previewDelay = const Duration(milliseconds: 400)});
 
@@ -30,7 +27,7 @@ class HistorySection extends StatefulWidget {
 }
 
 class _HistorySectionState extends State<HistorySection> {
-  final _keep = TextEditingController(text: '$defaultManualKeep');
+  final _keep = TextEditingController(text: '${CleanupKeep.preset}');
   String? _keepError;
   Timer? _rulesTimer;
   Timer? _keepTimer;
@@ -92,14 +89,11 @@ class _HistorySectionState extends State<HistorySection> {
     }
   }
 
-  int? get _keepN {
-    final v = int.tryParse(_keep.text.trim());
-    return v == null || v < 1 || v > 10000 ? null : v;
-  }
+  int? get _keepN => CleanupKeep.parse(_keep.text);
 
   void _keepChanged(String _) {
-    final s = context.s.admin;
-    setState(() => _keepError = _keepN == null ? s.rangeError(1, 10000) : null);
+    final s = context.s.cleanup;
+    setState(() => _keepError = _keepN == null ? s.keepInvalid : null);
     _keepTimer?.cancel();
     if (_keepN != null) _keepTimer = Timer(widget.previewDelay, _askManual);
   }
@@ -124,17 +118,24 @@ class _HistorySectionState extends State<HistorySection> {
     final p = _manual;
     final ok = await confirmAction(
       context,
-      title: s.admin.gcTitle,
+      title: s.cleanup.confirmTitle(null),
       danger: true,
       icon: MsIcons.trash,
-      confirmLabel: s.admin.gcConfirm,
-      body: MsText(s.admin.gcBody(n, p == null ? 0 : p.now - p.after, s.fmt.size(p?.bytes ?? 0))),
+      confirmLabel: s.cleanup.run,
+      body: MsText(
+        s.cleanup.confirmBody(
+          null,
+          keep: n,
+          versions: p == null ? 0 : p.now - p.after,
+          size: s.fmt.size(p?.bytes ?? 0),
+        ),
+      ),
     );
     if (!ok || !mounted) return;
     setState(() => _cleaning = true);
     try {
       final r = await d.app.api.gc(keep: n);
-      if (mounted) toast(context, s.admin.gcDone(r.generations, s.fmt.size(r.bytes)));
+      if (mounted) toast(context, s.cleanup.done(r.generations, s.fmt.size(r.bytes)));
       unawaited(d.reloadUsage());
       unawaited(_askManual());
       if (_rulesAsked != null) unawaited(_askRules(_rulesAsked!));
@@ -212,7 +213,7 @@ class _HistorySectionState extends State<HistorySection> {
           MsRow(
             gap: 8,
             children: [
-              MsText(a.keepN, tone: MsTextTone.secondary),
+              MsText(s.cleanup.keepBefore, tone: MsTextTone.secondary),
               SizedBox(
                 width: PixelScope.of(context).d(112),
                 child: MsTextInput(
@@ -220,11 +221,11 @@ class _HistorySectionState extends State<HistorySection> {
                   mono: true,
                   error: _keepError != null,
                   keyboardType: TextInputType.number,
-                  semanticLabel: a.keepN,
+                  semanticLabel: s.cleanup.keepLabel,
                   onChanged: _keepChanged,
                 ),
               ),
-              MsText(a.unitGenerations, tone: MsTextTone.secondary),
+              MsText(s.cleanup.keepAfter, tone: MsTextTone.secondary),
             ],
           ),
           if (_keepError != null) MsFieldError(_keepError!),
@@ -240,13 +241,13 @@ class _HistorySectionState extends State<HistorySection> {
               if (p != null)
                 MsText.small(
                   p.bytes > 0 || p.now > p.after
-                      ? a.wouldFree(s.fmt.size(p.bytes))
-                      : a.nothingToFree,
+                      ? s.cleanup.wouldFree(p.now - p.after, s.fmt.size(p.bytes))
+                      : s.cleanup.nothing,
                   tone: MsTextTone.secondary,
                 ),
             ],
           ),
-          MsText.small(a.defaultIs('$defaultManualKeep'), tone: MsTextTone.tertiary),
+          MsText.small(a.defaultIs('${CleanupKeep.preset}'), tone: MsTextTone.tertiary),
         ],
       ),
     );
@@ -434,7 +435,7 @@ class _RulesPreview extends StatelessWidget {
                     MsTableColumn(a.colServer),
                     MsTableColumn(a.colNow, end: true),
                     MsTableColumn(a.colAfter, end: true),
-                    MsTableColumn(a.colFreed, end: true),
+                    MsTableColumn(s.cleanup.freed, end: true),
                   ],
                   rows: [
                     for (final r in p.spaces)
@@ -443,7 +444,7 @@ class _RulesPreview extends StatelessWidget {
                           gap: 8,
                           children: [
                             MsText.small(r.name, weight: 600),
-                            if (r.ownRules) MsChip(a.ownRules),
+                            if (r.ownRules) MsChip(s.cleanup.ownRules),
                           ],
                         ),
                         MsText.small('${r.now}', tabular: true),
@@ -475,7 +476,7 @@ class _RulesPreview extends StatelessWidget {
   }
 }
 
-/// Minimum free space: GiB or % of the disk, with today's value.
+/// Minimum free space: GB or % of the disk, with today's value.
 class _MinFreeRow extends StatelessWidget {
   const _MinFreeRow();
 
@@ -497,7 +498,7 @@ class _MinFreeRow extends StatelessWidget {
       final byGib = gib * gibBytes >= disk.total ~/ 100 * pct;
       today = a.todayWorth(
         s.fmt.size(bytes),
-        byGib ? a.ruleGiB(gib) : a.rulePercent(pct, s.fmt.size(disk.total)),
+        byGib ? a.ruleGb(gib) : a.rulePercent(pct, s.fmt.size(disk.total)),
       );
     }
     final defG = d.defaultOf('disk', 'minFreeGiB')! as int;
@@ -514,7 +515,7 @@ class _MinFreeRow extends StatelessWidget {
           FieldFoot(
             section: 'disk',
             field: 'minFreeGiB',
-            text: (v) => a.gib(v! as int),
+            text: (v) => a.gigabytes(v! as int),
             defaultText: a.minFreeDefault(defG, defP),
           ),
           FieldFoot(
@@ -532,8 +533,8 @@ class _MinFreeRow extends StatelessWidget {
           MsRow(
             gap: 8,
             children: [
-              NumberInput(section: 'disk', field: 'minFreeGiB', semanticLabel: '${a.minFree} GiB'),
-              const MsText('GiB', tone: MsTextTone.secondary),
+              NumberInput(section: 'disk', field: 'minFreeGiB', semanticLabel: '${a.minFree} GB'),
+              const MsText('GB', tone: MsTextTone.secondary),
               MsText(a.or, tone: MsTextTone.secondary),
               NumberInput(
                 section: 'disk',

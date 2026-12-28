@@ -80,22 +80,26 @@ void main() {
       find.byWidgetPredicate((w) => w is MsPill && w.label == 'Porta raggiungibile'),
       findsOneWidget,
     );
-    expect(msText('porta 25565 verificata dall\'hub alle 17:52'), findsOneWidget);
+    expect(msText('porta 25565 verificata dall\'hub 8 min fa'), findsOneWidget);
   });
 
   testWidgets('"Riprova" reruns the port test; a refusal becomes a notice', (t) async {
     final s = serverState();
     await pumpHub(t, s, location: '/server/survival', size: _tall);
     await settle(t);
+    // too soon: a gentle notice, not an error
+    fakeApi(s).failOn['portCheck'] = const ApiError(ErrorCode.rateLimited, 'x');
+    await tapOn(t, msButton('Riprova'));
+    expect(toasts(t), contains('Verifica appena eseguita. Attendi qualche secondo.'));
+    fakeApi(s).failOn.remove('portCheck');
     await tapOn(t, msButton('Riprova'));
     expect(fakeApi(s).calls, contains('portCheck survival'));
     expect(
       find.byWidgetPredicate((w) => w is MsPill && w.label == 'Verifica della porta…'),
       findsOneWidget,
     );
-    fakeApi(s).failOn['portCheck'] = const ApiError(ErrorCode.rateLimited, 'x');
-    await tapOn(t, msButton('Riprova'));
-    expect(toasts(t), contains('Troppe richieste: riprova tra qualche secondo'));
+    // while the hub tests, no second request
+    expect(disabled(t, msButton('Riprova')), isTrue);
   });
 
   testWidgets('admin: "Forza rilascio" asks for two confirmations', (t) async {

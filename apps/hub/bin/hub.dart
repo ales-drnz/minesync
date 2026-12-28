@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:minesync_hub/minesync_hub.dart';
+import 'package:ms_protocol/ms_protocol.dart' show minesyncVersion;
 
 Future<void> main(List<String> args) async {
   // an async error escaping from a request or a timer must not shut the hub
@@ -49,7 +50,7 @@ Future<void> _main(List<String> args) async {
   ];
   // the message after the signal handlers: whoever reads it can already stop us
   stderr.writeln(
-    'hub: MineSync $hubVersion listening on ${config.address.address}:${hub.port}, data in ${config.dataDir}',
+    'hub: MineSync $minesyncVersion listening on ${config.address.address}:${hub.port}, data in ${config.dataDir}',
   );
   final sig = await stop.future;
   stderr.writeln('hub: $sig, shutting down');

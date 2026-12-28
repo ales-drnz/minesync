@@ -3,8 +3,10 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:minesync_desktop/src/screens/server.dart' show GenerationRow;
 import 'package:minesync_desktop/src/state/app_state.dart';
 import 'package:minesync_desktop/src/state/space_state.dart';
+import 'package:ms_protocol/ms_protocol.dart' show GenerationKind;
 import 'package:ms_ui/ms_ui.dart';
 
 import 'home_test.dart' show homeSpaces;
@@ -106,6 +108,35 @@ void main() {
     await t.enterText(find.byType(EditableText), 'alice');
     await t.pump();
     expect(msButton('Ripristina #54…'), findsOneWidget);
+  });
+
+  testWidgets('search by number; automatic saves are saves', (t) async {
+    final s = historyState();
+    s
+        .spaceState('creativo')
+        .debugSet(
+          history: [
+            sampleGen(57, kind: GenerationKind.restore),
+            sampleGen(56, kind: GenerationKind.autosave),
+            sampleGen(55),
+          ],
+        );
+    Finder row(int n) => find.descendant(
+      of: find.byType(GenerationRow),
+      matching: find.byWidgetPredicate((w) => w is MsLevel && w.text == '#$n'),
+    );
+    await pumpApp(t, s);
+    await t.enterText(find.byType(EditableText), '#56');
+    await t.pump();
+    expect(row(56), findsOneWidget);
+    expect(row(55), findsNothing);
+    await t.enterText(find.byType(EditableText), '');
+    await t.pump();
+    await t.tap(find.bySemanticsLabel('Salvataggi'));
+    await t.pump();
+    expect(row(57), findsNothing);
+    expect(row(56), findsOneWidget);
+    expect(row(55), findsOneWidget);
   });
 
   testWidgets('restore: the head cannot be restored, the others ask for confirmation', (t) async {

@@ -585,9 +585,9 @@ class _TokenDialogState extends State<_TokenDialog> {
         ),
       ),
       actions: [
-        MsButton(label: s.common.cancel, onPressed: () => Navigator.of(context).pop()),
+        MsButton(label: s.actions.cancel, onPressed: () => Navigator.of(context).pop()),
         MsButton(
-          label: s.common.save,
+          label: s.actions.save,
           variant: MsButtonVariant.primary,
           loading: _busy,
           onPressed: _busy ? null : _save,

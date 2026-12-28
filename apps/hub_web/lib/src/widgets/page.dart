@@ -86,7 +86,7 @@ class OfflineBanner extends StatelessWidget {
       text: s.offlineText(app.deps.retryEvery.inSeconds),
       actions: [
         MsButton(
-          label: s.retry,
+          label: context.s.actions.retry,
           size: MsButtonSize.sm,
           icon: const MsIcon(MsIcons.refresh),
           onPressed: app.retry,

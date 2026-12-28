@@ -14,6 +14,7 @@ import 'platform.dart';
   required void Function() onQuit,
 }) {
   final s = ShellStrings.of(app.lang);
+  final lock = LockStrings.of(app.lang);
   final hub = switch (app.connection) {
     Connection.online => s.connected(app.hub?.name ?? '', app.latencyMs ?? 0),
     Connection.offline => s.offline,
@@ -32,9 +33,9 @@ import 'platform.dart';
           for (final sp in app.spaces)
             TrayAction(
               '${sp.name}: ${switch (sp.lock) {
-                null => s.lockFree,
-                final l when l.stale => s.lockStale,
-                final l => s.lockPlaying(l.name),
+                null => lock.free.toLowerCase(),
+                final l when l.stale => lock.stale.toLowerCase(),
+                final l => l.name,
               }}',
               _none,
               enabled: false,

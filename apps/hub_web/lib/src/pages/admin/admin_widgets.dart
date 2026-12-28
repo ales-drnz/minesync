@@ -568,7 +568,7 @@ class LoadState extends StatelessWidget {
       actions: [
         if (onRetry != null)
           MsButton(
-            label: s.common.retry,
+            label: s.actions.retry,
             size: MsButtonSize.sm,
             icon: const MsIcon(MsIcons.refresh),
             onPressed: onRetry,

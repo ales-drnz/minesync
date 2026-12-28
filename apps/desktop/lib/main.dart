@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:minesync_launcher/update.dart' show exitSecondary;
 import 'package:ms_core/ms_core.dart';
 import 'package:ms_log/ms_log.dart';
+import 'package:ms_protocol/ms_protocol.dart';
 
 import 'src/app.dart';
 import 'src/platform/desktop_platform.dart';
@@ -24,7 +25,7 @@ Future<void> main(List<String> args) async {
   final log = startAppLogging(env);
   final boot = Logger('boot');
   boot.info(
-    'MineSync $appVersion (installed ${env['MINESYNC_VERSION'] ?? '-'}) on '
+    'MineSync $minesyncVersion (installed ${env['MINESYNC_VERSION'] ?? '-'}) on '
     '${Platform.operatingSystem} ${Platform.operatingSystemVersion}, pid $pid',
   );
   try {
@@ -60,7 +61,7 @@ Future<void> main(List<String> args) async {
     exit(exitPrimaryUnresponsive);
   }
   final primary = role as PrimaryInstance;
-  final unclean = log.beginSession(version: appVersion);
+  final unclean = log.beginSession(version: minesyncVersion);
   if (unclean != null) boot.warning('the previous run did not close cleanly: $unclean');
 
   // Between the lock and the first frame an error would leave a process with

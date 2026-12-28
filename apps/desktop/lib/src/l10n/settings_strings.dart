@@ -8,16 +8,12 @@ abstract final class SettingsStrings {
     Lang.en => const _En(),
   };
 
-  String get title;
-  String get intro;
   String get searchLabel;
   String get searchHint;
   String get sectionsLabel;
-  String get autosaved;
   String get noMatch;
 
   // general
-  String get general;
 
   /// Index sections (one page each).
   String get sectionHub;
@@ -49,7 +45,6 @@ abstract final class SettingsStrings {
   String get quietInGameHint;
   String get prefetch;
   String get prefetchHint;
-  String get hub;
   String hubHint(String? address, String name, bool admin);
   String notConnectedTo(String address);
   String get notConnected;
@@ -97,16 +92,7 @@ abstract final class SettingsStrings {
   String get kibHint;
 
   // per server
-  String get noServers;
-  String get folder;
-  String folderHint(String server);
-  String get java;
-  String javaHint(String? what, int? major);
   String get javaAuto;
-  String get recommended;
-  String get javaOk;
-  String get javaSearching;
-  String get memory;
   String get memoryHint;
   String get memorySet;
   String get memoryMax;
@@ -142,7 +128,6 @@ abstract final class SettingsStrings {
   String get diagnostics;
   String get diagnosticsHint;
   String get copyDiagnostics;
-  String get copied;
   String get logs;
   String get logsHint;
   String get openLogs;
@@ -154,23 +139,13 @@ abstract final class SettingsStrings {
 final class _It implements SettingsStrings {
   const _It();
   @override
-  String get title => 'Impostazioni';
-  @override
-  String get intro =>
-      'Valide solo per questo PC. Le regole comuni (salvataggi, spazio) sono nell\'Admin '
-      'dell\'hub.';
-  @override
   String get searchLabel => 'Cerca nelle impostazioni';
   @override
   String get searchHint => 'Cerca';
   @override
   String get sectionsLabel => 'Sezioni delle impostazioni';
   @override
-  String get autosaved => '';
-  @override
   String get noMatch => 'Nessuna impostazione corrisponde alla ricerca.';
-  @override
-  String get general => 'Generali';
   @override
   String get sectionHub => 'Hub';
   @override
@@ -221,8 +196,6 @@ final class _It implements SettingsStrings {
   @override
   String get prefetchHint =>
       'Gli aggiornamenti dei server collegati arrivano in background, così Gioca parte subito.';
-  @override
-  String get hub => 'Hub';
   @override
   String hubHint(String? address, String name, bool admin) =>
       'Connesso${address == null ? '' : ' a $address'} come $name${admin ? ' (admin)' : ''}.';
@@ -309,27 +282,7 @@ final class _It implements SettingsStrings {
   @override
   String get kibHint => 'La velocità massima dei caricamenti durante il gioco.';
   @override
-  String get noServers => 'Nessun server sull\'hub.';
-  @override
-  String get folder => 'Cartella su questo PC';
-  @override
-  String folderHint(String server) => 'Posizione della copia locale di $server.';
-  @override
-  String get java => 'Java';
-  @override
-  String javaHint(String? what, int? major) => major == null
-      ? 'Versione scelta automaticamente in base al server.'
-      : '${what ?? 'Il server'} richiede Java $major.';
-  @override
   String get javaAuto => 'Automatico';
-  @override
-  String get recommended => 'consigliato';
-  @override
-  String get javaOk => 'va bene';
-  @override
-  String get javaSearching => 'Ricerca…';
-  @override
-  String get memory => 'Memoria per il server';
   @override
   String get memoryHint => 'Facoltativa. Se disattivata, si usa quella indicata dallo script.';
   @override
@@ -396,8 +349,6 @@ final class _It implements SettingsStrings {
   @override
   String get copyDiagnostics => 'Copia info diagnostiche';
   @override
-  String get copied => 'Copiato negli appunti';
-  @override
   String get logs => 'Log';
   @override
   String get logsHint =>
@@ -415,21 +366,13 @@ final class _It implements SettingsStrings {
 final class _En implements SettingsStrings {
   const _En();
   @override
-  String get title => 'Settings';
-  @override
-  String get intro => 'Apply to this PC only. Shared rules (saves, space) are in the hub\'s Admin.';
-  @override
   String get searchLabel => 'Search the settings';
   @override
   String get searchHint => 'Search';
   @override
   String get sectionsLabel => 'Settings sections';
   @override
-  String get autosaved => '';
-  @override
   String get noMatch => 'No setting matches the search.';
-  @override
-  String get general => 'General';
   @override
   String get sectionHub => 'Hub';
   @override
@@ -479,8 +422,6 @@ final class _En implements SettingsStrings {
   @override
   String get prefetchHint =>
       'Updates of linked servers arrive in the background, so Play starts at once.';
-  @override
-  String get hub => 'Hub';
   @override
   String hubHint(String? address, String name, bool admin) =>
       'Connected${address == null ? '' : ' to $address'} as $name${admin ? ' (admin)' : ''}.';
@@ -567,27 +508,7 @@ final class _En implements SettingsStrings {
   @override
   String get kibHint => 'The highest upload speed while playing.';
   @override
-  String get noServers => 'No servers on the hub.';
-  @override
-  String get folder => 'Folder on this PC';
-  @override
-  String folderHint(String server) => 'Location of the local copy of $server.';
-  @override
-  String get java => 'Java';
-  @override
-  String javaHint(String? what, int? major) => major == null
-      ? 'Version chosen automatically for the server.'
-      : '${what ?? 'The server'} requires Java $major.';
-  @override
   String get javaAuto => 'Automatic';
-  @override
-  String get recommended => 'recommended';
-  @override
-  String get javaOk => 'fine';
-  @override
-  String get javaSearching => 'Searching…';
-  @override
-  String get memory => 'Server memory';
   @override
   String get memoryHint => 'Optional. When off, the script\'s value is used.';
   @override
@@ -653,8 +574,6 @@ final class _En implements SettingsStrings {
   String get diagnosticsHint => 'Copy the technical details and send them to whoever runs the hub.';
   @override
   String get copyDiagnostics => 'Copy diagnostic info';
-  @override
-  String get copied => 'Copied to the clipboard';
   @override
   String get logs => 'Logs';
   @override

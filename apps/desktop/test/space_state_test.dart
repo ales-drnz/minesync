@@ -63,6 +63,10 @@ void main() {
     tmp.deleteSync(recursive: true);
   });
 
+  test('the upload lock carries the true version of the app', () {
+    expect(desktopClient, 'minesync-desktop/$minesyncVersion');
+  });
+
   test('folder proposed under ~/MineSync and shown with ~', () {
     final ss = app.spaceState(spaceId);
     expect(ss.linked, isFalse);

@@ -98,7 +98,7 @@ class _Nav extends StatelessWidget {
       gap: 12,
       children: [
         if (c.step == NsStep.origin)
-          MsButton(label: s.cancel, onPressed: () => _leave(context, c))
+          MsButton(label: context.s.actions.cancel, onPressed: () => _leave(context, c))
         else
           MsButton(label: s.back, onPressed: c.back),
         ...extra,
@@ -275,12 +275,12 @@ class _Version extends StatelessWidget {
                 MsStack(
                   children: [
                     MsField(
-                      label: s.minecraft,
+                      label: 'Minecraft',
                       help: s.popular,
                       child: versions == null
                           ? const MsSkeleton(height: 40)
                           : MsSelect<String>(
-                              semanticLabel: s.minecraft,
+                              semanticLabel: 'Minecraft',
                               value: c.mc,
                               options: [
                                 for (final (i, v) in versions.take(60).indexed)
@@ -517,8 +517,11 @@ class _FolderState extends State<_Folder> {
               semanticLabel: s.profile,
               value: c.profile,
               segments: [
-                MsSegment(value: Profile.minecraft, label: h.nsMinecraft),
-                MsSegment(value: Profile.generic, label: h.nsGeneric),
+                MsSegment(
+                  value: Profile.minecraft,
+                  label: context.s.world.profile(Profile.minecraft),
+                ),
+                MsSegment(value: Profile.generic, label: context.s.world.profile(Profile.generic)),
               ],
               onChanged: c.setProfile,
             ),
@@ -545,11 +548,8 @@ class _FolderState extends State<_Folder> {
           if (l != null && c.profile == Profile.minecraft)
             MsFacts([
               _baseFact(s.base, [
-                [
-                  if (l.loader != null) context.s.server.loaderName(l.loader!),
-                  ?l.loaderVersion,
-                ].join(' '),
-                if (l.mcVersion != null) 'Minecraft ${l.mcVersion}',
+                context.s.world.minecraft(l.mcVersion),
+                if (l.loader != null) context.s.world.loader(l.loader!, l.loaderVersion),
               ]),
               MsFact(s.mods, s.folderMods(c.folderMods)),
               MsFact(s.start, l.label),
@@ -746,9 +746,9 @@ class _Create extends StatelessWidget {
             icon: const MsIcon(MsIcons.copy),
             onPressed: () => copyText(context, '${failed.name}: ${c.error}', s.copied),
           ),
-          MsButton(label: s.cancel, onPressed: () => _leave(context, c)),
+          MsButton(label: context.s.actions.cancel, onPressed: () => _leave(context, c)),
           MsButton(
-            label: s.retry,
+            label: context.s.actions.retry,
             variant: MsButtonVariant.primary,
             icon: const MsIcon(MsIcons.refresh),
             onPressed: c.create,

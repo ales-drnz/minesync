@@ -40,7 +40,6 @@ abstract final class AdminStrings {
   String get system;
 
   // --- frame ---------------------------------------------------------------
-  String eyebrow(String hub);
   String get leadHot;
   String lastChange(String who, String when);
   String get searchLabel;
@@ -107,20 +106,7 @@ abstract final class AdminStrings {
   String minutes(int n) => '$n min';
   String days(int n);
   String percent(int n) => '$n %';
-  String gib(int n) => '$n GiB';
-
-  /// Integer with the thousands separator: 1.284 / 1,284.
-  String number(int n) {
-    final s = n.abs().toString();
-    final b = StringBuffer(n < 0 ? '-' : '');
-    for (var i = 0; i < s.length; i++) {
-      if (i > 0 && (s.length - i) % 3 == 0) b.write(_thousands);
-      b.write(s[i]);
-    }
-    return b.toString();
-  }
-
-  String get _thousands;
+  String gigabytes(int n) => '$n GB';
 
   // --- General -------------------------------------------------------------
   String get nameLabel;
@@ -160,8 +146,6 @@ abstract final class AdminStrings {
   String get colServer;
   String get colNow;
   String get colAfter;
-  String get colFreed;
-  String get ownRules;
   String get total;
   String approx(String size);
   String get previewNote;
@@ -170,20 +154,13 @@ abstract final class AdminStrings {
   String get minFreeHint;
   String get or;
   String todayWorth(String size, String rule);
-  String ruleGiB(int gib);
+  String ruleGb(int gib);
   String rulePercent(int pct, String total);
   String minFreeDefault(int gib, int pct);
   String minFreeEnv(String size);
   String get manual;
   String get manualHint;
-  String get keepN;
   String get manualButton;
-  String wouldFree(String size);
-  String get nothingToFree;
-  String get gcTitle;
-  String gcBody(int keep, int generations, String size);
-  String get gcConfirm;
-  String gcDone(int generations, String size);
 
   // --- Sessions ------------------------------------------------------------
   String get sessionsLead;
@@ -206,7 +183,6 @@ abstract final class AdminStrings {
   String ovAutostop(int m);
   String ovCrash(int n);
   String ovPort(bool on);
-  String ovHistory(int last, int hours, int days);
   String ovProtection(int pct);
   String openServer(String name);
 
@@ -256,8 +232,6 @@ final class _It extends AdminStrings {
   @override
   String get system => 'Sistema';
 
-  @override
-  String eyebrow(String hub) => 'Admin di $hub';
   @override
   String get leadHot => 'Le modifiche si applicano subito, senza riavvio.';
   @override
@@ -326,7 +300,8 @@ final class _It extends AdminStrings {
   @override
   String get useDefault => 'Usa il predefinito';
   @override
-  String rangeError(int min, int max) => 'Scrivi un numero da ${number(min)} a ${number(max)}';
+  String rangeError(int min, int max) =>
+      'Scrivi un numero da ${FormatStrings.of(Lang.it).number(min)} a ${FormatStrings.of(Lang.it).number(max)}';
   @override
   String get invalid => 'Valore non accettato dall\'hub';
   @override
@@ -378,8 +353,6 @@ final class _It extends AdminStrings {
   String get unitPercentDisk => '% del disco';
   @override
   String days(int n) => n == 1 ? '1 giorno' : '$n giorni';
-  @override
-  String get _thousands => '.';
 
   @override
   String get nameLabel => 'Nome dell\'hub';
@@ -461,10 +434,6 @@ final class _It extends AdminStrings {
   @override
   String get colAfter => 'Dopo';
   @override
-  String get colFreed => 'Spazio liberato';
-  @override
-  String get ownRules => 'regole proprie';
-  @override
   String get total => 'Totale';
   @override
   String get previewNote =>
@@ -483,11 +452,11 @@ final class _It extends AdminStrings {
   @override
   String todayWorth(String size, String rule) => 'attualmente $size ($rule)';
   @override
-  String ruleGiB(int gib) => 'i $gib GiB';
+  String ruleGb(int gib) => 'i $gib GB';
   @override
   String rulePercent(int pct, String total) => 'il $pct % di $total';
   @override
-  String minFreeDefault(int gib, int pct) => 'Predefinito: $gib GiB o $pct %';
+  String minFreeDefault(int gib, int pct) => 'Predefinito: $gib GB o $pct %';
   @override
   String minFreeEnv(String size) =>
       'MINESYNC_MIN_FREE è impostato a $size e ha la precedenza su questi due valori.';
@@ -498,24 +467,7 @@ final class _It extends AdminStrings {
       'Libera spazio subito: su ogni server conserva solo le ultime N, ignorando una tantum le '
       'regole sopra.';
   @override
-  String get keepN => 'mantieni le ultime';
-  @override
   String get manualButton => 'Pulisci tutti i server…';
-  @override
-  String wouldFree(String size) => 'libererebbe circa $size, richiede conferma';
-  @override
-  String get nothingToFree => 'non eliminerebbe nulla';
-  @override
-  String get gcTitle => 'Pulire tutti i server?';
-  @override
-  String gcBody(int keep, int generations, String size) =>
-      'Su ogni server restano le ultime $keep versioni: se ne eliminano $generations e si '
-      'liberano circa $size. Operazione irreversibile.';
-  @override
-  String get gcConfirm => 'Pulisci ora';
-  @override
-  String gcDone(int generations, String size) =>
-      'Pulizia completata: $generations versioni eliminate, $size liberati';
 
   @override
   String get sessionsLead =>
@@ -564,9 +516,6 @@ final class _It extends AdminStrings {
   String ovCrash(int n) => n == 1 ? '1 riavvio' : '$n riavvii';
   @override
   String ovPort(bool on) => on ? 'verifica della porta attiva' : 'verifica della porta disattivata';
-  @override
-  String ovHistory(int last, int hours, int days) =>
-      'storia (ultime $last, $hours h, ${this.days(days)})';
   @override
   String ovProtection(int pct) => 'soglia $pct %';
   @override
@@ -637,8 +586,6 @@ final class _En extends AdminStrings {
   String get system => 'System';
 
   @override
-  String eyebrow(String hub) => '$hub admin';
-  @override
   String get leadHot => 'Changes apply immediately, with no restart.';
   @override
   String lastChange(String who, String when) => 'Last change: $who, $when (saved automatically).';
@@ -705,7 +652,8 @@ final class _En extends AdminStrings {
   @override
   String get useDefault => 'Use the default';
   @override
-  String rangeError(int min, int max) => 'Enter a number from ${number(min)} to ${number(max)}';
+  String rangeError(int min, int max) =>
+      'Enter a number from ${FormatStrings.of(Lang.en).number(min)} to ${FormatStrings.of(Lang.en).number(max)}';
   @override
   String get invalid => 'Value not accepted by the hub';
   @override
@@ -756,8 +704,6 @@ final class _En extends AdminStrings {
   String get unitPercentDisk => '% of the disk';
   @override
   String days(int n) => n == 1 ? '1 day' : '$n days';
-  @override
-  String get _thousands => ',';
 
   @override
   String get nameLabel => 'Hub name';
@@ -838,10 +784,6 @@ final class _En extends AdminStrings {
   @override
   String get colAfter => 'After';
   @override
-  String get colFreed => 'Space freed';
-  @override
-  String get ownRules => 'own rules';
-  @override
   String get total => 'Total';
   @override
   String get previewNote =>
@@ -860,11 +802,11 @@ final class _En extends AdminStrings {
   @override
   String todayWorth(String size, String rule) => 'currently $size ($rule)';
   @override
-  String ruleGiB(int gib) => 'the $gib GiB';
+  String ruleGb(int gib) => 'the $gib GB';
   @override
   String rulePercent(int pct, String total) => '$pct % of $total';
   @override
-  String minFreeDefault(int gib, int pct) => 'Default: $gib GiB or $pct %';
+  String minFreeDefault(int gib, int pct) => 'Default: $gib GB or $pct %';
   @override
   String minFreeEnv(String size) =>
       'MINESYNC_MIN_FREE is set to $size and takes precedence over these two values.';
@@ -875,24 +817,7 @@ final class _En extends AdminStrings {
       'Frees space now: keeps only the last N on every server, ignoring the rules above this '
       'once.';
   @override
-  String get keepN => 'keep the last';
-  @override
   String get manualButton => 'Clean every server…';
-  @override
-  String wouldFree(String size) => 'would free about $size, requires confirmation';
-  @override
-  String get nothingToFree => 'would delete nothing';
-  @override
-  String get gcTitle => 'Clean every server?';
-  @override
-  String gcBody(int keep, int generations, String size) =>
-      'Every server keeps its last $keep versions: $generations are deleted and about $size '
-      'is freed. This cannot be undone.';
-  @override
-  String get gcConfirm => 'Clean now';
-  @override
-  String gcDone(int generations, String size) =>
-      'Cleanup completed: $generations versions deleted, $size freed';
 
   @override
   String get sessionsLead =>
@@ -941,9 +866,6 @@ final class _En extends AdminStrings {
   String ovCrash(int n) => n == 1 ? '1 restart' : '$n restarts';
   @override
   String ovPort(bool on) => on ? 'port test on' : 'port test off';
-  @override
-  String ovHistory(int last, int hours, int days) =>
-      'history (last $last, $hours h, ${this.days(days)})';
   @override
   String ovProtection(int pct) => 'threshold $pct %';
   @override

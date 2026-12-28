@@ -320,7 +320,11 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
               loading: true,
               onPressed: null,
             ),
-            MsButton(label: s.cancel, variant: MsButtonVariant.ghost, onPressed: _cancel),
+            MsButton(
+              label: context.s.actions.cancel,
+              variant: MsButtonVariant.ghost,
+              onPressed: _cancel,
+            ),
           ],
         ),
       ],
@@ -371,7 +375,7 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
         MsRow(
           children: [
             MsButton(
-              label: s.retry,
+              label: strings.actions.retry,
               variant: MsButtonVariant.primary,
               size: MsButtonSize.lg,
               icon: const MsIcon(MsIcons.refresh),

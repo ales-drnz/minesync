@@ -29,7 +29,6 @@ abstract final class ModpackStrings {
   String get noVersion;
   String get noVersionText;
   String get loadError;
-  String get retry;
   String lockedTitle(String who);
   String get lockedText;
   String get notifyFree;
@@ -155,14 +154,12 @@ abstract final class ModpackStrings {
   String get appliedText;
   String get applyFailed;
   String applyFailedText(String reason, Object? detail);
-  String get close;
   String pushMessage(int n);
   String get queuedNotice;
 
   // --- version and loader
   String get retargetTitle;
   String get retargetIntro;
-  String get minecraft;
   String latest(String v);
   String current(String v);
   String get releasesOnly;
@@ -191,7 +188,6 @@ abstract final class ModpackStrings {
   String get watchSet;
   String changeAndRemove(int n);
   String get changeTarget;
-  String get cancel;
   String get noLoaderVersions;
 
   // --- dialogs
@@ -315,7 +311,6 @@ abstract final class ModpackStrings {
   String get localDownload;
   String get cpVanilla;
   String cpVanillaText(String name, String mc, String address);
-  String get copyAddress;
   String get copied;
   String get missingTitle;
   String missingText(String names);
@@ -367,8 +362,6 @@ final class _It extends ModpackStrings {
       'Servono la versione di Minecraft e il loader: avvia il server una volta o scegli «Cambia versione o loader».';
   @override
   String get loadError => 'Impossibile leggere le mod';
-  @override
-  String get retry => 'Riprova';
   @override
   String lockedTitle(String who) => '$who sta giocando: le mod sono in sola lettura';
   @override
@@ -648,8 +641,6 @@ final class _It extends ModpackStrings {
       'Le mod sono aggiornate sulla tua copia, ma il caricamento sull\'hub non è riuscito: riprova dalla Panoramica.',
   };
   @override
-  String get close => 'Chiudi';
-  @override
   String pushMessage(int n) => n == 1 ? 'Mod: 1 modifica' : 'Mod: $n modifiche';
   @override
   String get queuedNotice => 'Server libero: applicazione e caricamento delle modifiche alle mod.';
@@ -659,8 +650,6 @@ final class _It extends ModpackStrings {
   @override
   String get retargetIntro =>
       'Prima del cambio, ogni mod viene controllata su Modrinth e vengono indicate quelle che bloccano.';
-  @override
-  String get minecraft => 'Minecraft';
   @override
   String latest(String v) => '$v (ultima)';
   @override
@@ -735,8 +724,6 @@ final class _It extends ModpackStrings {
   String changeAndRemove(int n) => n == 1 ? 'Cambia e rimuovi 1 mod…' : 'Cambia e rimuovi $n mod…';
   @override
   String get changeTarget => 'Cambia';
-  @override
-  String get cancel => 'Annulla';
   @override
   String get noLoaderVersions => 'Questo loader non esiste per questa versione di Minecraft.';
 
@@ -1011,8 +998,6 @@ final class _It extends ModpackStrings {
   String cpVanillaText(String name, String mc, String address) =>
       '$name è vanilla: niente da installare. Apri Minecraft $mc dal launcher ufficiale o da Prism, poi Multigiocatore › $address.';
   @override
-  String get copyAddress => 'Copia indirizzo';
-  @override
   String get copied => 'Indirizzo copiato';
   @override
   String get missingTitle => 'Alcune mod vanno scaricate a mano';
@@ -1072,8 +1057,6 @@ final class _En extends ModpackStrings {
       'The Minecraft version and the loader are required: start the server once, or choose «Change version or loader».';
   @override
   String get loadError => 'Unable to read the mods';
-  @override
-  String get retry => 'Try again';
   @override
   String lockedTitle(String who) => '$who is playing: mods are read-only';
   @override
@@ -1350,8 +1333,6 @@ final class _En extends ModpackStrings {
       'The mods are updated in your copy, but the upload to the hub failed: try again from Overview.',
   };
   @override
-  String get close => 'Close';
-  @override
   String pushMessage(int n) => n == 1 ? 'Mods: 1 change' : 'Mods: $n changes';
   @override
   String get queuedNotice => 'Server free: applying and uploading the mod changes.';
@@ -1361,8 +1342,6 @@ final class _En extends ModpackStrings {
   @override
   String get retargetIntro =>
       'Before the change, every mod is checked on Modrinth and the blocking ones are listed.';
-  @override
-  String get minecraft => 'Minecraft';
   @override
   String latest(String v) => '$v (latest)';
   @override
@@ -1438,8 +1417,6 @@ final class _En extends ModpackStrings {
       n == 1 ? 'Change and remove 1 mod…' : 'Change and remove $n mods…';
   @override
   String get changeTarget => 'Change';
-  @override
-  String get cancel => 'Cancel';
   @override
   String get noLoaderVersions => 'This loader does not exist for this Minecraft version.';
 
@@ -1716,8 +1693,6 @@ final class _En extends ModpackStrings {
   @override
   String cpVanillaText(String name, String mc, String address) =>
       '$name is vanilla: nothing to install. Open Minecraft $mc from the official launcher or Prism, then Multiplayer › $address.';
-  @override
-  String get copyAddress => 'Copy address';
   @override
   String get copied => 'Address copied';
   @override

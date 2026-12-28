@@ -136,22 +136,24 @@ void main() {
     await pumpHub(t, s, location: _loc, size: _tall);
     await settle(t);
     await t.pump(const Duration(milliseconds: 400));
-    expect(msText('eliminerebbe 21 versioni, ~3,0 GB'), findsOneWidget);
+    expect(msText('eliminerebbe 21 versioni e libererebbe circa 3,0 GB'), findsOneWidget);
     expect(fakeApi(s).calls, contains('gcPreview survival 20'));
-    await t.enterText(_input('Versioni da mantenere'), '0');
-    await settle(t);
-    await t.pump(const Duration(milliseconds: 400));
-    expect(msText('Inserisci un numero maggiore di 0'), findsOneWidget);
-    expect(disabled(t, msButton('Pulisci Survival…')), isTrue);
+    // the limits of the hub, the same as in Admin
+    for (final bad in ['0', '10001']) {
+      await t.enterText(_input('Versioni da mantenere'), bad);
+      await settle(t);
+      await t.pump(const Duration(milliseconds: 400));
+      expect(msText('Inserisci un numero da 1 a 10000'), findsOneWidget);
+      expect(disabled(t, msButton('Pulisci Survival…')), isTrue);
+    }
     await t.enterText(_input('Versioni da mantenere'), '20');
     await t.pump(const Duration(milliseconds: 400));
     await settle(t);
     await tapOn(t, msButton('Pulisci Survival…'));
     expect(msText('Pulire Survival?'), findsOneWidget);
-    await tapOn(t, find.descendant(of: find.byType(MsDialog), matching: msButton('Pulisci')));
+    await tapOn(t, find.descendant(of: find.byType(MsDialog), matching: msButton('Pulisci ora')));
     expect(fakeApi(s).calls, contains('gc survival 20'));
-    expect(toasts(t), contains('Pulizia completata'));
-    expect(toastTexts(t), contains('Eliminate 21 versioni, liberati 3,0 GB'));
+    expect(toasts(t), contains('Pulizia completata: 21 versioni eliminate, 3,0 GB liberati'));
   });
 
   testWidgets('deletion: blocked with a live lock', (t) async {

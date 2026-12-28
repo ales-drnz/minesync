@@ -2,11 +2,10 @@
 // class with the two implementations, so a language missing a text does not
 // compile. Areas are added below.
 import 'package:flutter/widgets.dart';
-import 'package:ms_l10n/ms_l10n.dart';
+import 'package:ms_l10n/ui.dart';
 
 import 'dialogs_strings.dart';
 import 'first_run_strings.dart';
-import 'format_strings.dart';
 import 'history_strings.dart';
 import 'home_strings.dart';
 import 'modpack_strings.dart';
@@ -17,10 +16,9 @@ import 'session_strings.dart';
 import 'settings_strings.dart';
 import 'shell_strings.dart';
 
-export 'package:ms_l10n/ms_l10n.dart' show Lang, Strings;
+export 'package:ms_l10n/ui.dart';
 export 'dialogs_strings.dart';
 export 'first_run_strings.dart';
-export 'format_strings.dart';
 export 'history_strings.dart';
 export 'home_strings.dart';
 export 'modpack_strings.dart';
@@ -31,12 +29,11 @@ export 'session_strings.dart';
 export 'settings_strings.dart';
 export 'shell_strings.dart';
 
-/// All the app's texts in one language.
-final class AppStrings {
-  AppStrings(this.lang)
-    : common = Strings.of(lang),
-      shell = ShellStrings.of(lang),
-      fmt = FormatStrings.of(lang),
+/// All the app's texts in one language: those shared with the web hub
+/// ([UiStrings]) and its own.
+final class AppStrings extends UiStrings {
+  AppStrings(super.lang)
+    : shell = ShellStrings.of(lang),
       firstRun = FirstRunStrings.of(lang),
       home = HomeStrings.of(lang),
       server = ServerStrings.of(lang),
@@ -48,18 +45,11 @@ final class AppStrings {
       newServer = NewServerStrings.of(lang),
       packBrowser = PackBrowserStrings.of(lang);
 
-  final Lang lang;
-
-  /// Texts shared with the CLI and hub (sync errors…).
-  final Strings common;
   final ShellStrings shell;
-
-  /// Formats for sizes, durations and dates.
-  final FormatStrings fmt;
   final FirstRunStrings firstRun;
   final HomeStrings home;
 
-  /// Server detail (also labels shared with Home and History).
+  /// Server detail.
   final ServerStrings server;
   final HistoryStrings history;
 

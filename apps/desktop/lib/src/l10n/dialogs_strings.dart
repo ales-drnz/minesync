@@ -1,19 +1,13 @@
 // Texts of the critical dialogs: conflict with local changes, lock
 // override, closing during a session, update ready, EULA, missing Java,
 // server crash, session ended, startup errors.
-import 'package:ms_core/ms_core.dart';
 import 'package:ms_l10n/ms_l10n.dart';
-import 'package:ms_protocol/ms_protocol.dart';
 
 abstract final class DialogsStrings {
   static DialogsStrings of(Lang l) => switch (l) {
     Lang.it => const _It(),
     Lang.en => const _En(),
   };
-
-  String get cancel;
-  String get close;
-  String get retry;
 
   // conflict
   String get conflictTitle;
@@ -36,30 +30,11 @@ abstract final class DialogsStrings {
   String get confirmKeepMine;
 
   // lock override
-  String get forceStep1;
-  String get forceStep1Stale;
-  String forceTitle(String server);
-  String forceText(String who, int friends);
-  String forceTextStale(String who);
-  String get lastSafe;
 
   /// [ago] null: the save is from another day, [time] already says so.
   String lastSafeValue(String? ago, String time);
-  String get risk;
-  String riskValue(String who);
-  String get forceHint;
-  String get continueLabel;
   String get forceStep2;
-  String get forceTitle2;
-  String get forceText2;
-  String disconnected(int friends);
-  String get mayLose;
-  String get mayLoseValue;
-  String get lastHubSave;
-  String get then;
   String thenValue(String server);
-  String get noWait;
-  String get yesForce;
 
   // closing during a session
   String get quitTitle;
@@ -135,54 +110,10 @@ abstract final class DialogsStrings {
   String get endedLastSave;
   String get endedNoSave;
   String get playAgain;
-
-  /// Explanation for the user of a sync, hub or startup error.
-  String describeError(Strings s, Object e);
 }
-
-String _describe(Strings s, Object e, String Function(Object) other) => switch (e) {
-  SyncException(kind: SyncErrorKind.dirtyLocal) => s.errDirtyLocal(
-    diverged: e.diverged,
-    changed: e.changed.length,
-    removed: e.removed.length,
-  ),
-  SyncException(kind: SyncErrorKind.staleBase) => s.errStaleBase,
-  SyncException(kind: SyncErrorKind.massDelete) => s.errMassDelete(e.removed.length),
-  SyncException(kind: SyncErrorKind.emptyRemote) => s.errEmptyRemote,
-  SyncException(kind: SyncErrorKind.lockLost) => s.errLockLost,
-  SyncException(kind: SyncErrorKind.spaceGone) => s.errSpaceGone,
-  SyncException(kind: SyncErrorKind.badManifest) => s.errBadManifest,
-  SyncException(kind: SyncErrorKind.corruptDownload) => s.errCorruptDownload,
-  SyncException(kind: SyncErrorKind.blobRejected) => s.errBlobRejected,
-  SyncException(kind: SyncErrorKind.localDiskFull) => s.errLocalDiskFull,
-  SyncException(kind: SyncErrorKind.hubDiskFull) => s.errHubDiskFull,
-  SyncException(kind: SyncErrorKind.dirSymlink) => s.errDirSymlink(e.path ?? ''),
-  SyncException(kind: SyncErrorKind.outboxNoSpace) => s.errOutboxNoSpace,
-  SyncException(kind: SyncErrorKind.snapshotStale) => s.errSnapshotStale,
-  SyncException(kind: SyncErrorKind.cancelled) => s.errCancelled,
-  ApiError(code: ErrorCode.unauthenticated) => s.errUnauthenticated,
-  ApiError(code: ErrorCode.forbidden) => s.errForbidden,
-  ApiError(code: ErrorCode.locked) => s.errLocked(
-    (e.details['lock'] as Map<String, Object?>?)?['name'] as String? ??
-        e.details['owner'] as String? ??
-        '?',
-  ),
-  ApiError(code: ErrorCode.spaceGone || ErrorCode.notFound) => s.errSpaceGone,
-  ApiError(code: ErrorCode.diskFull) => s.errHubDiskFull,
-  ApiError() => e.message,
-  HubUnreachable() => s.cliUnreachable,
-  TransferStalled() => s.errStalled,
-  _ => other(e),
-};
 
 final class _It implements DialogsStrings {
   const _It();
-  @override
-  String get cancel => 'Annulla';
-  @override
-  String get close => 'Chiudi';
-  @override
-  String get retry => 'Riprova';
   @override
   String get conflictTitle => 'Modifiche non salvate su questo PC';
   @override
@@ -226,56 +157,12 @@ final class _It implements DialogsStrings {
   @override
   String get confirmKeepMine => 'Carica le modifiche locali';
   @override
-  String get forceStep1 => 'Conferma 1 di 2, solo admin';
-  @override
-  String get forceStep1Stale => 'Conferma 1 di 2';
-  @override
-  String forceTitle(String server) => 'Forzare $server?';
-  @override
-  String forceText(String who, int friends) =>
-      '$who sta giocando${friends > 0 ? ' con $friends amici' : ''}. Forzando, la sua sessione '
-      'si ferma e diventi tu l\'host.';
-  @override
-  String forceTextStale(String who) =>
-      'Il PC di $who non risponde da tempo: probabilmente è spento o senza rete. Forzando, '
-      'diventi tu l\'host.';
-  @override
-  String get lastSafe => 'Al sicuro sull\'hub';
-  @override
   String lastSafeValue(String? ago, String time) =>
       'tutto fino all\'ultimo salvataggio, delle $time${ago == null ? '' : ' ($ago)'}';
   @override
-  String get risk => 'Rischio';
-  @override
-  String riskValue(String who) => '$who perde al massimo gli ultimi ~5 min non salvati';
-  @override
-  String get forceHint => 'Contatta prima chi sta giocando. Forza solo se il suo PC è bloccato.';
-  @override
-  String get continueLabel => 'Continua…';
-  @override
   String get forceStep2 => 'Conferma 2 di 2';
   @override
-  String get forceTitle2 => 'Conferma definitiva';
-  @override
-  String get forceText2 => 'L\'operazione non si può annullare.';
-  @override
-  String disconnected(int friends) => friends > 0
-      ? 'viene disconnesso subito, con i suoi $friends amici'
-      : 'viene disconnesso subito';
-  @override
-  String get mayLose => 'Può perdere';
-  @override
-  String get mayLoseValue => 'al massimo gli ultimi ~5 min non salvati';
-  @override
-  String get lastHubSave => 'Ultimo salvataggio sull\'hub';
-  @override
-  String get then => 'Poi';
-  @override
   String thenValue(String server) => '$server riparte sul tuo PC da quel salvataggio';
-  @override
-  String get noWait => 'Non forzare';
-  @override
-  String get yesForce => 'Forza e gioca';
   @override
   String get quitTitle => 'Arresto e salvataggio in corso…';
   @override
@@ -425,18 +312,10 @@ final class _It implements DialogsStrings {
   String get endedNoSave => 'nessuna modifica da caricare';
   @override
   String get playAgain => 'Gioca ancora';
-  @override
-  String describeError(Strings s, Object e) => _describe(s, e, (e) => '$e');
 }
 
 final class _En implements DialogsStrings {
   const _En();
-  @override
-  String get cancel => 'Cancel';
-  @override
-  String get close => 'Close';
-  @override
-  String get retry => 'Try again';
   @override
   String get conflictTitle => 'Unsaved changes on this PC';
   @override
@@ -479,56 +358,12 @@ final class _En implements DialogsStrings {
   @override
   String get confirmKeepMine => 'Upload local changes';
   @override
-  String get forceStep1 => 'Confirmation 1 of 2, admins only';
-  @override
-  String get forceStep1Stale => 'Confirmation 1 of 2';
-  @override
-  String forceTitle(String server) => 'Force $server?';
-  @override
-  String forceText(String who, int friends) =>
-      '$who is playing${friends > 0 ? ' with $friends friends' : ''}. Forcing stops their '
-      'session and makes you the host.';
-  @override
-  String forceTextStale(String who) =>
-      '$who\'s PC has not been responding for a while: it is probably off or offline. Forcing '
-      'makes you the host.';
-  @override
-  String get lastSafe => 'Safe on the hub';
-  @override
   String lastSafeValue(String? ago, String time) =>
       'everything up to the last save, at $time${ago == null ? '' : ' ($ago)'}';
   @override
-  String get risk => 'Risk';
-  @override
-  String riskValue(String who) => '$who loses at most the last ~5 unsaved minutes';
-  @override
-  String get forceHint => 'Contact the current player first. Force only if their PC is stuck.';
-  @override
-  String get continueLabel => 'Continue…';
-  @override
   String get forceStep2 => 'Confirm 2 of 2';
   @override
-  String get forceTitle2 => 'Final confirmation';
-  @override
-  String get forceText2 => 'This cannot be undone.';
-  @override
-  String disconnected(int friends) => friends > 0
-      ? 'is disconnected right away, with their $friends friends'
-      : 'is disconnected right away';
-  @override
-  String get mayLose => 'May lose';
-  @override
-  String get mayLoseValue => 'at most the last ~5 unsaved minutes';
-  @override
-  String get lastHubSave => 'Last save on the hub';
-  @override
-  String get then => 'Then';
-  @override
   String thenValue(String server) => '$server restarts on your PC from that save';
-  @override
-  String get noWait => 'Don\'t force';
-  @override
-  String get yesForce => 'Force and play';
   @override
   String get quitTitle => 'Stopping and saving…';
   @override
@@ -675,6 +510,4 @@ final class _En implements DialogsStrings {
   String get endedNoSave => 'no changes to upload';
   @override
   String get playAgain => 'Play again';
-  @override
-  String describeError(Strings s, Object e) => _describe(s, e, (e) => '$e');
 }

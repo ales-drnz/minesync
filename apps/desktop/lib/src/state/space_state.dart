@@ -13,8 +13,8 @@ import 'package:ms_protocol/ms_protocol.dart';
 
 import 'app_state.dart';
 
-/// App version in the lock information.
-const desktopClient = 'minesync-desktop/0.1.0';
+/// The app, in the information of the locks it takes to upload.
+const desktopClient = 'minesync-desktop/$minesyncVersion';
 
 // --- probes on the PC --------------------------------------------------------
 

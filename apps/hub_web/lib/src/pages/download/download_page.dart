@@ -66,7 +66,7 @@ class _DownloadPageState extends State<DownloadPage> {
                 text: errorText(context.s, snap.error!),
                 actions: [
                   MsButton(
-                    label: context.s.common.retry,
+                    label: context.s.actions.retry,
                     size: MsButtonSize.sm,
                     icon: const MsIcon(MsIcons.refresh),
                     onPressed: _reload,

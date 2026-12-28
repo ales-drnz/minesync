@@ -322,7 +322,7 @@ void main() {
 
     test('GET /system: version, disk, http, DNS, updates from /dl', () async {
       var si = SystemInfo.fromJson((await t.get('/system', as: 'carol')).json);
-      expect(si.version, hubVersion);
+      expect(si.version, minesyncVersion);
       expect(si.dataDir, t.data);
       expect(si.http, ':0');
       expect(si.dns.on, isFalse);

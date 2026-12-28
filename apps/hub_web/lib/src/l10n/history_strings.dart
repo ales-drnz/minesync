@@ -10,28 +10,16 @@ abstract final class HistoryStrings {
   };
 
   // list
-  String title(GenerationSummary g);
-  String count(int n);
   String lead(String logical, String referenced);
-  String get search;
 
-  /// The current version (the head), as in the app.
-  String get current;
-  String get searchLabel;
   String get filterLabel;
-  String get filterAll;
-  String get filterSaves;
-  String get filterRestores;
   String get filterDamaged;
   List<String> rules(HistorySettings h);
   String retention(HistorySettings h);
   String get changeRules;
-  String listLabel(String server);
   String rowLabel(String n);
-  String restoreOf(String gen);
   String fileRestoreOf(String path, String gen);
   String damagedCount(int n, bool regions);
-  String files(String n);
   String get sizeBar;
   String get zip;
   String zipOf(String n);
@@ -45,13 +33,7 @@ abstract final class HistoryStrings {
   String get emptyText;
 
   // differences
-  String diffWith(String gen);
-  String get diffWithEmpty;
   String diffLimit(int n);
-  String get diffError;
-  String get added;
-  String get changed;
-  String get removed;
   String get noneAdded;
   String get noneChanged;
   String get noneRemoved;
@@ -70,19 +52,6 @@ abstract final class HistoryStrings {
   String restoreIntactLabel(String path, String gen);
 
   // confirmations and results
-  String restoreTitle(String gen);
-  String get restoreBody1;
-  String restoreBody2(String who, String when);
-  String restoreBody3(String kept);
-  String rangeKept(String from, String to);
-  String oneKept(String gen);
-  String get nextPlayer;
-  String startsFrom(String gen);
-  String get notNowTitle;
-  String notNowText(String who, String server, String what);
-  String get restoreWhat;
-  String get restoreFileWhat;
-  String restored(String from, String to);
   String deleteTitle(String gen);
   String get irreversible;
   String get deleteBody1;
@@ -100,32 +69,10 @@ abstract final class HistoryStrings {
 final class _It implements HistoryStrings {
   const _It();
   @override
-  String title(GenerationSummary g) => g.message.isNotEmpty
-      ? Strings.of(Lang.it).autoMessage(g.message) ?? g.message
-      : switch (g.kind) {
-          GenerationKind.autosave => 'Salvataggio automatico',
-          GenerationKind.push => 'Salvataggio',
-          GenerationKind.restore => g.restoredPath == null ? 'Ripristino' : 'Ripristino di un file',
-        };
-  @override
-  String count(int n) => n == 1 ? '1 versione' : '$n versioni';
-  @override
   String lead(String logical, String referenced) =>
       "$logical in totale, $referenced occupati sull'hub (i file identici sono salvati una sola volta)";
   @override
-  String get search => 'Cerca per messaggio, autore, #N';
-  @override
-  String get current => 'Attuale';
-  @override
-  String get searchLabel => 'Cerca nella storia';
-  @override
   String get filterLabel => 'Filtro';
-  @override
-  String get filterAll => 'Tutte';
-  @override
-  String get filterSaves => 'Salvataggi';
-  @override
-  String get filterRestores => 'Ripristini';
   @override
   String get filterDamaged => 'Con problemi';
   @override
@@ -140,19 +87,13 @@ final class _It implements HistoryStrings {
   @override
   String get changeRules => 'Modifica le regole';
   @override
-  String listLabel(String server) => 'Versioni di $server';
-  @override
   String rowLabel(String n) => 'Versione $n';
-  @override
-  String restoreOf(String gen) => 'ripristino di $gen';
   @override
   String fileRestoreOf(String path, String gen) => '$path da $gen';
   @override
   String damagedCount(int n, bool regions) => regions
       ? (n == 1 ? '1 region danneggiato' : '$n region danneggiati')
       : (n == 1 ? '1 file danneggiato' : '$n file danneggiati');
-  @override
-  String files(String n) => '$n file';
   @override
   String get sizeBar => 'Dimensione rispetto alla più grande';
   @override
@@ -178,19 +119,7 @@ final class _It implements HistoryStrings {
   @override
   String get emptyText => "Il primo salvataggio dall'app crea la #1.";
   @override
-  String diffWith(String gen) => 'Differenze con $gen';
-  @override
-  String get diffWithEmpty => 'Differenze con il mondo vuoto';
-  @override
   String diffLimit(int n) => 'fino a $n file per gruppo';
-  @override
-  String get diffError => 'Impossibile leggere le differenze';
-  @override
-  String get added => 'Aggiunti';
-  @override
-  String get changed => 'Modificati';
-  @override
-  String get removed => 'Rimossi';
   @override
   String get noneAdded => 'Nessun file aggiunto';
   @override
@@ -226,33 +155,6 @@ final class _It implements HistoryStrings {
   @override
   String restoreIntactLabel(String path, String gen) => 'Ripristina $path da $gen';
   @override
-  String restoreTitle(String gen) => 'Ripristinare $gen?';
-  @override
-  String get restoreBody1 => 'Lo stato di ';
-  @override
-  String restoreBody2(String who, String when) => ' ($who, $when) diventa la nuova versione ';
-  @override
-  String restoreBody3(String kept) => '. Nessun dato si perde: $kept.';
-  @override
-  String rangeKept(String from, String to) => '$from–$to restano nella storia';
-  @override
-  String oneKept(String gen) => '$gen resta nella storia';
-  @override
-  String get nextPlayer => 'Chi gioca dopo';
-  @override
-  String startsFrom(String gen) => 'riparte da $gen';
-  @override
-  String get notNowTitle => 'Operazione non disponibile';
-  @override
-  String notNowText(String who, String server, String what) =>
-      '$who sta giocando su $server. $what è possibile quando il lock è libero.';
-  @override
-  String get restoreWhat => 'Il ripristino';
-  @override
-  String get restoreFileWhat => 'Il ripristino di un file';
-  @override
-  String restored(String from, String to) => '$from ripristinata come $to';
-  @override
   String deleteTitle(String gen) => 'Eliminare $gen?';
   @override
   String get irreversible => 'Irreversibile';
@@ -283,32 +185,10 @@ final class _It implements HistoryStrings {
 final class _En implements HistoryStrings {
   const _En();
   @override
-  String title(GenerationSummary g) => g.message.isNotEmpty
-      ? Strings.of(Lang.en).autoMessage(g.message) ?? g.message
-      : switch (g.kind) {
-          GenerationKind.autosave => 'Autosave',
-          GenerationKind.push => 'Save',
-          GenerationKind.restore => g.restoredPath == null ? 'Restore' : 'File restore',
-        };
-  @override
-  String count(int n) => n == 1 ? '1 version' : '$n versions';
-  @override
   String lead(String logical, String referenced) =>
       '$logical in total, $referenced used on the hub (identical files are stored once)';
   @override
-  String get search => 'Search by message, author, #N';
-  @override
-  String get current => 'Current';
-  @override
-  String get searchLabel => 'Search the history';
-  @override
   String get filterLabel => 'Filter';
-  @override
-  String get filterAll => 'All';
-  @override
-  String get filterSaves => 'Saves';
-  @override
-  String get filterRestores => 'Restores';
   @override
   String get filterDamaged => 'With problems';
   @override
@@ -323,19 +203,13 @@ final class _En implements HistoryStrings {
   @override
   String get changeRules => 'Change rules';
   @override
-  String listLabel(String server) => '$server versions';
-  @override
   String rowLabel(String n) => 'Version $n';
-  @override
-  String restoreOf(String gen) => 'restore of $gen';
   @override
   String fileRestoreOf(String path, String gen) => '$path from $gen';
   @override
   String damagedCount(int n, bool regions) => regions
       ? (n == 1 ? '1 damaged region' : '$n damaged regions')
       : (n == 1 ? '1 damaged file' : '$n damaged files');
-  @override
-  String files(String n) => '$n files';
   @override
   String get sizeBar => 'Size compared with the largest';
   @override
@@ -360,19 +234,7 @@ final class _En implements HistoryStrings {
   @override
   String get emptyText => 'The first save from the app creates #1.';
   @override
-  String diffWith(String gen) => 'Changes from $gen';
-  @override
-  String get diffWithEmpty => 'Changes from the empty world';
-  @override
   String diffLimit(int n) => 'up to $n files per group';
-  @override
-  String get diffError => 'Unable to read the changes';
-  @override
-  String get added => 'Added';
-  @override
-  String get changed => 'Changed';
-  @override
-  String get removed => 'Removed';
   @override
   String get noneAdded => 'No file added';
   @override
@@ -407,33 +269,6 @@ final class _En implements HistoryStrings {
   String get restoreIntact => 'Restore intact';
   @override
   String restoreIntactLabel(String path, String gen) => 'Restore $path from $gen';
-  @override
-  String restoreTitle(String gen) => 'Restore $gen?';
-  @override
-  String get restoreBody1 => 'The state of ';
-  @override
-  String restoreBody2(String who, String when) => ' ($who, $when) becomes the new version ';
-  @override
-  String restoreBody3(String kept) => '. No data is lost: $kept.';
-  @override
-  String rangeKept(String from, String to) => '$from–$to stay in the history';
-  @override
-  String oneKept(String gen) => '$gen stays in the history';
-  @override
-  String get nextPlayer => 'Whoever plays next';
-  @override
-  String startsFrom(String gen) => 'starts from $gen';
-  @override
-  String get notNowTitle => 'Not available now';
-  @override
-  String notNowText(String who, String server, String what) =>
-      '$who is playing on $server. $what is possible when the lock is free.';
-  @override
-  String get restoreWhat => 'Restoring';
-  @override
-  String get restoreFileWhat => 'Restoring a file';
-  @override
-  String restored(String from, String to) => '$from restored as $to';
   @override
   String deleteTitle(String gen) => 'Delete $gen?';
   @override

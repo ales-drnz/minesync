@@ -120,7 +120,7 @@ class _SessionScreenState extends State<SessionScreen> {
         context,
         ConflictFacts.of(
           s,
-          lastAuthor: head == null ? null : '${head.author}, ${hhmm(_ts(head.ts))}',
+          lastAuthor: head == null ? null : '${head.author}, ${context.s.fmt.clock(_ts(head.ts))}',
         ),
       );
       _conflictOpen = false;
@@ -243,7 +243,7 @@ class _SessionScreenState extends State<SessionScreen> {
 
   void _copy(String text) {
     unawaited(Clipboard.setData(ClipboardData(text: text)));
-    ToastScope.of(context).show(MsToastData(title: context.s.session.copied, tone: MsToastTone.ok));
+    ToastScope.of(context).show(MsToastData(title: context.s.actions.copied, tone: MsToastTone.ok));
   }
 
   // --- build ------------------------------------------------------------------------
@@ -362,15 +362,15 @@ class _SessionScreenState extends State<SessionScreen> {
     final out = <Widget>[];
     final saved = s.lastSaved;
     String facts(String todo) => [
-      '${t.safeOnHub}: ${t.safeOnHubValue(saved == null ? null : hhmm(saved.at))}',
+      '${t.safeOnHub}: ${t.safeOnHubValue(saved == null ? null : context.s.fmt.clock(saved.at))}',
       '${t.onlyHere}: ${t.onlyHereValue(s.folder)}',
       if (todo.isNotEmpty) '${t.whatToDo}: $todo',
     ].join('\n');
     String details(String kind) => [
-      'MineSync $appVersion',
+      'MineSync $minesyncVersion',
       '${s.name} (${s.space})',
       kind,
-      if (s.alertAt != null) hhmmss(s.alertAt!),
+      if (s.alertAt != null) context.s.fmt.clockSeconds(s.alertAt!),
       if (saved != null) '#${saved.n}',
       s.folder,
     ].join(', ');
@@ -431,11 +431,11 @@ class _SessionScreenState extends State<SessionScreen> {
             EulaDeclined() => d.eulaDeclinedText,
             GuardMissing() => d.guardMissingText,
             ServerStillRunning() => d.serverStillRunningText,
-            _ => d.describeError(context.s.common, e),
+            _ => errorText(context.s, e),
           },
           actions: [
             MsButton(
-              label: t.retry,
+              label: context.s.actions.retry,
               size: MsButtonSize.sm,
               icon: const MsIcon(MsIcons.refresh),
               onPressed: () => _playAgain(app),
@@ -494,10 +494,13 @@ class _SessionScreenState extends State<SessionScreen> {
                           ? t.uploadingValue((up.fraction * 100).round())
                           : saved == null
                           ? t.nothingYet
-                          : t.onHubValue(t.ago(now.difference(saved.at)), hhmm(saved.at)),
+                          : context.s.fmt.clockAgo(saved.at, now),
                     ),
                   ),
-                  cell(t.nextSave, next == null ? '—' : t.inTime(mmss(next.difference(now)))),
+                  cell(
+                    t.nextSave,
+                    next == null ? '—' : t.inTime(context.s.fmt.countdown(next.difference(now))),
+                  ),
                 ],
               ),
             ],
@@ -513,13 +516,17 @@ class _SessionScreenState extends State<SessionScreen> {
                 MsProgressMeta(
                   start: MsText.small(
                     t.uploadMeta(
-                      context.s.common.sizeBytes(up.done),
-                      context.s.common.sizeBytes(up.total),
-                      context.s.common.sizeBytes(up.bytesPerSecond),
+                      context.s.fmt.size(up.done),
+                      context.s.fmt.size(up.total),
+                      context.s.fmt.size(up.bytesPerSecond),
                     ),
                     tabular: true,
                   ),
-                  end: up.secondsLeft == null ? null : MsText.small(t.secondsLeft(up.secondsLeft!)),
+                  end: up.secondsLeft == null
+                      ? null
+                      : MsText.small(
+                          t.timeLeft(context.s.fmt.timeLeft(Duration(seconds: up.secondsLeft!))),
+                        ),
                 ),
               ],
             ),
@@ -583,7 +590,7 @@ class _SessionScreenState extends State<SessionScreen> {
                       MsCode(ja.direct!),
                       MsButton.icon(
                         icon: const MsIcon(MsIcons.copy),
-                        semanticLabel: t.copyDirectIp,
+                        semanticLabel: context.s.actions.copyDirectIp,
                         size: MsButtonSize.sm,
                         onPressed: () => _copy(ja.direct!),
                       ),
@@ -608,8 +615,8 @@ class _SessionScreenState extends State<SessionScreen> {
                   MsListRow(
                     title: p.key,
                     meta: listMeta([
-                      if (p.key == s.me) context.s.server.you,
-                      t.since(t.duration(now.difference(p.value))),
+                      if (p.key == s.me) context.s.lock.you,
+                      t.since(context.s.fmt.duration(now.difference(p.value))),
                     ]),
                     lead: MsAvatar(
                       p.key,
@@ -632,7 +639,7 @@ class _SessionScreenState extends State<SessionScreen> {
               ? '—'
               : info.xmxMiB == null
               ? t.memoryFromScript
-              : t.gib(info.xmxMiB! / 1024),
+              : context.s.fmt.memory(info.xmxMiB!),
         ),
         MsFact(t.portTerm, '$port'),
         MsFact(t.folderTerm, s.folder, child: MsText.mono(s.folder)),
@@ -663,7 +670,7 @@ class _SessionScreenState extends State<SessionScreen> {
       lines.add(
         MsConsoleLine(
           text,
-          time: hhmmss(e.at),
+          time: context.s.fmt.clockSeconds(e.at),
           level: e.level,
           match: match,
           kind: switch (e.kind) {
@@ -913,7 +920,10 @@ class _StatusPanel extends StatelessWidget {
                     ),
                     if (since != null && live)
                       MsText.small(
-                        t.sinceStarted(t.duration(now.difference(since)), hhmm(since)),
+                        t.sinceStarted(
+                          context.s.fmt.duration(now.difference(since)),
+                          context.s.fmt.clock(since),
+                        ),
                         tone: MsTextTone.secondary,
                       ),
                   ],
@@ -1012,8 +1022,8 @@ class _NoticesPanel extends StatelessWidget {
                 ),
                 Expanded(
                   child: MsText.rich([
-                    MsSpan(hhmm(n.at), strong: true),
-                    MsSpan('  ${t.noticeText(n.code, n.paths, context.s.common)}'),
+                    MsSpan(context.s.fmt.clock(n.at), strong: true),
+                    MsSpan('  ${t.noticeText(n.code, n.paths, context.s.sync)}'),
                   ], kind: MsTextKind.small),
                 ),
               ],
@@ -1030,19 +1040,8 @@ class _NoticesPanel extends StatelessWidget {
 /// (too soon, no lock, test off) are gentle notices, the rest is an
 /// error.
 (String, MsToastTone) portRetryNotice(AppStrings s, Object e) {
-  final t = s.session;
-  if (e is ApiError) {
-    switch (e.code) {
-      case ErrorCode.rateLimited:
-        return (t.portTooSoon, MsToastTone.warn);
-      case ErrorCode.notLocked:
-        return (t.portNotLocked, MsToastTone.warn);
-      case ErrorCode.featureOff:
-        return (t.portFeatureOff, MsToastTone.warn);
-      default:
-        break;
-    }
-  }
+  final expected = e is ApiError ? s.port.refused(e.code) : null;
+  if (expected != null) return (expected, MsToastTone.warn);
   return (errorText(s, e), MsToastTone.err);
 }
 
@@ -1067,7 +1066,7 @@ class _PortCheckRowState extends State<_PortCheckRow> {
     setState(() => _busy = true);
     try {
       await app.retryPortCheck(widget.space);
-      toasts.show(MsToastData(title: s.session.portRetrying, tone: MsToastTone.ok));
+      toasts.show(MsToastData(title: s.port.retrying, tone: MsToastTone.ok));
     } on Object catch (e) {
       final (msg, tone) = portRetryNotice(s, e);
       toasts.show(MsToastData(title: msg, tone: tone));
@@ -1079,22 +1078,21 @@ class _PortCheckRowState extends State<_PortCheckRow> {
   @override
   Widget build(BuildContext context) {
     final app = AppStateScope.of(context);
-    final t = context.s.session;
+    final t = context.s.port;
     final c = widget.check;
     final port = c.port ?? defaultMcPort;
     final at = c.checkedAt;
-    final (tone, meta) = switch (c.state) {
-      PortState.reachable => (
-        MsStatusTone.ok,
-        at == null ? null : t.portChecked(t.ago(app.now().difference(app.localTime(at)))),
-      ),
-      PortState.blocked => (
-        MsStatusTone.err,
-        at == null ? null : t.portChecked(t.ago(app.now().difference(app.localTime(at)))),
-      ),
+    final meta = t.detail(
+      c.state,
+      port,
+      ago: at == null ? null : context.s.fmt.ago(app.localTime(at), app.now()),
+    );
+    final tone = switch (c.state) {
+      PortState.reachable => MsStatusTone.ok,
+      PortState.blocked => MsStatusTone.err,
       // test in progress: information, as on the web hub
-      PortState.pending => (MsStatusTone.info, t.portPendingMeta(port)),
-      PortState.off => (MsStatusTone.neutral, t.portOffMeta),
+      PortState.pending => MsStatusTone.info,
+      PortState.off => MsStatusTone.neutral,
     };
     return MsStack(
       gap: 8,
@@ -1103,13 +1101,13 @@ class _PortCheckRowState extends State<_PortCheckRow> {
         MsCompact(
           child: MsRow(
             children: [
-              MsPill(t.portState(c.state.name), tone: tone),
-              if (meta != null) MsText.small(meta, tone: MsTextTone.secondary),
+              MsPill(t.state(c.state), tone: tone),
+              MsText.small(meta, tone: MsTextTone.secondary),
               if (c.state != PortState.off)
                 MsTooltip(
-                  message: t.portRetryTip,
+                  message: t.retryTip,
                   child: MsButton(
-                    label: t.portRetry,
+                    label: context.s.actions.retry,
                     size: MsButtonSize.sm,
                     variant: MsButtonVariant.ghost,
                     icon: const MsIcon(MsIcons.refresh),
@@ -1122,7 +1120,7 @@ class _PortCheckRowState extends State<_PortCheckRow> {
           ),
         ),
         if (c.state == PortState.blocked)
-          MsText.small(t.portBlockedHint(port), tone: MsTextTone.secondary),
+          MsText.small(t.blockedHint(port, here: true), tone: MsTextTone.secondary),
       ],
     );
   }
@@ -1136,7 +1134,7 @@ class _DownloadProgress extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.s.session;
-    final c = context.s.common;
+    final f = context.s.fmt;
     final left = info.secondsLeft;
     return MsStack(
       gap: 4,
@@ -1145,16 +1143,12 @@ class _DownloadProgress extends StatelessWidget {
         MsProgressMeta(
           start: MsText.small(
             [
-              t.uploadMeta(
-                c.sizeBytes(info.done),
-                c.sizeBytes(info.total),
-                c.sizeBytes(info.bytesPerSecond),
-              ),
+              t.uploadMeta(f.size(info.done), f.size(info.total), f.size(info.bytesPerSecond)),
               if (info.totalFiles > 0) t.downloadFiles(info.files, info.totalFiles),
             ].join(' · '),
             tabular: true,
           ),
-          end: left == null ? null : MsText.small(t.secondsLeft(left)),
+          end: left == null ? null : MsText.small(t.timeLeft(f.timeLeft(Duration(seconds: left)))),
         ),
       ],
     );

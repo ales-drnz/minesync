@@ -12,9 +12,6 @@ import 'package:ms_minecraft/ms_minecraft.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_session/ms_session.dart';
 
-/// CLI version.
-const String cliVersion = '0.1.8';
-
 /// Error with an already translated message, exit code 1.
 final class _Fail implements Exception {
   const _Fail(this.message);
@@ -119,7 +116,7 @@ final class _Cli {
   HubClient get client {
     final hub = config.hub;
     if (hub == null) throw _Usage(s.cliNoHub);
-    return _client ??= HubClient(Uri.parse(hub), userAgent: 'minesync-cli/$cliVersion');
+    return _client ??= HubClient(Uri.parse(hub), userAgent: 'minesync-cli/$minesyncVersion');
   }
 
   void close() => _client?.close();
@@ -130,7 +127,7 @@ final class _Cli {
       return args.isEmpty ? 2 : 0;
     }
     if (args.first == '--version' || args.first == 'version') {
-      out.writeln('minesync $cliVersion');
+      out.writeln('minesync $minesyncVersion');
       return 0;
     }
     final rest = args.sublist(1);
@@ -264,7 +261,10 @@ final class _Cli {
       }
     }
     final (id, folder) = _target(positional);
-    final lock = await client.acquireLock(id, const LockInfo(client: 'minesync-cli/$cliVersion'));
+    final lock = await client.acquireLock(
+      id,
+      const LockInfo(client: 'minesync-cli/$minesyncVersion'),
+    );
     try {
       final r = await _engine(id, folder).push(lock: lock, message: message);
       _endProgress();
@@ -356,7 +356,6 @@ final class _Cli {
       // the hub's session settings, unless a period is forced by the
       // environment (tests and diagnostics)
       followHub: autosave == null,
-      clientVersion: cliVersion,
     );
     final subs = <StreamSubscription<Object?>>[
       session.events.listen((e) {

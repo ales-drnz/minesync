@@ -16,9 +16,6 @@ import 'package:ms_session/ms_session.dart';
 
 export 'package:ms_session/ms_session.dart' show SaveRequest, SessionConfig;
 
-/// Client version, written in the lock.
-const String appVersion = '0.1.8';
-
 /// Starts the server process for an already built command.
 typedef ProcessStarter = Future<ServerProcess> Function(LaunchCommand cmd);
 
@@ -634,7 +631,7 @@ final class SessionController extends ChangeNotifier {
   }
 
   LockInfo _lockInfo(String action) =>
-      LockInfo(client: 'minesync/$appVersion', action: action, players: const []);
+      LockInfo(client: 'minesync/$minesyncVersion', action: action, players: const []);
 
   SyncEngine _makeEngine() =>
       SyncEngine(client, space, folder, pool: env.pool, onProgress: _onProgress)
@@ -666,7 +663,6 @@ final class SessionController extends ChangeNotifier {
       config: config,
       // automatic saves, shutdown and restarts as the hub wants them
       followHub: true,
-      clientVersion: appVersion,
       address: _addresses.firstOrNull,
     )..autostopOverride = _autostopOverride;
     await _sub?.cancel();

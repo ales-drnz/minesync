@@ -14,4 +14,5 @@ export 'src/pack.dart';
 export 'src/models.dart' hide integer, obj, str, strings;
 export 'src/paths.dart';
 export 'src/telegram.dart';
+export 'src/version.dart';
 export 'src/world.dart';

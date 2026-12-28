@@ -106,8 +106,11 @@ class _NewServerDialogState extends State<NewServerDialog> {
               semanticLabel: o.nsType,
               value: _profile,
               segments: [
-                MsSegment(value: Profile.minecraft, label: o.nsMinecraft),
-                MsSegment(value: Profile.generic, label: o.nsGeneric),
+                MsSegment(
+                  value: Profile.minecraft,
+                  label: context.s.world.profile(Profile.minecraft),
+                ),
+                MsSegment(value: Profile.generic, label: context.s.world.profile(Profile.generic)),
               ],
               onChanged: (p) => setState(() => _profile = p),
             ),
@@ -116,7 +119,7 @@ class _NewServerDialogState extends State<NewServerDialog> {
         ],
       ),
       actions: [
-        MsButton(label: s.common.cancel, onPressed: () => Navigator.of(context).pop()),
+        MsButton(label: s.actions.cancel, onPressed: () => Navigator.of(context).pop()),
         MsButton(
           label: o.nsCreate,
           variant: MsButtonVariant.primary,

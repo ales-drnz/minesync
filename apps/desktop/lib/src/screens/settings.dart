@@ -8,7 +8,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:ms_l10n/ms_l10n.dart' show parseLang;
+import 'package:ms_protocol/ms_protocol.dart' show minesyncVersion;
 import 'package:ms_ui/ms_ui.dart';
 
 import 'package:ms_log/ms_log.dart' show LogSystem, Logger, logDir;
@@ -509,7 +509,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               description: t.bwAutoMeta(
                 measured == null
                     ? null
-                    : context.s.common.sizeBytes(measured * UploadLimit.autoShare ~/ 100),
+                    : context.s.fmt.size(measured * UploadLimit.autoShare ~/ 100),
               ),
             ),
             MsRadioOption(
@@ -601,7 +601,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final toasts = ToastScope.of(context);
     return [
       _Item(
-        'MineSync $appVersion',
+        'MineSync $minesyncVersion',
         hint: t.platform(os),
         // the logo is already in the title bar: here only the ready update, if
         // any
@@ -652,7 +652,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           onPressed: () {
             final text = copyableDetails(env: env, extra: extra, title: 'Diagnostica');
             unawaited(Clipboard.setData(ClipboardData(text: text)));
-            toasts.show(MsToastData(title: t.copied, tone: MsToastTone.ok));
+            toasts.show(MsToastData(title: context.s.actions.copied, tone: MsToastTone.ok));
           },
         ),
       ),

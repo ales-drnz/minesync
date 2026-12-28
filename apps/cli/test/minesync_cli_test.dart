@@ -29,7 +29,7 @@ void main() {
   });
 
   test('version', () async {
-    expect((await run(['--version'])).$2, 'minesync $cliVersion\n');
+    expect((await run(['--version'])).$2, 'minesync $minesyncVersion\n');
   });
 
   test('unknown command: code 2 and translated message', () async {

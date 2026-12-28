@@ -13,7 +13,7 @@ Future<bool> confirmAction(
   MsIconData icon = MsIcons.warn,
   bool danger = false,
 }) async {
-  final s = context.s.common;
+  final s = context.s.actions;
   final r = await showMsDialog<bool>(
     context: context,
     builder: (context) => MsDialog(

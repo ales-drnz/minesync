@@ -23,34 +23,20 @@ bool isOpenNow(SpaceSummary sp) {
 
 /// The lock of [sp] as [MsLock].
 Widget lockBadge(BuildContext context, SpaceSummary sp, {bool big = false}) {
-  final s = context.s.overview;
+  final s = context.s.lock;
   final l = sp.lock;
   return switch (lockViewOf(sp)) {
-    LockView.free => MsLock(label: s.lockFree, big: big),
-    LockView.play => MsLock(label: s.lockPlay, state: MsLockState.play, meta: l!.name, big: big),
-    LockView.stale => MsLock(label: s.lockStale, state: MsLockState.stale, meta: l!.name, big: big),
+    LockView.free => MsLock(label: s.free, big: big),
+    LockView.play => MsLock(label: s.playing, state: MsLockState.play, meta: l!.name, big: big),
+    LockView.stale => MsLock(label: s.stale, state: MsLockState.stale, meta: l!.name, big: big),
   };
 }
 
 /// Minecraft 1.21.1, Fabric, 42 mods: the HEAD chip data, to show as labels
 /// ([MsMeta]).
-List<String> worldItems(WebStrings s, SpaceSummary sp) {
-  final o = s.overview;
-  if (sp.profile == Profile.generic) return [o.genericFolder];
-  final w = sp.world;
-  return [
-    o.minecraft(w?.mcVersion),
-    if (w?.loader case final l? when l != Loader.vanilla) o.loader(loaderName(l), null),
-    if (w?.loader == Loader.vanilla) loaderName(Loader.vanilla),
-    if (w != null && w.mods > 0) o.mods(w.mods),
-  ];
-}
-
-String loaderName(Loader l) => switch (l) {
-  Loader.vanilla => 'Vanilla',
-  Loader.fabric => 'Fabric',
-  Loader.quilt => 'Quilt',
-  Loader.forge => 'Forge',
-  Loader.neoforge => 'NeoForge',
-  Loader.paper => 'Paper',
-};
+List<String> worldItems(WebStrings s, SpaceSummary sp) => s.world.facts(
+  profile: sp.profile,
+  minecraft: sp.world?.mcVersion,
+  loader: sp.world?.loader?.name,
+  mods: sp.world?.mods ?? 0,
+);

@@ -56,11 +56,11 @@ class Shell extends StatelessWidget {
           MsTitlebar(
             os: os ?? hostTitlebarOs,
             title: s.appName,
-            version: '0.1.8',
+            version: minesyncVersion,
             logo: const MsLogo(size: 16),
             minimizeLabel: s.minimize,
             maximizeLabel: s.maximize,
-            closeLabel: s.close,
+            closeLabel: context.s.actions.close,
             crumbs: _crumbs(context, route),
             end: [
               if (!firstRun) _UpdateChip(platform: platform),
@@ -254,9 +254,9 @@ class AppSidebar extends StatelessWidget {
             // the state not only by the dot's color
             semanticLabel:
                 '${sp.name}, ${switch (_dot(sp.lock)) {
-                  MsNavDotKind.free => context.s.server.lockFree,
-                  MsNavDotKind.stale => context.s.server.lockStale,
-                  _ => context.s.server.lockPlay,
+                  MsNavDotKind.free => context.s.lock.free,
+                  MsNavDotKind.stale => context.s.lock.stale,
+                  _ => context.s.lock.playing,
                 }}',
             onPressed: () => app.go(ServerRoute(sp.id)),
           ),

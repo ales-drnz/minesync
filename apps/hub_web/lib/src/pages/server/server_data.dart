@@ -156,7 +156,7 @@ class CopyValue extends StatelessWidget {
         child: MsText.mono(value, weight: strong ? 700 : null),
       ),
       MsTooltip(
-        message: context.s.common.copy,
+        message: context.s.actions.copy,
         child: MsButton.icon(
           icon: const MsIcon(MsIcons.copy),
           semanticLabel: copyLabel,
@@ -190,7 +190,7 @@ class LoadState extends StatelessWidget {
       text: errorText(s, error!),
       actions: [
         MsButton(
-          label: s.common.retry,
+          label: s.actions.retry,
           size: MsButtonSize.sm,
           icon: const MsIcon(MsIcons.refresh),
           onPressed: onRetry,

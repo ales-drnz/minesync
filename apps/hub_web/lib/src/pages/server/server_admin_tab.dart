@@ -18,9 +18,6 @@ import '../../state/hub_state.dart';
 import '../../widgets/page.dart';
 import 'server_data.dart';
 
-/// Default manual cleanup: keep the last N.
-const defaultGcKeep = 20;
-
 /// Profile rows shown before "altre N".
 const _profilePreview = 6;
 
@@ -165,7 +162,7 @@ class _IdentityPanelState extends State<_IdentityPanel> {
                 child: MsRow(
                   gap: 8,
                   children: [
-                    MsText(a.profileName(sp.profile)),
+                    MsText(context.s.world.profile(sp.profile)),
                     MsChip(a.readOnly, icon: const MsIcon(MsIcons.lock)),
                   ],
                 ),
@@ -376,7 +373,7 @@ class _OverridesPanelState extends State<_OverridesPanel> {
             Expanded(child: MsText.small(a.overridesNote, tone: MsTextTone.secondary)),
             const PixelGap(16, 0),
             MsButton(
-              label: s.common.save,
+              label: s.actions.save,
               variant: MsButtonVariant.primary,
               loading: _busy,
               onPressed: _busy ? null : _save,
@@ -543,7 +540,7 @@ class _ExclusionsPanelState extends State<_ExclusionsPanel> {
                     child: MsButton(
                       label: a.moreFromProfile(
                         profile.length - shownProfile.length,
-                        a.profileName(d.summary.profile),
+                        context.s.world.profile(d.summary.profile),
                       ),
                       size: MsButtonSize.sm,
                       variant: MsButtonVariant.ghost,
@@ -602,7 +599,7 @@ class _DiskPanel extends StatefulWidget {
 }
 
 class _DiskPanelState extends State<_DiskPanel> {
-  final _keep = TextEditingController(text: '$defaultGcKeep');
+  final _keep = TextEditingController(text: '${CleanupKeep.preset}');
   Future<GcPreview>? _preview;
   Future<HubUsage>? _usage;
   Timer? _debounce;
@@ -629,10 +626,7 @@ class _DiskPanelState extends State<_DiskPanel> {
     super.dispose();
   }
 
-  int? get _keepN {
-    final n = int.tryParse(_keep.text.trim());
-    return n == null || n < 1 ? null : n;
-  }
+  int? get _keepN => CleanupKeep.parse(_keep.text);
 
   void _refreshPreview() {
     final k = _keepN;
@@ -649,16 +643,23 @@ class _DiskPanelState extends State<_DiskPanel> {
     final ok = await showMsDialog<bool>(
       context: context,
       builder: (c) => MsDialog(
-        title: a.gcTitle(widget.space.name),
+        title: s.cleanup.confirmTitle(widget.space.name),
         icon: const MsIcon(MsIcons.trash),
         tone: MsDialogTone.danger,
         step: a.irreversible,
         onDismiss: () => Navigator.of(c).pop(false),
-        body: MsText(a.gcBody(keep, row.now - row.after, f.size(row.bytes))),
+        body: MsText(
+          s.cleanup.confirmBody(
+            widget.space.name,
+            keep: keep,
+            versions: row.now - row.after,
+            size: f.size(row.bytes),
+          ),
+        ),
         actions: [
-          MsButton(label: s.common.cancel, onPressed: () => Navigator.of(c).pop(false)),
+          MsButton(label: s.actions.cancel, onPressed: () => Navigator.of(c).pop(false)),
           MsButton(
-            label: a.gcConfirm,
+            label: s.cleanup.run,
             variant: MsButtonVariant.danger,
             onPressed: () => Navigator.of(c).pop(true),
           ),
@@ -671,7 +672,7 @@ class _DiskPanelState extends State<_DiskPanel> {
     try {
       final r = await app.api.gc(space: widget.space.id, keep: keep);
       if (!mounted) return;
-      toast(context, a.gcDone, text: a.gcDoneText(r.generations, f.size(r.bytes)));
+      toast(context, s.cleanup.done(r.generations, f.size(r.bytes)));
       await Future.wait([app.refreshSpaces(), ServerData.of(app, widget.space.id).reloadDetails()]);
       if (mounted) {
         setState(() {
@@ -709,7 +710,7 @@ class _DiskPanelState extends State<_DiskPanel> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     MsText.h2(f.size(u.logical)),
-                    MsText.small(a.generations(u.generations), tone: MsTextTone.secondary),
+                    MsText.small(s.versions.count(u.generations), tone: MsTextTone.secondary),
                   ],
                 ),
                 MsStack(
@@ -747,7 +748,7 @@ class _DiskPanelState extends State<_DiskPanel> {
           MsRow(
             gap: 8,
             children: [
-              MsText(a.keepBefore, tone: MsTextTone.secondary),
+              MsText(s.cleanup.keepBefore, tone: MsTextTone.secondary),
               SizedBox(
                 width: g.d(72),
                 child: MsTextInput(
@@ -755,10 +756,10 @@ class _DiskPanelState extends State<_DiskPanel> {
                   mono: true,
                   keyboardType: TextInputType.number,
                   error: _keepN == null,
-                  semanticLabel: a.keepLabel,
+                  semanticLabel: s.cleanup.keepLabel,
                 ),
               ),
-              MsText(a.keepAfter, tone: MsTextTone.secondary),
+              MsText(s.cleanup.keepAfter, tone: MsTextTone.secondary),
             ],
           ),
           FutureBuilder<GcPreview>(
@@ -780,14 +781,14 @@ class _DiskPanelState extends State<_DiskPanel> {
                   ),
                   MsText.small(
                     _preview == null
-                        ? a.keepInvalid
+                        ? s.cleanup.keepInvalid
                         : snap.hasError
                         ? errorText(s, snap.error!)
                         : row == null
-                        ? s.common.loading
+                        ? s.actions.loading
                         : removes <= 0
-                        ? a.gcNothing
-                        : a.gcWould(removes, f.size(row.bytes)),
+                        ? s.cleanup.nothing
+                        : s.cleanup.wouldFree(removes, f.size(row.bytes)),
                     tone: MsTextTone.secondary,
                   ),
                 ],

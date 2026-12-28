@@ -7,12 +7,10 @@ import 'dart:io';
 
 import 'package:ms_modpack/io.dart';
 import 'package:ms_modpack/ms_modpack.dart';
+import 'package:ms_protocol/ms_protocol.dart';
 import 'package:path/path.dart' as p;
 
 import 'pack_browser.dart';
-
-/// App version in the Modrinth User-Agent.
-const modpackAppVersion = '0.1.0';
 
 /// PC tools for the players' pack.
 abstract interface class ClientTools {
@@ -112,15 +110,15 @@ final class ModpackEnv {
     String? iconDir,
     Downloader? downloader,
     this.scanMods = scanModFiles,
-  }) : icons = IconCache(transport, userAgent: modrinthUserAgent(modpackAppVersion), dir: iconDir),
+  }) : icons = IconCache(transport, userAgent: modrinthUserAgent(minesyncVersion), dir: iconDir),
        modrinth = ModrinthClient(
          transport: transport,
-         userAgent: modrinthUserAgent(modpackAppVersion),
+         userAgent: modrinthUserAgent(minesyncVersion),
          cache: cache,
          sleep: sleep,
        ),
        downloader =
-           downloader ?? Downloader(transport, userAgent: modrinthUserAgent(modpackAppVersion));
+           downloader ?? Downloader(transport, userAgent: modrinthUserAgent(minesyncVersion));
 
   /// The real services: dart:io HTTP and a disk cache in [configDir].
   factory ModpackEnv.io(String configDir, {Map<String, String> env = const {}}) => ModpackEnv(
@@ -129,7 +127,7 @@ final class ModpackEnv {
     tools: IoClientTools(env: env),
     iconDir: p.join(configDir, 'cache', 'icons'),
     // large files (modpack, mods, server) download off the UI thread
-    downloader: Downloader.isolated(userAgent: modrinthUserAgent(modpackAppVersion)),
+    downloader: Downloader.isolated(userAgent: modrinthUserAgent(minesyncVersion)),
     scanMods: scanModFilesIsolated,
   );
 

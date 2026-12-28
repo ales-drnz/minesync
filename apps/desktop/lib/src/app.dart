@@ -136,7 +136,7 @@ class _MinesyncAppState extends State<MinesyncApp> {
                 controller: toasts,
                 child: MsToastHost(
                   controller: toasts,
-                  closeLabel: strings.shell.close,
+                  closeLabel: strings.actions.close,
                   child: child!,
                 ),
               ),

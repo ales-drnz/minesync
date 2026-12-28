@@ -1,32 +1,24 @@
-// Texts common to all pages: hub errors by code (the switch is exhaustive: a
-// new code in ms_protocol does not compile until it has its text), recurring
-// actions, confirmations.
-import 'package:ms_l10n/ms_l10n.dart';
+// Errors of the hub by code. The switch is exhaustive: a new code in
+// ms_protocol does not compile until it has its text.
 import 'package:ms_protocol/ms_protocol.dart';
 
-abstract final class CommonStrings {
-  static CommonStrings of(Lang l) => switch (l) {
+import 'lang.dart';
+
+abstract final class ErrorStrings {
+  static ErrorStrings of(Lang l) => switch (l) {
     Lang.it => const _It(),
     Lang.en => const _En(),
   };
 
   /// User text for a hub error. [details] is `ApiError.details` (e.g. who holds
   /// the lock).
-  String apiError(ErrorCode code, Map<String, Object?> details);
+  String api(ErrorCode code, Map<String, Object?> details);
 
-  String get offlineError;
+  /// No answer from the hub.
+  String get offline;
+
+  /// Any other error, in its own words.
   String unexpected(String what);
-
-  String get cancel;
-  String get confirm;
-  String get save;
-  String get copy;
-  String get retry;
-  String get loading;
-
-  /// «To confirm, type `name` below».
-  String get typeBefore;
-  String get typeAfter;
 }
 
 String? _who(Map<String, Object?> d) {
@@ -36,10 +28,10 @@ String? _who(Map<String, Object?> d) {
 
 Object? _d(Map<String, Object?> d, String k) => d[k] ?? '?';
 
-final class _It implements CommonStrings {
+final class _It implements ErrorStrings {
   const _It();
   @override
-  String apiError(ErrorCode code, Map<String, Object?> details) => switch (code) {
+  String api(ErrorCode code, Map<String, Object?> details) => switch (code) {
     ErrorCode.badRequest =>
       details['field'] != null ? 'Valore non valido: ${details['field']}' : 'Richiesta non valida',
     ErrorCode.badPath => 'Percorso non valido: ${_d(details, 'path')}',
@@ -73,31 +65,15 @@ final class _It implements CommonStrings {
     ErrorCode.internal => 'Errore interno dell\'hub',
   };
   @override
-  String get offlineError => 'L\'hub non risponde';
+  String get offline => 'Hub non raggiungibile. Controlla che ZeroTier sia attivo.';
   @override
   String unexpected(String what) => 'Errore inatteso: $what';
-  @override
-  String get cancel => 'Annulla';
-  @override
-  String get confirm => 'Conferma';
-  @override
-  String get save => 'Salva';
-  @override
-  String get copy => 'Copia';
-  @override
-  String get retry => 'Riprova';
-  @override
-  String get loading => 'Caricamento…';
-  @override
-  String get typeBefore => 'Per confermare scrivi ';
-  @override
-  String get typeAfter => ' qui sotto';
 }
 
-final class _En implements CommonStrings {
+final class _En implements ErrorStrings {
   const _En();
   @override
-  String apiError(ErrorCode code, Map<String, Object?> details) => switch (code) {
+  String api(ErrorCode code, Map<String, Object?> details) => switch (code) {
     ErrorCode.badRequest =>
       details['field'] != null ? 'Invalid value: ${details['field']}' : 'Invalid request',
     ErrorCode.badPath => 'Invalid path: ${_d(details, 'path')}',
@@ -131,23 +107,7 @@ final class _En implements CommonStrings {
     ErrorCode.internal => 'Internal hub error',
   };
   @override
-  String get offlineError => 'The hub is not responding';
+  String get offline => 'Hub not reachable. Check that ZeroTier is running.';
   @override
   String unexpected(String what) => 'Unexpected error: $what';
-  @override
-  String get cancel => 'Cancel';
-  @override
-  String get confirm => 'Confirm';
-  @override
-  String get save => 'Save';
-  @override
-  String get copy => 'Copy';
-  @override
-  String get retry => 'Retry';
-  @override
-  String get loading => 'Loading…';
-  @override
-  String get typeBefore => 'To confirm, type ';
-  @override
-  String get typeAfter => ' below';
 }
