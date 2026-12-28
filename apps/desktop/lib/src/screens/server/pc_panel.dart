@@ -1,4 +1,4 @@
-// The server's copy on this PC: folder, version, disk and transfers.
+// The server's copy on this PC: folder, Java, memory.
 
 import 'package:flutter/widgets.dart';
 import 'package:ms_protocol/ms_protocol.dart';
@@ -9,7 +9,20 @@ import '../../dialogs/server_settings_dialog.dart';
 import '../../l10n/l10n.dart';
 import '../../state/app_state.dart';
 import '../../state/space_state.dart';
-import '../common.dart';
+
+/// What the copy of [space] on this PC runs, for `worldFacts`; null without a
+/// copy that was read, when only the hub knows.
+WorldChip? worldOnPc(SpaceSummary space, SpaceState state) {
+  final l = state.layout;
+  if (l == null) return null;
+  final hub = space.world;
+  return WorldChip(
+    mcVersion: l.mcVersion ?? hub?.mcVersion,
+    loader: Loader.values.asNameMap()[l.loader] ?? hub?.loader,
+    loaderVersion: l.loader == null ? hub?.loaderVersion : l.loaderVersion,
+    mods: state.scan.exists ? state.scan.mods : hub?.mods ?? 0,
+  );
+}
 
 /// This server on this PC: local copy, folder, Java, memory and automatic
 /// shutdown (preferences of this PC).
@@ -48,14 +61,11 @@ class PcPanel extends StatelessWidget {
         ? MsStateMark(icon: MsIcons.check, label: s.upToDate, tone: MsTone.free)
         : null;
     final l = ss.layout;
-    Widget change(String label, VoidCallback on) => MsButton(
-      label: s.change,
-      size: MsButtonSize.small,
-      semanticLabel: '${s.change} $label',
-      onPressed: on,
-    );
+    final g = PixelScope.of(context);
+    Widget change(String label, VoidCallback on) =>
+        MsButton(label: s.change, semanticLabel: '${s.change} $label', onPressed: on);
     return MsStack(
-      gap: 8,
+      gap: 0,
       children: [
         MsSectionHead(s.onPc, trailing: pill),
         MsStack(
@@ -68,11 +78,7 @@ class PcPanel extends StatelessWidget {
                   icon: MsIcons.folder,
                   title: s.folder,
                   description: ss.linked
-                      ? (base == null && head == 0
-                            ? s.copyNever
-                            : (base ?? 0) < head
-                            ? s.copyBehind(base ?? 0, head)
-                            : null)
+                      ? (base == null || base < head ? s.copyBehind(base ?? 0, head) : null)
                       : s.folderLater,
                   // the path wraps instead of ending with dots
                   value: app.displayPath(ss.folder ?? ss.suggestedFolder),
@@ -88,28 +94,40 @@ class PcPanel extends StatelessWidget {
                         : s.javaOption(java.major),
                     control: change(s.java, () => showJavaDialog(context, ss)),
                   ),
-                  // the switch turns on the bar below it (which stays visible,
+                  // the switch turns on the bar beside it (which stays visible,
                   // off, at its value)
                   MsSettingRow(
                     icon: MsIcons.chart,
                     title: t.memoryMax,
                     description: t.memoryHint,
-                    value: t.gb(xmxGb),
-                    control: MsSwitch(
-                      value: prefs.xmxMiB != null,
-                      semanticLabel: t.memorySet,
-                      onChanged: (v) => app.setServerPref(id, 'xmx', v ? xmxGb * 1024 : null),
-                    ),
-                    below: MsSlider(
-                      value: xmxGb.toDouble(),
-                      min: 2,
-                      max: 16,
-                      step: 1,
-                      semanticLabel: t.memoryMax,
-                      semanticFormatter: (v) => t.gb(v.round()),
-                      onChanged: prefs.xmxMiB == null
-                          ? null
-                          : (v) => app.setServerPref(id, 'xmx', v.round() * 1024),
+                    wideControl: true,
+                    control: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: g.d(16),
+                      children: [
+                        MsText(t.gb(xmxGb), role: MsTextRole.label),
+                        Flexible(
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(maxWidth: g.d(240)),
+                            child: MsSlider(
+                              value: xmxGb.toDouble(),
+                              min: 2,
+                              max: 16,
+                              step: 1,
+                              semanticLabel: t.memoryMax,
+                              semanticFormatter: (v) => t.gb(v.round()),
+                              onChanged: prefs.xmxMiB == null
+                                  ? null
+                                  : (v) => app.setServerPref(id, 'xmx', v.round() * 1024),
+                            ),
+                          ),
+                        ),
+                        MsSwitch(
+                          value: prefs.xmxMiB != null,
+                          semanticLabel: t.memorySet,
+                          onChanged: (v) => app.setServerPref(id, 'xmx', v ? xmxGb * 1024 : null),
+                        ),
+                      ],
                     ),
                   ),
                   MsSettingRow(
@@ -145,68 +163,6 @@ class PcPanel extends StatelessWidget {
                 tone: MsTone.stale,
                 title: s.javaNoneTitle(ss.requiredJava),
                 text: s.javaNoneText(ss.requiredJava),
-              ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class TransferPanel extends StatelessWidget {
-  const TransferPanel({required this.space, required this.state});
-  final SpaceSummary space;
-  final SpaceState state;
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = context.s;
-    final s = strings.server;
-    final f = strings.fmt;
-    final t = state.transfer!;
-    final op = SyncOpName.values[t.op.index];
-    final frac = t.fraction;
-    final eta = t.eta;
-    return MsStack(
-      gap: 8,
-      children: [
-        MsSectionHead(
-          s.transfer,
-          trailing: MsWrap(
-            end: true,
-            children: [
-              if (t.background)
-                MsText(s.inBackground, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
-              MsButton(
-                label: strings.actions.cancel,
-                variant: MsButtonVariant.text,
-                size: MsButtonSize.small,
-                onPressed: state.cancel,
-              ),
-            ],
-          ),
-        ),
-        MsStack(
-          gap: 12,
-          children: [
-            RichLine([
-              (s.transferTitle(t.phase, op, t.target), true),
-              if (t.totalFiles > 0) (' (${s.filesOf(t.files, t.totalFiles)})', false),
-            ]),
-            if (frac == null)
-              MsLoading(label: s.transferLabel(space.name), child: const MsSkeleton(height: 12))
-            else
-              MsProgress(
-                value: frac,
-                semanticLabel: s.transferLabel(space.name),
-                label: t.total > 0
-                    ? s.bytesOf(
-                        f.size(t.done),
-                        f.size(t.total),
-                        t.bytesPerSecond == null ? null : f.speed(t.bytesPerSecond!),
-                      )
-                    : null,
-                detail: eta == null ? null : s.eta(f.timeLeft(eta)),
               ),
           ],
         ),

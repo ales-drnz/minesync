@@ -101,8 +101,8 @@ void main() {
     final s = serverState();
     await pumpApp(t, s);
     expect(msText('Nessuno sta giocando'), findsOneWidget);
-    // under «Play», only when there is something to wait for
-    expect(msText('2 file da scaricare'), findsWidgets);
+    // beside «Play», only when there is something to wait for
+    expect(msText('Ultimo salvataggio: carol, 34 min fa. 2 file da scaricare.'), findsOneWidget);
     // no «Session» tab: the session takes the place of the overview
     expect(msText('Sessione'), findsNothing);
     await t.tap(msButton('Gioca'));
@@ -188,7 +188,7 @@ void main() {
     expect(msText('Scaricamento degli aggiornamenti (41 di 58 file)'), findsOneWidget);
     expect(msText('63%'), findsOneWidget);
     expect(msText('14 MB di 22 MB, 3,1 MB/s'), findsOneWidget);
-    expect(msText('mancano circa 2 s'), findsOneWidget);
+    expect(msText('Mancano circa 2 s'), findsOneWidget);
   });
 
   testWidgets('local changes: it offers to upload them', (t) async {
@@ -221,11 +221,11 @@ void main() {
     expect(msText('bob sta giocando'), findsWidgets);
     // fixed hub address with «Copy», in the top panel
     expect(msText('zerotier.survival.internal'), findsOneWidget);
-    expect(msButton('Copia'), findsOneWidget);
+    expect(msButton('Copia indirizzo'), findsOneWidget);
     // forcing (admin) is in the «More» menu
     await t.tap(msButton('Altro'));
     await t.pump();
-    expect(find.bySemanticsLabel('Forza e gioca (admin)'), findsOneWidget);
+    expect(find.bySemanticsLabel('Forza e gioca…'), findsOneWidget);
     await t.sendKeyEvent(LogicalKeyboardKey.escape);
     await t.pump();
     // in place of the disabled «Play»: «Notify when free»
@@ -238,7 +238,7 @@ void main() {
     await pumpApp(t, m);
     await t.tap(msButton('Altro'));
     await t.pump();
-    expect(find.bySemanticsLabel('Forza e gioca (admin)'), findsNothing);
+    expect(find.bySemanticsLabel('Forza e gioca…'), findsNothing);
   });
 
   testWidgets('one\'s own hung session: «Riprendi», without confirmations', (t) async {
@@ -269,7 +269,7 @@ void main() {
     await pumpApp(t, s);
     expect(msText('La tua sessione precedente non risponde'), findsWidgets);
     expect(msButton('Riprendi'), findsOneWidget);
-    expect(msButton('Forza e gioca'), findsNothing);
+    expect(msButton('Forza e gioca…'), findsNothing);
   });
 
   testWidgets('stale: times of today without the day, of another day with the day', (t) async {
@@ -307,13 +307,13 @@ void main() {
     expect(msText('tutto fino alle 12:00 di ieri, salvato da bob'), findsOneWidget);
     expect(msText('gli ultimi minuti di gioco dopo le 12:00 di ieri'), findsOneWidget);
     // also in the two confirmations to force
-    await t.tap(msButton('Forza e gioca'));
+    await t.tap(msButton('Forza e gioca…'));
     await t.pump(const Duration(seconds: 1));
     expect(msText('tutto fino all\'ultimo salvataggio, delle 12:00 di ieri'), findsOneWidget);
     await t.tap(msButton('Continua…'));
     await t.pump(const Duration(seconds: 1));
     expect(msText('12:00 di ieri'), findsOneWidget);
-    await t.tap(msButton('Attendi'));
+    await t.tap(msButton('Non forzare'));
     for (var i = 0; i < 5; i++) {
       await t.pump(const Duration(milliseconds: 100));
     }
@@ -336,17 +336,17 @@ void main() {
     final s = serverState(route: 'avventura');
     await pumpApp(t, s);
     expect(msText('L\'app di carol non risponde'), findsWidgets);
-    await t.tap(msButton('Forza e gioca'));
+    await t.tap(msButton('Forza e gioca…'));
     await t.pump(const Duration(seconds: 1));
-    expect(msText('Liberare Avventura?'), findsOneWidget);
+    expect(msText('Forzare Avventura?'), findsOneWidget);
     await t.tap(msButton('Continua…'));
     await t.pump(const Duration(seconds: 1));
-    expect(msText('Conferma finale'), findsOneWidget);
-    await t.tap(msButton('Attendi'));
+    expect(msText('Forzare e giocare?'), findsOneWidget);
+    await t.tap(msButton('Non forzare'));
     for (var i = 0; i < 5; i++) {
       await t.pump(const Duration(milliseconds: 100));
     }
-    expect(msText('Conferma finale'), findsNothing);
+    expect(msText('Forzare e giocare?'), findsNothing);
     expect(s.route, const ServerRoute('avventura'));
   });
 
@@ -397,34 +397,20 @@ void main() {
     await pumpApp(t, s);
     await t.tap(msButton('Altro'));
     await t.pump();
-    await t.tap(find.bySemanticsLabel('Forza e gioca (admin)'));
+    await t.tap(find.bySemanticsLabel('Forza e gioca…'));
     await t.pump(const Duration(seconds: 1));
     expect(t.takeException(), isNull);
     expect(msButton('Continua…'), findsOneWidget);
   });
 
-  testWidgets('force and play, second confirmation: golden', (t) async {
-    final s = serverState(route: 'survival');
-    await pumpApp(t, s);
-    await t.tap(msButton('Altro'));
-    await t.pump();
-    // last item of the «More» menu, by keyboard
-    await t.sendKeyEvent(LogicalKeyboardKey.end);
-    await t.pump();
-    await t.sendKeyEvent(LogicalKeyboardKey.enter);
-    await t.pump(const Duration(seconds: 1));
-    await t.tap(msButton('Continua…'));
-    await t.pump(const Duration(seconds: 1));
-    await expectAppGolden(t, 'force_confirm', s);
-  });
-
   testWidgets('server page: who is saving, and a notice when it is free', (t) async {
     final s = serverState(route: 'survival')..debugSet(spaces: savingSpaces());
     await pumpApp(t, s);
-    expect(msText('${homeSpaces().first.lock!.name} sta salvando dall\'app'), findsOneWidget);
+    // the page and the sidebar
+    expect(msText('${homeSpaces().first.lock!.name} sta caricando'), findsNWidgets(2));
     expect(msTextContaining('sta giocando su'), findsNothing);
     expect(msText('${homeSpaces().first.lock!.name} sta giocando'), findsNothing);
-    expect(msButton('Copia'), findsNothing);
+    expect(msButton('Copia indirizzo'), findsNothing);
     expect(msButton('Gioca'), findsNothing);
     await t.tap(msButton('Avvisa quando è libero'));
     await t.pump();
@@ -435,6 +421,7 @@ void main() {
     final s = serverState(route: 'survival')..debugSet(spaces: savingSpaces(who: sampleMe));
     await pumpApp(t, s);
     expect(msTextContaining('Avviato a tuo nome'), findsNothing);
-    expect(msText('${sampleMe.name} sta salvando dall\'app'), findsOneWidget);
+    // the page and the sidebar
+    expect(msText('Stai caricando'), findsNWidgets(2));
   });
 }

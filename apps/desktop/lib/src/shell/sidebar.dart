@@ -7,6 +7,7 @@ import 'package:ms_views/ms_views.dart' show LockIcon, LockView;
 
 import '../l10n/l10n.dart';
 import '../screens/common.dart';
+import '../screens/home/home_server.dart';
 import '../state/app_state.dart';
 
 /// Sidebar: Home, the hub's servers with the lock state, the settings.
@@ -19,6 +20,12 @@ class AppSidebar extends StatelessWidget {
     final s = context.s.shell;
     final route = app.route;
     final g = PixelScope.of(context);
+    final prefetch = switch (app.prefetching) {
+      null => null,
+      final id => _Prefetch(space: id),
+    };
+    // a large interface on a small screen: the servers need the height
+    final short = MsTheme.phoneOf(context);
     // room for the focus shapes in the part that scrolls
     final side = EdgeInsets.symmetric(horizontal: g.d(4));
     return SizedBox(
@@ -58,11 +65,12 @@ class AppSidebar extends StatelessWidget {
                         current: route is NewServerRoute,
                         onPressed: () => app.go(const NewServerRoute()),
                       ),
+                    if (short) ?prefetch,
                   ],
                 ),
               ),
             ),
-            if (app.prefetching case final id?) _Prefetch(space: id),
+            if (!short) ?prefetch,
             Padding(
               padding: side,
               child: MsNavItem(
@@ -80,7 +88,6 @@ class AppSidebar extends StatelessWidget {
 
   Widget _server(BuildContext context, AppState app, SpaceSummary sp) {
     final view = LockView.of(sp, me: app.me);
-    final state = view.label(context.s);
     final current = switch (app.route) {
       ServerRoute(:final space) ||
       SessionRoute(:final space) ||
@@ -90,11 +97,10 @@ class AppSidebar extends StatelessWidget {
     };
     return MsNavItem(
       label: sp.name,
-      subtitle: state,
+      subtitle: view.line(context.s, sp, me: app.me),
       leading: MsTile(id: sp.id, cell: 4, image: serverIcon(app, sp)),
       trailing: LockIcon(view, current: current),
       current: current,
-      semanticLabel: '${sp.name}, $state',
       onPressed: () => app.go(ServerRoute(sp.id)),
     );
   }
@@ -109,36 +115,26 @@ class _Prefetch extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = AppStateScope.of(context);
     final strings = context.s;
-    final s = strings.home;
     final ss = app.spaceState(space);
     return ListenableBuilder(
       listenable: ss,
       builder: (context, _) {
-        final t = ss.transfer;
-        // only while it is really downloading: in the initial scan and in the
-        // closing after the last byte there is no fraction and the box used to
-        // show 0% before disappearing; at 100% it disappears at once, like the
-        // bar on the server page
-        if (t == null || t.phase != 'download' || t.total <= 0 || t.done >= t.total) {
-          return const SizedBox.shrink();
-        }
-        final frac = t.fraction ?? 0;
-        final name = app.space(space)?.name ?? space;
+        final progress = prefetchProgress(ss);
+        if (progress == null) return const SizedBox.shrink();
         return Padding(
-          padding: EdgeInsets.all(PixelScope.of(context).d(12)),
+          padding: EdgeInsets.symmetric(
+            horizontal: PixelScope.of(context).d(16),
+            vertical: PixelScope.of(context).d(12),
+          ),
           child: MsStack(
             gap: 8,
             children: [
-              MsProgress(
-                value: frac,
-                label: strings.shell.background,
-                semanticLabel: strings.shell.prefetching(name, (frac * 100).floor()),
+              MsProgress(value: progress, label: strings.shell.background),
+              MsText(
+                strings.home.prefetching(app.space(space)?.name ?? space),
+                role: MsTextRole.bodyS,
+                tone: MsTextTone.secondary,
               ),
-              MsText.rich([
-                MsSpan('${s.prefetchWord} '),
-                MsSpan(name, strong: true),
-              ], role: MsTextRole.bodyS),
-              MsText(s.prefetchHint, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
             ],
           ),
         );

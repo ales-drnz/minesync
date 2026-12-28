@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
+import 'package:ms_views/ms_views.dart' show HubConnection, HubLink;
 
 import '../l10n/l10n.dart';
 import '../platform/platform.dart';
@@ -62,11 +63,10 @@ class Shell extends StatelessWidget {
             minimizeLabel: s.minimize,
             maximizeLabel: s.maximize,
             closeLabel: context.s.actions.close,
-            crumbs: _crumbs(context, route),
             end: [
               if (!firstRun) UpdateChip(platform: platform),
               if (!firstRun) UpdatePrompt(app: app, platform: platform),
-              if (!firstRun) _ConnectionChip(app: app),
+              if (!firstRun) _Connection(app: app),
             ],
             onMinimize: platform.window.minimize,
             onMaximize: platform.window.toggleMaximize,
@@ -106,42 +106,24 @@ class Shell extends StatelessWidget {
       ),
     );
   }
-
-  List<String> _crumbs(BuildContext context, AppRoute r) {
-    final app = AppStateScope.of(context);
-    final s = context.s.shell;
-    String name(String id) => app.space(id)?.name ?? id;
-    return switch (r) {
-      FirstRunRoute() => const [],
-      HomeRoute() => [s.home],
-      ServerRoute(:final space) => [s.servers, name(space)],
-      SessionRoute(:final space) => [s.servers, name(space)],
-      HistoryRoute(:final space) => [s.servers, name(space)],
-      ModpackRoute(:final space, :final client) => [
-        s.servers,
-        name(space),
-        client ? context.s.modpack.viewClient : context.s.modpack.tab,
-      ],
-      NewServerRoute() => [s.servers, s.newServer],
-      SettingsRoute() => [s.settings],
-    };
-  }
 }
 
-class _ConnectionChip extends StatelessWidget {
-  const _ConnectionChip({required this.app});
+class _Connection extends StatelessWidget {
+  const _Connection({required this.app});
   final AppState app;
 
   @override
-  Widget build(BuildContext context) {
-    final s = context.s.shell;
-    return MsConnection(
-      online: app.connection == Connection.online,
-      label: switch (app.connection) {
-        Connection.online => s.connected(app.hub?.name ?? '', app.latencyMs ?? 0),
-        Connection.offline => s.offline,
-        Connection.connecting || Connection.none => s.connecting,
+  Widget build(BuildContext context) => ConstrainedBox(
+    // a long name never pushes the buttons of the window out
+    constraints: BoxConstraints(maxWidth: PixelScope.of(context).d(280)),
+    child: HubConnection(
+      link: switch (app.connection) {
+        Connection.online => HubLink.online,
+        Connection.offline => HubLink.offline,
+        Connection.connecting || Connection.none => HubLink.connecting,
       },
-    );
-  }
+      hub: app.hub?.name,
+      latencyMs: app.latencyMs,
+    ),
+  );
 }

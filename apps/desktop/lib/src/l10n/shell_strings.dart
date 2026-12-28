@@ -19,7 +19,6 @@ abstract final class ShellStrings {
   String get newServer;
   String get settings;
   String get background;
-  String prefetching(String server, int percent);
   String connected(String hub, int latencyMs);
   String get offline;
   String get connecting;
@@ -49,8 +48,6 @@ final class _It implements ShellStrings {
   String get settings => 'Impostazioni';
   @override
   String get background => 'In background';
-  @override
-  String prefetching(String server, int percent) => 'Download anticipato $server $percent%';
   @override
   String connected(String hub, int latencyMs) => '$hub ($latencyMs ms)';
   @override
@@ -88,8 +85,6 @@ final class _En implements ShellStrings {
   String get settings => 'Settings';
   @override
   String get background => 'In the background';
-  @override
-  String prefetching(String server, int percent) => 'Pre-downloading $server $percent%';
   @override
   String connected(String hub, int latencyMs) => '$hub ($latencyMs ms)';
   @override

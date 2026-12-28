@@ -1,6 +1,5 @@
-// Texts of a server's detail: lock state, «Play», on the hub, on the PC,
-// transfer, actions, Java dialogs, settings and "force and play".
-// Lock labels, tabs and version titles also apply to Home and History.
+// Texts of a server's page that only the app has: «Play», on the PC, transfer,
+// actions, Java dialogs and settings.
 import 'package:ms_l10n/ms_l10n.dart';
 
 /// Sync operation (for the outcome titles).
@@ -16,44 +15,20 @@ abstract final class ServerStrings {
   String get tabsLabel;
   String get tabOverview;
   String get tabHistory;
-  String get details;
 
   String statsLabel(int added, int changed, int removed);
 
   // --- «Play» ---
-  String get freeTitle;
-  String freeText(String name);
-  String playingTitle(String who);
-  String playingText(String since, int online);
-  String savingTitle(String who);
-  String savingText(String since);
-  String copyAddressLabel(String address);
+  String get freeText;
   String get notifyMe;
   String get notifyOn;
   String lastSignal(String ago);
-  String get worldWhere;
-  String get forceAdmin;
   String get mineTitle;
   String get mineText;
-  String staleTitle(String who);
-  String get staleMineTitle;
   String get staleMineText;
   String get resume;
-
-  /// [ago] null: the signal is from another day, [time] already says so.
-  String staleText(String time, String? ago);
-  String get safeOnHub;
-  String safeValue(int n, String who, String time);
-  String maybeOnly(String who);
-  String maybeValue(String time);
-  String staleAdvice(String who, int n);
-  String get forcePlay;
   String wait(String who);
   String get willNotify;
-
-  // --- on the hub ---
-  String get lastSave;
-  String lastSaveValue(String who, String ago);
 
   // --- on the PC ---
   String get onPc;
@@ -62,7 +37,6 @@ abstract final class ServerStrings {
   String get folder;
   String get launchMissing;
   String copyBehind(int base, int head);
-  String get copyNever;
   String javaOldTitle(int have);
   String javaOldText(int need, int? better);
   String javaNoneTitle(int need);
@@ -71,7 +45,6 @@ abstract final class ServerStrings {
 
   // --- transfer ---
   String get transfer;
-  String get inBackground;
   String transferTitle(String phase, SyncOpName op, int? target);
   String filesOf(int done, int total);
   String bytesOf(String done, String total, String? speed);
@@ -121,27 +94,6 @@ abstract final class ServerStrings {
   String get folderLabel;
   String get folderHint;
 
-  // --- force and play ---
-  String get forceStepAdmin;
-  String get forceStep;
-  String forceTitle(String name);
-  String releaseTitle(String name);
-  Rich forceBody(String who, int friends);
-  Rich releaseBody(String who, String ago);
-  String get risk;
-  String riskValue(String who);
-  String get forceAdvice;
-  String releaseAdvice(String who);
-  String get continueLabel;
-  String get sureTitle;
-  Rich get sureBody;
-  String disconnected(int friends);
-  String get mayLose;
-  String get mayLoseValue;
-  String get lastOnHub;
-  String get then;
-  String get noWait;
-  String get yesForce;
   String get forceFailed;
 }
 
@@ -154,8 +106,6 @@ final class _It implements ServerStrings {
   @override
   String get tabHistory => 'Storia';
   @override
-  String get details => 'Dettagli';
-  @override
   String statsLabel(int added, int changed, int removed) => _stats(
     added + changed + removed,
     (n) => n == 1 ? '1 file cambiato' : '$n file cambiati',
@@ -163,21 +113,9 @@ final class _It implements ServerStrings {
   );
 
   @override
-  String get freeTitle => 'Nessuno sta giocando';
-  @override
-  String freeText(String name) =>
+  String get freeText =>
       'Il server si avvia su questo PC e gli altri giocatori possono entrare. Alla chiusura il '
       'mondo torna sull\'hub.';
-  @override
-  String playingTitle(String who) => '$who sta giocando';
-  @override
-  String playingText(String since, int online) => 'Da $since, $online online.';
-  @override
-  String savingTitle(String who) => '$who sta salvando dall\'app';
-  @override
-  String savingText(String since) => 'Da $since. Nessuno sta giocando.';
-  @override
-  String copyAddressLabel(String address) => 'Copia indirizzo $address';
 
   @override
   String get notifyMe => 'Avvisa quando è libero';
@@ -187,39 +125,15 @@ final class _It implements ServerStrings {
   @override
   String lastSignal(String ago) => 'Ultimo segnale $ago';
   @override
-  String get worldWhere => 'Dove si trova il mondo';
-  @override
-  String get forceAdmin => 'Forza e gioca (admin)';
-  @override
   String get mineTitle => 'Avviato a tuo nome, non in questa finestra';
   @override
   String get mineText =>
-      'Se MineSync si è chiuso durante la partita, entro 90 secondi il server risulta «Non risponde» e si può riavviare.';
-  @override
-  String staleTitle(String who) => 'L\'app di $who non risponde';
-  @override
-  String get staleMineTitle => 'La tua sessione precedente non risponde';
+      'Se MineSync si è chiuso durante la partita, entro 90 secondi il server risulta “Non risponde” e si può riavviare.';
   @override
   String get staleMineText =>
       'MineSync si è chiuso mentre ospitavi. Riprendi per recuperare il mondo salvato su questo PC e caricarlo sull\'hub.';
   @override
   String get resume => 'Riprendi';
-  @override
-  String staleText(String time, String? ago) =>
-      'Nessun segnale dalle $time${ago == null ? '' : ' ($ago)'}. Possibile chiusura anomala o perdita di rete.';
-  @override
-  String get safeOnHub => 'Al sicuro sull\'hub';
-  @override
-  String safeValue(int n, String who, String time) => 'tutto fino alle $time, salvato da $who';
-  @override
-  String maybeOnly(String who) => 'Forse solo sul PC di $who';
-  @override
-  String maybeValue(String time) => 'gli ultimi minuti di gioco dopo le $time';
-  @override
-  String staleAdvice(String who, int n) =>
-      'Se aspetti, $who può tornare e salvarli. Se forzi, si riparte dall\'ultimo salvataggio.';
-  @override
-  String get forcePlay => 'Forza e gioca';
 
   @override
   String wait(String who) => 'Attendi $who';
@@ -227,32 +141,25 @@ final class _It implements ServerStrings {
   String get willNotify => 'Riceverai una notifica quando il server sarà libero.';
 
   @override
-  String get lastSave => 'Ultimo salvataggio';
-  @override
-  String lastSaveValue(String who, String ago) => '$who, $ago';
-
-  @override
   String get onPc => 'Sul tuo PC';
   @override
   String toDownload(int files) => files == 1 ? '1 file da scaricare' : '$files file da scaricare';
   @override
-  String get upToDate => 'aggiornato';
+  String get upToDate => 'Aggiornato';
   @override
   String get folder => 'Cartella';
   @override
-  String get launchMissing => 'non trovato';
+  String get launchMissing => 'Nella cartella non c\'è un modo per avviare il server';
   @override
   String copyBehind(int base, int head) {
     final n = head - base;
     return base == 0
-        ? 'mai sincronizzata'
+        ? 'Mai sincronizzata'
         : n == 1
         ? '1 aggiornamento da scaricare'
         : '$n aggiornamenti da scaricare';
   }
 
-  @override
-  String get copyNever => 'mai sincronizzata';
   @override
   String javaOldTitle(int have) => 'Java $have è troppo vecchio per questo modpack';
   @override
@@ -271,8 +178,6 @@ final class _It implements ServerStrings {
   @override
   String get transfer => 'Trasferimento';
   @override
-  String get inBackground => 'in background';
-  @override
   String transferTitle(String phase, SyncOpName op, int? target) => switch (phase) {
     'scan' => 'Controllo dei file…',
     'commit' => 'Completamento del caricamento…',
@@ -290,7 +195,7 @@ final class _It implements ServerStrings {
   String bytesOf(String done, String total, String? speed) =>
       speed == null ? '$done di $total' : '$done di $total, $speed';
   @override
-  String eta(String d) => 'mancano circa $d';
+  String eta(String d) => 'Mancano circa $d';
   @override
   String transferLabel(String name) => 'Trasferimento di $name';
 
@@ -385,68 +290,6 @@ final class _It implements ServerStrings {
       'Per spostare il server, sposta prima la cartella e poi indicala qui. Nessun file viene copiato.';
 
   @override
-  String get forceStepAdmin => 'Conferma 1 di 2, solo admin';
-  @override
-  String get forceStep => 'Conferma 1 di 2';
-  @override
-  String forceTitle(String name) => 'Forzare $name?';
-  @override
-  String releaseTitle(String name) => 'Liberare $name?';
-  @override
-  Rich forceBody(String who, int friends) => [
-    ('$who sta giocando adesso', true),
-    (
-      friends == 0
-          ? '. Se forzi, la sua sessione si interrompe e il server passa a te.'
-          : friends == 1
-          ? ', con 1 altro giocatore. Se forzi, la sua sessione si interrompe e il server passa a te.'
-          : ', con altri $friends giocatori. Se forzi, la sua sessione si interrompe e il server '
-                'passa a te.',
-      false,
-    ),
-  ];
-  @override
-  Rich releaseBody(String who, String ago) => [
-    ('L\'app di $who non risponde', true),
-    (' da $ago. Se forzi, il server viene liberato e puoi ospitarlo.', false),
-  ];
-  @override
-  String get risk => 'Rischio';
-  @override
-  String riskValue(String who) => '$who perde al massimo i minuti di gioco non ancora salvati';
-  @override
-  String get forceAdvice => 'Prima contatta chi sta giocando. Forza solo se il suo PC è bloccato.';
-  @override
-  String releaseAdvice(String who) => 'Se aspetti, $who può tornare e salvare gli ultimi minuti.';
-  @override
-  String get continueLabel => 'Continua…';
-  @override
-  String get sureTitle => 'Conferma finale';
-  @override
-  Rich get sureBody => const [
-    ('Questa operazione ', false),
-    ('non può essere annullata', true),
-    ('.', false),
-  ];
-  @override
-  String disconnected(int friends) => friends == 0
-      ? 'viene disconnesso subito'
-      : friends == 1
-      ? 'viene disconnesso subito, con 1 altro giocatore'
-      : 'viene disconnesso subito, con altri $friends giocatori';
-  @override
-  String get mayLose => 'Può perdere';
-  @override
-  String get mayLoseValue => 'al massimo i minuti di gioco non ancora salvati';
-  @override
-  String get lastOnHub => 'Ultimo salvataggio sull\'hub';
-  @override
-  String get then => 'Poi';
-  @override
-  String get noWait => 'Attendi';
-  @override
-  String get yesForce => 'Forza e gioca';
-  @override
   String get forceFailed => 'Impossibile liberare il server';
 }
 
@@ -459,8 +302,6 @@ final class _En implements ServerStrings {
   @override
   String get tabHistory => 'History';
   @override
-  String get details => 'Details';
-  @override
   String statsLabel(int added, int changed, int removed) => _stats(
     added + changed + removed,
     (n) => n == 1 ? '1 file changed' : '$n files changed',
@@ -468,21 +309,9 @@ final class _En implements ServerStrings {
   );
 
   @override
-  String get freeTitle => 'Nobody is playing';
-  @override
-  String freeText(String name) =>
+  String get freeText =>
       'The server starts on this PC and other players can join. When it closes, the world goes '
       'back to the hub.';
-  @override
-  String playingTitle(String who) => '$who is playing';
-  @override
-  String playingText(String since, int online) => 'For $since, $online online.';
-  @override
-  String savingTitle(String who) => '$who is saving from the app';
-  @override
-  String savingText(String since) => 'For $since. Nobody is playing.';
-  @override
-  String copyAddressLabel(String address) => 'Copy address $address';
 
   @override
   String get notifyMe => 'Notify when free';
@@ -492,39 +321,15 @@ final class _En implements ServerStrings {
   @override
   String lastSignal(String ago) => 'Last signal $ago';
   @override
-  String get worldWhere => 'Where the world is';
-  @override
-  String get forceAdmin => 'Force and play (admin)';
-  @override
   String get mineTitle => 'Started under your name, not in this window';
   @override
   String get mineText =>
-      'If MineSync closed during the session, within 90 seconds the server shows «Not responding» and can be restarted.';
-  @override
-  String staleTitle(String who) => '$who\'s app is not responding';
-  @override
-  String get staleMineTitle => 'Your previous session is not responding';
+      'If MineSync closed during the session, within 90 seconds the server shows “Not responding” and can be restarted.';
   @override
   String get staleMineText =>
       'MineSync closed while you were hosting. Resume to recover the world saved on this PC and upload it to the hub.';
   @override
   String get resume => 'Resume';
-  @override
-  String staleText(String time, String? ago) =>
-      'No signal since $time${ago == null ? '' : ' ($ago)'}. The app may have closed unexpectedly or lost the network.';
-  @override
-  String get safeOnHub => 'Safe on the hub';
-  @override
-  String safeValue(int n, String who, String time) => 'everything up to $time, saved by $who';
-  @override
-  String maybeOnly(String who) => 'Maybe only on $who\'s PC';
-  @override
-  String maybeValue(String time) => 'the last minutes of play after $time';
-  @override
-  String staleAdvice(String who, int n) =>
-      'If you wait, $who can come back and save them. If you force, it restarts from the last save.';
-  @override
-  String get forcePlay => 'Force and play';
 
   @override
   String wait(String who) => 'Wait for $who';
@@ -532,32 +337,25 @@ final class _En implements ServerStrings {
   String get willNotify => 'You will be notified when the server is free.';
 
   @override
-  String get lastSave => 'Last save';
-  @override
-  String lastSaveValue(String who, String ago) => '$who, $ago';
-
-  @override
   String get onPc => 'On your PC';
   @override
   String toDownload(int files) => files == 1 ? '1 file to download' : '$files files to download';
   @override
-  String get upToDate => 'up to date';
+  String get upToDate => 'Up to date';
   @override
   String get folder => 'Folder';
   @override
-  String get launchMissing => 'not found';
+  String get launchMissing => 'Nothing in the folder can start the server';
   @override
   String copyBehind(int base, int head) {
     final n = head - base;
     return base == 0
-        ? 'never synced'
+        ? 'Never synced'
         : n == 1
         ? '1 update to download'
         : '$n updates to download';
   }
 
-  @override
-  String get copyNever => 'never synced';
   @override
   String javaOldTitle(int have) => 'Java $have is too old for this modpack';
   @override
@@ -577,8 +375,6 @@ final class _En implements ServerStrings {
   @override
   String get transfer => 'Transfer';
   @override
-  String get inBackground => 'in the background';
-  @override
   String transferTitle(String phase, SyncOpName op, int? target) => switch (phase) {
     'scan' => 'Checking the files…',
     'commit' => 'Finishing the upload…',
@@ -596,7 +392,7 @@ final class _En implements ServerStrings {
   String bytesOf(String done, String total, String? speed) =>
       speed == null ? '$done of $total' : '$done of $total, $speed';
   @override
-  String eta(String d) => 'about $d left';
+  String eta(String d) => 'About $d left';
   @override
   String transferLabel(String name) => 'Transfer of $name';
 
@@ -688,64 +484,6 @@ final class _En implements ServerStrings {
   String get folderHint =>
       'To move the server, move the folder first and then select it here. No files are copied.';
 
-  @override
-  String get forceStepAdmin => 'Confirmation 1 of 2, admins only';
-  @override
-  String get forceStep => 'Confirmation 1 of 2';
-  @override
-  String forceTitle(String name) => 'Force $name?';
-  @override
-  String releaseTitle(String name) => 'Free $name?';
-  @override
-  Rich forceBody(String who, int friends) => [
-    ('$who is playing right now', true),
-    (
-      friends == 0
-          ? '. If you force, their session stops and the server passes to you.'
-          : friends == 1
-          ? ', with 1 other player. If you force, their session stops and the server passes to you.'
-          : ', with $friends other players. If you force, their session stops and the server '
-                'passes to you.',
-      false,
-    ),
-  ];
-  @override
-  Rich releaseBody(String who, String ago) => [
-    ('$who\'s app is not responding', true),
-    (' for $ago. If you force, the server is freed and you can host it.', false),
-  ];
-  @override
-  String get risk => 'Risk';
-  @override
-  String riskValue(String who) => '$who loses at most the minutes of play not saved yet';
-  @override
-  String get forceAdvice => 'Contact the player first. Force only if their PC is stuck.';
-  @override
-  String releaseAdvice(String who) => 'If you wait, $who can come back and save the last minutes.';
-  @override
-  String get continueLabel => 'Continue…';
-  @override
-  String get sureTitle => 'Final confirmation';
-  @override
-  Rich get sureBody => const [('This action ', false), ('cannot be undone', true), ('.', false)];
-  @override
-  String disconnected(int friends) => friends == 0
-      ? 'is disconnected immediately'
-      : friends == 1
-      ? 'is disconnected immediately, with 1 other player'
-      : 'is disconnected immediately, with $friends other players';
-  @override
-  String get mayLose => 'May lose';
-  @override
-  String get mayLoseValue => 'at most the minutes of play not saved yet';
-  @override
-  String get lastOnHub => 'Last save on the hub';
-  @override
-  String get then => 'Then';
-  @override
-  String get noWait => 'Wait';
-  @override
-  String get yesForce => 'Force and play';
   @override
   String get forceFailed => 'Unable to free the server';
 }

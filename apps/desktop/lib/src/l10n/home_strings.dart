@@ -1,5 +1,5 @@
-// Home texts: notices, server cards, activity, connection, this PC, empty
-// state, prefetch in the sidebar and the «New server» dialog.
+// Home texts that only the app has: notices, what a server offers, empty state,
+// download in the background, cleanup.
 import 'package:ms_l10n/ms_l10n.dart';
 
 abstract final class HomeStrings {
@@ -8,10 +8,9 @@ abstract final class HomeStrings {
     Lang.en => const _En(),
   };
 
-  String get offlineTitle;
-  String offlineText(int retrySeconds);
-  String hubFullTitle(String free, String total);
-  String get hubFullText;
+  /// [full] when saves are refused already, not only soon.
+  String hubFullTitle(String free, String total, {required bool full});
+  String hubFullText({required bool full});
   String get cleanup;
 
   String get gcTitle;
@@ -25,36 +24,18 @@ abstract final class HomeStrings {
   String get later;
   String get restartNow;
 
-  String get question;
-  String get stillEmpty;
-  String playingOnline(int online);
-  String playingSince(String since);
-  String freeMeta(String who, String when);
-  String get freeNever;
-  String staleMeta(String duration);
-  String get addressPending;
   String get whatToDo;
   String get prefetch;
-  String get youHost;
+  String prefetching(String server);
   String get youHostElsewhere;
   String get openSession;
-
-  String get activity;
-  String get showAll;
-  String get showLess;
-  String get olderActivity;
-  String get olderFailed;
-  String get noActivity;
 
   String get emptyTitle;
   String get emptyText;
   String get createFirst;
   String get notAdminHint;
-  String connectedTo(String hub, int ms);
 
   String get noServers;
-  String get prefetchWord;
-  String get prefetchHint;
 
   String get nsMinecraftHint;
   String get nsGenericHint;
@@ -63,19 +44,14 @@ abstract final class HomeStrings {
 final class _It implements HomeStrings {
   const _It();
   @override
-  String get offlineTitle => 'Offline: hub non raggiungibile';
+  String hubFullTitle(String free, String total, {required bool full}) =>
+      'Disco dell\'hub ${full ? '' : 'quasi '}pieno: liberi $free su $total';
   @override
-  String offlineText(int retrySeconds) =>
-      'I mondi su questo PC sono al sicuro. Per giocare serve l\'hub: controlla che ZeroTier sia '
-      'attivo. Nuovo tentativo tra $retrySeconds s.';
-  @override
-  String hubFullTitle(String free, String total) =>
-      'Disco dell\'hub quasi pieno: liberi $free su $total';
-  @override
-  String get hubFullText =>
-      'I mondi salvati finora sono al sicuro. Se lo spazio finisce, i salvataggi successivi '
-      'vengono rifiutati e il mondo resta solo sul PC di chi gioca. Un admin può eliminare le '
-      'versioni vecchie.';
+  String hubFullText({required bool full}) =>
+      'I mondi salvati finora sono al sicuro. '
+      '${full ? 'I nuovi salvataggi' : 'Se lo spazio finisce, i salvataggi successivi'} vengono '
+      'rifiutati e il mondo resta solo sul PC di chi gioca. Un admin può eliminare le versioni '
+      'vecchie.';
   @override
   String get cleanup => 'Pulizia…';
 
@@ -105,44 +81,16 @@ final class _It implements HomeStrings {
   String get restartNow => 'Riavvia ora';
 
   @override
-  String get question => 'Scegli un server';
-  @override
-  String get stillEmpty => 'ancora vuoto';
-  @override
-  String playingOnline(int online) => '$online online';
-  @override
-  String playingSince(String since) => 'da $since';
-  @override
-  String freeMeta(String who, String when) => '$who ha giocato $when';
-  @override
-  String get freeNever => 'nessuno ha ancora giocato';
-  @override
-  String staleMeta(String duration) => 'non risponde da $duration';
-  @override
-  String get addressPending => 'l\'indirizzo compare quando il server è pronto';
-  @override
   String get whatToDo => 'Cosa fare';
   @override
   String get prefetch => 'Download degli aggiornamenti';
   @override
-  String get youHost => 'Ospitato da questo PC.';
+  String prefetching(String server) =>
+      'Scarico in anticipo $server. Il server parte subito quando premi Gioca.';
   @override
   String get youHostElsewhere => 'Avviato a tuo nome, non in questa finestra.';
   @override
   String get openSession => 'Apri la sessione';
-
-  @override
-  String get activity => 'Attività';
-  @override
-  String get showAll => 'Tutta l\'attività';
-  @override
-  String get showLess => 'Meno attività';
-  @override
-  String get olderActivity => 'Più vecchie';
-  @override
-  String get olderFailed => 'Impossibile leggere l\'attività più vecchia.';
-  @override
-  String get noActivity => 'Nessuna attività.';
 
   @override
   String get emptyTitle => 'Ancora nessun server';
@@ -156,15 +104,9 @@ final class _It implements HomeStrings {
   String get notAdminHint =>
       'Se non sei admin, chiedi a chi gestisce l\'hub di crearne uno: comparirà qui '
       'automaticamente.';
-  @override
-  String connectedTo(String hub, int ms) => 'Connesso a $hub ($ms ms)';
 
   @override
   String get noServers => 'Nessun server.';
-  @override
-  String get prefetchWord => 'Pre-scarico';
-  @override
-  String get prefetchHint => 'Il server parte subito quando premi Gioca.';
 
   @override
   String get nsMinecraftHint => 'Minecraft: mondo, mod e Java riconosciuti automaticamente.';
@@ -175,17 +117,13 @@ final class _It implements HomeStrings {
 final class _En implements HomeStrings {
   const _En();
   @override
-  String get offlineTitle => 'Offline: hub unreachable';
+  String hubFullTitle(String free, String total, {required bool full}) =>
+      'Hub disk ${full ? '' : 'nearly '}full: $free free of $total';
   @override
-  String offlineText(int retrySeconds) =>
-      'The worlds on this PC are safe. Playing requires the hub: check that ZeroTier is running. '
-      'Retrying in $retrySeconds s.';
-  @override
-  String hubFullTitle(String free, String total) => 'Hub disk nearly full: $free free of $total';
-  @override
-  String get hubFullText =>
-      'The worlds saved so far are safe. If space runs out, further saves are refused and the '
-      'world stays only on the host\'s PC. An admin can clean up old versions.';
+  String hubFullText({required bool full}) =>
+      'The worlds saved so far are safe. '
+      '${full ? 'New saves' : 'If space runs out, further saves'} are refused and the world stays '
+      'only on the host\'s PC. An admin can clean up old versions.';
   @override
   String get cleanup => 'Clean up…';
 
@@ -215,44 +153,16 @@ final class _En implements HomeStrings {
   String get restartNow => 'Restart now';
 
   @override
-  String get question => 'Choose a server';
-  @override
-  String get stillEmpty => 'still empty';
-  @override
-  String playingOnline(int online) => '$online online';
-  @override
-  String playingSince(String since) => 'for $since';
-  @override
-  String freeMeta(String who, String when) => '$who played $when';
-  @override
-  String get freeNever => 'nobody has played yet';
-  @override
-  String staleMeta(String duration) => 'not responding for $duration';
-  @override
-  String get addressPending => 'the address appears when the server is ready';
-  @override
   String get whatToDo => 'What to do';
   @override
   String get prefetch => 'Downloading updates';
   @override
-  String get youHost => 'Hosted from this PC.';
+  String prefetching(String server) =>
+      'Pre-loading $server. The server starts at once when you press Play.';
   @override
   String get youHostElsewhere => 'Started under your name, not in this window.';
   @override
   String get openSession => 'Open the session';
-
-  @override
-  String get activity => 'Activity';
-  @override
-  String get showAll => 'All activity';
-  @override
-  String get showLess => 'Less activity';
-  @override
-  String get olderActivity => 'Older';
-  @override
-  String get olderFailed => 'Unable to read older activity.';
-  @override
-  String get noActivity => 'No activity yet.';
 
   @override
   String get emptyTitle => 'No servers yet';
@@ -266,15 +176,9 @@ final class _En implements HomeStrings {
   String get notAdminHint =>
       'If you are not an admin, ask the hub admin to create one: it will appear here '
       'automatically.';
-  @override
-  String connectedTo(String hub, int ms) => 'Connected to $hub ($ms ms)';
 
   @override
   String get noServers => 'No servers.';
-  @override
-  String get prefetchWord => 'Pre-loading';
-  @override
-  String get prefetchHint => 'The server starts at once when you press Play.';
 
   @override
   String get nsMinecraftHint => 'Minecraft: world, mods and Java detected automatically.';

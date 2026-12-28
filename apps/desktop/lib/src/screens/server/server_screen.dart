@@ -1,24 +1,24 @@
-// Overview of a server: header with modpack and «More» menu (download,
-// upload, verify, open folder), the «Play» panel depending on who holds the
-// lock (free, someone else, stale, me), how to join (pack for players,
-// address), what is on this PC with its settings (folder, Java, memory,
-// shutdown) and the transfer in progress.
+// Overview of a server: tabs with the «More» menu (download, upload, verify,
+// open folder), the state with what can be done, where the world is when it
+// does not respond, the transfer in progress and what is on this PC with its
+// settings (folder, Java, memory, shutdown).
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:ms_core/ms_core.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
-import 'package:ms_views/ms_views.dart' show LockView;
+import 'package:ms_views/ms_views.dart' show LockView, WorldWhere;
 
-import '../../dialogs/force_dialog.dart';
 import '../../l10n/l10n.dart';
+import '../../shell/offline_notice.dart';
 import '../../state/app_state.dart';
 import '../../state/space_state.dart';
 import '../common.dart';
 import 'pc_panel.dart';
-import 'play_panels.dart';
+import 'server_play.dart';
 import 'server_tabs.dart';
+import 'transfer_panel.dart';
 
 class ServerScreen extends StatefulWidget {
   const ServerScreen({super.key, required this.space});
@@ -71,21 +71,20 @@ class _ServerScreenState extends State<ServerScreen> {
       listenable: ss,
       builder: (context, _) {
         _maybeLoadHistory(app, sp, ss);
-        final online = app.connection == Connection.online;
-        final view = LockView.of(sp, me: app.me);
         return ScreenBody(
           children: [
-            ServerTabs(space: sp.id, current: ServerTab.overview),
-            _Header(space: sp, state: ss, view: view),
-            switch (view) {
-              LockView.free => FreePanel(space: sp, state: ss, online: online),
-              LockView.playing => OtherPanel(space: sp),
-              LockView.uploading => SavingPanel(space: sp),
-              LockView.stale => StalePanel(space: sp),
-              LockView.mine => MinePanel(space: sp),
-            },
-            if (view == LockView.stale && sp.head != null && sp.lock?.memberId != app.me?.id)
-              WorldWhere(space: sp),
+            if (app.connection == Connection.offline) const HubOffline(),
+            ServerTabs(
+              space: sp.id,
+              current: ServerTab.overview,
+              more: _More(space: sp, state: ss),
+            ),
+            // the times go on by themselves
+            Ticking(
+              builder: (_) => ServerPlay(space: sp, state: ss),
+            ),
+            if (sp.head != null && (sp.lock?.stale ?? false) && sp.lock!.memberId != app.me?.id)
+              WorldWhere(space: sp, canForce: true),
             if (_visible(ss.outcome)) OutcomeAlert(state: ss),
             if (ss.transfer != null) TransferPanel(space: sp, state: ss),
             PcPanel(space: sp, state: ss),
@@ -139,81 +138,44 @@ class _Gone extends StatelessWidget {
   }
 }
 
-class _Header extends StatelessWidget {
-  const _Header({required this.space, required this.state, required this.view});
+/// What is done rarely.
+class _More extends StatelessWidget {
+  const _More({required this.space, required this.state});
   final SpaceSummary space;
   final SpaceState state;
-  final LockView view;
 
   @override
   Widget build(BuildContext context) {
     final app = AppStateScope.of(context);
     final s = context.s.server;
-    final g = PixelScope.of(context);
-    final l = state.layout;
-    // the copy on this PC if there is one, otherwise what the hub knows of HEAD
-    final w = space.world;
-    final loader = l?.loader ?? w?.loader?.name;
-    final loaderVersion = l?.loader != null ? l?.loaderVersion : w?.loaderVersion;
-    final mcVersion = l?.mcVersion ?? w?.mcVersion;
-    final mods = l != null && state.scan.exists ? state.scan.mods : (w?.mods ?? 0);
-    final canSync = state.linked && !state.busy && app.connection == Connection.online;
-    return Row(
-      children: [
-        MsTile(id: space.id, cell: 8, image: serverIcon(app, space)),
-        SizedBox(width: g.d(16)),
-        Expanded(
-          child: MsStack(
-            gap: 8,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              MsText(space.name, role: MsTextRole.headline, fitWords: true),
-              // same order as the web hub: Minecraft, loader, mods
-              MsWrap(
-                children: [
-                  if (space.profile == Profile.generic) MsChip(context.s.world.genericFolder),
-                  if (mcVersion != null) MsChip(context.s.world.minecraft(mcVersion)),
-                  if (loader != null && loader != 'vanilla')
-                    MsChip(context.s.world.loader(loader, loaderVersion)),
-                  if (mods > 0) MsChip(context.s.world.mods(mods)),
-                ],
-              ),
-            ],
+    final view = LockView.of(space, me: app.me);
+    final online = app.connection == Connection.online;
+    final canSync = state.linked && !state.busy && online;
+    return MsMenu(
+      label: s.more,
+      items: [
+        MsMenuItem(label: s.pull, icon: MsIcons.download, onSelected: canSync ? state.pull : null),
+        MsMenuItem(
+          label: s.push,
+          icon: MsIcons.upload,
+          onSelected: canSync && view == LockView.free ? state.push : null,
+        ),
+        MsMenuItem(
+          label: s.verify,
+          icon: MsIcons.shield,
+          onSelected: canSync ? state.verify : null,
+        ),
+        MsMenuItem(
+          label: s.openFolder,
+          icon: MsIcons.folder,
+          onSelected: state.folder != null ? state.openFolder : null,
+        ),
+        if ((view == LockView.playing || view == LockView.uploading) && (app.me?.admin ?? false))
+          MsMenuItem(
+            label: '${context.s.takeover.forcePlay}…',
+            icon: MsIcons.unlock,
+            onSelected: online ? () => forcePlay(context, space) : null,
           ),
-        ),
-        SizedBox(width: g.d(16)),
-        MsMenu(
-          label: s.more,
-          items: [
-            MsMenuItem(
-              label: s.pull,
-              icon: MsIcons.download,
-              onSelected: canSync ? state.pull : null,
-            ),
-            MsMenuItem(
-              label: s.push,
-              icon: MsIcons.upload,
-              onSelected: canSync && view == LockView.free ? state.push : null,
-            ),
-            MsMenuItem(
-              label: s.verify,
-              icon: MsIcons.shield,
-              onSelected: canSync ? state.verify : null,
-            ),
-            MsMenuItem(
-              label: s.openFolder,
-              icon: MsIcons.folder,
-              onSelected: state.folder != null ? state.openFolder : null,
-            ),
-            if ((view == LockView.playing || view == LockView.uploading) &&
-                (app.me?.admin ?? false))
-              MsMenuItem(
-                label: s.forceAdmin,
-                icon: MsIcons.unlock,
-                onSelected: () => showForceDialog(context, space.id),
-              ),
-          ],
-        ),
       ],
     );
   }

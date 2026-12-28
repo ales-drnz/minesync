@@ -23,7 +23,7 @@ class UpdateChip extends StatelessWidget {
       if (v == null) return const SizedBox.shrink();
       return MsButton(
         label: context.s.shell.restartFor(v),
-        icon: MsIcons.download,
+        icon: MsIcons.refresh,
         size: MsButtonSize.small,
         onPressed: () async {
           if (await showUpdateReady(context, version: v)) await platform.updates.restart();
