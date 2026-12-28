@@ -34,11 +34,11 @@ void main() {
   setUpAll(loadFonts);
 
   group('conflict', () {
-    testWidgets('the hub version is the focused choice; Esc cancels', (t) async {
+    testWidgets('the hub version comes first; Esc cancels', (t) async {
       await pumpApp(t, dialogApp());
       var r = showConflictDialog(dialogContext(t), _facts);
       await settleDialog(t);
-      await t.tap(find.bySemanticsLabel('Usa la versione dell\'hub').first);
+      await t.tap(msText('Usa la versione dell\'hub'));
       await settleDialog(t);
       expect(await r, ConflictChoice.useHub);
 
@@ -55,14 +55,14 @@ void main() {
       var done = false;
       unawaited(r.then((_) => done = true));
       await settleDialog(t);
-      await t.tap(find.bySemanticsLabel('Carica le modifiche locali come nuova versione…').first);
+      await t.tap(msText('Carica le modifiche locali come nuova versione…'));
       await settleDialog(t);
       expect(find.text('Sostituire la versione dell\'hub per tutti?'), findsOneWidget);
       await t.tap(find.bySemanticsLabel('Torna indietro').first);
       await settleDialog(t);
       expect(done, isFalse);
       expect(find.text('Modifiche non salvate su questo PC'), findsOneWidget);
-      await t.tap(find.bySemanticsLabel('Carica le modifiche locali come nuova versione…').first);
+      await t.tap(msText('Carica le modifiche locali come nuova versione…'));
       await settleDialog(t);
       await t.tap(find.bySemanticsLabel('Carica le modifiche locali').first);
       await settleDialog(t);
@@ -91,8 +91,7 @@ void main() {
         t,
         'conflict_confirm',
         (c) => showConflictDialog(c, _facts),
-        then: (t) =>
-            t.tap(find.bySemanticsLabel('Carica le modifiche locali come nuova versione…').first),
+        then: (t) => t.tap(msText('Carica le modifiche locali come nuova versione…')),
       );
     });
   });
@@ -116,6 +115,35 @@ void main() {
       await settleDialog(t);
       // the final upload is not finished: no exit halfway
       expect(await r, isFalse);
+    });
+
+    testWidgets('final upload failed: the app does not close before it is read', (t) async {
+      final s = sampleSession(phase: SessionPhase.finalPush);
+      var done = false;
+      await pumpApp(t, dialogApp(session: s));
+      unawaited(
+        showMsDialog<void>(
+          context: dialogContext(t),
+          builder: (_) => QuitDialog(
+            session: s,
+            autoStop: false,
+            onDone: () => done = true,
+            onBackground: () {},
+          ),
+        ),
+      );
+      await settleDialog(t);
+      s.debugSet(
+        phase: SessionPhase.ended,
+        notices: [SessionNoticeEntry(at(18, 41), 'finalPushFailed')],
+      );
+      await settleDialog(t);
+      expect(msText('Ultimo salvataggio non caricato'), findsOneWidget);
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settleDialog(t);
+      expect(done, isFalse);
+      await t.tap(msButton('Chiudi MineSync'));
+      expect(done, isTrue);
     });
 
     testWidgets('continue in the background: the window hides, the app stays', (t) async {
@@ -229,6 +257,52 @@ void main() {
     await t.tap(msButton('Gioca ancora'));
     await settleDialog(t);
     expect(await r, isTrue);
+  });
+
+  testWidgets('the safe button has the focus: Enter changes nothing', (t) async {
+    Future<Object?> enter(Future<Object?> Function(BuildContext) open) async {
+      await pumpApp(t, dialogApp());
+      final r = open(dialogContext(t));
+      await settleDialog(t);
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await settleDialog(t);
+      return r;
+    }
+
+    CrashInfo crash({required bool restarting}) => CrashInfo(
+      at: at(18, 51),
+      restarting: restarting,
+      attempt: 1,
+      maxAttempts: 2,
+      lastErrors: const [],
+    );
+    expect(await enter((c) => showConflictDialog(c, _facts)), ConflictChoice.cancel);
+    expect(
+      await enter((c) => showCrashDialog(c, server: 'S', crash: crash(restarting: true))),
+      CrashAction.console,
+    );
+    expect(
+      await enter((c) => showCrashDialog(c, server: 'S', crash: crash(restarting: false))),
+      CrashAction.close,
+    );
+    expect(await enter((c) => showEulaDialog(c, server: 'S')), isFalse);
+    expect(
+      await enter((c) => showStartError(c, server: 'S', error: const JavaMissing(21))),
+      StartErrorAction.close,
+    );
+  });
+
+  testWidgets('session ended without the final upload: it says so, not «free»', (t) async {
+    final s = sampleSession(
+      phase: SessionPhase.ended,
+      setup: (s) => s.debugSet(notices: [SessionNoticeEntry(at(18, 41), 'finalPushFailed')]),
+    );
+    await pumpApp(t, dialogApp(session: s));
+    unawaited(showSessionEnded(dialogContext(t), s));
+    await settleDialog(t);
+    expect(msText('Ultimo salvataggio non caricato'), findsOneWidget);
+    expect(msTextContaining('resta su questo PC'), findsOneWidget);
+    expect(msTextContaining('di nuovo libero'), findsNothing);
   });
 
   testWidgets('crash with restart: golden', (t) async {

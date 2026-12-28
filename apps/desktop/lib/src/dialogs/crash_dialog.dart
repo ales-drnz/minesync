@@ -6,7 +6,6 @@ import 'package:flutter/widgets.dart';
 import 'package:ms_ui/ms_ui.dart';
 
 import '../l10n/l10n.dart';
-import '../screens/common.dart';
 import '../state/app_state.dart';
 
 enum CrashAction { console, dontRestart, close }
@@ -22,58 +21,39 @@ class CrashDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.s.sessionDialogs;
     final r = crash.restarting;
+    final console = MsButton(
+      label: t.console,
+      icon: MsIcons.terminal,
+      onPressed: () => onAction(CrashAction.console),
+    );
     return MsDialog(
       title: t.crashTitle,
       icon: MsIcons.skull,
-      tone: r ? MsDialogTone.normal : MsDialogTone.danger,
+      tone: MsDialogTone.danger,
       onDismiss: () => onAction(CrashAction.close),
       body: MsStack(
-        gap: 12,
         children: [
-          MsText(t.crashText(server, context.s.fmt.clock(crash.at), crash.savedN, r)),
-          if (r)
-            LoadingNote('${t.crashRestarting} (${t.attempt(crash.attempt, crash.maxAttempts)})'),
+          MsText(t.crashText(server, context.s.fmt.clock(crash.at), restarting: r)),
+          if (r) MsText(t.crashRestarting(crash.attempt, crash.maxAttempts), strong: true),
           if (crash.lastErrors.isNotEmpty)
-            SizedBox(
-              height: PixelScope.of(context).d(40 + 20.0 * crash.lastErrors.length),
-              child: MsConsole(
-                semanticLabel: t.console,
-                announce: false,
-                wrap: false,
-                liveLabel: (_) => '',
-                lines: [
-                  for (final l in crash.lastErrors)
-                    MsConsoleLine(
-                      l,
-                      time: context.s.fmt.clockSeconds(crash.at),
-                      level: 'ERR',
-                      kind: MsLineKind.err,
-                    ),
-                ],
-              ),
-            ),
-          if (!r) MsText(t.crashConfig(server), tone: MsTextTone.secondary, role: MsTextRole.bodyS),
-          if (crash.outOfMemory)
-            MsText(t.crashOom, tone: MsTextTone.secondary, role: MsTextRole.bodyS),
-          if (r) MsText(t.crashFriends, tone: MsTextTone.secondary, role: MsTextRole.bodyS),
+            MsRowBox(child: MsText(crash.lastErrors.join('\n'), role: MsTextRole.mono)),
+          if (!r) MsText(t.crashConfig(server), tone: MsTextTone.secondary),
+          if (crash.outOfMemory) MsText(t.crashOom, tone: MsTextTone.secondary),
         ],
       ),
-      actions: [
-        MsButton(
-          label: t.console,
-          variant: MsButtonVariant.text,
-          icon: MsIcons.terminal,
-          onPressed: () => onAction(CrashAction.console),
-        ),
-        if (r)
-          MsButton(label: t.dontRestart, onPressed: () => onAction(CrashAction.dontRestart))
-        else
-          MsButton(
-            label: context.s.actions.close,
-            autofocus: true,
-            onPressed: () => onAction(CrashAction.close),
-          ),
-      ],
+      // the first one leaves things as they go
+      actions: r
+          ? [
+              console,
+              MsButton(label: t.dontRestart, onPressed: () => onAction(CrashAction.dontRestart)),
+            ]
+          : [
+              MsButton(
+                label: context.s.actions.close,
+                onPressed: () => onAction(CrashAction.close),
+              ),
+              console,
+            ],
     );
   }
 }

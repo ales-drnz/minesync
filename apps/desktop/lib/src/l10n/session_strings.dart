@@ -8,20 +8,15 @@ abstract final class SessionStrings {
     Lang.en => const _En(),
   };
 
-  // server tabs
-
   // state
   String get statusLabel;
-  String get pillSyncing;
-  String get pillStarting;
-  String get pillRunning;
-  String get pillSaving;
-  String pillUploading(int percent);
-  String get pillStopping;
-  String get pillFinalPush;
-  String get pillStopped;
-  String get pillEnded;
-  String get pillFailed;
+  String get markSyncing;
+  String get markStarting;
+  String get markSaving;
+  String get markStopping;
+  String get markStopped;
+  String get markEnded;
+  String get markFailed;
   String headSyncing(String server);
   String get subSyncing;
   String headStarting(String server);
@@ -34,22 +29,27 @@ abstract final class SessionStrings {
   String get subUploading;
   String headStopping(String server);
   String get subStopping;
-  String get headStopped;
-  String subStopped(String server);
+
+  /// The final upload.
+  String get subFinalPush;
+  String headStopped(String server);
+  String get subStopped;
+  String get crashedOut;
   String headEnded(String server);
   String get subEnded;
-  String get subEndedNotUploaded;
   String headFailed(String server);
+  String get headCancelled;
+  String get subCancelled;
   String get headConflict;
   String get subConflict;
   String sinceStarted(String duration, String time);
+  String endedAt(String time, String duration);
   String get stepsLabel;
   String get stepSync;
   String get stepStart;
   String get stepPlay;
-  String get stepSave;
-  String get stepHub;
   String get stepStop;
+  String get stepUpload;
   String get saveNow;
   String get saveNowTip;
   String get saveQueued;
@@ -60,39 +60,31 @@ abstract final class SessionStrings {
 
   // session panel
   String get panelSession;
-  String get onHub;
-  String uploadingValue(int percent);
+  String get lastSave;
   String get nothingYet;
   String get nextSave;
   String inTime(String mmss);
   String get autostopTerm;
   String autostopValue(int minutes);
   String get autostopOff;
-  String uploadMeta(String done, String total, String speed);
-  String timeLeft(String duration);
-  String get uploadProgress;
 
-  /// Pill of the «Update» phase while downloading, with the percentage.
-  String pillSyncingPercent(int percent);
-  String get downloadProgress;
-  String downloadFiles(int done, int total);
+  /// Name of a transfer with the hub.
+  String get downloading;
+  String get uploading;
+  String transferred(String done, String total);
+  String files(int done, int total);
+  String timeLeft(String duration);
+
   String get lagTitle;
   String lagText(double seconds);
 
   // addresses
-  String get panelAddress;
-  String get directIp;
-  String copyAddress(String a);
   String get noAddress;
 
   // players
-  String get panelOnline;
-  String playersCount(int n, int? max);
-  String since(String duration);
   String get nobodyYet;
 
   // server
-  String get panelServer;
   String get launchTerm;
   String get javaTerm;
   String get memoryTerm;
@@ -111,6 +103,7 @@ abstract final class SessionStrings {
   String get searchHint;
   String results(int n);
   String get copyLog;
+  String get noLines;
   String liveLabel(int n);
   String get commandLabel;
   String get commandHint;
@@ -132,14 +125,14 @@ abstract final class SessionStrings {
   String get safeOnHub;
   String safeOnHubValue(String? time);
   String get onlyHere;
-  String onlyHereValue(String folder);
+
+  /// [all]: the hub has nothing of it.
+  String onlyHereValue(String folder, {bool all = false});
   String get whatToDo;
   String get lockLostTodo;
-  String get details;
-  String get detailsLabel;
+  String get copyDetails;
   String get hubLostTitle;
   String get hubLostText;
-  String get hubLostKeepOpen;
   String get hubBackTitle;
 
   /// Someone else took the server a moment before this «Play».
@@ -153,8 +146,6 @@ abstract final class SessionStrings {
   String get notifyFree;
   String notifyCrashed(bool restarting);
   String notifyAlert(String kind, String server);
-
-  // times
 }
 
 final class _It implements SessionStrings {
@@ -162,25 +153,19 @@ final class _It implements SessionStrings {
   @override
   String get statusLabel => 'Stato della sessione';
   @override
-  String get pillSyncing => 'Aggiornamento';
+  String get markSyncing => 'Aggiornamento';
   @override
-  String get pillStarting => 'Avvio';
+  String get markStarting => 'Avvio';
   @override
-  String get pillRunning => 'In gioco';
+  String get markSaving => 'Salvataggio';
   @override
-  String get pillSaving => 'Salvataggio';
+  String get markStopping => 'Arresto';
   @override
-  String pillUploading(int percent) => 'Caricamento $percent%';
+  String get markStopped => 'Arrestato';
   @override
-  String get pillStopping => 'Arresto';
+  String get markEnded => 'Terminata';
   @override
-  String get pillFinalPush => 'Caricamento';
-  @override
-  String get pillStopped => 'Arrestato';
-  @override
-  String get pillEnded => 'Terminata';
-  @override
-  String get pillFailed => 'Non avviata';
+  String get markFailed => 'Non avviata';
   @override
   String headSyncing(String server) => 'Preparazione di $server…';
   @override
@@ -206,20 +191,27 @@ final class _It implements SessionStrings {
   String headStopping(String server) => 'Chiusura di $server…';
   @override
   String get subStopping =>
-      'Salvataggio, caricamento sull\'hub e rilascio del server. Non spegnere il PC.';
+      'Il server salva il mondo e si chiude, poi il mondo va sull\'hub. Non spegnere il PC.';
   @override
-  String get headStopped => 'Server arrestato';
+  String get subFinalPush =>
+      'Il server è chiuso. Il mondo va sull\'hub, poi il server torna libero. Non spegnere il PC.';
   @override
-  String subStopped(String server) => 'Il controllo di $server è passato a un altro PC.';
+  String headStopped(String server) => '$server arrestato';
+  @override
+  String get subStopped =>
+      'La sessione su questo PC è finita. La cartella del mondo è rimasta com\'è.';
+  @override
+  String get crashedOut => 'Troppe chiusure impreviste: il riavvio automatico è sospeso.';
   @override
   String headEnded(String server) => '$server di nuovo libero';
   @override
   String get subEnded => 'Mondo salvato sull\'hub.';
   @override
-  String get subEndedNotUploaded =>
-      'Ultimo salvataggio rimasto su questo PC: verrà caricato alla prossima partita.';
-  @override
   String headFailed(String server) => 'Impossibile avviare $server';
+  @override
+  String get headCancelled => 'Avvio annullato';
+  @override
+  String get subCancelled => 'Le modifiche locali restano su questo PC. L\'hub non è cambiato.';
   @override
   String get headConflict => 'Modifiche non salvate su questo PC';
   @override
@@ -227,19 +219,19 @@ final class _It implements SessionStrings {
   @override
   String sinceStarted(String duration, String time) => 'da $duration (avviata alle $time)';
   @override
+  String endedAt(String time, String duration) => 'alle $time, dopo $duration';
+  @override
   String get stepsLabel => 'Fasi della sessione';
   @override
-  String get stepSync => 'Aggiornamento';
+  String get stepSync => 'Download';
   @override
   String get stepStart => 'Avvio';
   @override
   String get stepPlay => 'In gioco';
   @override
-  String get stepSave => 'Salvataggio';
-  @override
-  String get stepHub => 'Caricamento';
-  @override
   String get stepStop => 'Arresto';
+  @override
+  String get stepUpload => 'Upload';
   @override
   String get saveNow => 'Salva ora';
   @override
@@ -257,11 +249,9 @@ final class _It implements SessionStrings {
   @override
   String get panelSession => 'Sessione';
   @override
-  String get onHub => 'Sull\'hub';
+  String get lastSave => 'Ultimo salvataggio';
   @override
-  String uploadingValue(int percent) => 'in caricamento… $percent%';
-  @override
-  String get nothingYet => 'nessun salvataggio';
+  String get nothingYet => 'nessuno finora';
   @override
   String get nextSave => 'Prossimo salvataggio';
   @override
@@ -269,21 +259,19 @@ final class _It implements SessionStrings {
   @override
   String get autostopTerm => 'Arresto automatico';
   @override
-  String autostopValue(int minutes) => '$minutes min senza giocatori';
+  String autostopValue(int minutes) => 'dopo $minutes min senza giocatori';
   @override
   String get autostopOff => 'disattivato';
   @override
-  String uploadMeta(String done, String total, String speed) => '$done di $total, $speed/s';
+  String get downloading => 'Download degli aggiornamenti dall\'hub';
+  @override
+  String get uploading => 'Caricamento sull\'hub';
+  @override
+  String transferred(String done, String total) => '$done di $total';
+  @override
+  String files(int done, int total) => 'file $done di $total';
   @override
   String timeLeft(String duration) => 'circa $duration';
-  @override
-  String get uploadProgress => 'Caricamento sull\'hub';
-  @override
-  String pillSyncingPercent(int percent) => 'Aggiornamento $percent%';
-  @override
-  String get downloadProgress => 'Download degli aggiornamenti dall\'hub';
-  @override
-  String downloadFiles(int done, int total) => 'file $done di $total';
   @override
   String get lagTitle => 'Server sovraccarico';
   @override
@@ -291,23 +279,9 @@ final class _It implements SessionStrings {
       'Ritardo di ${FormatStrings.of(Lang.it).decimal(seconds)} s: i giocatori possono notare scatti. Chiudi i '
       'programmi pesanti o riduci la distanza visiva.';
   @override
-  String get panelAddress => 'Come entrare';
-  @override
-  String get directIp => 'IP diretto';
-  @override
-  String copyAddress(String a) => 'Copia indirizzo $a';
-  @override
   String get noAddress => 'Indirizzo di questo PC non trovato. Controlla la rete.';
   @override
-  String get panelOnline => 'Online';
-  @override
-  String playersCount(int n, int? max) => max == null ? '$n' : '$n / $max';
-  @override
-  String since(String duration) => 'da $duration';
-  @override
   String get nobodyYet => 'Nessun giocatore.';
-  @override
-  String get panelServer => 'Server';
   @override
   String get launchTerm => 'Avvio';
   @override
@@ -341,6 +315,8 @@ final class _It implements SessionStrings {
   @override
   String get copyLog => 'Copia tutto il log';
   @override
+  String get noLines => 'Nessuna riga';
+  @override
   String liveLabel(int n) =>
       n == 1 ? '1 riga nuova, torna in fondo' : '$n righe nuove, torna in fondo';
   @override
@@ -371,7 +347,7 @@ final class _It implements SessionStrings {
       '${paths.length} file in uso non letti: mantenuta la versione precedente '
           '(${paths.firstOrNull ?? ''}).',
     'autostop' => 'Nessun giocatore da tempo: server arrestato dopo il salvataggio.',
-    _ => common.playWarning(code),
+    _ => _capital(common.playWarning(code)),
   };
   @override
   String lockLostTitle(String server) => 'Controllo di $server perso: server arrestato';
@@ -389,7 +365,7 @@ final class _It implements SessionStrings {
   String get hubFullTitle => 'Hub pieno: i salvataggi restano su questo PC';
   @override
   String get hubFullText =>
-      'Il gioco continua. Il caricamento riprende quando un admin libera spazio sull\'hub.';
+      'Il caricamento riprende quando un admin libera spazio sull\'hub.';
   @override
   String get safeOnHub => 'Al sicuro sull\'hub';
   @override
@@ -399,26 +375,22 @@ final class _It implements SessionStrings {
   @override
   String get onlyHere => 'Solo su questo PC';
   @override
-  String onlyHereValue(String folder) => 'le modifiche successive, nella cartella $folder';
+  String onlyHereValue(String folder, {bool all = false}) =>
+      '${all ? 'il mondo intero' : 'le modifiche successive'}, nella cartella $folder';
   @override
   String get whatToDo => 'Cosa fare';
   @override
   String get lockLostTodo =>
       'non riavviare. Contatta chi ha forzato: al prossimo avvio potrai scegliere se tenere o '
-      'scartare queste modifiche.';
+      'scartare queste modifiche';
   @override
-  String get details => 'Dettagli';
-  @override
-  String get detailsLabel => 'Copia i dettagli per un admin';
+  String get copyDetails => 'Copia dettagli';
   @override
   String get hubLostTitle => 'Hub non raggiungibile: il gioco continua';
   @override
   String get hubLostText =>
-      'La partita può continuare. I salvataggi restano su questo PC e vengono caricati quando '
-      'l\'hub torna raggiungibile.';
-  @override
-  String get hubLostKeepOpen =>
-      'Se possibile, non chiudere MineSync finché l\'hub non torna raggiungibile.';
+      'I salvataggi restano su questo PC e vengono caricati quando l\'hub torna raggiungibile. '
+      'Se possibile, non chiudere MineSync fino ad allora.';
   @override
   String get hubBackTitle => 'Hub di nuovo raggiungibile';
   @override
@@ -451,25 +423,19 @@ final class _En implements SessionStrings {
   @override
   String get statusLabel => 'Session status';
   @override
-  String get pillSyncing => 'Updating';
+  String get markSyncing => 'Updating';
   @override
-  String get pillStarting => 'Starting';
+  String get markStarting => 'Starting';
   @override
-  String get pillRunning => 'Playing';
+  String get markSaving => 'Saving';
   @override
-  String get pillSaving => 'Saving';
+  String get markStopping => 'Stopping';
   @override
-  String pillUploading(int percent) => 'Uploading $percent%';
+  String get markStopped => 'Stopped';
   @override
-  String get pillStopping => 'Stopping';
+  String get markEnded => 'Ended';
   @override
-  String get pillFinalPush => 'Uploading';
-  @override
-  String get pillStopped => 'Stopped';
-  @override
-  String get pillEnded => 'Ended';
-  @override
-  String get pillFailed => 'Not started';
+  String get markFailed => 'Not started';
   @override
   String headSyncing(String server) => 'Preparing $server…';
   @override
@@ -494,20 +460,27 @@ final class _En implements SessionStrings {
   @override
   String headStopping(String server) => 'Closing $server…';
   @override
-  String get subStopping => 'Saving, uploading to the hub and freeing the server. Keep the PC on.';
+  String get subStopping =>
+      'The server saves the world and closes, then the world goes to the hub. Keep the PC on.';
   @override
-  String get headStopped => 'Server stopped';
+  String get subFinalPush =>
+      'The server is closed. The world goes to the hub, then the server is free again. Keep the PC on.';
   @override
-  String subStopped(String server) => 'Control of $server has moved to another PC.';
+  String headStopped(String server) => '$server stopped';
+  @override
+  String get subStopped => 'The session on this PC is over. The world folder is untouched.';
+  @override
+  String get crashedOut => 'Too many unexpected closures: automatic restart is paused.';
   @override
   String headEnded(String server) => '$server is free again';
   @override
   String get subEnded => 'World saved to the hub.';
   @override
-  String get subEndedNotUploaded =>
-      'Last save kept on this PC: it is uploaded at the next session.';
-  @override
   String headFailed(String server) => 'Unable to start $server';
+  @override
+  String get headCancelled => 'Start cancelled';
+  @override
+  String get subCancelled => 'The local changes stay on this PC. The hub has not changed.';
   @override
   String get headConflict => 'Unsaved changes on this PC';
   @override
@@ -515,19 +488,19 @@ final class _En implements SessionStrings {
   @override
   String sinceStarted(String duration, String time) => 'for $duration (started at $time)';
   @override
+  String endedAt(String time, String duration) => 'at $time, after $duration';
+  @override
   String get stepsLabel => 'Session steps';
   @override
-  String get stepSync => 'Update';
+  String get stepSync => 'Download';
   @override
   String get stepStart => 'Start';
   @override
   String get stepPlay => 'Playing';
   @override
-  String get stepSave => 'Saving';
-  @override
-  String get stepHub => 'Uploading';
-  @override
   String get stepStop => 'Stop';
+  @override
+  String get stepUpload => 'Upload';
   @override
   String get saveNow => 'Save now';
   @override
@@ -545,33 +518,29 @@ final class _En implements SessionStrings {
   @override
   String get panelSession => 'Session';
   @override
-  String get onHub => 'On the hub';
+  String get lastSave => 'Last save';
   @override
-  String uploadingValue(int percent) => 'uploading… $percent%';
-  @override
-  String get nothingYet => 'no saves yet';
+  String get nothingYet => 'none yet';
   @override
   String get nextSave => 'Next save';
   @override
   String inTime(String mmss) => 'in $mmss';
   @override
-  String get autostopTerm => 'Auto shutdown';
+  String get autostopTerm => 'Stop when empty';
   @override
-  String autostopValue(int minutes) => 'after $minutes min with no players';
+  String autostopValue(int minutes) => 'after $minutes min';
   @override
   String get autostopOff => 'off';
   @override
-  String uploadMeta(String done, String total, String speed) => '$done of $total, $speed/s';
+  String get downloading => 'Downloading updates from the hub';
+  @override
+  String get uploading => 'Uploading to the hub';
+  @override
+  String transferred(String done, String total) => '$done of $total';
+  @override
+  String files(int done, int total) => 'file $done of $total';
   @override
   String timeLeft(String duration) => 'about $duration';
-  @override
-  String get uploadProgress => 'Uploading to the hub';
-  @override
-  String pillSyncingPercent(int percent) => 'Updating $percent%';
-  @override
-  String get downloadProgress => 'Downloading updates from the hub';
-  @override
-  String downloadFiles(int done, int total) => 'file $done of $total';
   @override
   String get lagTitle => 'Server overloaded';
   @override
@@ -579,23 +548,9 @@ final class _En implements SessionStrings {
       '${FormatStrings.of(Lang.en).decimal(seconds)} s behind: players may notice stutters. Close heavy programs or lower the '
       'view distance.';
   @override
-  String get panelAddress => 'How to join';
-  @override
-  String get directIp => 'Direct IP';
-  @override
-  String copyAddress(String a) => 'Copy address $a';
-  @override
   String get noAddress => 'Address of this PC not found. Check the network.';
   @override
-  String get panelOnline => 'Online';
-  @override
-  String playersCount(int n, int? max) => max == null ? '$n' : '$n / $max';
-  @override
-  String since(String duration) => 'for $duration';
-  @override
   String get nobodyYet => 'No players.';
-  @override
-  String get panelServer => 'Server';
   @override
   String get launchTerm => 'Launch';
   @override
@@ -629,6 +584,8 @@ final class _En implements SessionStrings {
   @override
   String get copyLog => 'Copy the whole log';
   @override
+  String get noLines => 'No lines';
+  @override
   String liveLabel(int n) => n == 1 ? '1 new line, jump to latest' : '$n new lines, jump to latest';
   @override
   String get commandLabel => 'Server command';
@@ -657,7 +614,7 @@ final class _En implements SessionStrings {
       '${paths.length} files in use could not be read: previous version kept '
           '(${paths.firstOrNull ?? ''}).',
     'autostop' => 'No players for a while: server stopped after saving.',
-    _ => common.playWarning(code),
+    _ => _capital(common.playWarning(code)),
   };
   @override
   String lockLostTitle(String server) => 'Control of $server lost: server stopped';
@@ -675,7 +632,7 @@ final class _En implements SessionStrings {
   String get hubFullTitle => 'Hub full: saves stay on this PC';
   @override
   String get hubFullText =>
-      'The game continues. Uploads resume when an admin frees space on the hub.';
+      'Uploads resume when an admin frees space on the hub.';
   @override
   String get safeOnHub => 'Safe on the hub';
   @override
@@ -684,25 +641,22 @@ final class _En implements SessionStrings {
   @override
   String get onlyHere => 'Only on this PC';
   @override
-  String onlyHereValue(String folder) => 'later changes, in the folder $folder';
+  String onlyHereValue(String folder, {bool all = false}) =>
+      '${all ? 'the whole world' : 'later changes'}, in the folder $folder';
   @override
   String get whatToDo => 'What to do';
   @override
   String get lockLostTodo =>
       'do not restart. Contact whoever forced it: on the next start you can choose whether to '
-      'keep or discard these changes.';
+      'keep or discard these changes';
   @override
-  String get details => 'Details';
-  @override
-  String get detailsLabel => 'Copy the details for an admin';
+  String get copyDetails => 'Copy details';
   @override
   String get hubLostTitle => 'Hub not reachable: the game continues';
   @override
   String get hubLostText =>
-      'The game can continue. Saves stay on this PC and are uploaded when the hub is reachable '
-      'again.';
-  @override
-  String get hubLostKeepOpen => 'If possible, keep MineSync open until the hub is reachable again.';
+      'Saves stay on this PC and are uploaded when the hub is reachable again. If possible, keep '
+      'MineSync open until then.';
   @override
   String get hubBackTitle => 'Hub reachable again';
   @override
@@ -744,3 +698,5 @@ String _starting(String word, String withJava, List<Object?> a, FormatStrings f)
     if (extra.isNotEmpty) '(${extra.join(', ')})',
   ].join(' ');
 }
+
+String _capital(String t) => t.isEmpty ? t : t[0].toUpperCase() + t.substring(1);
