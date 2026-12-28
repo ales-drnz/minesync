@@ -58,6 +58,13 @@ abstract final class HubRoutes {
       ? '/server/${Uri.encodeComponent(id)}'
       : '/server/${Uri.encodeComponent(id)}/${tab.slug}';
 
+  /// The mod [file] open in the Mods tab.
+  static String mod(String id, String file) =>
+      '${server(id, ServerTab.mods)}?mod=${Uri.encodeQueryComponent(file)}';
+
+  /// The version [n] open in the History tab.
+  static String version(String id, int n) => '${server(id, ServerTab.history)}?n=$n';
+
   static String adminSection(AdminSection s) => '/admin/${s.slug}';
 }
 
@@ -91,7 +98,18 @@ GoRouter buildRouter({String? initialLocation}) {
     return HubStateScope.read(context).askBeforeLeaving?.call() ?? true;
   }
 
-  return router = _router(initialLocation, leaveAdmin);
+  router = _router(initialLocation, leaveAdmin);
+  // a dialog belongs to the address it was opened on: the Back of the browser
+  // changes only what is under it
+  final delegate = router.routerDelegate;
+  var shown = delegate.currentConfiguration.uri;
+  delegate.addListener(() {
+    final now = delegate.currentConfiguration.uri;
+    if (now == shown) return;
+    shown = now;
+    delegate.navigatorKey.currentState?.popUntil((r) => r is! PopupRoute);
+  });
+  return router;
 }
 
 GoRouter _router(String? initialLocation, ExitCallback leaveAdmin) => GoRouter(
@@ -121,7 +139,12 @@ GoRouter _router(String? initialLocation, ExitCallback leaveAdmin) => GoRouter(
               s,
               tab == null
                   ? const NotFoundPage()
-                  : ServerPage(id: s.pathParameters['id']!, tab: tab),
+                  : ServerPage(
+                      id: s.pathParameters['id']!,
+                      tab: tab,
+                      mod: s.uri.queryParameters['mod'],
+                      version: int.tryParse(s.uri.queryParameters['n'] ?? ''),
+                    ),
             );
           },
         ),

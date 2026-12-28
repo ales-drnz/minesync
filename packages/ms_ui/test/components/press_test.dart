@@ -430,4 +430,25 @@ void main() {
       isSemantics(label: 'Home', isButton: true, isSelected: true),
     );
   });
+
+  testWidgets('navigation item: what is at the right never breaks a word', (t) async {
+    for (final (width, below) in [(240.0, false), (160.0, true)]) {
+      await show(
+        t,
+        SizedBox(
+          width: width,
+          child: MsNavItem(
+            label: 'Telegram',
+            icon: MsIcons.home,
+            trailing: const MsText('disattivato'),
+            onPressed: () {},
+          ),
+        ),
+      );
+      final label = t.renderObject<RenderBox>(find.text('Telegram'));
+      expect(label.size.width, greaterThanOrEqualTo(label.getMinIntrinsicWidth(double.infinity)));
+      final title = t.getRect(find.text('Telegram')), figure = t.getRect(find.text('disattivato'));
+      expect(figure.top >= title.bottom, below);
+    }
+  });
 }

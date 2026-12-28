@@ -7,7 +7,7 @@ import 'package:flutter/widgets.dart';
 import '../shape/pixel_grid.dart';
 
 /// [start] with [end] at the right edge, or below it when less than [minStart]
-/// dp would be left for [start]: more with large text.
+/// dp would be left for [start], more with large text.
 class MsSplitRow extends StatelessWidget {
   const MsSplitRow({
     super.key,
@@ -21,7 +21,9 @@ class MsSplitRow extends StatelessWidget {
 
   final Widget start;
   final Widget end;
-  final double minStart;
+
+  /// Null: the longest word of [start], which is never broken.
+  final double? minStart;
 
   /// Between the two side by side, in dp.
   final double gap;
@@ -36,7 +38,10 @@ class MsSplitRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final g = PixelScope.of(context);
     return _Split(
-      min: MediaQuery.textScalerOf(context).scale(g.d(minStart)),
+      min: switch (minStart) {
+        null => null,
+        final dp => MediaQuery.textScalerOf(context).scale(g.d(dp)),
+      },
       gap: g.d(gap),
       runGap: g.d(runGap),
       endAtBottom: endAtBottom,
@@ -54,7 +59,7 @@ class _Split extends MultiChildRenderObjectWidget {
     super.children,
   });
 
-  final double min;
+  final double? min;
   final double gap;
   final double runGap;
   final bool endAtBottom;
@@ -76,12 +81,12 @@ class _RenderSplit extends RenderBox
         RenderBoxContainerDefaultsMixin<RenderBox, _SplitData> {
   _RenderSplit(this._min, this._gap, this._runGap, this._endAtBottom);
 
-  double _min;
+  double? _min;
   double _gap;
   double _runGap;
   bool _endAtBottom;
 
-  void _update(double min, double gap, double runGap, bool endAtBottom) {
+  void _update(double? min, double gap, double runGap, bool endAtBottom) {
     if (min == _min && gap == _gap && runGap == _runGap && endAtBottom == _endAtBottom) return;
     _min = min;
     _gap = gap;
@@ -109,7 +114,9 @@ class _RenderSplit extends RenderBox
     }
 
     final left = width - end.width - _gap;
-    if (!width.isFinite || end.width == 0 || left >= _min) {
+    if (!width.isFinite ||
+        end.width == 0 ||
+        left >= (_min ?? a.getMinIntrinsicWidth(double.infinity))) {
       final start = lay(
         a,
         width.isFinite

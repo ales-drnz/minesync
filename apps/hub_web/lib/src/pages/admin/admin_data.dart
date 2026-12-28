@@ -53,6 +53,7 @@ bool sameValue(Object? a, Object? b) {
 final class AdminData extends ChangeNotifier {
   AdminData(this.app, {this.debounce = const Duration(milliseconds: 1200)}) {
     _lastSeq = _newestSeq();
+    _connections = app.connections;
     app.addListener(_onApp);
   }
 
@@ -79,8 +80,14 @@ final class AdminData extends ChangeNotifier {
   /// Details of the servers (own values), loaded with [loadDetails].
   Map<String, SpaceDetails>? details;
 
+  /// The servers [details] were last asked for: on a direct link they arrive
+  /// after this page.
+  List<String>? _asked;
+  bool _detailsFailed = false;
+
   bool _disposed = false;
   int _lastSeq = 0;
+  int _connections = 0;
 
   // --- loading --------------------------------------------------------------
 
@@ -134,16 +141,22 @@ final class AdminData extends ChangeNotifier {
 
   /// Details of each server, to know which have their own values.
   Future<void> loadDetails() async {
+    final asked = _asked = [for (final sp in app.spaces) sp.id];
+    var failed = false;
     final out = <String, SpaceDetails>{};
     Future<void> one(String id) async {
       try {
         out[id] = await app.api.space(id);
       } on Object {
         // a server that does not respond counts as «Inherit»
+        failed = true;
       }
     }
 
-    await Future.wait([for (final sp in app.spaces) one(sp.id)]);
+    await Future.wait(asked.map(one));
+    // asked again in the meantime
+    if (!identical(asked, _asked)) return;
+    _detailsFailed = failed;
     details = out;
     _notify();
   }
@@ -177,6 +190,14 @@ final class AdminData extends ChangeNotifier {
   int _newestSeq() => app.events.isEmpty ? 0 : app.events.first.seq;
 
   void _onApp() {
+    final back = app.connections != _connections;
+    _connections = app.connections;
+    if (back) _retry();
+    final asked = _asked;
+    if (asked != null &&
+        ((back && _detailsFailed) || !sameValue(asked, [for (final sp in app.spaces) sp.id]))) {
+      unawaited(loadDetails());
+    }
     final fresh = app.events.takeWhile((e) => e.seq > _lastSeq).toList();
     if (fresh.isEmpty) return;
     _lastSeq = fresh.first.seq;
@@ -205,6 +226,15 @@ final class AdminData extends ChangeNotifier {
     if (types.contains(EventType.spaceUpdate) && details != null) unawaited(loadDetails());
   }
 
+  /// The hub answers again: what could not be read is read now.
+  void _retry() {
+    if (settingsError != null) unawaited(reloadSettings());
+    if (membersError != null) unawaited(reloadMembers());
+    if (telegramError != null) unawaited(reloadTelegram());
+    if (usageError != null) unawaited(reloadUsage());
+    if (systemError != null) unawaited(reloadSystem());
+  }
+
   // --- drafts ----------------------------------------------------------------
 
   final _draft = <String, Map<String, Object?>>{};
@@ -218,6 +248,9 @@ final class AdminData extends ChangeNotifier {
   final _typed = <String, String>{};
   Timer? _timer;
   bool _saving = false;
+
+  /// The section and the fields being saved now.
+  (String, Map<String, Object?>)? _sent;
   bool _again = false;
   bool get saving => _saving;
 
@@ -316,13 +349,24 @@ final class AdminData extends ChangeNotifier {
     errors.remove(k);
     _typed.remove(k);
     _failed = false;
-    if (sameValue(v, saved)) {
+    // while another value is on its way to the hub, the old one is a new edit
+    final sent = _sent;
+    final going = sent != null && sent.$1 == section && sent.$2.containsKey(field);
+    if (sameValue(v, saved) && !going) {
       _draft[section]?.remove(field);
       if (_draft[section]?.isEmpty ?? false) _draft.remove(section);
     } else {
       (_draft[section] ??= {})[field] = v;
     }
     _schedule();
+    _notify();
+  }
+
+  /// Forgets what is typed in a field that no longer matters.
+  void dropTyped(String section, String field) {
+    final k = '$section.$field';
+    if (_typed.remove(k) == null) return;
+    errors.remove(k);
     _notify();
   }
 
@@ -357,6 +401,7 @@ final class AdminData extends ChangeNotifier {
     try {
       for (final section in _draft.keys.toList()) {
         final sent = Map<String, Object?>.of(_draft[section]!);
+        _sent = (section, sent);
         try {
           if (section == telegramSection) {
             telegram = await app.api.patchTelegram(_telegramPatch(sent));
@@ -384,6 +429,9 @@ final class AdminData extends ChangeNotifier {
           _failed = true;
           onSaveError?.call(e);
           break;
+        } finally {
+          _sent = null;
+          _dropSaved(section);
         }
       }
     } finally {
@@ -396,6 +444,14 @@ final class AdminData extends ChangeNotifier {
       _again = false;
       unawaited(flush());
     }
+  }
+
+  /// Drops the drafts of [section] that are what the hub already has: put back
+  /// while a save was running, which then failed.
+  void _dropSaved(String section) {
+    final d = _draft[section];
+    d?.removeWhere((field, v) => sameValue(v, saved(section, field)));
+    if (d?.isEmpty ?? false) _draft.remove(section);
   }
 
   /// Error key from `details.field` (`general.name`, `topics.x`).

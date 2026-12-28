@@ -27,6 +27,9 @@ abstract class WebPlatform {
   /// While true the browser asks before it closes or reloads the page.
   void askBeforeClosing(bool on);
 
+  /// The Back of the browser.
+  void back();
+
   /// Opens [url] in a new tab.
   void openExternal(Uri url);
 

@@ -8,7 +8,9 @@ import 'package:ms_views/ms_views.dart' show ModRow, modTitle;
 
 import '../../../api/pack_file.dart';
 import '../../../l10n/l10n.dart';
+import '../../../router.dart';
 import '../../../state/hub_state.dart';
+import '../../../state/retry_when_online.dart';
 import '../../../widgets/lazy_rows.dart';
 import '../widgets/list_detail.dart';
 import '../widgets/load_state.dart';
@@ -21,20 +23,22 @@ enum ModSort { name, size, recent }
 enum ModFilter { all, server, client, disabled, bare, changed }
 
 class ModsTab extends StatefulWidget {
-  const ModsTab({super.key, required this.space});
+  const ModsTab({super.key, required this.space, this.open});
   final SpaceSummary space;
+
+  /// File of the mod in the address.
+  final String? open;
 
   @override
   State<ModsTab> createState() => _ModsTabState();
 }
 
-class _ModsTabState extends State<ModsTab> {
+class _ModsTabState extends State<ModsTab> with RetryWhenOnline, DetailInAddress {
   late Future<ModList> _list;
   late Future<(ClientPack, PackFile?)> _pack;
   final _query = TextEditingController();
   var _sort = ModSort.name;
   var _filter = ModFilter.all;
-  String? _selected;
   bool _closed = false;
   bool _packView = false;
 
@@ -47,16 +51,19 @@ class _ModsTabState extends State<ModsTab> {
 
   void _load() {
     final api = HubStateScope.read(context).api;
-    _list = api.mods(widget.space.id);
-    _pack = () async {
+    _list = watched(api.mods(widget.space.id));
+    _pack = watched(() async {
       final p = await api.pack(widget.space.id);
       // the pack file is only needed for each mod's side
       final file = p.available
           ? await api.packFile(widget.space.id).catchError((Object _) => null)
           : null;
       return (p, file);
-    }();
+    }());
   }
+
+  @override
+  void retryFailed() => _load();
 
   @override
   void didUpdateWidget(ModsTab old) {
@@ -161,9 +168,9 @@ class _ModsTabState extends State<ModsTab> {
         },
       );
     final phone = MsTheme.phoneOf(context);
-    final sel = _closed
-        ? null
-        : mods.where((m) => m.file == _selected).firstOrNull ?? shown.firstOrNull;
+    final opened = mods.where((m) => m.file == widget.open).firstOrNull;
+    final address = HubRoutes.server(widget.space.id, ServerTab.mods);
+    final sel = _closed ? null : opened ?? shown.firstOrNull;
     final rows = shown.isEmpty
         ? MsText(v.noMatch, tone: MsTextTone.secondary)
         : LazyRows(
@@ -185,10 +192,10 @@ class _ModsTabState extends State<ModsTab> {
                 trailing: MsText(f.size(m.size), role: MsTextRole.mono, tone: MsTextTone.secondary),
                 // on a phone the detail opens in place of the list
                 selected: phone ? null : sel?.file == m.file,
-                onPressed: () => setState(() {
-                  _selected = m.file;
-                  _closed = false;
-                }),
+                onPressed: () {
+                  setState(() => _closed = false);
+                  openDetail(HubRoutes.mod(widget.space.id, m.file), over: false);
+                },
               );
             },
             builder: (context, rows, {required all}) =>
@@ -207,8 +214,8 @@ class _ModsTabState extends State<ModsTab> {
         ListDetail(
           flex: const (3, 2),
           back: v.installed,
-          open: _selected != null,
-          onBack: () => setState(() => _selected = null),
+          open: opened != null,
+          onBack: () => closeDetail(address),
           list: MsStack(
             gap: 12,
             children: [
@@ -271,7 +278,12 @@ class _ModsTabState extends State<ModsTab> {
                   key: ValueKey(sel.file),
                   space: widget.space.id,
                   mod: sel,
-                  onClose: phone ? null : () => setState(() => _closed = true),
+                  onClose: phone
+                      ? null
+                      : () {
+                          setState(() => _closed = true);
+                          closeDetail(address);
+                        },
                 ),
         ),
       ],

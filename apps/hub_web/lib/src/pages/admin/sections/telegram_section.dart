@@ -94,6 +94,7 @@ class _TelegramSectionState extends State<TelegramSection> {
     setState(() {
       _finding = true;
       _findError = null;
+      _chats = null;
     });
     try {
       final r = await _d.app.api.findTelegramChats();
@@ -271,10 +272,10 @@ class _TelegramSectionState extends State<TelegramSection> {
       ),
       below: feet([
         if (_findError != null) MsText(errorText(s, _findError!), tone: MsTextTone.error),
-        if (chats != null && chats.isEmpty) ...[
-          MsText(b.findNone),
+        if (chats != null && chats.isEmpty) MsText(b.findNone),
+        if (chats?.isEmpty ?? _findError is ApiError)
           for (final step in b.chatSteps) MsText(step, tone: MsTextTone.secondary),
-        ] else if (chats != null)
+        if (chats != null && chats.isNotEmpty)
           MsList(
             children: [
               for (final c in chats)

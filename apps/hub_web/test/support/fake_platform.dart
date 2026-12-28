@@ -53,6 +53,12 @@ final class FakePlatform extends WebPlatform {
   @override
   void askBeforeClosing(bool on) => asksBeforeClosing = on;
 
+  /// Set by `pumpHub`.
+  void Function()? onBack;
+
+  @override
+  void back() => onBack?.call();
+
   @override
   void openExternal(Uri url) => opened.add(url);
 

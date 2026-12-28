@@ -1,4 +1,4 @@
-// Recognizes the visitor's system from the user agent, to offer the right
+// Recognises the visitor's system from the user agent, to offer the right
 // download. Phones and tablets have no app: null.
 import 'package:ms_protocol/ms_protocol.dart';
 

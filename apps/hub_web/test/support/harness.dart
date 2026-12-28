@@ -64,8 +64,40 @@ FakeHubApi fakeApi(HubState s) => s.api as FakeHubApi;
 /// The fake platform behind [s].
 FakePlatform fakePlatform(HubState s) => s.platform as FakePlatform;
 
+/// The history of a browser tab: the steps the app adds or replaces, and Back.
+class FakeHistory {
+  FakeHistory(WidgetTester t, String first) : steps = [first] {
+    _binding = t.binding;
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.navigation, (c) async {
+      if (c.method != 'routeInformationUpdated') return null;
+      final m = c.arguments as Map<Object?, Object?>;
+      steps.removeRange(_at + 1, steps.length);
+      if (m['replace'] == true) {
+        steps[_at] = '${m['uri']}';
+      } else {
+        steps.add('${m['uri']}');
+        _at++;
+      }
+      return null;
+    });
+  }
+
+  late final TestWidgetsFlutterBinding _binding;
+
+  /// Addresses, from the oldest.
+  final List<String> steps;
+  int _at = 0;
+
+  String get address => steps[_at];
+
+  Future<void> back() async {
+    if (_at == 0) return;
+    await _binding.handlePushRoute(steps[--_at]);
+  }
+}
+
 /// Mounts the app on [location] at [dpr] in a logical window of [size].
-Future<void> pumpHub(
+Future<FakeHistory> pumpHub(
   WidgetTester t,
   HubState state, {
   String location = '/',
@@ -76,6 +108,8 @@ Future<void> pumpHub(
     ..devicePixelRatio = dpr
     ..physicalSize = size * dpr;
   addTearDown(t.view.reset);
+  final history = FakeHistory(t, location);
+  if (state.platform case final FakePlatform p) p.onBack = history.back;
   final router = buildRouter(initialLocation: location);
   addTearDown(router.dispose);
   await t.pumpWidget(
@@ -86,6 +120,7 @@ Future<void> pumpHub(
   );
   await t.pump();
   await t.pump();
+  return history;
 }
 
 /// Golden of the whole window at dpr 1.0.

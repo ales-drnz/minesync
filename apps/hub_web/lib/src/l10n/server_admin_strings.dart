@@ -207,7 +207,11 @@ final class _It implements ServerAdminStrings {
   String get dangerTitle => 'Zona pericolosa';
   @override
   String deleteText(String server, int? gens, String? size) =>
-      "Elimina $server dall'hub${gens == null ? '' : ' con tutte le $gens versioni'}${size == null ? '' : ' ($size)'}. Le copie sui PC dei giocatori restano. Operazione irreversibile.";
+      "Elimina $server dall'hub${switch (gens) {
+        null => '',
+        1 => ' con la sua unica versione',
+        _ => ' con tutte le $gens versioni',
+      }}${size == null ? '' : ' ($size)'}. Le copie sui PC dei giocatori restano. Operazione irreversibile.";
   @override
   String deleteButton(String server) => 'Elimina $server…';
   @override
@@ -365,7 +369,11 @@ final class _En implements ServerAdminStrings {
   String get dangerTitle => 'Danger zone';
   @override
   String deleteText(String server, int? gens, String? size) =>
-      'Deletes $server from the hub${gens == null ? '' : ' with all its $gens versions'}${size == null ? '' : ' ($size)'}. Copies on the players\' PCs are kept. This cannot be undone.';
+      'Deletes $server from the hub${switch (gens) {
+        null => '',
+        1 => ' with its only version',
+        _ => ' with all its $gens versions',
+      }}${size == null ? '' : ' ($size)'}. Copies on the players\' PCs are kept. This cannot be undone.';
   @override
   String deleteButton(String server) => 'Delete $server…';
   @override

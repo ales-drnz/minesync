@@ -303,7 +303,7 @@ final class _En extends AdminAccessStrings {
   String get ztOff => 'ZTNET not configured';
   @override
   String ztRefreshed(String ago, int n) =>
-      'List refreshed $ago, ${n == 1 ? '1 authorized member' : '$n authorized members'} on '
+      'List refreshed $ago, ${n == 1 ? '1 authorised member' : '$n authorised members'} on '
       'the network.';
   @override
   String get ztNever => 'List not read yet.';
@@ -355,7 +355,8 @@ final class _En extends AdminAccessStrings {
   @override
   String get notRemovable => 'Not removable';
   @override
-  String get notAuthorized => 'Not authorized';
+  String get notAuthorized => 'Not authorised';
+  // the word of ZTNET itself
   @override
   String get authorizeInZtnet => 'Authorize in ZTNET';
   @override
@@ -370,7 +371,7 @@ final class _En extends AdminAccessStrings {
   String get noMatch => 'No member matches the search';
   @override
   String get membersNote =>
-      'Admins from configuration come from the MINESYNC_ADMINS variable. New devices are authorized in ZTNET; only the role is chosen here.';
+      'Admins from configuration come from the MINESYNC_ADMINS variable. New devices are authorised in ZTNET; only the role is chosen here.';
   @override
   String promoteTitle(String name) => 'Make $name an admin?';
   @override
@@ -398,7 +399,7 @@ final class _En extends AdminAccessStrings {
   @override
   String get refresh => 'Refresh the member list every';
   @override
-  String get refreshHint => 'Maximum time before a new member authorized in ZTNET is recognised.';
+  String get refreshHint => 'Maximum time before a new member authorised in ZTNET is recognised.';
 
   @override
   String get systemLead =>

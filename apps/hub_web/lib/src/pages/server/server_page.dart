@@ -18,10 +18,20 @@ import 'players/players_tab.dart';
 import 'server_data.dart';
 
 class ServerPage extends StatelessWidget {
-  const ServerPage({super.key, required this.id, this.tab = ServerTab.overview});
+  const ServerPage({
+    super.key,
+    required this.id,
+    this.tab = ServerTab.overview,
+    this.mod,
+    this.version,
+  });
 
   final String id;
   final ServerTab tab;
+
+  /// What the address has open in Mods and in History.
+  final String? mod;
+  final int? version;
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +40,7 @@ class ServerPage extends StatelessWidget {
     final sp = app.space(id);
     if (sp == null && app.spacesLoaded) return const NotFoundPage();
     if (tab == ServerTab.admin && !app.isAdmin && app.me != null) return const NotFoundPage();
-    final data = ServerData.of(app, id)..sync(sp);
+    final data = ServerData.of(app, id)..sync(sp, app.connections);
     final name = sp?.name ?? id;
     return ServerDataScope(
       data: data,
@@ -81,8 +91,8 @@ class ServerPage extends StatelessWidget {
                 switch (tab) {
                   ServerTab.overview => ServerOverviewTab(space: sp),
                   ServerTab.players => PlayersTab(space: sp),
-                  ServerTab.mods => ModsTab(space: sp),
-                  ServerTab.history => HistoryTab(space: sp),
+                  ServerTab.mods => ModsTab(space: sp, open: mod),
+                  ServerTab.history => HistoryTab(space: sp, open: version),
                   ServerTab.admin => ServerAdminTab(space: sp),
                 },
             ],

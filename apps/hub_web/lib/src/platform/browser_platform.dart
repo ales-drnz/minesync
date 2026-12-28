@@ -63,6 +63,9 @@ final class BrowserPlatform extends WebPlatform {
       : web.window.removeEventListener('beforeunload', _ask);
 
   @override
+  void back() => web.window.history.back();
+
+  @override
   void openExternal(Uri url) {
     web.window.open(url.toString(), '_blank', 'noopener,noreferrer');
   }

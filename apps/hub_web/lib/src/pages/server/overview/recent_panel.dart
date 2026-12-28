@@ -8,6 +8,7 @@ import 'package:ms_views/ms_views.dart' show VersionRow;
 import '../../../l10n/l10n.dart';
 import '../../../router.dart';
 import '../../../state/hub_state.dart';
+import '../../../state/retry_when_online.dart';
 import '../widgets/load_state.dart';
 
 class RecentPanel extends StatefulWidget {
@@ -18,7 +19,7 @@ class RecentPanel extends StatefulWidget {
   State<RecentPanel> createState() => _RecentPanelState();
 }
 
-class _RecentPanelState extends State<RecentPanel> {
+class _RecentPanelState extends State<RecentPanel> with RetryWhenOnline {
   late Future<List<GenerationSummary>> _gens;
 
   @override
@@ -28,8 +29,11 @@ class _RecentPanelState extends State<RecentPanel> {
   }
 
   void _load() {
-    _gens = HubStateScope.read(context).api.generations(widget.space.id, limit: 4);
+    _gens = watched(HubStateScope.read(context).api.generations(widget.space.id, limit: 4));
   }
+
+  @override
+  void retryFailed() => _load();
 
   @override
   void didUpdateWidget(RecentPanel old) {

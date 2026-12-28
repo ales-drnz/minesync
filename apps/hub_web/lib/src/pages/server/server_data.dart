@@ -38,10 +38,14 @@ final class ServerData extends ChangeNotifier {
   bool _started = false;
   String? _head;
   String? _lock;
+  int _connections = 0;
 
   /// Aligns the data with the live summary [sp]: rereads what changed. Called
-  /// on every page build (it costs a comparison).
-  void sync(SpaceSummary? sp) {
+  /// on every page build (it costs a comparison). What failed is reread when
+  /// [connections] of the state grows.
+  void sync(SpaceSummary? sp, int connections) {
+    final back = connections != _connections;
+    _connections = connections;
     final head = sp?.headDigest;
     final l = sp?.lock;
     final lock = l == null ? '' : '${l.memberId}/${l.since}/${l.stale}';
@@ -52,6 +56,7 @@ final class ServerData extends ChangeNotifier {
       reload();
       return;
     }
+    if (back) _retry();
     if (sp == null) return;
     if (head != _head) {
       _head = head;
@@ -70,6 +75,12 @@ final class ServerData extends ChangeNotifier {
     _load(() => api.world(id), (v) => world = v),
     _load(() => api.stats(id), (v) => stats = v),
   ]);
+
+  void _retry() {
+    if (details.error != null) reloadDetails();
+    if (world.error != null) _load(() => api.world(id), (v) => world = v);
+    if (stats.error != null) _load(() => api.stats(id), (v) => stats = v);
+  }
 
   /// Rereads only the detail (after an edit from Administration).
   Future<void> reloadDetails() => _load(() => api.space(id), (v) => details = v);

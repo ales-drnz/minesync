@@ -3,7 +3,35 @@ import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
+import 'package:go_router/go_router.dart';
 import 'package:ms_ui/ms_ui.dart';
+
+import '../../../state/hub_state.dart';
+
+/// Keeps in the address what a [ListDetail] has open: direct links and a reload
+/// find it again. On a phone opening it is a step, and Back returns to the
+/// list; beside the list the address only follows the choice.
+mixin DetailInAddress<T extends StatefulWidget> on State<T> {
+  /// The step before the detail is the list.
+  bool _stepped = false;
+
+  /// Goes to [url]; [over] when a detail is already open.
+  void openDetail(String url, {required bool over}) {
+    final phone = MsTheme.phoneOf(context);
+    if (!phone) _stepped = false;
+    if (over || !phone) return _replace(url);
+    _stepped = true;
+    context.go(url);
+  }
+
+  /// Back to the [list], its address.
+  void closeDetail(String list) {
+    if (!_stepped || !MsTheme.phoneOf(context)) return _replace(list);
+    HubStateScope.read(context).platform.back();
+  }
+
+  void _replace(String url) => Router.neglect(context, () => context.go(url));
+}
 
 /// [list], and [detail] beside it, which stays on the screen while a long list
 /// scrolls. On a phone [detail] takes the place of the list while [open], with

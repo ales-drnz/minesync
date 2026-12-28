@@ -10,6 +10,7 @@ import 'package:ms_views/ms_views.dart' show CleanupForm, DiskLevel, confirmClea
 
 import '../../../l10n/l10n.dart';
 import '../../../state/hub_state.dart';
+import '../../../state/retry_when_online.dart';
 import '../../../widgets/feedback.dart';
 import '../admin_data.dart';
 import '../widgets/setting_inputs.dart';
@@ -25,7 +26,7 @@ class HistorySection extends StatefulWidget {
   State<HistorySection> createState() => _HistorySectionState();
 }
 
-class _HistorySectionState extends State<HistorySection> {
+class _HistorySectionState extends State<HistorySection> with RetryWhenOnline {
   final _keep = TextEditingController(text: '${CleanupKeep.preset}');
   Timer? _rulesTimer;
   Timer? _keepTimer;
@@ -84,8 +85,16 @@ class _HistorySectionState extends State<HistorySection> {
         });
       }
     } on Object catch (e) {
-      if (mounted && _rulesAsked == r) setState(() => _rulesError = e);
+      if (!mounted || _rulesAsked != r) return;
+      failed = true;
+      setState(() => _rulesError = e);
     }
+  }
+
+  @override
+  void retryFailed() {
+    if (_manualError != null) unawaited(_askManual());
+    if (_rulesError != null && _rulesAsked != null) unawaited(_askRules(_rulesAsked!));
   }
 
   void _keepChanged(int? n) {
@@ -106,6 +115,7 @@ class _HistorySectionState extends State<HistorySection> {
     }
     // an answer for a number that is no longer there does not count
     if (!mounted || CleanupKeep.parse(_keep.text) != n) return;
+    if (error != null) failed = true;
     setState(() {
       _manual = preview;
       _manualError = error;
@@ -187,6 +197,7 @@ class _HistorySectionState extends State<HistorySection> {
                   error: _manualError == null ? null : errorText(context.s, _manualError!),
                   onKeep: _keepChanged,
                   onClean: _clean,
+                  onRetry: _askManual,
                 ),
               ],
             ),

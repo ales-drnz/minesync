@@ -119,7 +119,7 @@ class _AdminAreaState extends State<_AdminArea> {
     if (old.section != widget.section) unawaited(_data.flush());
   }
 
-  void _onData() => _app.platform.askBeforeClosing(_data.invalid > 0);
+  void _onData() => _app.platform.askBeforeClosing(_data.pending + _data.invalid > 0);
 
   /// The other changes are saved when the area closes.
   Future<bool> _askBeforeLeaving() async {
@@ -170,7 +170,7 @@ class _AdminAreaState extends State<_AdminArea> {
     if (_data.invalid > 0 && !_leaving) {
       final (toasts, a) = (_toasts, _s.admin);
       WidgetsBinding.instance.addPostFrameCallback(
-        (_) => toasts.show(MsToastData(a.leftUnsaved, detail: a.toFix, error: true)),
+        (_) => toasts.show(MsToastData(a.leftUnsaved, detail: a.toFix(_data.invalid), error: true)),
       );
     }
     _data.dispose();
@@ -194,6 +194,13 @@ class _AdminAreaState extends State<_AdminArea> {
           final searching = _q.text.trim().isNotEmpty;
           final change = d.settings?.changed;
           final servers = serverLinks(context);
+          final g = PixelScope.of(context);
+          // where it would leave no room for the page, the bar goes after the
+          // rows and scrolls with them
+          final low =
+              MediaQuery.sizeOf(context).height <
+              MediaQuery.textScalerOf(context).scale(g.d(phone ? 480 : 240));
+          final unsaved = d.pending + d.invalid > 0;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -242,6 +249,7 @@ class _AdminAreaState extends State<_AdminArea> {
                             if (_current == AdminSection.general) const StatusStrip(),
                             _sectionBody(d),
                           ],
+                          if (unsaved && low) const SaveBar(),
                           if (phone && servers.isNotEmpty)
                             MsNavColumn(semanticLabel: a.navServers, children: servers),
                         ],
@@ -250,7 +258,18 @@ class _AdminAreaState extends State<_AdminArea> {
                   ],
                 ),
               ),
-              if (d.pending + d.invalid > 0) const SaveBar(),
+              if (unsaved && !low)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    // the column of the sections and its gap, as in
+                    // MsSectionedPage
+                    g.d(phone ? 16 : 32 + (MsTheme.stackOf(context) ? 208 + 24 : 240 + 32)),
+                    g.d(8),
+                    g.d(phone ? 16 : 32),
+                    g.d(16),
+                  ),
+                  child: const SaveBar(),
+                ),
             ],
           );
         },

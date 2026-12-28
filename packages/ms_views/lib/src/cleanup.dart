@@ -27,6 +27,7 @@ class CleanupForm extends StatelessWidget {
     required this.preview,
     required this.onKeep,
     this.onClean,
+    this.onRetry,
     this.showButton = true,
     this.busy = false,
     this.error,
@@ -45,6 +46,9 @@ class CleanupForm extends StatelessWidget {
   /// Asks with [confirmCleanup] and then cleans. The button works only with
   /// something to delete.
   final VoidCallback? onClean;
+
+  /// Counts again, after an [error].
+  final VoidCallback? onRetry;
 
   /// False in a dialog that has the button among its own.
   final bool showButton;
@@ -116,6 +120,15 @@ class CleanupForm extends StatelessWidget {
               liveRegion: true,
               child: MsText(said, tone: bad ? MsTextTone.error : MsTextTone.secondary),
             ),
+            if (keep != null && error != null && onRetry != null)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: MsButton(
+                  label: s.actions.retry,
+                  icon: MsIcons.refresh,
+                  onPressed: busy ? null : onRetry,
+                ),
+              ),
             if (rows.isNotEmpty)
               MsFacts([
                 for (final r in rows)

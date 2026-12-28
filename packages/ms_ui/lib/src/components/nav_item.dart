@@ -4,6 +4,7 @@ import 'dart:ui' show SemanticsRole;
 import 'package:flutter/widgets.dart';
 
 import '../icons/icons.dart';
+import '../layout/split_row.dart';
 import '../shape/pixel_grid.dart';
 import '../shape/stepped_border.dart';
 import '../shape/surface.dart';
@@ -39,7 +40,8 @@ class MsNavItem extends StatelessWidget {
   /// Second line: the state of a server.
   final String? subtitle;
 
-  /// At the right: the icon of the state, a figure.
+  /// At the right: the icon of the state, a figure. Below the label where it
+  /// would break one of its words.
   final Widget? trailing;
   final bool current;
 
@@ -61,6 +63,9 @@ class MsNavItem extends StatelessWidget {
       textAlign: bar ? TextAlign.center : TextAlign.start,
       style: MsTheme.textOf(context, bar ? MsTextRole.labelS : MsTextRole.label, color: ink),
     );
+    Widget beside(Widget names) => leading != null || trailing == null
+        ? names
+        : MsSplitRow(start: names, end: trailing!, minStart: null, gap: 12, runGap: 0);
     final Widget content = bar
         ? Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -74,22 +79,24 @@ class MsNavItem extends StatelessWidget {
               if (icon != null) MsIcon(icon!),
               ?leading,
               Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    label,
-                    if (subtitle != null)
-                      Text(
-                        subtitle!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: MsTheme.textOf(context, MsTextRole.bodyS, color: ink),
-                      ),
-                  ],
+                child: beside(
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      label,
+                      if (subtitle != null)
+                        Text(
+                          subtitle!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: MsTheme.textOf(context, MsTextRole.bodyS, color: ink),
+                        ),
+                    ],
+                  ),
                 ),
               ),
-              ?trailing,
+              if (leading != null) ?trailing,
             ],
           );
     final item = MergeSemantics(

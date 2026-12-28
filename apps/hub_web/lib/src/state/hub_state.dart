@@ -90,6 +90,11 @@ final class HubState extends ChangeNotifier {
   HubConnection get connection => _connection;
   bool get online => _connection == HubConnection.online;
 
+  /// How many times the hub was reached after it was not: what failed before is
+  /// asked again when it grows ([RetryWhenOnline]).
+  int get connections => _connections;
+  int _connections = 0;
+
   HubInfo? _hub;
   HubInfo? get hub => _hub;
   Me? get me => _hub?.me;
@@ -218,6 +223,7 @@ final class HubState extends ChangeNotifier {
       if (_skew.inSeconds.abs() < 2) _skew = Duration.zero;
       _hub = info;
       final wasOnline = online;
+      if (!wasOnline) _connections++;
       _connection = HubConnection.online;
       _lastError = null;
       if (!wasOnline) {
@@ -388,7 +394,10 @@ final class HubState extends ChangeNotifier {
     bool? eventsMore,
     Object? lastError,
   }) {
-    if (connection != null) _connection = connection;
+    if (connection != null) {
+      if (connection == HubConnection.online && !online) _connections++;
+      _connection = connection;
+    }
     if (hub != null) _hub = hub;
     if (latencyMs != null) _latencyMs = latencyMs;
     if (spaces != null) {

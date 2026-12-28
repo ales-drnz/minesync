@@ -10,6 +10,7 @@
 - The history shows the damaged files of a version in the app.
 - The hub has a button that copies the address in the list of servers.
 - The mods on the hub have filters for server only, players only and disabled.
+- A mod or a version open on the hub has its own link.
 - The hub asks before you leave Admin with a value to correct.
 - When the files of the hub replace yours at the start, the session says where the copies are.
 - What happens to a server after the app is gone is in `guard.log`, beside the other logs.
@@ -34,6 +35,7 @@
 - The pack for the players says when it cannot be read, where it kept loading.
 - A value changed back in Admin while it is being saved is no longer lost.
 - An open page of the hub reads its data again when the connection comes back.
+- On a phone, Back closes the mod or the version you opened on the hub.
 - `minesync play` waits until the server is free before it exits when the hub does not answer.
 - Uploads from the app show its real version.
 

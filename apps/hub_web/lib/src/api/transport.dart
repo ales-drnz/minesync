@@ -1,6 +1,7 @@
 // Abstract HTTP and SSE transport of the web hub: in the browser it is fetch +
 // EventSource (browser_transport.dart), in tests an in-memory fake. This way
 // decoding and reconnection can be tested on the VM, without a browser.
+import 'dart:convert';
 
 /// HTTP response: status and body already read as text.
 final class TransportResponse {
@@ -21,6 +22,11 @@ final class TransportFailure implements Exception {
   @override
   String toString() => 'TransportFailure: $reason';
 }
+
+/// Whether the browser has to finish a request also after the page is closed: an
+/// edit saved in that moment. It accepts 64 KiB of these at a time.
+bool outlivesPage(String method, String? body) =>
+    method == 'PATCH' && utf8.encode(body ?? '').length < 60 * 1024;
 
 /// Receiver of the events of an SSE connection.
 abstract interface class EventSourceListener {

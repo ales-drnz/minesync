@@ -162,6 +162,7 @@ class AdminFakeApi extends FakeHubApi {
   Object? roleError;
   Object? telegramTestError;
   Object? gcError;
+  Object? chatsError;
 
   /// Bodies of the received PATCHes: (section, fields).
   final patches = <(String, Map<String, Object?>)>[];
@@ -316,6 +317,7 @@ class AdminFakeApi extends FakeHubApi {
   @override
   Future<List<TelegramChat>> findTelegramChats({String? token}) async {
     calls.add('findTelegramChats');
+    if (chatsError != null) _fail(chatsError!);
     return sampleChats;
   }
 }

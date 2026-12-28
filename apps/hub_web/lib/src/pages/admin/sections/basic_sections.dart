@@ -20,7 +20,7 @@ class GeneralSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = AdminScope.of(context);
     final s = context.s.admin;
-    final name = (d.value('general', 'name') ?? '') as String;
+    final name = d.typed('general', 'name') ?? (d.value('general', 'name') ?? '') as String;
     return MsList(
       children: [
         MsSettingRow(
@@ -133,7 +133,11 @@ class SessionsSection extends StatelessWidget {
                   MsSwitch(
                     value: stop,
                     semanticLabel: s.autostop,
-                    onChanged: (v) => d.set('sessions', 'autostop', v),
+                    onChanged: (v) {
+                      d.set('sessions', 'autostop', v);
+                      // its box is off: nobody could correct it
+                      if (!v) d.dropTyped('sessions', 'autostopMinutes');
+                    },
                   ),
                 ],
               ),

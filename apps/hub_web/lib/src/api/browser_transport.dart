@@ -37,6 +37,7 @@ final class BrowserTransport implements HubTransport {
               credentials: 'same-origin',
               cache: 'no-store',
               redirect: 'error',
+              keepalive: outlivesPage(method, body),
               signal: abort.signal,
             ),
           )

@@ -7,6 +7,7 @@ import 'package:ms_ui/ms_ui.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../../state/hub_state.dart';
+import '../../../state/retry_when_online.dart';
 import '../../../widgets/lazy_rows.dart';
 import '../server_data.dart';
 import '../widgets/load_state.dart';
@@ -33,7 +34,7 @@ class PlayersTab extends StatefulWidget {
   State<PlayersTab> createState() => _PlayersTabState();
 }
 
-class _PlayersTabState extends State<PlayersTab> {
+class _PlayersTabState extends State<PlayersTab> with RetryWhenOnline {
   late Future<PlayerList> _list;
   final _query = TextEditingController();
   var _sort = PlayerSort.time;
@@ -46,8 +47,11 @@ class _PlayersTabState extends State<PlayersTab> {
   }
 
   void _load() {
-    _list = HubStateScope.read(context).api.players(widget.space.id);
+    _list = watched(HubStateScope.read(context).api.players(widget.space.id));
   }
+
+  @override
+  void retryFailed() => _load();
 
   @override
   void didUpdateWidget(PlayersTab old) {

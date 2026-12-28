@@ -8,6 +8,7 @@ import 'package:ms_views/ms_views.dart' show CleanupForm, confirmCleanup;
 
 import '../../../l10n/l10n.dart';
 import '../../../state/hub_state.dart';
+import '../../../state/retry_when_online.dart';
 import '../../../widgets/feedback.dart';
 import '../server_data.dart';
 
@@ -20,7 +21,7 @@ class DiskPanel extends StatefulWidget {
   State<DiskPanel> createState() => _DiskPanelState();
 }
 
-class _DiskPanelState extends State<DiskPanel> {
+class _DiskPanelState extends State<DiskPanel> with RetryWhenOnline {
   final _keep = TextEditingController(text: '${CleanupKeep.preset}');
   late Future<HubUsage> _usage;
   GcPreview? _preview;
@@ -31,7 +32,7 @@ class _DiskPanelState extends State<DiskPanel> {
   @override
   void initState() {
     super.initState();
-    _usage = HubStateScope.read(context).api.usage();
+    _usage = watched(HubStateScope.read(context).api.usage());
     unawaited(_count(CleanupKeep.preset));
   }
 
@@ -45,10 +46,24 @@ class _DiskPanelState extends State<DiskPanel> {
   Future<void> _count(int keep) async {
     try {
       final p = await HubStateScope.read(context).api.gcPreview(space: widget.space.id, keep: keep);
-      if (mounted && CleanupKeep.parse(_keep.text) == keep) setState(() => _preview = p);
+      if (!mounted || CleanupKeep.parse(_keep.text) != keep) return;
+      setState(() {
+        _preview = p;
+        _error = null;
+      });
     } on Object catch (e) {
-      if (mounted) setState(() => _error = errorText(context.s, e));
+      // an answer for a number that is no longer there does not count
+      if (!mounted || CleanupKeep.parse(_keep.text) != keep) return;
+      failed = true;
+      setState(() => _error = errorText(context.s, e));
     }
+  }
+
+  @override
+  void retryFailed() {
+    _usage = watched(HubStateScope.read(context).api.usage());
+    final keep = CleanupKeep.parse(_keep.text);
+    if (_error != null && keep != null) unawaited(_count(keep));
   }
 
   void _changed(int? keep) {
@@ -137,6 +152,7 @@ class _DiskPanelState extends State<DiskPanel> {
               busy: _busy,
               onKeep: _changed,
               onClean: _clean,
+              onRetry: () => _count(CleanupKeep.parse(_keep.text)!),
             ),
           ],
         ),

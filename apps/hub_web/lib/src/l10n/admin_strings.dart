@@ -80,7 +80,7 @@ abstract final class AdminStrings {
   String unsaved(int n);
   String get autosaveSoon;
   String get saving;
-  String get toFix;
+  String toFix(int n);
   String get saveFailed;
   String get leftUnsaved;
 
@@ -310,7 +310,9 @@ final class _It extends AdminStrings {
   @override
   String get saving => 'Salvataggio…';
   @override
-  String get toFix => 'C\'è un valore da correggere: così com\'è non viene salvato.';
+  String toFix(int n) => n == 1
+      ? 'C\'è un valore da correggere: così com\'è non viene salvato.'
+      : 'Ci sono $n valori da correggere: così come sono non vengono salvati.';
   @override
   String get saveFailed => 'Salvataggio non riuscito.';
   @override
@@ -645,7 +647,9 @@ final class _En extends AdminStrings {
   @override
   String get saving => 'Saving…';
   @override
-  String get toFix => 'One value needs correcting: as it is, it is not saved.';
+  String toFix(int n) => n == 1
+      ? 'One value needs correcting: as it is, it is not saved.'
+      : '$n values need correcting: as they are, they are not saved.';
   @override
   String get saveFailed => 'The save failed.';
   @override

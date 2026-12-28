@@ -9,6 +9,7 @@ import '../../l10n/l10n.dart';
 import '../../platform/client_os.dart';
 import '../../shell/numbered_steps.dart';
 import '../../state/hub_state.dart';
+import '../../state/retry_when_online.dart';
 import '../../widgets/feedback.dart';
 import '../../widgets/page.dart';
 
@@ -25,18 +26,23 @@ class DownloadPage extends StatefulWidget {
   State<DownloadPage> createState() => _DownloadPageState();
 }
 
-class _DownloadPageState extends State<DownloadPage> {
+class _DownloadPageState extends State<DownloadPage> with RetryWhenOnline {
   late Future<DlListing> _listing;
 
   @override
   void initState() {
     super.initState();
-    _listing = HubStateScope.read(context).api.downloads();
+    _load();
   }
 
-  void _reload() => setState(() {
-    _listing = HubStateScope.read(context).api.downloads();
-  });
+  void _load() {
+    _listing = watched(HubStateScope.read(context).api.downloads());
+  }
+
+  void _reload() => setState(_load);
+
+  @override
+  void retryFailed() => _load();
 
   @override
   Widget build(BuildContext context) {

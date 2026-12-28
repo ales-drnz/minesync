@@ -10,6 +10,7 @@ import 'package:ms_ui/ms_ui.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../../state/hub_state.dart';
+import '../../../state/retry_when_online.dart';
 import '../../../widgets/feedback.dart';
 import '../admin_data.dart';
 import '../widgets/setting_row.dart';
@@ -21,7 +22,7 @@ class ExclusionsSection extends StatefulWidget {
   State<ExclusionsSection> createState() => _ExclusionsSectionState();
 }
 
-class _ExclusionsSectionState extends State<ExclusionsSection> {
+class _ExclusionsSectionState extends State<ExclusionsSection> with RetryWhenOnline {
   var _profile = Profile.minecraft;
   final _add = TextEditingController();
   final _path = TextEditingController();
@@ -47,6 +48,9 @@ class _ExclusionsSectionState extends State<ExclusionsSection> {
     _path.dispose();
     super.dispose();
   }
+
+  @override
+  void retryFailed() => _asked = null;
 
   String get _field => _profile.name;
 
@@ -101,6 +105,7 @@ class _ExclusionsSectionState extends State<ExclusionsSection> {
         error = e;
       }
       if (!mounted || _asked != ask) return;
+      if (error != null) failed = true;
       setState(() {
         _result = result;
         _testError = error;
