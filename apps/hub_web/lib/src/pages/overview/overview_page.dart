@@ -5,11 +5,11 @@ import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
+import 'package:ms_views/ms_views.dart' show LockView;
 
 import '../../l10n/l10n.dart';
 import '../../router.dart';
 import '../../state/hub_state.dart';
-import '../../widgets/lock_view.dart';
 import '../../widgets/page.dart';
 import 'activity_panel.dart';
 import 'new_server_dialog.dart';
@@ -29,88 +29,37 @@ class OverviewPage extends StatelessWidget {
     final s = context.s;
     final o = s.overview;
     final hub = app.hub;
-    final g = PixelScope.of(context);
-    final empty = app.spacesLoaded && app.spaces.isEmpty;
-    final Widget worlds = empty
+    final Widget worlds = app.spacesLoaded && app.spaces.isEmpty
         ? const _EmptyWorlds()
-        : AutoGrid(
-            // cards in the same row equally tall, also the «New server» box
-            equal: true,
-            children: [
-              for (final sp in app.spaces) ServerCard(key: ValueKey(sp.id), space: sp),
-              if (app.isAdmin)
-                MsCard.add(
-                  label: o.newServer,
-                  icon: const MsIcon(MsIcons.plus),
-                  semanticLabel: o.newServer,
-                  onTap: () => showNewServerDialog(context),
-                ),
-            ],
+        : MsAutoGrid(
+            children: [for (final sp in app.spaces) ServerCard(key: ValueKey(sp.id), space: sp)],
           );
     return PageBody(
       title: o.pageTitle,
       children: [
-        LayoutBuilder(
-          builder: (context, c) {
-            final heading = MsStack(
-              gap: 4,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (hub != null)
-                  MsEyebrow(hub.dnsZone == null ? hub.name : '${hub.name} (${hub.dnsZone})'),
-                MsText.h1(o.title),
-              ],
-            );
-            final add = MsButton(
-              label: o.newServer,
-              variant: MsButtonVariant.primary,
-              icon: const MsIcon(MsIcons.plus),
-              onPressed: () => showNewServerDialog(context),
-            );
-            // like ms-row with flex 1 1 320px: the button goes below if there
-            // is no room
-            if (!app.isAdmin || designWidth(context, c.maxWidth) < 560) {
-              return MsStack(
-                gap: 16,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [heading, if (app.isAdmin) add],
-              );
-            }
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(child: heading),
-                const PixelGap(16, 0),
-                add,
-              ],
-            );
-          },
+        MsPageHead(
+          title: o.title,
+          text: hub == null
+              ? null
+              : hub.dnsZone == null
+              ? hub.name
+              : '${hub.name} (${hub.dnsZone})',
+          actions: [
+            if (app.isAdmin)
+              MsButton(
+                label: o.newServer,
+                variant: MsButtonVariant.primary,
+                icon: MsIcons.plus,
+                onPressed: () => showNewServerDialog(context),
+              ),
+          ],
         ),
         if (hubDiskLow(hub?.disk)) _DiskAlert(disk: hub!.disk),
         if (hub != null) const _Stats(),
-        // the title above the two columns: the cards and Activity start at the
-        // same height
-        MsStack(
-          gap: 12,
+        MsColumns(
           children: [
-            MsText.label(o.worlds, tone: MsTextTone.secondary),
-            LayoutBuilder(
-              builder: (context, c) {
-                // like flex 999 1 560px / 1 1 360px: side by side if there is
-                // room
-                if (designWidth(context, c.maxWidth) < 560 + 16 + 360) {
-                  return MsStack(gap: 16, children: [worlds, const ActivityPanel()]);
-                }
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: worlds),
-                    SizedBox(width: g.d(16)),
-                    SizedBox(width: g.d(400), child: const ActivityPanel()),
-                  ],
-                );
-              },
-            ),
+            (3, MsStack(children: [MsSectionHead(o.worlds), worlds])),
+            (2, const ActivityPanel()),
           ],
         ),
       ],
@@ -135,15 +84,14 @@ class _DiskAlert extends StatelessWidget {
       f.size(disk.minFree),
     );
     return MsAlert(
-      tone: MsAlertTone.warn,
+      tone: MsTone.stale,
       title: o.diskTitle,
       text: app.isAdmin ? text : '$text ${o.diskMemberNote}',
       actions: [
         if (app.isAdmin)
           MsButton(
             label: o.diskAction,
-            size: MsButtonSize.sm,
-            icon: const MsIcon(MsIcons.disk),
+            icon: MsIcons.disk,
             onPressed: () => context.go(HubRoutes.adminSection(AdminSection.history)),
           ),
       ],
@@ -161,59 +109,45 @@ class _Stats extends StatelessWidget {
     final o = s.overview;
     final f = s.fmt;
     final disk = app.hub!.disk;
-    final open = app.spaces.where(isOpenNow).toList();
+    final open = app.spaces.where((sp) => LockView.of(sp, me: app.me).isOpen).toList();
     final players = {for (final sp in open) ...sp.lock!.info.players}.toList();
     final used = disk.total <= 0 ? 0.0 : (disk.total - disk.free) / disk.total;
-    return MsPanel(
+    return MsStats(
       semanticLabel: o.statsLabel,
-      // colors per concept as in the app: server accent, game and players
-      // green, disk blue (yellow if almost full)
-      child: AutoGrid(
-        minWidth: 200,
-        children: [
-          MsStat(
-            value: '${app.spaces.length}',
-            label: o.statServers,
-            icon: const MsIcon(MsIcons.server),
-          ),
-          MsStat(
-            value: '${open.length}',
-            label: o.statOpen,
-            icon: const MsIcon(MsIcons.play),
-            iconTone: MsTextTone.ok,
-          ),
-          MsStat(
-            value: '${players.length}',
-            label: o.statPlayers,
-            icon: const MsIcon(MsIcons.players),
-            iconTone: MsTextTone.ok,
-            detail: players.isEmpty
-                ? null
-                : MsText.small(f.names(players), tone: MsTextTone.secondary),
-          ),
-          MsStat(
-            value: f.percentSpaced(used),
-            label: o.statDisk,
-            icon: const MsIcon(MsIcons.disk),
-            iconTone: hubDiskLow(disk) ? MsTextTone.warn : MsTextTone.info,
-            detail: MsStack(
+      children: [
+        MsStat(value: '${app.spaces.length}', label: o.statServers),
+        MsStat(value: '${open.length}', label: o.statOpen),
+        MsStat(
+          value: '${players.length}',
+          label: o.statPlayers,
+          detail: players.isEmpty
+              ? null
+              : MsText(f.names(players), role: MsTextRole.bodyS, tone: MsTextTone.secondary),
+        ),
+        MsStat(
+          value: f.percentSpaced(used),
+          label: o.statDisk,
+          detail: SizedBox(
+            width: PixelScope.of(context).d(240),
+            child: MsStack(
               gap: 4,
               children: [
                 MsProgress(
                   value: used,
-                  thin: true,
-                  tone: hubDiskLow(disk) ? MsProgressTone.warn : MsProgressTone.accent,
+                  flat: true,
+                  tone: hubDiskLow(disk) ? MsTone.stale : null,
                   semanticLabel: o.statDiskBar,
                 ),
-                MsText.small(
+                MsText(
                   o.diskFreeOf(f.size(disk.free), f.size(disk.total)),
+                  role: MsTextRole.bodyS,
                   tone: MsTextTone.secondary,
                 ),
               ],
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -225,24 +159,18 @@ class _EmptyWorlds extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = HubStateScope.of(context);
     final o = context.s.overview;
-    return MsPanel(
-      child: Padding(
-        padding: EdgeInsets.symmetric(vertical: PixelScope.of(context).d(32)),
-        child: MsEmptyState(
-          title: o.emptyTitle,
-          text: app.isAdmin ? o.emptyAdmin : o.emptyMember,
-          art: const MsArt(MsArts.emptyIsland),
-          action: app.isAdmin
-              ? MsButton(
-                  label: o.newServer,
-                  variant: MsButtonVariant.primary,
-                  size: MsButtonSize.lg,
-                  icon: const MsIcon(MsIcons.plus),
-                  onPressed: () => showNewServerDialog(context),
-                )
-              : null,
-        ),
-      ),
+    return MsEmptyState(
+      icon: MsIcons.server,
+      title: o.emptyTitle,
+      text: app.isAdmin ? o.emptyAdmin : o.emptyMember,
+      action: app.isAdmin
+          ? MsButton(
+              label: o.newServer,
+              size: MsButtonSize.large,
+              icon: MsIcons.plus,
+              onPressed: () => showNewServerDialog(context),
+            )
+          : null,
     );
   }
 }

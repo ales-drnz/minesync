@@ -10,7 +10,6 @@ import '../../../api/pack_file.dart';
 import '../../../l10n/l10n.dart';
 import '../../../state/hub_state.dart';
 import '../../../widgets/lazy_rows.dart';
-import '../../../widgets/page.dart';
 import '../widgets/load_state.dart';
 import 'mod_detail.dart';
 import 'pack_card.dart';
@@ -76,10 +75,10 @@ class _ModsTabState extends State<ModsTab> {
       builder: (context, snap) {
         if (!snap.hasData) return LoadState(error: snap.error, onRetry: () => setState(_load));
         return MsStack(
-          gap: 24,
+          gap: 32,
           children: [
             if (pack.data case (final p, _)) PackCard(space: widget.space, pack: p),
-            if (pack.hasError) MsText.small(context.s.pack.loadError, tone: MsTextTone.secondary),
+            if (pack.hasError) MsText(context.s.pack.loadError, tone: MsTextTone.secondary),
             _body(context, snap.data!, pack.data?.$2),
           ],
         );
@@ -99,16 +98,7 @@ class _ModsTabState extends State<ModsTab> {
     final f = s.fmt;
     final mods = list.mods;
     if (mods.isEmpty) {
-      return MsPanel(
-        child: Padding(
-          padding: EdgeInsets.symmetric(vertical: PixelScope.of(context).d(24)),
-          child: MsEmptyState(
-            title: v.noModsTitle,
-            text: v.noModsText,
-            art: const MsIcon(MsIcons.mods, size: 32),
-          ),
-        ),
-      );
+      return MsEmptyState(icon: MsIcons.mods, title: v.noModsTitle, text: v.noModsText);
     }
     final byFile = packFile?.byFile ?? const <String, PackEntry>{};
     final bare = mods.where((m) => m.bare).length;
@@ -137,89 +127,66 @@ class _ModsTabState extends State<ModsTab> {
         ? null
         : mods.where((m) => m.file == _selected).firstOrNull ?? shown.firstOrNull;
     final lo = list.chip.loader;
-    final summary = MsPanel(
-      child: AutoGrid(
-        minWidth: 180,
-        children: [
-          MsStat(value: '${mods.length}', label: v.modsLabel, icon: const MsIcon(MsIcons.mods)),
-          MsStat(
-            value: f.size(list.bytes),
-            label: v.modsTotal,
-            icon: const MsIcon(MsIcons.disk),
-            iconTone: MsTextTone.info,
-          ),
-          MsStat(
-            value: lo == null ? '—' : s.world.loader(lo.name),
-            label: v.loaderLabel(list.chip.loaderVersion),
-            icon: const MsIcon(MsIcons.gear),
-          ),
-          MsStat(
-            value: '$bare',
-            label: v.bareLabel,
-            icon: const MsIcon(MsIcons.info),
-            iconTone: bare > 0 ? MsTextTone.warn : MsTextTone.accent,
-          ),
-        ],
-      ),
+    final summary = MsStats(
+      children: [
+        MsStat(value: '${mods.length}', label: v.modsLabel),
+        MsStat(value: f.size(list.bytes), label: v.modsTotal),
+        MsStat(
+          value: lo == null ? '—' : s.world.loader(lo.name),
+          label: v.loaderLabel(list.chip.loaderVersion),
+        ),
+        MsStat(value: '$bare', label: v.bareLabel),
+      ],
     );
     final listPart = MsStack(
       gap: 12,
       children: [
-        MsRow(
-          gap: 12,
-          children: [
-            SizedBox(
-              width: PixelScope.of(context).d(280),
-              child: MsTextInput(
-                controller: _query,
-                placeholder: v.searchMods,
-                semanticLabel: v.searchModsLabel,
-              ),
-            ),
-            SizedBox(
-              width: PixelScope.of(context).d(200),
-              child: MsSelect<ModSort>(
-                semanticLabel: v.sortMods,
-                value: _sort,
-                options: [
-                  for (final k in ModSort.values)
-                    MsSelectOption(
-                      value: k,
-                      label: switch (k) {
-                        ModSort.name => v.sortName,
-                        ModSort.size => v.sortSize,
-                        ModSort.recent => v.sortRecent,
-                      },
-                    ),
-                ],
-                onChanged: (k) => setState(() => _sort = k),
-              ),
-            ),
-          ],
-        ),
-        MsScrollX(
-          child: MsSegmented<ModFilter>(
-            semanticLabel: v.filterMods,
-            value: _filter,
-            segments: [
-              for (final (k, n) in [
-                (ModFilter.all, mods.length),
-                (ModFilter.meta, mods.length - bare),
-                (ModFilter.bare, bare),
-                if (changed > 0) (ModFilter.changed, changed),
-              ])
-                MsSegment(
+        MsSplitRow(
+          start: MsTextInput(
+            controller: _query,
+            icon: MsIcons.search,
+            placeholder: v.searchMods,
+            semanticLabel: v.searchModsLabel,
+          ),
+          end: MsSelect<ModSort>(
+            semanticLabel: v.sortMods,
+            width: 216,
+            value: _sort,
+            options: [
+              for (final k in ModSort.values)
+                MsSelectOption(
                   value: k,
                   label: switch (k) {
-                    ModFilter.all => v.filterAll(n),
-                    ModFilter.meta => v.filterMeta(n),
-                    ModFilter.bare => v.filterBare(n),
-                    ModFilter.changed => v.filterChanged(s.fmt.gen(list.n), n),
+                    ModSort.name => v.sortName,
+                    ModSort.size => v.sortSize,
+                    ModSort.recent => v.sortRecent,
                   },
                 ),
             ],
-            onChanged: (k) => setState(() => _filter = k),
+            onChanged: (k) => setState(() => _sort = k),
           ),
+        ),
+        MsSegmented<ModFilter>(
+          semanticLabel: v.filterMods,
+          value: _filter,
+          segments: [
+            for (final (k, n) in [
+              (ModFilter.all, mods.length),
+              (ModFilter.meta, mods.length - bare),
+              (ModFilter.bare, bare),
+              if (changed > 0) (ModFilter.changed, changed),
+            ])
+              MsSegment(
+                value: k,
+                label: switch (k) {
+                  ModFilter.all => v.filterAll(n),
+                  ModFilter.meta => v.filterMeta(n),
+                  ModFilter.bare => v.filterBare(n),
+                  ModFilter.changed => v.filterChanged(s.fmt.gen(list.n), n),
+                },
+              ),
+          ],
+          onChanged: (k) => setState(() => _filter = k),
         ),
         if (shown.isEmpty)
           MsText(v.noMatch, tone: MsTextTone.secondary)
@@ -228,32 +195,33 @@ class _ModsTabState extends State<ModsTab> {
             count: shown.length,
             row: (context, i) {
               final m = shown[i];
+              final e = byFile[m.file.toLowerCase()];
               return MsListRow(
-                lead: ModIcon(space: widget.space.id, mod: m, size: 28),
+                leading: ModIcon(space: widget.space.id, mod: m),
                 title: modTitle(m),
-                meta: m.bare ? listMeta([m.file, v.noMetaShort]) : listMeta([?m.version, m.file]),
-                trail: MsRow(
-                  gap: 8,
-                  wrap: false,
+                meta: [
+                  if (m.bare) ...[m.file, v.noMetaShort] else ...[?m.version, m.file],
+                  if (e?.disabled ?? false)
+                    s.pack.disabled
+                  else if (e?.optional ?? false)
+                    s.pack.optional,
+                ],
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: PixelScope.of(context).d(8),
                   children: [
-                    // exceptions at a glance as in the app: side with an icon
-                    // (the meaning in the tooltip), state in words
-                    if (byFile[m.file.toLowerCase()] case final e?) ...[
-                      if (e.disabled)
-                        MsMeta([s.pack.disabled])
-                      else if (e.optional)
-                        MsMeta([s.pack.optional]),
-                      if (!e.disabled && e.side == 'server')
-                        MsIconTag(const MsIcon(MsIcons.server), tooltip: s.pack.sideServerTip)
-                      else if (!e.disabled && e.side == 'client')
-                        MsIconTag(const MsIcon(MsIcons.user), tooltip: s.pack.sideClientTip),
-                    ],
-                    MsText.mono(f.size(m.size), tone: MsTextTone.secondary),
+                    // exceptions at a glance: the side has an icon, explained by
+                    // its tooltip
+                    if (e != null && !e.disabled && e.side == 'server')
+                      MsTooltip(message: s.pack.sideServerTip, child: const MsIcon(MsIcons.server))
+                    else if (e != null && !e.disabled && e.side == 'client')
+                      MsTooltip(message: s.pack.sideClientTip, child: const MsIcon(MsIcons.user)),
+                    MsText(f.size(m.size), role: MsTextRole.mono, tone: MsTextTone.secondary),
                   ],
                 ),
                 selected: sel?.file == m.file,
                 semanticLabel: modTitle(m),
-                onTap: () => setState(() {
+                onPressed: () => setState(() {
                   _selected = m.file;
                   _closed = false;
                 }),
@@ -263,7 +231,7 @@ class _ModsTabState extends State<ModsTab> {
                 MsList(semanticLabel: v.modsListLabel, children: rows),
           ),
         if (shown.length != mods.length)
-          MsText.small(v.shownOf(shown.length, mods.length), tone: MsTextTone.secondary),
+          MsText(v.shownOf(shown.length, mods.length), tone: MsTextTone.secondary),
       ],
     );
     final detail = sel == null
@@ -275,10 +243,10 @@ class _ModsTabState extends State<ModsTab> {
             onClose: () => setState(() => _closed = true),
           );
     return MsStack(
-      gap: 16,
+      gap: 24,
       children: [
         summary,
-        Columns(minWidth: 360, children: [(3, listPart), if (detail != null) (2, detail)]),
+        MsColumns(children: [(3, listPart), if (detail != null) (2, detail)]),
       ],
     );
   }

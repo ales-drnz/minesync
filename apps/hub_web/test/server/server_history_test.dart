@@ -4,6 +4,7 @@
 // and filters, previous pages, empty state, golden.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:minesync_hub_web/src/widgets/generation.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
 
@@ -33,6 +34,9 @@ void _free(FakeHubApi a) => a.spaceList = [
 Finder _dialogButton(String label) =>
     find.descendant(of: find.byType(MsDialog), matching: msButton(label));
 
+/// Version number at the start of a row.
+Finder level(String n) => find.byWidgetPredicate((w) => w is GenLevel && w.text == n);
+
 void main() {
   setUpAll(loadFonts);
 
@@ -42,15 +46,12 @@ void main() {
     await settle(t);
     expect(msText('41 versioni'), findsOneWidget);
     expect(msTextContaining('18 GB in totale, 6,0 GB occupati sull\'hub'), findsOneWidget);
-    expect(find.byWidgetPredicate((w) => w is MsPill && w.label == 'Attuale'), findsOneWidget);
+    expect(msChip('Attuale'), findsOneWidget);
     expect(msText('Ripristino della versione 37'), findsOneWidget);
-    expect(
-      find.byWidgetPredicate((w) => w is MsPill && w.label == '2 region danneggiati'),
-      findsOneWidget,
-    );
+    expect(msChip('2 region danneggiati'), findsOneWidget);
     expect(msText('Prima del drago'), findsOneWidget);
-    expect(msText('oggi 17:56'), findsWidgets);
-    expect(msText('1.284 file'), findsWidgets);
+    expect(msTextContaining('oggi 17:56'), findsWidgets);
+    expect(msTextContaining('1.284 file'), findsWidgets);
     expect(find.bySemanticsLabel('0 aggiunti, 48 modificati, 3 rimossi'), findsOneWidget);
     // a member downloads but neither restores nor deletes
     expect(msButton('Ripristina'), findsNothing);
@@ -183,7 +184,7 @@ void main() {
     expect(msText('Ripristino della versione 37'), findsOneWidget);
     expect(msText('Prima del drago'), findsNothing);
     await tapOn(t, find.bySemanticsLabel('Con problemi'));
-    expect(find.byWidgetPredicate((w) => w is MsLevel && w.text == '#40'), findsOneWidget);
+    expect(level('#40'), findsOneWidget);
   });
 
   testWidgets('previous pages with before', (t) async {
@@ -193,11 +194,11 @@ void main() {
     );
     await pumpHub(t, s, location: _loc, size: const Size(1280, 6000));
     await settle(t);
-    expect(find.byWidgetPredicate((w) => w is MsLevel && w.text == '#22'), findsOneWidget);
-    expect(find.byWidgetPredicate((w) => w is MsLevel && w.text == '#21'), findsNothing);
+    expect(level('#22'), findsOneWidget);
+    expect(level('#21'), findsNothing);
     await tapOn(t, msButton('Carica le precedenti (21)'));
     expect(fakeApi(s).calls, contains('generations survival 22'));
-    expect(find.byWidgetPredicate((w) => w is MsLevel && w.text == '#21'), findsOneWidget);
+    expect(level('#21'), findsOneWidget);
   });
 
   testWidgets('no generation: empty state', (t) async {

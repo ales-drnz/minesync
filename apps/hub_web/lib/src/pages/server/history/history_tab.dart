@@ -10,7 +10,7 @@ import 'package:ms_ui/ms_ui.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../../router.dart';
-import '../../../shell/feedback.dart';
+import '../../../widgets/feedback.dart';
 import '../../../state/hub_state.dart';
 import '../../../widgets/lazy_rows.dart';
 import '../server_data.dart';
@@ -152,7 +152,7 @@ class _HistoryTabState extends State<HistoryTab> {
     try {
       final r = await app.api.deleteGeneration(sp.id, g.n);
       if (!mounted) return;
-      toast(context, h.deleted(s.fmt.gen(g.n)), text: h.freedText(s.fmt.size(r.bytes)));
+      toast(context, h.deleted(s.fmt.gen(g.n)), detail: h.freedText(s.fmt.size(r.bytes)));
       setState(() {
         _gens.removeWhere((x) => x.n == g.n);
         _open.remove(g.n);
@@ -178,7 +178,7 @@ class _HistoryTabState extends State<HistoryTab> {
         RestoreFileRequest(path: d.file.path, from: d.lastIntact ?? 0),
       );
       if (!mounted) return;
-      toast(context, h.fileRestored(d.file.path), text: h.newGen(s.fmt.gen(r.n)));
+      toast(context, h.fileRestored(d.file.path), detail: h.newGen(s.fmt.gen(r.n)));
       await _afterChange();
     } on Object catch (e) {
       if (mounted) toastError(context, e);
@@ -205,16 +205,7 @@ class _HistoryTabState extends State<HistoryTab> {
     if (_loading && _gens.isEmpty) return LoadState(error: null, onRetry: _reload);
     if (_error != null && _gens.isEmpty) return LoadState(error: _error, onRetry: _reload);
     if (_gens.isEmpty) {
-      return MsPanel(
-        child: Padding(
-          padding: EdgeInsets.symmetric(vertical: PixelScope.of(context).d(24)),
-          child: MsEmptyState(
-            title: h.emptyTitle,
-            text: h.emptyText,
-            art: const MsIcon(MsIcons.history, size: 32),
-          ),
-        ),
-      );
+      return MsEmptyState(icon: MsIcons.history, title: h.emptyTitle, text: h.emptyText);
     }
     final usage = det?.usage;
     final total = usage?.generations ?? _gens.length;
@@ -226,109 +217,75 @@ class _HistoryTabState extends State<HistoryTab> {
     return MsStack(
       gap: 16,
       children: [
-        MsStack(
-          gap: 16,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            MsStack(
-              gap: 4,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                MsText.h2(s.versions.count(total)),
-                if (usage != null)
-                  MsText(
-                    h.lead(f.size(usage.logical), f.size(usage.referenced)),
-                    tone: MsTextTone.secondary,
-                  ),
-              ],
-            ),
-            MsRow(
-              gap: 12,
-              children: [
-                SizedBox(
-                  width: PixelScope.of(context).d(260),
-                  child: MsTextInput(
-                    controller: _query,
-                    placeholder: s.versions.searchHint,
-                    semanticLabel: s.versions.searchLabel,
-                  ),
+        MsSectionHead(
+          s.versions.count(total),
+          text: usage == null ? null : h.lead(f.size(usage.logical), f.size(usage.referenced)),
+        ),
+        MsSplitRow(
+          start: MsTextInput(
+            controller: _query,
+            icon: MsIcons.search,
+            placeholder: s.versions.searchHint,
+            semanticLabel: s.versions.searchLabel,
+          ),
+          end: MsSegmented<HistoryFilter>(
+            semanticLabel: h.filterLabel,
+            value: _filter,
+            segments: [
+              for (final k in HistoryFilter.values)
+                MsSegment(
+                  value: k,
+                  label: switch (k) {
+                    HistoryFilter.all => s.versions.filterAll,
+                    HistoryFilter.saves => s.versions.filterSaves,
+                    HistoryFilter.restores => s.versions.filterRestores,
+                    HistoryFilter.damaged => h.filterDamaged,
+                  },
                 ),
-                MsScrollX(
-                  child: MsSegmented<HistoryFilter>(
-                    semanticLabel: h.filterLabel,
-                    value: _filter,
-                    segments: [
-                      for (final k in HistoryFilter.values)
-                        MsSegment(
-                          value: k,
-                          label: switch (k) {
-                            HistoryFilter.all => s.versions.filterAll,
-                            HistoryFilter.saves => s.versions.filterSaves,
-                            HistoryFilter.restores => s.versions.filterRestores,
-                            HistoryFilter.damaged => h.filterDamaged,
-                          },
-                        ),
-                    ],
-                    onChanged: (k) => setState(() => _filter = k),
-                  ),
-                ),
-              ],
-            ),
-          ],
+            ],
+            onChanged: (k) => setState(() => _filter = k),
+          ),
         ),
         if (rules != null)
-          MsSlot(
-            padding: const EdgeInsets.all(16),
-            // compact button: the row is as tall as the text
-            child: MsCompact(
-              child: MsRow(
-                gap: 12,
-                children: [
-                  MsText.small(h.retention(rules)),
-                  if (app.isAdmin)
-                    MsButton(
-                      label: h.changeRules,
-                      size: MsButtonSize.sm,
-                      variant: MsButtonVariant.ghost,
-                      onPressed: () => context.go(HubRoutes.server(sp.id, ServerTab.admin)),
-                    ),
-                ],
-              ),
-            ),
+          MsSplitRow(
+            start: MsText(h.retention(rules), role: MsTextRole.bodyS, tone: MsTextTone.secondary),
+            end: app.isAdmin
+                ? MsButton(
+                    label: h.changeRules,
+                    icon: MsIcons.gear,
+                    onPressed: () => context.go(HubRoutes.server(sp.id, ServerTab.admin)),
+                  )
+                : const SizedBox.shrink(),
           ),
         if (shown.isEmpty)
           MsText(s.server.noMatch, tone: MsTextTone.secondary)
         else
-          Semantics(
-            label: s.versions.listLabel(sp.name),
-            container: true,
-            child: LazyRows(
-              count: shown.length,
-              row: (context, i) {
-                final g = shown[i];
-                return GenerationRow(
-                  key: ValueKey(g.n),
-                  space: sp,
-                  gen: g,
-                  head: g.n == sp.headN,
-                  fraction: g.stats.size / biggest,
-                  open: _open.contains(g.n),
-                  diff: _diffs[g.n],
-                  onToggle: () => _toggle(g.n),
-                  onRestore: () => _restore(g),
-                  onDelete: () => _delete(g),
-                  onRestoreFile: (d) => _restoreFile(g, d),
-                );
-              },
-              builder: (context, rows, {required all}) => MsStack(gap: 12, children: rows),
-            ),
+          LazyRows(
+            count: shown.length,
+            row: (context, i) {
+              final g = shown[i];
+              return GenerationRow(
+                key: ValueKey(g.n),
+                space: sp,
+                gen: g,
+                head: g.n == sp.headN,
+                fraction: g.stats.size / biggest,
+                open: _open.contains(g.n),
+                diff: _diffs[g.n],
+                onToggle: () => _toggle(g.n),
+                onRestore: () => _restore(g),
+                onDelete: () => _delete(g),
+                onRestoreFile: (d) => _restoreFile(g, d),
+              );
+            },
+            builder: (context, rows, {required all}) =>
+                MsList(semanticLabel: s.versions.listLabel(sp.name), children: rows),
           ),
         if (_more)
           Align(
             alignment: Alignment.centerLeft,
             child: MsButton(
               label: h.loadMore(remaining),
-              variant: MsButtonVariant.ghost,
               loading: _loadingMore,
               onPressed: _loadingMore ? null : _loadMore,
             ),

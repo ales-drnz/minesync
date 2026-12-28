@@ -27,9 +27,6 @@ abstract final class ShellStrings {
   /// Browser tab title: «Servers (Home hub)».
   String pageTitle(String page, String? hub);
 
-  String get offlineTitle;
-  String offlineText(int retrySeconds);
-
   String get deniedTitle;
   String get deniedText;
   String get deniedAddress;
@@ -85,12 +82,6 @@ final class _It implements ShellStrings {
   String get toDark => 'Passa al tema scuro';
   @override
   String pageTitle(String page, String? hub) => '$page (${hub ?? 'MineSync'})';
-  @override
-  String get offlineTitle => 'Hub non raggiungibile';
-  @override
-  String offlineText(int retrySeconds) =>
-      'Controlla che ZeroTier sia attivo su questo dispositivo. Nuovo tentativo ogni '
-      '$retrySeconds s. I dati mostrati sono gli ultimi ricevuti.';
   @override
   String get deniedTitle => 'Dispositivo non riconosciuto';
   @override
@@ -165,12 +156,6 @@ final class _En implements ShellStrings {
   String get toDark => 'Switch to dark theme';
   @override
   String pageTitle(String page, String? hub) => '$page (${hub ?? 'MineSync'})';
-  @override
-  String get offlineTitle => 'Hub not reachable';
-  @override
-  String offlineText(int retrySeconds) =>
-      'Check that ZeroTier is running on this device. Retrying every $retrySeconds s. '
-      'The data shown is the last received.';
   @override
   String get deniedTitle => 'Device not recognised';
   @override

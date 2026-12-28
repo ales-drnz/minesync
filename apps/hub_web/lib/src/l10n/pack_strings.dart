@@ -67,7 +67,7 @@ final class _It extends PackStrings {
   @override
   String get withApp => 'Con l\'app MineSync';
   @override
-  String get recommended => 'consigliato';
+  String get recommended => 'Consigliato';
   @override
   String withAppText(String server) =>
       'Apri $server nell\'app › Mod › Pacchetto per i giocatori: Prism o il launcher ufficiale vengono preparati con un clic. L\'app segnala ogni nuova versione.';
@@ -142,7 +142,7 @@ final class _En extends PackStrings {
   @override
   String get withApp => 'With the MineSync app';
   @override
-  String get recommended => 'recommended';
+  String get recommended => 'Recommended';
   @override
   String withAppText(String server) =>
       'Open $server in the app › Mods › Players pack: Prism or the official launcher is set up in one click. The app reports every new version.';

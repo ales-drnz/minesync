@@ -16,18 +16,15 @@ class NotFoundPage extends StatelessWidget {
     return PageBody(
       title: s.notFoundTitle,
       children: [
-        Padding(
-          padding: EdgeInsets.only(top: PixelScope.of(context).d(40)),
-          child: MsEmptyState(
-            title: s.notFoundTitle,
-            text: s.notFoundText,
-            art: const MsArt(MsArts.crackedBlock),
-            action: MsButton(
-              label: s.backToServers,
-              variant: MsButtonVariant.primary,
-              icon: const MsIcon(MsIcons.server),
-              onPressed: () => context.go(HubRoutes.overview),
-            ),
+        MsEmptyState(
+          icon: MsIcons.search,
+          title: s.notFoundTitle,
+          text: s.notFoundText,
+          action: MsButton(
+            label: s.backToServers,
+            variant: MsButtonVariant.primary,
+            icon: MsIcons.server,
+            onPressed: () => context.go(HubRoutes.overview),
           ),
         ),
       ],

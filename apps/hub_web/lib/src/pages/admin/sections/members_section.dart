@@ -9,12 +9,10 @@ import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
 
 import '../../../l10n/l10n.dart';
-import '../../../shell/feedback.dart';
 import '../../../state/hub_state.dart';
+import '../../../widgets/feedback.dart';
 import '../admin_data.dart';
-import '../admin_dialogs.dart';
 import '../widgets/section_load.dart';
-import '../widgets/section_panel.dart';
 import '../widgets/setting_inputs.dart';
 import '../widgets/setting_row.dart';
 
@@ -64,19 +62,24 @@ class _MembersSectionState extends State<MembersSection> {
     final name = m.name.isEmpty ? m.id : m.name;
     final self = m.id == app.me?.id;
     final promote = role == MemberRole.admin;
-    final ok = await confirmAction(
-      context,
-      title: promote ? s.promoteTitle(name) : s.demoteTitle(name),
-      icon: promote ? MsIcons.crown : MsIcons.user,
-      danger: !promote && self,
-      confirmLabel: promote ? s.makeAdmin : s.makeMember,
-      body: MsStack(
-        gap: 12,
-        children: [
-          MsText(promote ? s.promoteBody(name) : s.demoteBody(name)),
-          if (self && !promote) MsText(s.demoteSelf, tone: MsTextTone.err, weight: 600),
-        ],
-      ),
+    final ok = await showMsConfirm(
+      context: context,
+      steps: [
+        MsConfirmStep(
+          title: promote ? s.promoteTitle(name) : s.demoteTitle(name),
+          body: MsStack(
+            gap: 12,
+            children: [
+              MsText(promote ? s.promoteBody(name) : s.demoteBody(name)),
+              if (self && !promote) MsText(s.demoteSelf, tone: MsTextTone.error),
+            ],
+          ),
+          cancelLabel: context.s.actions.cancel,
+          confirmLabel: promote ? s.makeAdmin : s.makeMember,
+          icon: promote ? MsIcons.crown : MsIcons.user,
+          tone: !promote && self ? MsDialogTone.danger : MsDialogTone.normal,
+        ),
+      ],
     );
     if (!ok || !mounted) return;
     setState(() => _busy = m.id);
@@ -101,93 +104,63 @@ class _MembersSectionState extends State<MembersSection> {
     final a = s.access;
     final ml = d.members;
     final z = ml?.ztnet;
-    final g = PixelScope.of(context);
-    return SectionPanel(
-      title: s.members,
-      lead: a.membersLead,
-      actions: [
-        if (z != null)
-          MsPill(
-            'ZTNET ${_pill(s, z.state)}',
-            tone: switch (z.state) {
-              ZtnetState.ok => MsStatusTone.ok,
-              ZtnetState.error => MsStatusTone.err,
-              ZtnetState.off => MsStatusTone.neutral,
-            },
-          ),
-      ],
+    Widget env(String label, String? value, String variable) => MsSettingRow(
+      title: label,
+      source: variable,
+      sourceLabel: s.envSet,
+      wideControl: true,
+      control: value == null
+          ? MsText(a.notSet, tone: MsTextTone.secondary)
+          : MsText(value, role: MsTextRole.mono),
+    );
+    String? secret(String? hint) => hint == null ? null : masked(hint);
+    return MsStack(
+      gap: 32,
       children: [
-        if (ml == null) ...[
-          Padding(
-            padding: EdgeInsets.only(bottom: g.d(12)),
-            child: SectionLoad(error: d.membersError, title: a.colMember, onRetry: d.reloadMembers),
+        if (ml == null)
+          SectionLoad(error: d.membersError, title: a.colMember, onRetry: d.reloadMembers)
+        else ...[
+          MsStack(
+            children: [
+              _ZtnetCard(status: z!, checking: _checking, onCheck: _check),
+              MsList(
+                children: [
+                  env(a.ztUrl, z.url, 'ZTNET_URL'),
+                  env(a.ztToken, secret(z.tokenHint), 'ZTNET_API_TOKEN'),
+                  env(a.ztNetwork, secret(z.networkHint), 'ZTNET_NETWORK_ID'),
+                ],
+              ),
+              MsText(a.secretsNote, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
+            ],
           ),
-          const MsDivider(),
-        ] else ...[
-          _ZtnetCard(status: z!, checking: _checking, onCheck: _check),
-          _envRow(context, a.ztUrl, MsText(z.url ?? a.notSet, kind: MsTextKind.mono), 'ZTNET_URL'),
-          _envRow(context, a.ztToken, _maskedOr(context, z.tokenHint), 'ZTNET_API_TOKEN'),
-          _envRow(
-            context,
-            a.ztNetwork,
-            _maskedOr(context, z.networkHint),
-            'ZTNET_NETWORK_ID',
-            last: true,
-          ),
-          // the note about secrets closes the group of rows from configuration
-          Padding(
-            padding: EdgeInsets.only(top: g.d(8), bottom: g.d(12)),
-            child: MsText.small(a.secretsNote, tone: MsTextTone.secondary),
-          ),
-          const MsDivider(),
-          Padding(
-            padding: EdgeInsets.symmetric(vertical: g.d(12)),
-            child: _membersTable(context, ml),
-          ),
-          const MsDivider(),
+          _membersTable(context, ml),
         ],
-        NumberSetting(
-          section: 'members',
-          field: 'trustHours',
-          label: a.trust,
-          hint: a.trustHint,
-          unit: s.unitHours,
-          text: (v) => s.hours(v! as int),
-        ),
-        NumberSetting(
-          section: 'members',
-          field: 'refreshSeconds',
-          label: a.refresh,
-          hint: a.refreshHint,
-          unit: s.unitSeconds,
-          text: (v) => s.seconds(v! as int),
-          defaultText: a.refreshDefault(d.defaultOf('members', 'refreshSeconds')! as int, 10),
-          last: true,
+        MsList(
+          children: [
+            NumberSetting(
+              section: 'members',
+              field: 'trustHours',
+              label: a.trust,
+              hint: a.trustHint,
+              unit: s.unitHours,
+              text: (v) => s.hours(v! as int),
+            ),
+            NumberSetting(
+              section: 'members',
+              field: 'refreshSeconds',
+              label: a.refresh,
+              hint: a.refreshHint,
+              unit: s.unitSeconds,
+              text: (v) => s.seconds(v! as int),
+              defaultText: a.refreshDefault(d.defaultOf('members', 'refreshSeconds')! as int, 10),
+            ),
+          ],
         ),
       ],
     );
   }
 
-  static String _pill(AdminStrings s, ZtnetState st) => switch (st) {
-    ZtnetState.ok => s.pillOk,
-    ZtnetState.error => s.pillError,
-    ZtnetState.off => s.pillOff,
-  };
-
-  Widget _maskedOr(BuildContext context, String? hint) => hint == null
-      ? MsText(context.s.admin.access.notSet, tone: MsTextTone.secondary)
-      : MsCode(masked(hint));
-
-  Widget _envRow(
-    BuildContext context,
-    String label,
-    Widget value,
-    String variable, {
-    bool last = false,
-  }) => SettingRow(label: label, source: variable, compact: true, last: last, child: value);
-
   Widget _membersTable(BuildContext context, MemberList ml) {
-    final g = PixelScope.of(context);
     final s = context.s;
     final a = s.admin.access;
     final app = HubStateScope.of(context);
@@ -200,35 +173,28 @@ class _MembersSectionState extends State<MembersSection> {
             (m.ip ?? '').contains(q))
           m,
     ];
+    MsText small(String t) => MsText(t, role: MsTextRole.bodyS, tone: MsTextTone.secondary);
     Widget last(MemberInfo m) {
       final t = m.lastSeen;
-      if (t == null) return MsText.small(a.never, tone: MsTextTone.secondary);
+      if (t == null) return small(a.never);
       final when = app.localTime(t);
-      if (app.now().difference(when).inMinutes < 2) return MsText.small(a.now);
-      return MsText.small(s.fmt.ago(when, app.now()));
+      return MsText(
+        app.now().difference(when).inMinutes < 2 ? a.now : s.fmt.ago(when, app.now()),
+        role: MsTextRole.bodyS,
+      );
     }
 
-    final c = MsTheme.colorsOf(context);
     Widget role(MemberInfo m) => MsStack(
       gap: 4,
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // same element for the two roles: 16 icon and small text
-        MsRow(
-          gap: 8,
-          wrap: false,
+        Row(
+          spacing: PixelScope.of(context).d(8),
           children: [
-            if (m.role == MemberRole.admin)
-              MsIcon(MsIcons.crown, size: 16, color: c.accentInk)
-            else
-              MsIcon(MsIcons.user, size: 16, color: c.text2),
-            MsText.small(
-              m.role == MemberRole.admin ? a.roleAdmin : a.roleMember,
-              weight: m.role == MemberRole.admin ? 600 : null,
-            ),
+            MsIcon(m.role == MemberRole.admin ? MsIcons.crown : MsIcons.user, size: 16),
+            Flexible(child: MsText(m.role == MemberRole.admin ? a.roleAdmin : a.roleMember)),
           ],
         ),
-        if (m.fromConfig) MsText.small(a.fromConfig, tone: MsTextTone.secondary),
+        if (m.fromConfig) small(a.fromConfig),
       ],
     );
 
@@ -239,16 +205,16 @@ class _MembersSectionState extends State<MembersSection> {
           gap: 4,
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            MsPill(a.notAuthorized, tone: MsStatusTone.warn),
-            MsText.small(a.authorizeInZtnet, tone: MsTextTone.secondary),
+            MsChip(a.notAuthorized, tone: MsChipTone.warning, icon: MsIcons.warn),
+            small(a.authorizeInZtnet),
           ],
         );
       }
-      if (m.fromConfig) return MsText.small(a.notRemovable, tone: MsTextTone.tertiary);
+      if (m.fromConfig) return small(a.notRemovable);
       final admin = m.role == MemberRole.admin;
       return MsButton(
         label: admin ? a.makeMember : a.makeAdmin,
-        size: MsButtonSize.sm,
+        size: MsButtonSize.small,
         loading: _busy == m.id,
         semanticLabel: admin ? a.makeMemberFor(name) : a.makeAdminFor(name),
         onPressed: _busy != null
@@ -257,72 +223,61 @@ class _MembersSectionState extends State<MembersSection> {
       );
     }
 
-    final rows = [
-      for (final m in shown)
-        [
-          MsRow(
-            gap: 12,
-            wrap: false,
-            children: [
-              MsAvatar(m.name.isEmpty ? m.id : m.name, size: MsAvatarSize.small),
-              // the node id below the name: the table stays as wide as the box
-              MsStack(
-                gap: 0,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  MsText(
-                    m.name.isEmpty ? a.noName : m.name,
-                    weight: 700,
-                    tone: m.name.isEmpty ? MsTextTone.secondary : MsTextTone.primary,
-                  ),
-                  MsText(m.id, kind: MsTextKind.mono, tone: MsTextTone.secondary),
-                ],
-              ),
-              if (m.id == app.me?.id) MsMeta([a.you]),
-            ],
-          ),
-          MsText(m.ip ?? '—', kind: MsTextKind.mono),
-          last(m),
-          role(m),
-          action(m),
-        ],
-    ];
     return MsStack(
-      gap: 12,
       children: [
-        MsRow(
-          gap: 12,
-          children: [
-            MsText.label(a.seenTitle(ml.members.length)),
-            SizedBox(
-              width: g.d(260),
-              child: MsTextInput(
-                controller: _q,
-                placeholder: a.searchMember,
-                semanticLabel: a.searchMember,
-              ),
-            ),
-          ],
+        MsSectionHead(a.seenTitle(ml.members.length)),
+        MsTextInput(
+          controller: _q,
+          icon: MsIcons.search,
+          placeholder: a.searchMember,
+          semanticLabel: a.searchMember,
         ),
         if (shown.isEmpty)
           MsText(a.noMatch, tone: MsTextTone.secondary)
         else
-          MsScrollX(
-            child: MsTable(
-              semanticLabel: a.seenTitle(ml.members.length),
-              columns: [
-                MsTableColumn(a.colMemberNode),
-                MsTableColumn(a.colIp),
-                MsTableColumn(a.colLast),
-                MsTableColumn(a.colRole),
-                MsTableColumn(a.colActions, end: true),
-              ],
-              rows: rows,
-            ),
+          MsTable(
+            semanticLabel: a.seenTitle(ml.members.length),
+            minWidth: 784,
+            columns: [
+              MsTableColumn(a.colMemberNode, width: 248),
+              MsTableColumn(a.colIp, flex: 2, end: false),
+              MsTableColumn(a.colLast, flex: 2, end: false),
+              MsTableColumn(a.colRole, width: 144, end: false),
+              MsTableColumn(a.colActions, flex: 3),
+            ],
+            rows: [
+              for (final m in shown)
+                [
+                  Row(
+                    spacing: PixelScope.of(context).d(12),
+                    children: [
+                      MsAvatar(m.name.isEmpty ? m.id : m.name, cell: 4, decorative: true),
+                      Expanded(
+                        child: MsStack(
+                          gap: 0,
+                          children: [
+                            MsText(
+                              m.name.isEmpty ? a.noName : m.name,
+                              role: MsTextRole.label,
+                              tone: m.name.isEmpty ? MsTextTone.secondary : MsTextTone.primary,
+                            ),
+                            MsText(m.id, role: MsTextRole.mono, tone: MsTextTone.secondary),
+                          ],
+                        ),
+                      ),
+                      if (m.id == app.me?.id) MsChip(a.you),
+                    ],
+                  ),
+                  MsText(m.ip ?? '—', role: MsTextRole.mono),
+                  last(m),
+                  role(m),
+                  action(m),
+                ],
+            ],
           ),
         MsText.rich(
           [for (final (t, b) in a.membersNote) MsSpan(t, strong: b)],
-          kind: MsTextKind.small,
+          role: MsTextRole.bodyS,
           tone: MsTextTone.secondary,
         ),
       ],
@@ -358,9 +313,9 @@ class _ZtnetCard extends StatelessWidget {
     ];
     return MsAlert(
       tone: switch (status.state) {
-        ZtnetState.ok => MsAlertTone.ok,
-        ZtnetState.error => MsAlertTone.err,
-        ZtnetState.off => MsAlertTone.info,
+        ZtnetState.ok => MsTone.free,
+        ZtnetState.error => MsTone.error,
+        ZtnetState.off => MsTone.play,
       },
       title: switch (status.state) {
         ZtnetState.ok => a.ztOk,
@@ -372,8 +327,7 @@ class _ZtnetCard extends StatelessWidget {
         if (status.state != ZtnetState.off)
           MsButton(
             label: a.checkNow,
-            size: MsButtonSize.sm,
-            icon: const MsIcon(MsIcons.refresh),
+            icon: MsIcons.refresh,
             loading: checking,
             onPressed: checking ? null : onCheck,
           ),

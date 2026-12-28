@@ -8,7 +8,7 @@ import 'package:ms_ui/ms_ui.dart';
 
 import '../../l10n/l10n.dart';
 import '../../platform/client_os.dart';
-import '../../shell/feedback.dart';
+import '../../widgets/feedback.dart';
 import '../../state/hub_state.dart';
 import '../../widgets/page.dart';
 
@@ -44,40 +44,31 @@ class _DownloadPageState extends State<DownloadPage> {
     return PageBody(
       title: s.pageTitle,
       children: [
-        MsStack(
-          gap: 4,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            MsEyebrow(s.eyebrow),
-            MsText.h1(s.title),
-            ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: PixelScope.of(context).d(720)),
-              child: MsText(s.lead, kind: MsTextKind.lg, tone: MsTextTone.secondary),
-            ),
-          ],
-        ),
+        MsPageHead(title: s.title, text: s.lead),
         FutureBuilder<DlListing>(
           future: _listing,
           builder: (context, snap) {
             if (snap.hasError) {
               return MsAlert(
-                tone: MsAlertTone.err,
+                tone: MsTone.error,
                 title: s.loadError,
                 text: errorText(context.s, snap.error!),
                 actions: [
                   MsButton(
                     label: context.s.actions.retry,
-                    size: MsButtonSize.sm,
-                    icon: const MsIcon(MsIcons.refresh),
+                    icon: MsIcons.refresh,
                     onPressed: _reload,
                   ),
                 ],
               );
             }
             if (!snap.hasData) {
-              return const MsStack(
-                gap: 12,
-                children: [MsSkeleton.title(), MsSkeleton.text(), MsSkeleton.short()],
+              return MsLoading(
+                label: context.s.actions.loading,
+                child: const MsStack(
+                  gap: 12,
+                  children: [MsSkeleton(part: .6, height: 28), MsSkeleton(), MsSkeleton(part: .8)],
+                ),
               );
             }
             return _Listing(listing: snap.data!);
@@ -99,33 +90,24 @@ class _Listing extends StatelessWidget {
     final files = listing.files;
     final client = ClientOs.detect(app.platform.userAgent);
     final mine = client?.pick(files);
-    final phone = MsAlert(title: s.phoneTitle, text: s.phoneText);
     if (files.isEmpty) {
-      return MsStack(
-        gap: 16,
-        children: [
-          MsPanel(
-            child: MsEmptyState(
-              title: s.noneTitle,
-              text: app.isAdmin ? s.noneAdmin : s.noneMember,
-              art: const MsIcon(MsIcons.download, size: 32),
-            ),
-          ),
-        ],
+      return MsEmptyState(
+        icon: MsIcons.download,
+        title: s.noneTitle,
+        text: app.isAdmin ? s.noneAdmin : s.noneMember,
       );
     }
-    // 24 between blocks: almost all open with a title
     return MsStack(
-      gap: 24,
+      gap: 32,
       children: [
         if (mine != null) _ThisPc(file: mine, os: client!.os, signedSums: listing.signedSums),
-        if (client == null) phone,
+        if (client == null)
+          MsAlert(tone: MsTone.play, icon: MsIcons.info, title: s.phoneTitle, text: s.phoneText),
         const _Steps(),
         MsStack(
-          gap: 12,
           children: [
-            MsText.label(s.allPlatforms, tone: MsTextTone.secondary),
-            AutoGrid(children: [for (final f in files) _FileCard(file: f)]),
+            MsSectionHead(s.allPlatforms),
+            MsList(children: [for (final f in files) _FileRow(file: f)]),
             if (files.any((f) => f.sha256 != null)) _Integrity(files: files),
           ],
         ),
@@ -152,81 +134,30 @@ class _ThisPc extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.s.download;
     final f = context.s.fmt;
-    final g = PixelScope.of(context);
     final name = s.osName(os);
-    final info = MsStack(
-      gap: 8,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        MsEyebrow(s.forThisPc(name)),
-        MsText.h2(s.appFor(name)),
-        MsText(s.osDetail(os), tone: MsTextTone.secondary),
-        MsCompact(
-          child: MsRow(
-            gap: 8,
-            children: [
-              MsMeta([?file.version, f.size(file.size)]),
-              if (signedSums) MsPill(s.signedSums, tone: MsStatusTone.ok),
-            ],
-          ),
+    return MsSlab(
+      colors: MsSlabColors.of(MsTheme.colorsOf(context), MsTone.free),
+      child: MsSplitRow(
+        start: MsStack(
+          gap: 4,
+          children: [
+            MsText(s.forThisPc(name), tone: MsTextTone.secondary),
+            MsText(s.appFor(name), role: MsTextRole.titleL, fitWords: true),
+            MsText(s.osDetail(os), tone: MsTextTone.secondary),
+            MsText(
+              [?file.version, f.size(file.size), if (signedSums) s.signedSums].join(', '),
+              role: MsTextRole.bodyS,
+              tone: MsTextTone.secondary,
+            ),
+            MsText(file.name, role: MsTextRole.mono, tone: MsTextTone.secondary),
+          ],
         ),
-      ],
-    );
-    final action = MsStack(
-      gap: 8,
-      children: [
-        MsButton(
+        end: MsButton(
           label: s.downloadFor(name),
           variant: MsButtonVariant.primary,
-          size: MsButtonSize.lg,
-          icon: const MsIcon(MsIcons.download),
-          block: true,
+          icon: MsIcons.download,
           onPressed: () => _download(context, file),
         ),
-        MsText(
-          file.name,
-          kind: MsTextKind.mono,
-          tone: MsTextTone.secondary,
-          align: TextAlign.center,
-        ),
-      ],
-    );
-    return MsPanel(
-      raised: true,
-      padding: MsPanelPadding.none,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          MsTexture(MsTextureKind.grass, height: g.d(20)),
-          Padding(
-            padding: EdgeInsets.all(g.d(24)),
-            child: LayoutBuilder(
-              builder: (context, c) {
-                final icon = SizedBox(
-                  width: g.d(96),
-                  height: g.d(96),
-                  child: Center(child: MsIcon(osIcon(os), size: 64)),
-                );
-                if (designWidth(context, c.maxWidth) < 720) {
-                  return MsStack(
-                    gap: 24,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [icon, info, action],
-                  );
-                }
-                return Row(
-                  children: [
-                    icon,
-                    const PixelGap(24, 0),
-                    Expanded(child: info),
-                    const PixelGap(24, 0),
-                    SizedBox(width: g.d(320), child: action),
-                  ],
-                );
-              },
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -239,38 +170,22 @@ class _Steps extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = HubStateScope.of(context);
     final s = context.s.download;
-    final c = MsTheme.colorsOf(context);
-    // number, icon colored by concept (download blue, network and game green)
-    // and title, 16 apart
-    Widget step(int n, MsIconData icon, MsTextTone tone, String title, String text) => MsPanel(
-      child: MsStack(
-        gap: 12,
-        children: [
-          Row(
-            children: [
-              MsLevel('$n'),
-              const PixelGap(16, 0),
-              MsIcon(icon, size: 24, color: msToneColor(c, tone)),
-              const PixelGap(16, 0),
-              Expanded(child: MsText.h3(title)),
-            ],
-          ),
-          MsText(text, tone: MsTextTone.secondary),
-        ],
-      ),
-    );
     final origin = app.platform.origin.toString().replaceAll(RegExp(r'/$'), '');
     return MsStack(
-      gap: 12,
       children: [
-        MsText.h2(s.stepsTitle),
-        AutoGrid(
-          minWidth: 260,
-          equal: true,
+        MsSectionHead(s.stepsTitle),
+        MsList(
           children: [
-            step(1, MsIcons.download, MsTextTone.info, s.step1, s.step1Text),
-            step(2, MsIcons.signal, MsTextTone.ok, s.step2, s.step2Text(origin)),
-            step(3, MsIcons.play, MsTextTone.ok, s.step3, s.step3Text),
+            for (final (i, (title, text)) in [
+              (s.step1, s.step1Text),
+              (s.step2, s.step2Text(origin)),
+              (s.step3, s.step3Text),
+            ].indexed)
+              MsListRow(
+                leading: MsText('${i + 1}', role: MsTextRole.titleM),
+                title: title,
+                meta: [text],
+              ),
           ],
         ),
       ],
@@ -278,49 +193,23 @@ class _Steps extends StatelessWidget {
   }
 }
 
-class _FileCard extends StatelessWidget {
-  const _FileCard({required this.file});
+class _FileRow extends StatelessWidget {
+  const _FileRow({required this.file});
   final DlFile file;
 
   @override
   Widget build(BuildContext context) {
     final s = context.s.download;
-    final f = context.s.fmt;
-    return MsPanel(
-      child: MsStack(
-        gap: 12,
-        children: [
-          Row(
-            children: [
-              MsIcon(osIcon(file.os), size: 24),
-              const PixelGap(16, 0),
-              Expanded(
-                child: MsStack(
-                  gap: 0,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    MsText.h3(_osLabel(s, file)),
-                    MsText(f.size(file.size), tone: MsTextTone.secondary),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          MsText.small(s.osDetail(file.os), tone: MsTextTone.secondary),
-          Row(
-            children: [
-              Expanded(child: MsText(file.name, kind: MsTextKind.mono)),
-              const PixelGap(8, 0),
-              MsButton(
-                label: s.download,
-                size: MsButtonSize.sm,
-                icon: const MsIcon(MsIcons.download),
-                semanticLabel: '${s.download} ${file.name}',
-                onPressed: () => _download(context, file),
-              ),
-            ],
-          ),
-        ],
+    return MsListRow(
+      leading: MsIcon(osIcon(file.os), size: 24),
+      title: _osLabel(s, file),
+      meta: [s.osDetail(file.os), context.s.fmt.size(file.size)],
+      below: MsText(file.name, role: MsTextRole.mono, tone: MsTextTone.secondary),
+      trailing: MsButton(
+        label: s.download,
+        icon: MsIcons.download,
+        semanticLabel: '${s.download} ${file.name}',
+        onPressed: () => _download(context, file),
       ),
     );
   }
@@ -340,46 +229,35 @@ class _IntegrityState extends State<_Integrity> {
   @override
   Widget build(BuildContext context) {
     final s = context.s.download;
-    return MsSlot(
-      child: MsStack(
-        gap: 8,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          MsButton(
-            label: _open ? s.integrityHide : s.integrity,
-            variant: MsButtonVariant.ghost,
-            size: MsButtonSize.sm,
-            icon: const MsIcon(MsIcons.shield),
-            onPressed: () => setState(() => _open = !_open),
+    return MsStack(
+      children: [
+        MsWrap(
+          children: [
+            MsButton(
+              label: _open ? s.integrityHide : s.integrity,
+              icon: MsIcons.shield,
+              onPressed: () => setState(() => _open = !_open),
+            ),
+          ],
+        ),
+        // name above the fingerprint, which wraps in full: no ellipsis
+        if (_open)
+          MsList(
+            children: [
+              for (final f in widget.files)
+                if (f.sha256 != null)
+                  MsListRow(
+                    title: f.name,
+                    below: MsText(f.sha256!, role: MsTextRole.mono, tone: MsTextTone.secondary),
+                    trailing: MsButton.icon(
+                      icon: MsIcons.copy,
+                      label: '${s.copyHash} ${f.name}',
+                      onPressed: () => copyToClipboard(context, f.sha256!),
+                    ),
+                  ),
+            ],
           ),
-          // name above the fingerprint, which wraps in full: no ellipsis
-          if (_open)
-            for (final f in widget.files)
-              if (f.sha256 != null)
-                Row(
-                  children: [
-                    Expanded(
-                      child: MsStack(
-                        gap: 4,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          MsText.small(f.name, weight: 600),
-                          MsText(f.sha256!, kind: MsTextKind.mono, tone: MsTextTone.secondary),
-                        ],
-                      ),
-                    ),
-                    const PixelGap(8, 0),
-                    MsButton.icon(
-                      icon: const MsIcon(MsIcons.copy),
-                      semanticLabel: '${s.copyHash} ${f.name}',
-                      variant: MsButtonVariant.ghost,
-                      size: MsButtonSize.sm,
-                      onPressed: () => copyText(context, f.sha256!),
-                    ),
-                  ],
-                ),
-        ],
-      ),
+      ],
     );
   }
 }

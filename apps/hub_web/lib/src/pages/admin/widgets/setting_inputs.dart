@@ -6,22 +6,22 @@ import '../../../l10n/l10n.dart';
 import '../admin_data.dart';
 import 'setting_row.dart';
 
-/// Numeric box (112 px) that follows the field value and writes the drafts;
+/// Numeric box that follows the field value and writes the drafts;
 /// invalid text stays written with the error.
 class NumberInput extends StatefulWidget {
   const NumberInput({
     super.key,
     required this.section,
     required this.field,
-    this.width = 112,
-    this.semanticLabel,
+    required this.semanticLabel,
+    this.unit,
     this.enabled = true,
   });
 
   final String section;
   final String field;
-  final double width;
-  final String? semanticLabel;
+  final String semanticLabel;
+  final String? unit;
   final bool enabled;
 
   @override
@@ -68,17 +68,15 @@ class _NumberInputState extends State<NumberInput> {
   @override
   Widget build(BuildContext context) {
     final d = AdminScope.of(context);
-    return SizedBox(
-      width: PixelScope.of(context).d(widget.width),
-      child: MsTextInput(
-        controller: _c,
-        mono: true,
-        enabled: widget.enabled,
-        keyboardType: TextInputType.number,
-        error: d.errorOf(widget.section, widget.field) != null,
-        semanticLabel: widget.semanticLabel,
-        onChanged: _changed,
-      ),
+    return MsTextInput(
+      controller: _c,
+      width: 88,
+      unit: widget.unit,
+      enabled: widget.enabled,
+      keyboardType: TextInputType.number,
+      error: fieldError(context, d, widget.section, widget.field),
+      semanticLabel: widget.semanticLabel,
+      onChanged: _changed,
     );
   }
 }
@@ -94,9 +92,6 @@ class NumberSetting extends StatelessWidget {
     required this.text,
     this.hint,
     this.defaultText,
-    this.extra,
-    this.last = false,
-    this.below,
   });
 
   final String section;
@@ -106,43 +101,17 @@ class NumberSetting extends StatelessWidget {
   final String unit;
   final ValueText text;
   final String? defaultText;
-  final String? extra;
-  final bool last;
-
-  /// Below the box, before the foot (examples, short previews).
-  final Widget? below;
 
   @override
-  Widget build(BuildContext context) => SettingRow(
-    label: label,
-    hint: hint,
-    last: last,
-    line: MsLine.input,
-    foot: FieldFoot(
-      section: section,
-      field: field,
-      text: text,
-      defaultText: defaultText,
-      extra: extra,
-    ),
-    child: MsStack(
-      gap: 8,
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        MsRow(
-          gap: 8,
-          children: [
-            NumberInput(section: section, field: field, semanticLabel: label),
-            MsText(unit, tone: MsTextTone.secondary),
-          ],
-        ),
-        ?below,
-      ],
-    ),
+  Widget build(BuildContext context) => MsSettingRow(
+    title: label,
+    description: hint,
+    control: NumberInput(section: section, field: field, semanticLabel: label, unit: unit),
+    below: fieldFoot(context, section: section, field: field, text: text, defaultText: defaultText),
   );
 }
 
-/// Row with an «On» switch.
+/// Row with a switch.
 class SwitchSetting extends StatelessWidget {
   const SwitchSetting({
     super.key,
@@ -150,51 +119,32 @@ class SwitchSetting extends StatelessWidget {
     required this.field,
     required this.label,
     this.hint,
-    this.last = false,
-    this.foot = true,
-    this.footWidget,
-    this.after,
+    this.below,
   });
-
-  /// Foot in place of the field's (e.g. two fields together).
-  final Widget? footWidget;
 
   final String section;
   final String field;
   final String label;
   final String? hint;
-  final bool last;
-  final bool foot;
 
-  /// Controls that depend on the switch (e.g. the minutes).
-  final Widget? after;
+  /// Under the row, in place of the foot of the field: what depends on the
+  /// switch.
+  final Widget? below;
 
   @override
   Widget build(BuildContext context) {
     final d = AdminScope.of(context);
-    final s = context.s.admin;
-    final on = d.value(section, field) == true;
-    return SettingRow(
-      label: label,
-      hint: hint,
-      last: last,
-      line: MsLine.toggle,
-      foot:
-          footWidget ??
-          (foot ? FieldFoot(section: section, field: field, text: (v) => onOff(context, v)) : null),
-      child: MsStack(
-        gap: 8,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          MsSwitch(
-            value: on,
-            label: on ? s.on : s.off,
-            semanticLabel: label,
-            onChanged: (v) => d.set(section, field, v),
-          ),
-          ?after,
-        ],
+    return MsSettingRow(
+      title: label,
+      description: hint,
+      control: MsSwitch(
+        value: d.value(section, field) == true,
+        semanticLabel: label,
+        onChanged: (v) => d.set(section, field, v),
       ),
+      below:
+          below ??
+          fieldFoot(context, section: section, field: field, text: (v) => onOff(context, v)),
     );
   }
 }
@@ -208,7 +158,6 @@ class ChoiceSetting extends StatelessWidget {
     required this.label,
     required this.options,
     this.hint,
-    this.last = false,
   });
 
   final String section;
@@ -216,24 +165,22 @@ class ChoiceSetting extends StatelessWidget {
   final String label;
   final String? hint;
   final List<(String, String)> options;
-  final bool last;
 
   @override
   Widget build(BuildContext context) {
     final d = AdminScope.of(context);
     String text(Object? v) => options.firstWhere((o) => o.$1 == v, orElse: () => ('', '$v')).$2;
-    return SettingRow(
-      label: label,
-      hint: hint,
-      last: last,
-      line: MsLine.toggle,
-      foot: FieldFoot(section: section, field: field, text: text),
-      child: MsSegmented<String>(
+    return MsSettingRow(
+      title: label,
+      description: hint,
+      wideControl: true,
+      control: MsSegmented<String>(
         semanticLabel: label,
         value: d.value(section, field)! as String,
         segments: [for (final o in options) MsSegment(value: o.$1, label: o.$2)],
         onChanged: (v) => d.set(section, field, v),
       ),
+      below: fieldFoot(context, section: section, field: field, text: text),
     );
   }
 }
@@ -249,7 +196,8 @@ class TextSettingInput extends StatefulWidget {
     this.mono = false,
     this.placeholder,
     this.maxLength,
-    this.semanticLabel,
+    this.actions = const [],
+    required this.semanticLabel,
   });
 
   final String section;
@@ -260,7 +208,10 @@ class TextSettingInput extends StatefulWidget {
   final bool mono;
   final String? placeholder;
   final int? maxLength;
-  final String? semanticLabel;
+
+  /// Buttons beside the box.
+  final List<Widget> actions;
+  final String semanticLabel;
 
   @override
   State<TextSettingInput> createState() => _TextSettingInputState();
@@ -299,7 +250,8 @@ class _TextSettingInputState extends State<TextSettingInput> {
       mono: widget.mono,
       placeholder: widget.placeholder,
       maxLength: widget.maxLength,
-      error: d.errorOf(widget.section, widget.field) != null,
+      actions: widget.actions,
+      error: fieldError(context, d, widget.section, widget.field),
       semanticLabel: widget.semanticLabel,
       onChanged: _changed,
     );

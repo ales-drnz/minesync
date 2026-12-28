@@ -37,10 +37,6 @@ abstract final class AdminBotStrings {
   String get exNote;
 
   // --- Telegram: status ----------------------------------------------------
-  String get pillActive;
-  String get pillOff;
-  String get pillIncomplete;
-  String get pillError;
   String get offTitle;
   String get offText;
   String get incompleteTitle;
@@ -135,7 +131,7 @@ final class _It extends AdminBotStrings {
   @override
   String get generic => 'Generico';
   @override
-  String get system => 'di sistema';
+  String get system => 'Di sistema';
   @override
   String removePattern(String p) => 'Rimuovi $p';
   @override
@@ -170,14 +166,6 @@ final class _It extends AdminBotStrings {
       'I server le ereditano: una modifica qui vale dal loro prossimo salvataggio. Le regole di '
       'sistema sono necessarie a MineSync e non si possono rimuovere.';
 
-  @override
-  String get pillActive => 'Attivo';
-  @override
-  String get pillOff => 'Disattivato';
-  @override
-  String get pillIncomplete => 'Incompleto';
-  @override
-  String get pillError => 'Errore';
   @override
   String get offTitle => 'Bot disattivato';
   @override
@@ -350,7 +338,7 @@ final class _En extends AdminBotStrings {
   @override
   String get generic => 'Generic';
   @override
-  String get system => 'system';
+  String get system => 'System';
   @override
   String removePattern(String p) => 'Remove $p';
   @override
@@ -384,14 +372,6 @@ final class _En extends AdminBotStrings {
       'Servers inherit them: a change here applies from their next save. System rules are '
       'required by MineSync and cannot be removed.';
 
-  @override
-  String get pillActive => 'Active';
-  @override
-  String get pillOff => 'Off';
-  @override
-  String get pillIncomplete => 'Incomplete';
-  @override
-  String get pillError => 'Error';
   @override
   String get offTitle => 'Bot turned off';
   @override

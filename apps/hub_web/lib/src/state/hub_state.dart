@@ -124,6 +124,14 @@ final class HubState extends ChangeNotifier {
 
   Timer? _poll;
   Timer? _retry;
+  DateTime? _retryAt;
+
+  /// Seconds to the next try while offline, null while trying.
+  int? get retryIn {
+    if (_refreshing) return null;
+    final left = _retryAt?.difference(deps.clock()) ?? deps.retryEvery;
+    return (left.inMilliseconds / 1000).ceil().clamp(1, deps.retryEvery.inSeconds);
+  }
 
   // world summary still being computed on the hub: the list is reread shortly,
   // at most 30 times in a row
@@ -240,6 +248,7 @@ final class HubState extends ChangeNotifier {
     _stopLive();
     _retry?.cancel();
     _retry = Timer(deps.retryEvery, _refreshHub);
+    _retryAt = deps.clock().add(deps.retryEvery);
   }
 
   void _stopLive() {

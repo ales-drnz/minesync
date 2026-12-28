@@ -2,36 +2,33 @@
 import 'package:flutter/widgets.dart';
 import 'package:ms_ui/ms_ui.dart';
 
-import '../../../l10n/l10n.dart';
-import '../../../shell/feedback.dart';
+import '../../../widgets/feedback.dart';
 
 /// A value to copy: mono text and «Copy» button.
 class CopyValue extends StatelessWidget {
-  const CopyValue({super.key, required this.value, required this.copyLabel, this.strong = false});
+  const CopyValue({
+    super.key,
+    required this.value,
+    required this.copyLabel,
+    this.role = MsTextRole.mono,
+  });
 
   final String value;
 
-  /// Label for screen readers («Copy fixed address»).
+  /// Name of the button («Copy fixed address»).
   final String copyLabel;
-  final bool strong;
+  final MsTextRole role;
 
-  // as in the app («How to join»): the value in its dark box and «Copy»
-  // outside, on the right, square and equally tall (44)
   @override
-  Widget build(BuildContext context) => MsRow(
-    gap: 8,
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    spacing: PixelScope.of(context).d(8),
     children: [
-      MsSlot(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-        child: MsText.mono(value, weight: strong ? 700 : null),
-      ),
-      MsTooltip(
-        message: context.s.actions.copy,
-        child: MsButton.icon(
-          icon: const MsIcon(MsIcons.copy),
-          semanticLabel: copyLabel,
-          onPressed: () => copyText(context, value),
-        ),
+      Flexible(child: MsText(value, role: role)),
+      MsButton.icon(
+        icon: MsIcons.copy,
+        label: copyLabel,
+        onPressed: () => copyToClipboard(context, value),
       ),
     ],
   );

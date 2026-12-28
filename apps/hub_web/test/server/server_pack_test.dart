@@ -76,11 +76,11 @@ void main() {
     await settle(t);
     // as in the app: exceptions with an icon (the meaning in the tooltip),
     // «client and server» with nothing, the state in words
-    Finder tag(String tip) => find.byWidgetPredicate((w) => w is MsIconTag && w.tooltip == tip);
+    Finder tag(String tip) => find.byWidgetPredicate((w) => w is MsTooltip && w.message == tip);
     expect(tag('Solo sul server: i giocatori non la scaricano'), findsWidgets);
     expect(tag('Solo per i giocatori: il server non la carica'), findsWidgets);
     expect(msText('client e server'), findsNothing);
-    expect(msText('facoltativa per i giocatori'), findsWidgets);
+    expect(msTextContaining('facoltativa per i giocatori'), findsWidgets);
     expect(msTextContaining('Le mod si modificano dalla scheda Mod'), findsOneWidget);
   });
 

@@ -3,8 +3,6 @@ import 'package:flutter/widgets.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
 
-import '../../../widgets/page.dart';
-import '../../../widgets/ticking.dart';
 import 'lock_panel.dart';
 import 'recent_panel.dart';
 import 'space_panel.dart';
@@ -19,18 +17,15 @@ class ServerOverviewTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final minecraft = space.profile == Profile.minecraft;
     return MsStack(
-      gap: 16,
+      gap: 32,
       children: [
         Ticking(builder: (context) => LockPanel(space: space)),
-        if (minecraft)
-          const AutoGrid(minWidth: 380, equal: true, children: [WorldPanel(), PropertiesPanel()]),
+        if (minecraft) const MsColumns(children: [(1, WorldPanel()), (1, PropertiesPanel())]),
         const StatsPanel(),
-        AutoGrid(
-          minWidth: 380,
-          equal: true,
+        MsColumns(
           children: [
-            RecentPanel(space: space),
-            SpacePanel(space: space),
+            (1, RecentPanel(space: space)),
+            (1, SpacePanel(space: space)),
           ],
         ),
       ],

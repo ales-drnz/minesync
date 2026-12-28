@@ -2,9 +2,10 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
+import 'package:ms_ui/ms_ui.dart';
 
 import '../../../api/hub_api.dart';
-import '../../../shell/feedback.dart';
+import '../../../widgets/feedback.dart';
 import '../../../state/hub_state.dart';
 import '../server_data.dart';
 

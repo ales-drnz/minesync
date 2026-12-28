@@ -5,7 +5,6 @@ import 'package:ms_ui/ms_ui.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../../state/hub_state.dart';
-import '../../../widgets/page.dart';
 import '../server_data.dart';
 import '../widgets/load_state.dart';
 import '../widgets/rank_row.dart';
@@ -22,15 +21,19 @@ class StatsPanel extends StatelessWidget {
     final d = ServerDataScope.of(context);
     final st = d.stats.value;
     if (st == null) {
-      return MsPanel(
-        title: v.statsTitle,
-        child: LoadState(error: d.stats.error, onRetry: d.reload),
+      return MsStack(
+        children: [
+          MsSectionHead(v.statsTitle),
+          LoadState(error: d.stats.error, onRetry: d.reload),
+        ],
       );
     }
     if (st.sessions.isEmpty) {
-      return MsPanel(
-        title: v.statsTitle,
-        child: MsText.small(v.noSessions, tone: MsTextTone.secondary),
+      return MsStack(
+        children: [
+          MsSectionHead(v.statsTitle),
+          MsText(v.noSessions, tone: MsTextTone.secondary),
+        ],
       );
     }
     final now = app.now();
@@ -49,52 +52,42 @@ class StatsPanel extends StatelessWidget {
       for (final r in rankings)
         if (r.$3.isEmpty) r.$1,
     ];
-    return MsPanel(
-      title: v.statsTitle,
-      semanticLabel: v.statsTitle,
-      child: MsStack(
-        gap: 16,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AutoGrid(
-            minWidth: 300,
-            gap: 24,
-            children: [
-              MsStack(
-                gap: 12,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  MsText.label(v.sessionsTitle, tone: MsTextTone.secondary),
-                  MsStat(
-                    value: '${st.sessions.length}',
-                    label: v.sessionsLabel(st.sessions.length),
-                    icon: const MsIcon(MsIcons.clock),
+    return MsStack(
+      children: [
+        MsSectionHead(v.statsTitle),
+        MsAutoGrid(
+          minWidth: 300,
+          gap: 32,
+          children: [
+            MsStack(
+              children: [
+                MsText(v.sessionsTitle, role: MsTextRole.label),
+                MsStat(value: '${st.sessions.length}', label: v.sessionsLabel(st.sessions.length)),
+                MsFacts([
+                  if (avg != null) MsFact(v.average, f.duration(Duration(milliseconds: avg))),
+                  MsFact(
+                    v.longest,
+                    '${f.duration(Duration(milliseconds: lengthOf(longest)))} (${longest.name})',
                   ),
-                  MsFacts([
-                    if (avg != null) MsFact(v.average, f.duration(Duration(milliseconds: avg))),
-                    MsFact(
-                      v.longest,
-                      '${f.duration(Duration(milliseconds: lengthOf(longest)))} (${longest.name})',
-                    ),
-                    MsFact(
-                      v.lastOne,
-                      last.ended == SessionEnd.ongoing
-                          ? v.ongoing
-                          : f.when(app.localTime(last.start), now),
-                    ),
-                  ]),
-                ],
-              ),
-              for (final (title, note, entries) in rankings)
-                if (entries.isNotEmpty) _Ranking(title: title, note: note, entries: entries),
-            ],
-          ),
-          MsText.small(
-            [for (final t in empty) '$t: ${v.noRanking}', v.keptNote(st.kept)].join(' '),
-            tone: MsTextTone.secondary,
-          ),
-        ],
-      ),
+                  MsFact(
+                    v.lastOne,
+                    last.ended == SessionEnd.ongoing
+                        ? v.ongoing
+                        : f.when(app.localTime(last.start), now),
+                  ),
+                ]),
+              ],
+            ),
+            for (final (title, note, entries) in rankings)
+              if (entries.isNotEmpty) _Ranking(title: title, note: note, entries: entries),
+          ],
+        ),
+        MsText(
+          [for (final t in empty) '$t: ${v.noRanking}', v.keptNote(st.kept)].join(' '),
+          role: MsTextRole.bodyS,
+          tone: MsTextTone.secondary,
+        ),
+      ],
     );
   }
 }
@@ -112,18 +105,14 @@ class _Ranking extends StatelessWidget {
     final s = context.s;
     // no `1 << 62` as a cap: in the web build compiled to JavaScript shifts are
     // 32-bit, it would give 0 and clamp(1, 0) would throw
-    final top = entries.isEmpty || entries.first.ms < 1 ? 1 : entries.first.ms;
+    final top = entries.first.ms < 1 ? 1 : entries.first.ms;
     return MsStack(
       gap: 12,
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        MsText.label(title, tone: MsTextTone.secondary),
-        if (entries.isEmpty)
-          MsText.small(s.server.noRanking, tone: MsTextTone.secondary)
-        else
-          for (final (i, e) in entries.take(5).indexed)
-            RankRow(rank: i + 1, name: e.name, value: hoursOf(s.fmt, e.ms), fraction: e.ms / top),
-        MsText.small(note, tone: MsTextTone.secondary),
+        MsText(title, role: MsTextRole.label),
+        for (final (i, e) in entries.take(5).indexed)
+          RankRow(rank: i + 1, name: e.name, value: hoursOf(s.fmt, e.ms), fraction: e.ms / top),
+        MsText(note, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
       ],
     );
   }

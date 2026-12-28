@@ -6,7 +6,7 @@ void main() {
   test('the two languages really differ', () {
     final it = WebStrings(Lang.it);
     final en = WebStrings(Lang.en);
-    expect(it.shell.offlineTitle, isNot(en.shell.offlineTitle));
+    expect(it.shell.adminOnlyTitle, isNot(en.shell.adminOnlyTitle));
     expect(it.overview.title, isNot(en.overview.title));
     expect(it.download.lead, isNot(en.download.lead));
     expect(it.lock.free, isNot(en.lock.free));

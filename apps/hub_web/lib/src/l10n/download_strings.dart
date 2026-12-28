@@ -9,7 +9,6 @@ abstract final class DownloadStrings {
   };
 
   String get pageTitle;
-  String get eyebrow;
   String get title;
   String get lead;
   String forThisPc(String os);
@@ -42,8 +41,6 @@ final class _It implements DownloadStrings {
   const _It();
   @override
   String get pageTitle => 'Download';
-  @override
-  String get eyebrow => 'App desktop';
   @override
   String get title => 'Scarica MineSync';
   @override
@@ -116,8 +113,6 @@ final class _En implements DownloadStrings {
   const _En();
   @override
   String get pageTitle => 'Download';
-  @override
-  String get eyebrow => 'Desktop app';
   @override
   String get title => 'Download MineSync';
   @override

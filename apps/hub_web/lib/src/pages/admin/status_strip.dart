@@ -8,14 +8,13 @@ import 'package:ms_ui/ms_ui.dart';
 import '../../l10n/l10n.dart';
 import '../../router.dart';
 import '../../state/hub_state.dart';
-import '../../widgets/page.dart';
 import 'admin_data.dart';
 import 'sections/system_section.dart';
 import 'widgets/disk_level.dart';
 
 /// Four boxes: ZTNET, disk, Telegram, updates.
 class StatusStrip extends StatelessWidget {
-  const StatusStrip();
+  const StatusStrip({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -23,30 +22,25 @@ class StatusStrip extends StatelessWidget {
     final d = AdminScope.of(context);
     final s = context.s;
     final a = s.admin;
-    // icon centered on title and text, colored like the state; the pill next to
-    // the title; everything wraps, no ellipsis
-    Widget card(AdminSection sec, MsIconData icon, MsPill pill, String title, String text) =>
-        MsCard(
-          semanticLabel: '$title: $text',
-          onTap: () => context.go(HubRoutes.adminSection(sec)),
-          // in equal-height cards the content sits in the middle
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: MsIconRow(
-              icon: MsIcon(icon),
-              tone: switch (pill.tone) {
-                MsStatusTone.ok => MsTextTone.ok,
-                MsStatusTone.warn => MsTextTone.warn,
-                MsStatusTone.err => MsTextTone.err,
-                MsStatusTone.info => MsTextTone.info,
-                MsStatusTone.neutral => MsTextTone.secondary,
-              },
-              title: title,
-              titleTrail: [pill],
-              description: text,
-            ),
-          ),
-        );
+    Widget card(
+      AdminSection sec,
+      MsIconData icon,
+      (String, MsTone) state,
+      String title,
+      String text,
+    ) => MsSlab(
+      colors: MsSlabColors.quiet(MsTheme.colorsOf(context), state.$2),
+      semanticLabel: '$title, ${state.$1}: $text',
+      onPressed: () => context.go(HubRoutes.adminSection(sec)),
+      child: MsStack(
+        gap: 4,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          MsStateMark(icon: icon, label: '$title: ${state.$1}', tone: state.$2),
+          MsText(text, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
+        ],
+      ),
+    );
     final z = d.members?.ztnet;
     final admins = d.members?.members.where((m) => m.role == MemberRole.admin && m.authorized);
     final disk = d.usage?.disk ?? app.hub?.disk;
@@ -57,9 +51,9 @@ class StatusStrip extends StatelessWidget {
         AdminSection.members,
         MsIcons.signal,
         switch (z?.state) {
-          ZtnetState.ok => MsPill(a.pillOk, tone: MsStatusTone.ok),
-          ZtnetState.error => MsPill(a.pillError, tone: MsStatusTone.err),
-          _ => MsPill(a.pillOff),
+          ZtnetState.ok => (a.pillOk, MsTone.free),
+          ZtnetState.error => (a.pillError, MsTone.error),
+          _ => (a.pillOff, MsTone.neutral),
         },
         a.statusZtnet,
         z == null ? '—' : a.ztnetSummary(z.members, admins?.length ?? 0),
@@ -68,7 +62,7 @@ class StatusStrip extends StatelessWidget {
         card(
           AdminSection.history,
           MsIcons.disk,
-          MsPill(s.fmt.percentSpaced(diskUsed(disk)), tone: diskTone(disk)),
+          (s.fmt.percentSpaced(diskUsed(disk)), diskTone(disk)),
           a.statusDisk,
           a.diskFree(s.fmt.size(disk.free)),
         ),
@@ -76,10 +70,10 @@ class StatusStrip extends StatelessWidget {
         AdminSection.telegram,
         MsIcons.bell,
         switch (t?.state) {
-          TelegramState.active => MsPill(a.pillOk, tone: MsStatusTone.ok),
-          TelegramState.error => MsPill(a.pillError, tone: MsStatusTone.err),
-          TelegramState.incomplete => MsPill(a.tgIncomplete, tone: MsStatusTone.warn),
-          _ => MsPill(a.pillOff),
+          TelegramState.active => (a.pillOk, MsTone.free),
+          TelegramState.error => (a.pillError, MsTone.error),
+          TelegramState.incomplete => (a.tgIncomplete, MsTone.stale),
+          _ => (a.pillOff, MsTone.neutral),
         },
         a.statusTelegram,
         switch (t) {
@@ -95,10 +89,9 @@ class StatusStrip extends StatelessWidget {
         AdminSection.system,
         MsIcons.download,
         switch (sys == null ? null : signingOf(sys.updates)) {
-          SigningState.all => MsPill(a.pillOk, tone: MsStatusTone.ok),
-          SigningState.some ||
-          SigningState.unsigned => MsPill(a.pillError, tone: MsStatusTone.warn),
-          _ => MsPill(a.pillOff),
+          SigningState.all => (a.pillOk, MsTone.free),
+          SigningState.some || SigningState.unsigned => (a.pillError, MsTone.stale),
+          _ => (a.pillOff, MsTone.neutral),
         },
         a.statusUpdates,
         switch (sys == null ? null : signingOf(sys.updates)) {
@@ -111,8 +104,9 @@ class StatusStrip extends StatelessWidget {
     ];
     return Semantics(
       container: true,
+      explicitChildNodes: true,
       label: a.statusLabel,
-      child: AutoGrid(minWidth: 200, equal: true, children: cards),
+      child: MsAutoGrid(minWidth: 240, children: cards),
     );
   }
 }

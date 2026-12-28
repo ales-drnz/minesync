@@ -36,13 +36,9 @@ Future<void> autosave(WidgetTester t) async {
   await settle(t);
 }
 
-/// Text box with the screen reader label [label].
-Finder input(String label) =>
-    find.byWidgetPredicate((w) => w is MsTextInput && w.semanticLabel == label);
-
 /// Button with the screen reader label [label].
 Finder semButton(String label) =>
-    find.byWidgetPredicate((w) => w is MsButton && w.semanticLabel == label);
+    find.byWidgetPredicate((w) => w is MsButton && (w.semanticLabel ?? w.label) == label);
 
 /// A PATCH of [section] with exactly [fields].
 void expectPatch((String, Map<String, Object?>) p, String section, Map<String, Object?> fields) {
@@ -50,7 +46,8 @@ void expectPatch((String, Map<String, Object?>) p, String section, Map<String, O
   expect(p.$2, fields);
 }
 
-Finder toastTitled(String title) => find.byWidgetPredicate((w) => w is MsToast && w.title == title);
+Finder toastTitled(String title) =>
+    find.byWidgetPredicate((w) => w is MsToast && w.data.text == title);
 
 void main() {
   setUpAll(loadFonts);
@@ -60,18 +57,15 @@ void main() {
       final (s, api) = adminState();
       await openAdmin(t, s, 'general');
       expect(msText('Predefinito: MineSync, 7 di 40 caratteri'), findsOneWidget);
-      await t.enterText(input('Nome dell\'hub'), 'Hub nuovo');
+      await t.enterText(msInput('Nome dell\'hub'), 'Hub nuovo');
       await t.pump();
       // before the pause no PATCH, the changes bar is there
       expect(api.patches, isEmpty);
-      expect(
-        find.byWidgetPredicate((w) => w is MsPill && w.label == '1 modifica non salvata'),
-        findsOneWidget,
-      );
+      expect(msText('modifica non salvata'), findsOneWidget);
       await autosave(t);
       expectPatch(api.patches.single, 'general', {'name': 'Hub nuovo'});
       expect(toastTitled('Salvato e attivo'), findsOneWidget);
-      expect(find.byWidgetPredicate((w) => w is MsPill && w.label == 'Modificato'), findsOneWidget);
+      expect(msChip('Modificato'), findsOneWidget);
       expect(msText('era Homelab'), findsOneWidget);
       await t.tap(msButton('Ripristina'));
       await autosave(t);
@@ -81,7 +75,7 @@ void main() {
     testWidgets('empty name: error on the field, no PATCH', (t) async {
       final (s, api) = adminState();
       await openAdmin(t, s, 'general');
-      await t.enterText(input('Nome dell\'hub'), '   ');
+      await t.enterText(msInput('Nome dell\'hub'), '   ');
       await autosave(t);
       expect(msText('Inserisci un nome'), findsOneWidget);
       expect(api.patches, isEmpty);
@@ -98,13 +92,13 @@ void main() {
     testWidgets('Salva e applica right away, Annulla drops the draft', (t) async {
       final (s, api) = adminState();
       await openAdmin(t, s, 'general');
-      await t.enterText(input('Nome dell\'hub'), 'Altro nome');
+      await t.enterText(msInput('Nome dell\'hub'), 'Altro nome');
       await t.pump();
       await t.tap(msButton('Annulla'));
       await autosave(t);
       expect(api.patches, isEmpty);
       expect(find.text('Homelab'), findsWidgets);
-      await t.enterText(input('Nome dell\'hub'), 'Altro nome');
+      await t.enterText(msInput('Nome dell\'hub'), 'Altro nome');
       await t.pump();
       await t.tap(msButton('Salva e applica'));
       await settle(t);
@@ -130,7 +124,7 @@ void main() {
     testWidgets('out of limits: local error with the limits, no PATCH', (t) async {
       final (s, api) = adminState();
       await openAdmin(t, s, 'members');
-      await t.enterText(input('Aggiorna l\'elenco dei membri ogni'), '5');
+      await t.enterText(msInput('Aggiorna l\'elenco dei membri ogni'), '5');
       await autosave(t);
       expect(msText('Scrivi un numero da 10 a 3.600'), findsOneWidget);
       expect(api.patches, isEmpty);
@@ -140,7 +134,7 @@ void main() {
       final (s, api) = adminState();
       api.patchError = fieldError('sessions.autosaveMinutes');
       await openAdmin(t, s, 'sessions');
-      await t.enterText(input('Salvataggio automatico ogni'), '7');
+      await t.enterText(msInput('Salvataggio automatico ogni'), '7');
       await autosave(t);
       expectPatch(api.patches.single, 'sessions', {'autosaveMinutes': 7});
       expect(msText('Scrivi un numero da 1 a 1.440'), findsOneWidget);
@@ -166,7 +160,7 @@ void main() {
       expect(msText('soglia di blocco: 1,0 GB'), findsOneWidget);
       expect(msText('Creativo: da 128 a 44 versioni'), findsOneWidget);
       expect(msText('regole proprie'), findsOneWidget);
-      await t.enterText(input('Conserva sempre le ultime'), '10');
+      await t.enterText(msInput('Conserva sempre le ultime'), '10');
       await t.pump(const Duration(milliseconds: 500));
       await settle(t);
       expect(api.calls, contains('gcPreview keep=null history=10/24/14'));
@@ -178,7 +172,7 @@ void main() {
       await openAdmin(t, s, 'history');
       // 2 % of 2 TB = 40 GB > 1 GB
       expect(msText('attualmente 40 GB (il 2 % di 2,0 TB)'), findsOneWidget);
-      await t.enterText(input('Spazio libero minimo GB'), '100');
+      await t.enterText(msInput('Spazio libero minimo GB'), '100');
       await t.pump();
       expect(msText('attualmente 100 GB (i 100 GB)'), findsOneWidget);
       await autosave(t);
@@ -189,7 +183,7 @@ void main() {
       final (s, api) = adminState();
       await openAdmin(t, s, 'history');
       expect(api.calls, contains('gcPreview keep=20 history=null'));
-      expect(msTextContaining('libererebbe circa'), findsOneWidget);
+      expect(msTextContaining('Eliminerebbe '), findsOneWidget);
       await t.tap(msButton('Pulisci tutti i server…'));
       await settle(t);
       expect(msText('Pulire tutti i server?'), findsOneWidget);
@@ -214,10 +208,7 @@ void main() {
       await openAdmin(t, s, 'members');
       expect(msText('Connesso a ZTNET'), findsOneWidget);
       expect(msTextContaining(', 3 membri autorizzati sulla rete.'), findsOneWidget);
-      expect(
-        find.byWidgetPredicate((w) => w is MsCode && w.text == '•••••••••••• 7f2a'),
-        findsOneWidget,
-      );
+      expect(msText('•••••••••••• 7f2a'), findsOneWidget);
       expect(msText('ZTNET_API_TOKEN'), findsOneWidget);
       // the variable sits below the label, with the padlock: no repeated
       // «set at start» chips
@@ -228,7 +219,7 @@ void main() {
         ),
         findsNWidgets(3),
       );
-      expect(msText('tu'), findsOneWidget);
+      expect(msText('Tu'), findsOneWidget);
       expect(msText('Non rimovibile'), findsOneWidget);
       expect(msText('Non autorizzato'), findsOneWidget);
       expect(msText('senza nome'), findsOneWidget);
@@ -282,11 +273,11 @@ void main() {
     testWidgets('search by name, node id or IP', (t) async {
       final (s, _) = adminState();
       await openAdmin(t, s, 'members');
-      await t.enterText(input('Cerca membro'), '192.0.2.12');
+      await t.enterText(msInput('Cerca membro'), '192.0.2.12');
       await t.pump();
       expect(msText('carol'), findsOneWidget);
       expect(msText('bob'), findsNothing);
-      await t.enterText(input('Cerca membro'), 'zzz');
+      await t.enterText(msInput('Cerca membro'), 'zzz');
       await t.pump();
       expect(msText('Nessun membro corrisponde alla ricerca'), findsOneWidget);
     });
@@ -321,12 +312,12 @@ void main() {
         msText('Su Survival (1.200 file) un salvataggio che ne toglie più di 480 viene rifiutato.'),
         findsOneWidget,
       );
-      await t.enterText(input('Rifiuta i salvataggi che tolgono più del'), '25');
+      await t.enterText(msInput('Rifiuta i salvataggi che tolgono più del'), '25');
       await t.pump();
       expect(msTextContaining('più di 300 viene rifiutato'), findsOneWidget);
       await autosave(t);
       expectPatch(api.patches.single, 'protection', {'massDeleteRatio': 0.25});
-      await t.enterText(input('Solo se il server ha almeno'), '5000');
+      await t.enterText(msInput('Solo se il server ha almeno'), '5000');
       await t.pump();
       expect(
         msText('Su Survival (1.200 file) la regola non si applica: servono almeno 5.000 file.'),
@@ -337,7 +328,7 @@ void main() {
     testWidgets('statistics: sessions kept', (t) async {
       final (s, api) = adminState();
       await openAdmin(t, s, 'stats');
-      await t.enterText(input('Sessioni conservate per server'), '80');
+      await t.enterText(msInput('Sessioni conservate per server'), '80');
       await autosave(t);
       expectPatch(api.patches.single, 'stats', {'sessionsKept': 80});
     });
@@ -354,9 +345,10 @@ void main() {
         findsOneWidget,
       );
       expect(semButton('Rimuovi .minesync*'), findsNothing);
-      await t.enterText(input('Nuovo pattern'), 'bluemap/**');
+      await t.enterText(msInput('Nuovo pattern'), 'bluemap/**');
       await t.tap(msButton('Aggiungi'));
-      await t.pump();
+      // the page scrolls to keep the box in view above the bar
+      await settle(t);
       await t.tap(semButton('Rimuovi logs/**'));
       await autosave(t);
       final (sec, f) = api.patches.single;
@@ -364,7 +356,7 @@ void main() {
       final list = f['minecraft']! as List;
       expect(list, contains('bluemap/**'));
       expect(list, isNot(contains('logs/**')));
-      await t.enterText(input('Nuovo pattern'), '*.lock');
+      await t.enterText(msInput('Nuovo pattern'), '*.lock');
       await t.tap(msButton('Aggiungi'));
       await t.pump();
       expect(msText('Pattern già presente'), findsOneWidget);
@@ -373,19 +365,16 @@ void main() {
     testWidgets('try a path: excluded by which rule, or it goes to the hub', (t) async {
       final (s, api) = adminState();
       await openAdmin(t, s, 'exclusions');
-      await t.enterText(input('Verifica un percorso'), 'logs/latest.log');
+      await t.enterText(msInput('Verifica un percorso'), 'logs/latest.log');
       await t.tap(msButton('Verifica'));
       await settle(t);
       expect(api.calls, contains('testExclusion logs/latest.log ${minecraftExclusions.length}'));
-      expect(find.byWidgetPredicate((w) => w is MsPill && w.label == 'Escluso'), findsOneWidget);
-      expect(find.byWidgetPredicate((w) => w is MsCode && w.text == 'logs/**'), findsWidgets);
-      await t.enterText(input('Verifica un percorso'), 'world/region/r.0.0.mca');
+      expect(msState('Escluso'), findsOneWidget);
+      expect(msText('logs/**'), findsWidgets);
+      await t.enterText(msInput('Verifica un percorso'), 'world/region/r.0.0.mca');
       await t.tap(msButton('Verifica'));
       await settle(t);
-      expect(
-        find.byWidgetPredicate((w) => w is MsPill && w.label == 'Inviato all\'hub'),
-        findsOneWidget,
-      );
+      expect(msState('Inviato all\'hub'), findsOneWidget);
     });
   });
 
@@ -398,10 +387,7 @@ void main() {
         msText('Ultimo messaggio oggi 17:52: «Survival salvato sull\'hub». Nessun errore.'),
         findsOneWidget,
       );
-      expect(
-        find.byWidgetPredicate((w) => w is MsCode && w.text == '•••••••••••• 0000'),
-        findsOneWidget,
-      );
+      expect(msText('•••••••••••• 0000'), findsOneWidget);
     });
 
     testWidgets('test message: delivered, or 502, 429, 400 below the button', (t) async {
@@ -459,7 +445,7 @@ void main() {
       final (s, api) = adminState();
       await openAdmin(t, s, 'telegram');
       await t.tap(find.bySemanticsLabel(RegExp('^Avvisi')).first);
-      await t.enterText(input('Unisci chiusura e riapertura entro'), '5');
+      await t.enterText(msInput('Unisci chiusura e riapertura entro'), '5');
       await autosave(t);
       expect(api.telegramPatches.single, {
         'notify': {'open': true, 'close': true, 'alerts': false, 'status': true},
@@ -479,10 +465,7 @@ void main() {
       await t.tap(msButton('Salva'));
       await settle(t);
       expect(api.telegramPatches.single, {'token': '123:${'a' * 35}'});
-      expect(
-        find.byWidgetPredicate((w) => w is MsCode && w.text == '•••••••••••• aaaa'),
-        findsOneWidget,
-      );
+      expect(msText('•••••••••••• aaaa'), findsOneWidget);
       await t.tap(msButton('Rimuovi'));
       await settle(t);
       await t.tap(msButton('Rimuovi il token'));
@@ -545,7 +528,7 @@ void main() {
     testWidgets('search a setting and go to the section', (t) async {
       final (s, _) = adminState();
       await openAdmin(t, s, 'general');
-      await t.enterText(input('Cerca un\'impostazione'), 'autosave');
+      await t.enterText(msInput('Cerca un\'impostazione'), 'autosave');
       await t.pump();
       await t.tap(
         find.byWidgetPredicate((w) => w is MsListRow && w.title == 'Salvataggio automatico ogni'),
@@ -558,7 +541,7 @@ void main() {
     testWidgets('leaving the section saves the draft', (t) async {
       final (s, api) = adminState();
       await openAdmin(t, s, 'stats');
-      await t.enterText(input('Sessioni conservate per server'), '60');
+      await t.enterText(msInput('Sessioni conservate per server'), '60');
       await t.pump();
       await t.tap(find.bySemanticsLabel('Generale').first);
       await settle(t);
@@ -612,7 +595,7 @@ void main() {
         size: const Size(1280, 1100),
         prepare: (t) async {
           await settle(t);
-          await t.enterText(input('Salvataggio automatico ogni'), '10');
+          await t.enterText(msInput('Salvataggio automatico ogni'), '10');
           await t.pump();
         },
       );

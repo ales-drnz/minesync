@@ -24,88 +24,53 @@ class AccessDeniedPage extends StatelessWidget {
     final err = app.lastError;
     final details = err is ApiError ? err.details : const <String, Object?>{};
     final facts = [
-      if (details['ip'] is String) MsFact(s.deniedAddress, details['ip']! as String),
-      if (details['network'] is String) MsFact(s.deniedNetwork, details['network']! as String),
+      if (details['ip'] is String) MsFact(s.deniedAddress, details['ip']! as String, mono: true),
+      if (details['network'] is String)
+        MsFact(s.deniedNetwork, details['network']! as String, mono: true),
     ];
-    Widget step(int n, String title, String text) => Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        MsLevel('$n'),
-        const PixelGap(12, 0),
-        Expanded(
-          child: MsStack(
-            gap: 2,
-            children: [
-              MsText(title, weight: 700),
-              MsText.small(text, tone: MsTextTone.secondary),
-            ],
-          ),
-        ),
-      ],
-    );
     return PageTitle(
       page: s.deniedPage,
       child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(g.d(16), g.d(72), g.d(16), g.d(64)),
+        padding: EdgeInsets.fromLTRB(g.d(16), g.d(24), g.d(16), g.d(48)),
         child: Center(
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: g.d(640)),
-            child: MsPanel(
-              raised: true,
-              padding: MsPanelPadding.none,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  MsTexture(MsTextureKind.grass, height: g.d(24)),
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: g.d(24), vertical: g.d(32)),
-                    child: MsStack(
-                      gap: 16,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        MsEmptyState(
-                          title: s.deniedTitle,
-                          text: s.deniedText,
-                          error: true,
-                          art: const MsIcon(MsIcons.lock, size: 32),
-                        ),
-                        if (facts.isNotEmpty)
-                          ConstrainedBox(
-                            constraints: BoxConstraints(maxWidth: g.d(420)),
-                            child: MsSlot(child: MsFacts(facts)),
-                          ),
-                        ConstrainedBox(
-                          constraints: BoxConstraints(maxWidth: g.d(420)),
-                          child: MsStack(
-                            gap: 12,
-                            children: [
-                              step(1, s.deniedStep1, s.deniedStep1Text),
-                              step(2, s.deniedStep2, s.deniedStep2Text),
-                              step(3, s.deniedStep3, s.deniedStep3Text),
-                            ],
-                          ),
-                        ),
-                        MsRow(
-                          children: [
-                            MsButton(
-                              label: context.s.actions.retry,
-                              variant: MsButtonVariant.primary,
-                              icon: const MsIcon(MsIcons.refresh),
-                              onPressed: app.retry,
-                            ),
-                            MsButton(
-                              label: s.whatIsZeroTier,
-                              variant: MsButtonVariant.ghost,
-                              icon: const MsIcon(MsIcons.info),
-                              onPressed: () => app.platform.openExternal(zeroTierInfo),
-                            ),
-                          ],
-                        ),
-                      ],
+            constraints: BoxConstraints(maxWidth: g.d(MsWidths.dialog)),
+            child: MsStack(
+              gap: 24,
+              children: [
+                MsEmptyState(icon: MsIcons.lock, title: s.deniedTitle, text: s.deniedText),
+                if (facts.isNotEmpty) MsFacts(facts),
+                MsList(
+                  children: [
+                    for (final (i, (title, text)) in [
+                      (s.deniedStep1, s.deniedStep1Text),
+                      (s.deniedStep2, s.deniedStep2Text),
+                      (s.deniedStep3, s.deniedStep3Text),
+                    ].indexed)
+                      MsListRow(
+                        leading: MsText('${i + 1}', role: MsTextRole.titleM),
+                        title: title,
+                        meta: [text],
+                      ),
+                  ],
+                ),
+                MsWrap(
+                  children: [
+                    MsButton(
+                      label: context.s.actions.retry,
+                      variant: MsButtonVariant.primary,
+                      icon: MsIcons.refresh,
+                      onPressed: app.retry,
                     ),
-                  ),
-                ],
-              ),
+                    MsButton(
+                      label: s.whatIsZeroTier,
+                      size: MsButtonSize.large,
+                      icon: MsIcons.globe,
+                      onPressed: () => app.platform.openExternal(zeroTierInfo),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
         ),

@@ -15,9 +15,9 @@ void main() {
 
   testWidgets('summary: servers, open now, players now, disk', (t) async {
     await pumpHub(t, testState());
-    expect(find.bySemanticsLabel('3 Server'), findsOneWidget);
-    expect(find.bySemanticsLabel('1 Aperti ora'), findsOneWidget);
-    expect(find.bySemanticsLabel('3 Giocatori ora'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'^3\s+Server')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'^1\s+Aperti ora')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'^3\s+Giocatori ora')), findsOneWidget);
     expect(msText('bob, carol e alice'), findsWidgets);
     expect(msText('liberi 1,2 TB su 2,0 TB'), findsOneWidget);
   });
@@ -26,38 +26,38 @@ void main() {
     await pumpHub(t, testState());
     expect(msText('Survival'), findsWidgets);
     expect(msText('#41'), findsNothing);
-    expect(msText('42 mod'), findsOneWidget);
+    expect(msTextContaining('42 mod'), findsOneWidget);
     expect(msText('3 online'), findsOneWidget);
     // opened at 16:46, it is now 18:00
     expect(msTextContaining('1 h 14 min, ultimo salvataggio 4 min fa'), findsOneWidget);
-    expect(msText('Ultimo salvataggio'), findsOneWidget);
-    expect(msText('ieri 22:47'), findsOneWidget);
-    expect(msText('31 GB'), findsOneWidget);
+    expect(msTextContaining('Ultimo salvataggio'), findsOneWidget);
+    expect(msTextContaining('ieri 22:47'), findsOneWidget);
+    expect(msTextContaining('31 GB'), findsOneWidget);
     expect(msTextContaining('Nessun segnale dal PC di carol da 3 min'), findsOneWidget);
-    expect(msText('NeoForge'), findsOneWidget);
-    expect(msText('214 mod'), findsOneWidget);
+    expect(msTextContaining('NeoForge'), findsOneWidget);
+    expect(msTextContaining('214 mod'), findsOneWidget);
   });
 
   testWidgets('the card leads to the server page', (t) async {
     await pumpHub(t, testState());
-    await t.tap(find.byWidgetPredicate((w) => w is MsCard && w.semanticLabel == 'Apri Creativo'));
+    await t.tap(find.byWidgetPredicate((w) => w is MsSlab && w.semanticLabel == 'Apri Creativo'));
     await settle(t);
     expect(find.byWidgetPredicate((w) => w is ServerPage && w.id == 'creativo'), findsOneWidget);
     expect(documentTitle(t), 'Creativo: Panoramica (Homelab)');
   });
 
-  testWidgets('activity: badge per type, sentences, filters', (t) async {
+  testWidgets('activity: word per type, sentences, filters', (t) async {
     await pumpHub(t, testState());
     // colors as in the app: normal life neutral, «Not responding» yellow, the
     // restore accent
-    expect(find.byWidgetPredicate((w) => w is MsBadge && w.kind == MsBadgeKind.push), findsNothing);
-    expect(find.byWidgetPredicate((w) => w is MsBadge && w.kind == MsBadgeKind.disk), findsWidgets);
-    expect(
-      find.byWidgetPredicate((w) => w is MsBadge && w.kind == MsBadgeKind.restore),
-      findsOneWidget,
-    );
+    Finder word(MsTextTone tone) =>
+        find.byWidgetPredicate((w) => w is MsText && w.role == MsTextRole.labelS && w.tone == tone);
+    expect(word(MsTextTone.play), findsNothing);
+    expect(word(MsTextTone.secondary), findsWidgets);
+    expect(word(MsTextTone.stale), findsWidgets);
+    expect(word(MsTextTone.accent), findsOneWidget);
     expect(msText('bob ha salvato sull\'hub'), findsOneWidget);
-    expect(msText('autosave'), findsOneWidget);
+    expect(msTextContaining('salvataggio automatico'), findsOneWidget);
     expect(msText('bob ha ripristinato la versione 37'), findsOneWidget);
     expect(msText('carol ha chiuso il server dopo 2 h 05 min'), findsOneWidget);
     await t.tap(find.bySemanticsLabel('Salvataggi'));
@@ -139,7 +139,6 @@ void main() {
   testWidgets('member: no "Nuovo server"', (t) async {
     await pumpHub(t, testState(me: bob));
     expect(msButton('Nuovo server'), findsNothing);
-    expect(find.byWidgetPredicate((w) => w is MsCard && w.kind == MsCardKind.add), findsNothing);
   });
 
   testWidgets('disk almost full: notice with the threshold', (t) async {

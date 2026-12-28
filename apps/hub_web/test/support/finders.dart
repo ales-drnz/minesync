@@ -1,28 +1,17 @@
-// Finding design system texts in tests: MsText (also with bold parts), buttons,
-// eyebrow and code, by exact or partial text.
+// Finding texts in tests: every visible text of ms_ui (texts, buttons, rows,
+// chips) ends in one Text, so each counts once.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ms_ui/ms_ui.dart';
 
-String? _textOf(Widget w) => switch (w) {
-  MsText(:final spans?) => spans.map((s) => s.text).join(),
-  MsText(:final text) => text,
-  MsButton(:final label?) => label,
-  MsEyebrow(:final text) || MsCode(:final text) => text,
-  MsFieldError(:final message) => message,
-  MsDialog(:final title) => title,
-  MsSwitch(:final label?) => label,
-  _ => null,
-};
-
-/// Design system widget with the text [text] (exact string or RegExp).
+/// Visible text [text] (exact string or RegExp).
 Finder msText(Pattern text) => find.byWidgetPredicate((w) {
-  final t = _textOf(w);
-  if (t == null) return false;
+  if (w is! Text) return false;
+  final t = w.data ?? w.textSpan!.toPlainText();
   return text is String ? t == text : text.allMatches(t).isNotEmpty;
 }, description: 'testo "$text"');
 
-/// Design system widget whose text contains [part].
+/// Visible text that contains [part].
 Finder msTextContaining(String part) => msText(RegExp(RegExp.escape(part)));
 
 /// Button with the label [label].
@@ -30,3 +19,19 @@ Finder msButton(String label) => find.byWidgetPredicate(
   (w) => w is MsButton && w.label == label,
   description: 'pulsante "$label"',
 );
+
+/// Text box with the name [name].
+Finder msInput(String name) => find.byWidgetPredicate(
+  (w) => w is MsTextInput && (w.semanticLabel ?? w.label ?? w.placeholder) == name,
+  description: 'campo "$name"',
+);
+
+/// State in a word, with its colour.
+Finder msState(String label) => find.byWidgetPredicate(
+  (w) => w is MsStateMark && w.label == label,
+  description: 'stato "$label"',
+);
+
+/// Chip with the label [label].
+Finder msChip(String label) =>
+    find.byWidgetPredicate((w) => w is MsChip && w.label == label, description: 'chip "$label"');

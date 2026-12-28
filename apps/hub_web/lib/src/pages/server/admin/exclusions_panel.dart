@@ -7,7 +7,7 @@ import 'package:ms_ui/ms_ui.dart';
 
 import '../../../api/hub_api.dart';
 import '../../../l10n/l10n.dart';
-import '../../../shell/feedback.dart';
+import '../../../widgets/feedback.dart';
 import 'patch.dart';
 
 /// Profile rows shown before "altre N".
@@ -66,76 +66,61 @@ class _ExclusionsPanelState extends State<ExclusionsPanel> {
     final d = widget.details;
     final profile = d.profileExclusions;
     final shownProfile = _all ? profile : profile.take(_profilePreview).toList();
-    Widget line(String pattern, Widget trail, {bool dim = false}) => Row(
+    return MsStack(
       children: [
-        Expanded(
-          child: MsText.mono(pattern, tone: dim ? MsTextTone.secondary : MsTextTone.primary),
-        ),
-        const PixelGap(8, 0),
-        trail,
-      ],
-    );
-    return MsPanel(
-      title: a.exclusionsTitle,
-      child: MsStack(
-        gap: 12,
-        children: [
-          MsSlot(
-            child: MsStack(
-              gap: 8,
-              children: [
-                for (final p in systemExclusions)
-                  line(p, MsChip(a.system, icon: const MsIcon(MsIcons.lock))),
-                for (final p in shownProfile) line(p, MsChip(a.fromProfile), dim: true),
-                if (profile.length > shownProfile.length)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: MsButton(
-                      label: a.moreFromProfile(
-                        profile.length - shownProfile.length,
-                        context.s.world.profile(d.summary.profile),
-                      ),
-                      size: MsButtonSize.sm,
-                      variant: MsButtonVariant.ghost,
-                      onPressed: () => setState(() => _all = true),
-                    ),
-                  ),
-                for (final p in d.ownExclusions)
-                  line(
-                    p,
-                    MsButton.icon(
-                      icon: const MsIcon(MsIcons.x),
-                      size: MsButtonSize.sm,
-                      variant: MsButtonVariant.ghost,
-                      semanticLabel: a.removePattern(p),
-                      onPressed: _busy
-                          ? null
-                          : () => _set([
-                              ...d.ownExclusions.where((x) => x != p),
-                            ], a.patternRemoved(p)),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          MsField(
-            label: a.newPattern,
-            error: _error,
-            child: MsInputGroup(
-              input: MsTextInput(
-                controller: _new,
+        MsSectionHead(a.exclusionsTitle),
+        MsList(
+          dense: true,
+          children: [
+            for (final p in systemExclusions)
+              MsListRow(
+                title: p,
                 mono: true,
-                placeholder: a.patternPlaceholder,
-                semanticLabel: a.newPattern,
-                error: _error != null,
-                onSubmitted: (_) => _add(),
+                trailing: MsChip(a.system, icon: MsIcons.lock),
               ),
-              actions: [MsButton(label: a.add, loading: _busy, onPressed: _busy ? null : _add)],
+            for (final p in shownProfile)
+              MsListRow(title: p, mono: true, enabled: false, trailing: MsChip(a.fromProfile)),
+            for (final p in d.ownExclusions)
+              MsListRow(
+                title: p,
+                mono: true,
+                trailing: MsButton.icon(
+                  icon: MsIcons.x,
+                  label: a.removePattern(p),
+                  size: MsButtonSize.small,
+                  onPressed: _busy
+                      ? null
+                      : () => _set([...d.ownExclusions.where((x) => x != p)], a.patternRemoved(p)),
+                ),
+              ),
+          ],
+        ),
+        if (profile.length > shownProfile.length)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: MsButton(
+              label: a.moreFromProfile(
+                profile.length - shownProfile.length,
+                context.s.world.profile(d.summary.profile),
+              ),
+              onPressed: () => setState(() => _all = true),
             ),
           ),
-          MsText.small(a.exclusionsNote(d.summary.name), tone: MsTextTone.secondary),
-        ],
-      ),
+        MsTextInput(
+          controller: _new,
+          label: a.newPattern,
+          error: _error,
+          mono: true,
+          placeholder: a.patternPlaceholder,
+          onSubmitted: (_) => _add(),
+          actions: [MsButton(label: a.add, loading: _busy, onPressed: _busy ? null : _add)],
+        ),
+        MsText(
+          a.exclusionsNote(d.summary.name),
+          role: MsTextRole.bodyS,
+          tone: MsTextTone.secondary,
+        ),
+      ],
     );
   }
 }

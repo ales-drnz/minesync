@@ -189,7 +189,6 @@ abstract final class ServerStrings {
   String get noModsTitle;
   String get noModsText;
   String get detailTitle;
-  String detailOf(String mod);
   String get closeDetail;
   String get authors;
   String get site;
@@ -414,7 +413,7 @@ final class _It implements ServerStrings {
   @override
   String get spaceTitle => 'Storia e spazio';
   @override
-  String get readOnly => 'sola lettura';
+  String get readOnly => 'Sola lettura';
   @override
   String get keepTitle => 'Conservazione';
   @override
@@ -488,7 +487,7 @@ final class _It implements ServerStrings {
   @override
   String get boardsTitle => 'Classifiche';
   @override
-  String get boardsNote => 'totali dall\'inizio del mondo';
+  String get boardsNote => 'Totali dall\'inizio del mondo';
   @override
   String get modsLabel => 'Mod';
   @override
@@ -531,8 +530,6 @@ final class _It implements ServerStrings {
   String get noModsText => 'Nessun jar nella cartella mods/ dell\'ultima versione.';
   @override
   String get detailTitle => 'Dettaglio';
-  @override
-  String detailOf(String mod) => 'Dettaglio di $mod';
   @override
   String get closeDetail => 'Chiudi il dettaglio';
   @override
@@ -772,7 +769,7 @@ final class _En implements ServerStrings {
   @override
   String get spaceTitle => 'History and space';
   @override
-  String get readOnly => 'read only';
+  String get readOnly => 'Read only';
   @override
   String get keepTitle => 'Retention';
   @override
@@ -845,7 +842,7 @@ final class _En implements ServerStrings {
   @override
   String get boardsTitle => 'Leaderboards';
   @override
-  String get boardsNote => 'totals since the world began';
+  String get boardsNote => 'Totals since the world began';
   @override
   String get modsLabel => 'Mods';
   @override
@@ -888,8 +885,6 @@ final class _En implements ServerStrings {
   String get noModsText => 'No jars in the mods/ folder of the latest version.';
   @override
   String get detailTitle => 'Details';
-  @override
-  String detailOf(String mod) => '$mod details';
   @override
   String get closeDetail => 'Close the details';
   @override

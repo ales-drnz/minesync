@@ -16,10 +16,8 @@ const _tall = Size(1280, 2400);
 const _loc = '/server/survival/admin';
 
 /// Text field with the accessible label [label].
-Finder _input(String label) => find.descendant(
-  of: find.byWidgetPredicate((w) => w is MsTextInput && w.semanticLabel == label),
-  matching: find.byType(EditableText),
-);
+Finder _input(String label) =>
+    find.descendant(of: msInput(label), matching: find.byType(EditableText));
 
 Finder _seg(String label) =>
     find.byWidgetPredicate((w) => w is MsSegmented<bool> && w.semanticLabel == label);
@@ -100,7 +98,14 @@ void main() {
     expect(fakeApi(s).calls.where((c) => c.startsWith('updateSpace')), isEmpty);
     await t.enterText(_input('Ultime versioni'), '0');
     await tapOn(t, msButton('Salva'));
-    expect(msText('Valore non valido: overrides.history.keepLast'), findsOneWidget);
+    // on the field, not only in the notification
+    expect(
+      find.descendant(
+        of: msInput('Ultime versioni'),
+        matching: msText('Valore non valido: overrides.history.keepLast'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('exclusions: system and profile ones locked, own ones to add and remove', (t) async {
@@ -110,7 +115,7 @@ void main() {
     for (final p in systemExclusions) {
       expect(msText(p), findsOneWidget);
     }
-    expect(find.byWidgetPredicate((w) => w is MsChip && w.label == 'di sistema'), findsNWidgets(3));
+    expect(msChip('Di sistema'), findsNWidgets(3));
     expect(msButton('… altre 2 dal profilo Minecraft'), findsOneWidget);
     await tapOn(t, msButton('… altre 2 dal profilo Minecraft'));
     expect(msText('*.lock'), findsOneWidget);
@@ -136,7 +141,7 @@ void main() {
     await pumpHub(t, s, location: _loc, size: _tall);
     await settle(t);
     await t.pump(const Duration(milliseconds: 400));
-    expect(msText('eliminerebbe 21 versioni e libererebbe circa 3,0 GB'), findsOneWidget);
+    expect(msText('Eliminerebbe 21 versioni, circa 3,0 GB.'), findsOneWidget);
     expect(fakeApi(s).calls, contains('gcPreview survival 20'));
     // the limits of the hub, the same as in Admin
     for (final bad in ['0', '10001']) {

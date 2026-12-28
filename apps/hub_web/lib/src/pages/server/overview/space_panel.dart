@@ -36,18 +36,17 @@ class SpacePanel extends StatelessWidget {
       final used = disk == null || disk.total <= 0 ? 0.0 : (disk.total - disk.free) / disk.total;
       final low = disk != null && disk.free < disk.minFree * 2;
       body = MsStack(
-        gap: 16,
         children: [
           MsStack(
-            gap: 8,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            gap: 4,
             children: [
-              MsText.label(v.keepTitle, tone: MsTextTone.secondary),
-              MsText.small(sentence(v.history.rules(rules))),
-              MsText.small(
+              MsText(v.keepTitle, role: MsTextRole.label),
+              MsText(sentence(v.history.rules(rules))),
+              MsText(
                 own
                     ? v.ownRules(space.name, global.keepLast, global.keepHours, global.keepDays)
                     : v.hubRules,
+                role: MsTextRole.bodyS,
                 tone: MsTextTone.secondary,
               ),
             ],
@@ -73,12 +72,13 @@ class SpacePanel extends StatelessWidget {
               children: [
                 MsProgress(
                   value: used,
-                  thin: true,
-                  tone: low ? MsProgressTone.warn : MsProgressTone.accent,
+                  flat: true,
+                  tone: low ? MsTone.stale : null,
                   semanticLabel: v.hubDiskBar,
                 ),
-                MsText.small(
+                MsText(
                   v.diskUsed(f.percentSpaced(used), f.size(disk.minFree)),
+                  role: MsTextRole.bodyS,
                   tone: MsTextTone.secondary,
                 ),
               ],
@@ -86,22 +86,22 @@ class SpacePanel extends StatelessWidget {
         ],
       );
     }
-    return MsPanel(
-      title: v.spaceTitle,
-      actions: [if (!app.isAdmin) MsChip(v.readOnly, icon: const MsIcon(MsIcons.lock))],
-      foot: [
-        if (app.isAdmin)
-          MsButton(
-            label: v.editRules,
-            size: MsButtonSize.sm,
-            variant: MsButtonVariant.ghost,
-            icon: const MsIcon(MsIcons.gear),
-            onPressed: () => context.go(HubRoutes.server(space.id, ServerTab.admin)),
-          )
-        else
-          MsText.small(v.adminChanges, tone: MsTextTone.secondary),
+    return MsStack(
+      children: [
+        MsSectionHead(
+          v.spaceTitle,
+          trailing: app.isAdmin
+              ? MsButton(
+                  label: v.editRules,
+                  icon: MsIcons.gear,
+                  onPressed: () => context.go(HubRoutes.server(space.id, ServerTab.admin)),
+                )
+              : MsChip(v.readOnly, icon: MsIcons.lock),
+        ),
+        body,
+        if (!app.isAdmin)
+          MsText(v.adminChanges, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
       ],
-      child: body,
     );
   }
 }

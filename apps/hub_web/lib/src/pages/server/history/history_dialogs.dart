@@ -12,7 +12,7 @@ Widget? _lockedAlert(BuildContext context, SpaceSummary sp) {
   if (l == null || l.stale) return null;
   final s = context.s.versions;
   return MsAlert(
-    tone: MsAlertTone.err,
+    tone: MsTone.error,
     title: s.restoreBlockedTitle,
     text: s.restoreBlocked(l.name, sp.name),
   );
@@ -34,7 +34,7 @@ class RestoreDialog extends StatelessWidget {
     final blocked = _lockedAlert(context, space);
     return MsDialog(
       title: s.versions.restoreTitle(g.n),
-      icon: const MsIcon(MsIcons.history),
+      icon: MsIcons.history,
       onDismiss: () => Navigator.of(context).pop(false),
       body: MsStack(
         gap: 16,
@@ -52,7 +52,11 @@ class RestoreDialog extends StatelessWidget {
         ],
       ),
       actions: [
-        MsButton(label: s.actions.cancel, onPressed: () => Navigator.of(context).pop(false)),
+        MsButton(
+          label: s.actions.cancel,
+          variant: MsButtonVariant.text,
+          onPressed: () => Navigator.of(context).pop(false),
+        ),
         MsButton(
           label: h.restore,
           variant: MsButtonVariant.primary,
@@ -91,7 +95,7 @@ class _DeleteDialogState extends State<DeleteDialog> {
     final n = f.gen(g.n);
     return MsDialog(
       title: h.deleteTitle(n),
-      icon: const MsIcon(MsIcons.trash),
+      icon: MsIcons.trash,
       tone: MsDialogTone.danger,
       step: h.irreversible,
       onDismiss: () => Navigator.of(context).pop(false),
@@ -106,11 +110,15 @@ class _DeleteDialogState extends State<DeleteDialog> {
         ]),
       ),
       actions: [
-        MsButton(label: s.actions.cancel, onPressed: () => Navigator.of(context).pop(false)),
+        MsButton(
+          label: s.actions.cancel,
+          variant: MsButtonVariant.text,
+          onPressed: () => Navigator.of(context).pop(false),
+        ),
         MsButton(
           label: h.deleteConfirm(n),
           variant: MsButtonVariant.danger,
-          icon: const MsIcon(MsIcons.trash),
+          icon: MsIcons.trash,
           onPressed: () => Navigator.of(context).pop(true),
         ),
       ],
@@ -133,18 +141,22 @@ class RestoreFileDialog extends StatelessWidget {
     final blocked = _lockedAlert(context, space);
     return MsDialog(
       title: h.restoreFileTitle,
-      icon: const MsIcon(MsIcons.warn),
+      icon: MsIcons.warn,
       onDismiss: () => Navigator.of(context).pop(false),
       body: MsStack(
         gap: 16,
         children: [
-          MsText.mono(report.file.path, weight: 600),
+          MsText(report.file.path, role: MsTextRole.mono),
           MsText(h.restoreFileBody(from, f.gen(space.headN), f.gen(space.headN + 1))),
           ?blocked,
         ],
       ),
       actions: [
-        MsButton(label: s.actions.cancel, onPressed: () => Navigator.of(context).pop(false)),
+        MsButton(
+          label: s.actions.cancel,
+          variant: MsButtonVariant.text,
+          onPressed: () => Navigator.of(context).pop(false),
+        ),
         MsButton(
           label: h.restoreFileConfirm,
           variant: MsButtonVariant.primary,

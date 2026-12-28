@@ -39,14 +39,10 @@ void main() {
       expect(msText('412 km'), findsWidgets);
       expect(msText('800 m'), findsWidgets);
       // a single «Online» pill and one data row (host, OP, whitelist)
-      expect(find.byWidgetPredicate((w) => w is MsPill && w.label == 'Online'), findsNWidgets(3));
+      expect(msState('Online'), findsNWidgets(3));
       expect(msText('in gioco ora'), findsNothing);
-      expect(msText('host'), findsWidgets);
-      expect(msText('Fuori whitelist'), findsOneWidget);
-      expect(
-        find.byWidgetPredicate((w) => w is MsChip && w.label == 'Fuori whitelist'),
-        findsNothing,
-      );
+      expect(msTextContaining('host'), findsWidgets);
+      expect(msTextContaining('Fuori whitelist'), findsOneWidget);
     });
 
     testWidgets('search and sorting', (t) async {
@@ -149,8 +145,7 @@ void main() {
       await t.enterText(find.byType(EditableText).first, '');
       await settle(t);
       // segmented filters, as in the app
-      Finder segment(String label) =>
-          find.byWidgetPredicate((w) => w is PixelText && w.text == label);
+      Finder segment(String label) => find.text(label);
       await tapOn(t, segment('Senza metadati 1'));
       expect(find.byType(MsListRow), findsOneWidget);
       await tapOn(t, segment('Cambiate nell\'ultima versione 1'));

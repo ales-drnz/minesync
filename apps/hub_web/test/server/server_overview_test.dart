@@ -24,7 +24,7 @@ void main() {
     expect(msText('Survival'), findsWidgets);
     expect(msText('#41'), findsWidgets);
     for (final c in ['Minecraft 1.21.1', 'Fabric 0.16.5', '42 mod', '18 GB sull\'hub']) {
-      expect(find.byWidgetPredicate((w) => w is MsChip && w.label == c), findsOneWidget, reason: c);
+      expect(msTextContaining(c), findsOneWidget, reason: c);
     }
     expect(find.bySemanticsLabel(RegExp(r'^Giocatori.*4')), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp(r'^Storia.*41')), findsOneWidget);
@@ -76,10 +76,7 @@ void main() {
     await tapOn(t, msButtonSem('Copia indirizzo fisso'));
     await tapOn(t, msButtonSem('Copia IP diretto'));
     expect(fakePlatform(s).copied, ['zerotier.survival.minesync.internal', '192.0.2.10:25565']);
-    expect(
-      find.byWidgetPredicate((w) => w is MsPill && w.label == 'Porta raggiungibile'),
-      findsOneWidget,
-    );
+    expect(msState('Porta raggiungibile'), findsOneWidget);
     expect(msText('porta 25565 verificata dall\'hub 8 min fa'), findsOneWidget);
   });
 
@@ -94,10 +91,7 @@ void main() {
     fakeApi(s).failOn.remove('portCheck');
     await tapOn(t, msButton('Riprova'));
     expect(fakeApi(s).calls, contains('portCheck survival'));
-    expect(
-      find.byWidgetPredicate((w) => w is MsPill && w.label == 'Verifica della porta…'),
-      findsOneWidget,
-    );
+    expect(msState('Verifica della porta…'), findsOneWidget);
     // while the hub tests, no second request
     expect(disabled(t, msButton('Riprova')), isTrue);
   });
@@ -183,7 +177,7 @@ void main() {
     await tapOn(t, msButtonSem('Copia seed'));
     expect(fakePlatform(s).copied, ['-4172144997902289642']);
     expect(msText('Benvenuti su Survival'), findsOneWidget);
-    expect(msText('3 nomi'), findsOneWidget);
+    expect(msTextContaining('3 nomi'), findsOneWidget);
     expect(msText('12 chunk'), findsOneWidget);
   });
 

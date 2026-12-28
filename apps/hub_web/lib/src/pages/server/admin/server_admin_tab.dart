@@ -4,7 +4,6 @@ import 'package:flutter/widgets.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
 
-import '../../../widgets/page.dart';
 import '../server_data.dart';
 import '../widgets/load_state.dart';
 import 'danger_panel.dart';
@@ -22,21 +21,21 @@ class ServerAdminTab extends StatelessWidget {
     final d = ServerDataScope.of(context);
     final det = d.details.value;
     if (det == null) return LoadState(error: d.details.error, onRetry: d.reload);
-    return MsStack(
-      gap: 16,
-      children: [
-        AutoGrid(
-          minWidth: 460,
-          equal: true,
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: PixelScope.of(context).d(MsWidths.form)),
+        child: MsStack(
+          gap: 32,
           children: [
             IdentityPanel(key: ValueKey('id-${space.name}'), space: space),
             OverridesPanel(key: ValueKey(det.overrides.toString()), details: det),
             ExclusionsPanel(details: det),
             DiskPanel(space: space, details: det),
+            DangerPanel(space: space, details: det),
           ],
         ),
-        DangerPanel(space: space, details: det),
-      ],
+      ),
     );
   }
 }

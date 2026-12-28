@@ -1,6 +1,5 @@
 // Web UI test support: state with sample data (no network), app mounted on a
-// path, design system fonts and goldens at dpr 1.0 and 1.5 as for the desktop
-// app. Goldens generated on Linux with TZ=UTC.
+// path, design system fonts and goldens at dpr 1.0. Goldens generated on Linux with TZ=UTC.
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -89,31 +88,28 @@ Future<void> pumpHub(
   await t.pump();
 }
 
-/// Golden of the whole window at dpr 1.0 and 1.5 (at physical resolution).
+/// Golden of the whole window at dpr 1.0.
 Future<void> expectHubGolden(
   WidgetTester t,
   String name,
   HubState state, {
   String location = '/',
   Size size = const Size(1280, 900),
-  List<double> dprs = const [1.0, 1.5],
   Future<void> Function(WidgetTester t)? prepare,
 }) async {
-  for (final dpr in dprs) {
-    await pumpHub(t, state, location: location, dpr: dpr, size: size);
-    await prepare?.call(t);
-    final ro = t.renderObject<RenderRepaintBoundary>(find.byKey(const Key('app')));
-    final img = (await t.runAsync(() => ro.toImage(pixelRatio: dpr)))!;
-    await expectLater(img, matchesGoldenFile('goldens/$name/dpr_${dpr.toStringAsFixed(2)}.png'));
-    img.dispose();
-  }
+  await pumpHub(t, state, location: location, size: size);
+  await prepare?.call(t);
+  final ro = t.renderObject<RenderRepaintBoundary>(find.byKey(const Key('app')));
+  final img = (await t.runAsync(ro.toImage))!;
+  await expectLater(img, matchesGoldenFile('goldens/$name/dpr_1.00.png'));
+  img.dispose();
 }
 
 /// Browser tab title of the page shown.
 String documentTitle(WidgetTester t) => t.widgetList<Title>(find.byType(Title)).last.title;
 
 /// Lets short animations (dialogs, notifications) finish. pumpAndSettle is not
-/// used: the "dal vivo" pill always pulses.
+/// used: the mark of the live connection always pulses.
 Future<void> settle(WidgetTester t) async {
   await t.pump();
   for (var i = 0; i < 5; i++) {

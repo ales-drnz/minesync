@@ -3,7 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:ms_ui/ms_ui.dart';
 
 import '../../../l10n/l10n.dart';
-import '../../../shell/feedback.dart';
+import '../../../widgets/feedback.dart';
 
 /// Content while a part has not arrived yet or has failed.
 class SectionLoad extends StatelessWidget {
@@ -15,25 +15,23 @@ class SectionLoad extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = context.s;
     if (error == null) {
-      return const MsStack(
-        gap: 12,
-        children: [MsSkeleton.title(), MsSkeleton.text(), MsSkeleton.short()],
+      return MsLoading(
+        label: s.actions.loading,
+        child: const MsStack(
+          gap: 12,
+          children: [MsSkeleton(part: .6, height: 28), MsSkeleton(), MsSkeleton(part: .8)],
+        ),
       );
     }
-    final s = context.s;
     return MsAlert(
-      tone: MsAlertTone.err,
+      tone: MsTone.error,
       title: title,
       text: errorText(s, error!),
       actions: [
         if (onRetry != null)
-          MsButton(
-            label: s.actions.retry,
-            size: MsButtonSize.sm,
-            icon: const MsIcon(MsIcons.refresh),
-            onPressed: onRetry,
-          ),
+          MsButton(label: s.actions.retry, icon: MsIcons.refresh, onPressed: onRetry),
       ],
     );
   }

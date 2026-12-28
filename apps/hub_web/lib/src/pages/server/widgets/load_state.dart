@@ -3,7 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:ms_ui/ms_ui.dart';
 
 import '../../../l10n/l10n.dart';
-import '../../../shell/feedback.dart';
+import '../../../widgets/feedback.dart';
 
 /// Loading or error box with «Retry».
 class LoadState extends StatelessWidget {
@@ -17,23 +17,19 @@ class LoadState extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.s;
     if (error == null) {
-      return const MsStack(
-        gap: 12,
-        children: [MsSkeleton.title(), MsSkeleton.text(), MsSkeleton.short()],
+      return MsLoading(
+        label: s.actions.loading,
+        child: const MsStack(
+          gap: 12,
+          children: [MsSkeleton(part: .6, height: 28), MsSkeleton(), MsSkeleton(part: .8)],
+        ),
       );
     }
     return MsAlert(
-      tone: MsAlertTone.err,
+      tone: MsTone.error,
       title: title ?? s.server.loadError,
       text: errorText(s, error!),
-      actions: [
-        MsButton(
-          label: s.actions.retry,
-          size: MsButtonSize.sm,
-          icon: const MsIcon(MsIcons.refresh),
-          onPressed: onRetry,
-        ),
-      ],
+      actions: [MsButton(label: s.actions.retry, icon: MsIcons.refresh, onPressed: onRetry)],
     );
   }
 }

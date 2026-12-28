@@ -7,7 +7,7 @@ import 'package:ms_ui/ms_ui.dart';
 
 import '../../../api/hub_api.dart';
 import '../../../l10n/l10n.dart';
-import '../../../shell/feedback.dart';
+import '../../../widgets/feedback.dart';
 import 'patch.dart';
 
 class IdentityPanel extends StatefulWidget {
@@ -61,61 +61,40 @@ class _IdentityPanelState extends State<IdentityPanel> {
     final a = s.server.admin;
     final sp = widget.space;
     final changed = _name.text.trim() != sp.name && _name.text.trim().isNotEmpty;
-    return MsPanel(
-      title: a.identityTitle,
-      child: MsStack(
-        gap: 16,
-        children: [
-          MsField(
-            label: a.name,
-            help: a.nameHint,
-            error: _error,
-            child: MsInputGroup(
-              input: MsTextInput(
-                controller: _name,
-                maxLength: 40,
-                error: _error != null,
-                semanticLabel: a.name,
-                onSubmitted: (_) => _rename(),
-              ),
-              actions: [
-                MsButton(
-                  label: a.rename,
-                  loading: _busy,
-                  onPressed: _busy || !changed ? null : _rename,
-                ),
-              ],
+    return MsStack(
+      children: [
+        MsSectionHead(a.identityTitle),
+        MsTextInput(
+          controller: _name,
+          label: a.name,
+          help: a.nameHint,
+          error: _error,
+          maxLength: 40,
+          onSubmitted: (_) => _rename(),
+          actions: [
+            MsButton(
+              label: a.rename,
+              loading: _busy,
+              onPressed: _busy || !changed ? null : _rename,
             ),
-          ),
-          // identifier and profile: label/value rows as in the app
-          MsKeyList(
-            children: [
-              MsKeyRow(
-                label: a.idLabel,
-                child: MsRow(
-                  gap: 8,
-                  children: [
-                    MsCode(sp.id),
-                    if (sp.dnsName != null)
-                      MsText.small('(${sp.dnsName})', tone: MsTextTone.secondary),
-                  ],
-                ),
-              ),
-              MsKeyRow(
-                label: a.profile,
-                hint: a.profileHint,
-                child: MsRow(
-                  gap: 8,
-                  children: [
-                    MsText(context.s.world.profile(sp.profile)),
-                    MsChip(a.readOnly, icon: const MsIcon(MsIcons.lock)),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+          ],
+        ),
+        MsList(
+          children: [
+            MsSettingRow(
+              title: a.idLabel,
+              description: sp.dnsName,
+              control: MsText(sp.id, role: MsTextRole.mono),
+            ),
+            MsSettingRow(
+              title: a.profile,
+              description: a.profileHint,
+              value: context.s.world.profile(sp.profile),
+              control: MsChip(a.readOnly, icon: MsIcons.lock),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

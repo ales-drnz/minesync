@@ -31,8 +31,6 @@ abstract final class AdminStrings {
   String get history;
   String get sessions;
 
-  /// Side menu entry: [sessions] in full does not fit in 256 px.
-  String get sessionsNav;
   String get protection;
   String get exclusions;
   String get telegram;
@@ -43,11 +41,9 @@ abstract final class AdminStrings {
   String get leadHot;
   String lastChange(String who, String when);
   String get searchLabel;
-  String get searchPlaceholder;
   String get searchNone;
   String get navHub;
   String get navServers;
-  String get hotChip;
   String get loadError;
   String get statusLabel;
   String get statusZtnet;
@@ -76,11 +72,11 @@ abstract final class AdminStrings {
   String get useDefault;
   String rangeError(int min, int max);
   String get invalid;
-  String get on;
   String get off;
   String get envSet;
 
   // --- changes bar ---------------------------------------------------------
+  /// After the number.
   String unsaved(int n);
   String get autosaveSoon;
   String get saving;
@@ -99,7 +95,6 @@ abstract final class AdminStrings {
   String get unitFiles;
   String get unitAttempts;
   String get unitSessions;
-  String get unitPercentFiles;
   String get unitPercentDisk;
   String hours(int n) => '$n h';
   String seconds(int n) => '$n s';
@@ -120,7 +115,6 @@ abstract final class AdminStrings {
   String get langEn;
 
   // --- History and disk ----------------------------------------------------
-  String get historyTitle;
   String get historyLead;
   String get diskCard;
   String get diskAlmostFull;
@@ -140,12 +134,11 @@ abstract final class AdminStrings {
   String get keepDaysHint;
   String get preview;
   String get previewLead;
-  String get previewKeeps;
-  String get previewDrops;
   String previewRow(String name, int now, int after);
   String get colServer;
   String get colNow;
   String get colAfter;
+  String get colFreed;
   String get total;
   String approx(String size);
   String get previewNote;
@@ -220,8 +213,6 @@ final class _It extends AdminStrings {
   @override
   String get sessions => 'Sessioni di gioco';
   @override
-  String get sessionsNav => 'Sessioni';
-  @override
   String get protection => 'Protezioni';
   @override
   String get exclusions => 'Esclusioni';
@@ -240,15 +231,11 @@ final class _It extends AdminStrings {
   @override
   String get searchLabel => 'Cerca un\'impostazione';
   @override
-  String get searchPlaceholder => 'Cerca: autosave, telegram, disco…';
-  @override
   String get searchNone => 'Nessuna impostazione trovata';
   @override
   String get navHub => 'Hub';
   @override
   String get navServers => 'Per server';
-  @override
-  String get hotChip => 'senza riavvio';
   @override
   String get loadError => 'Impossibile leggere le impostazioni';
   @override
@@ -305,14 +292,12 @@ final class _It extends AdminStrings {
   @override
   String get invalid => 'Valore non accettato dall\'hub';
   @override
-  String get on => 'Attivo';
-  @override
   String get off => 'Disattivato';
   @override
   String get envSet => 'impostato all\'avvio';
 
   @override
-  String unsaved(int n) => n == 1 ? '1 modifica non salvata' : '$n modifiche non salvate';
+  String unsaved(int n) => n == 1 ? 'modifica non salvata' : 'modifiche non salvate';
   @override
   String get autosaveSoon =>
       'Salvataggio automatico a breve. Le modifiche si applicano senza riavviare l\'hub.';
@@ -348,8 +333,6 @@ final class _It extends AdminStrings {
   @override
   String get unitSessions => 'sessioni';
   @override
-  String get unitPercentFiles => '% dei file';
-  @override
   String get unitPercentDisk => '% del disco';
   @override
   String days(int n) => n == 1 ? '1 giorno' : '$n giorni';
@@ -374,8 +357,6 @@ final class _It extends AdminStrings {
   @override
   String get langEn => 'English';
 
-  @override
-  String get historyTitle => 'Storia e spazio su disco';
   @override
   String get historyLead =>
       'Versioni da conservare e soglia oltre la quale i salvataggi vengono rifiutati.';
@@ -418,11 +399,7 @@ final class _It extends AdminStrings {
   @override
   String get preview => 'Anteprima';
   @override
-  String get previewLead => 'con queste regole, alla prossima pulizia';
-  @override
-  String get previewKeeps => 'resta';
-  @override
-  String get previewDrops => 'si elimina';
+  String get previewLead => 'Con queste regole, alla prossima pulizia';
   @override
   String previewRow(String name, int now, int after) => '$name: da $now a $after versioni';
   @override
@@ -433,6 +410,8 @@ final class _It extends AdminStrings {
   String get colNow => 'Ora';
   @override
   String get colAfter => 'Dopo';
+  @override
+  String get colFreed => 'Spazio liberato';
   @override
   String get total => 'Totale';
   @override
@@ -573,8 +552,6 @@ final class _En extends AdminStrings {
   @override
   String get sessions => 'Game sessions';
   @override
-  String get sessionsNav => 'Sessions';
-  @override
   String get protection => 'Protection';
   @override
   String get exclusions => 'Exclusions';
@@ -592,15 +569,11 @@ final class _En extends AdminStrings {
   @override
   String get searchLabel => 'Search a setting';
   @override
-  String get searchPlaceholder => 'Search: autosave, telegram, disk…';
-  @override
   String get searchNone => 'No setting found';
   @override
   String get navHub => 'Hub';
   @override
   String get navServers => 'Per server';
-  @override
-  String get hotChip => 'no restart';
   @override
   String get loadError => 'Unable to read the settings';
   @override
@@ -657,14 +630,12 @@ final class _En extends AdminStrings {
   @override
   String get invalid => 'Value not accepted by the hub';
   @override
-  String get on => 'On';
-  @override
   String get off => 'Off';
   @override
   String get envSet => 'set at start';
 
   @override
-  String unsaved(int n) => n == 1 ? '1 unsaved change' : '$n unsaved changes';
+  String unsaved(int n) => n == 1 ? 'unsaved change' : 'unsaved changes';
   @override
   String get autosaveSoon => 'Saving automatically shortly. Changes apply with no hub restart.';
   @override
@@ -699,8 +670,6 @@ final class _En extends AdminStrings {
   @override
   String get unitSessions => 'sessions';
   @override
-  String get unitPercentFiles => '% of the files';
-  @override
   String get unitPercentDisk => '% of the disk';
   @override
   String days(int n) => n == 1 ? '1 day' : '$n days';
@@ -726,8 +695,6 @@ final class _En extends AdminStrings {
   @override
   String get langEn => 'English';
 
-  @override
-  String get historyTitle => 'History and disk space';
   @override
   String get historyLead => 'Versions to keep and the threshold beyond which saves are refused.';
   @override
@@ -768,11 +735,7 @@ final class _En extends AdminStrings {
   @override
   String get preview => 'Preview';
   @override
-  String get previewLead => 'with these rules, at the next cleanup';
-  @override
-  String get previewKeeps => 'stays';
-  @override
-  String get previewDrops => 'is deleted';
+  String get previewLead => 'With these rules, at the next cleanup';
   @override
   String previewRow(String name, int now, int after) => '$name: from $now to $after versions';
   @override
@@ -783,6 +746,8 @@ final class _En extends AdminStrings {
   String get colNow => 'Now';
   @override
   String get colAfter => 'After';
+  @override
+  String get colFreed => 'Space freed';
   @override
   String get total => 'Total';
   @override

@@ -21,9 +21,9 @@ class WorldPanel extends StatelessWidget {
     if (w == null) {
       child = LoadState(error: d.world.error, onRetry: d.reload);
     } else if (w.n == 0) {
-      child = MsText.small(v.noSaveYet, tone: MsTextTone.secondary);
+      child = MsText(v.noSaveYet, tone: MsTextTone.secondary);
     } else if (w.level == null) {
-      child = MsText.small(v.noLevel, tone: MsTextTone.secondary);
+      child = MsText(v.noLevel, tone: MsTextTone.secondary);
     } else {
       final lv = w.level!;
       final version = [
@@ -32,19 +32,14 @@ class WorldPanel extends StatelessWidget {
       ].nonNulls.toList();
       child = MsFacts([
         if (lv.name != null) MsFact(v.worldName, lv.name!),
-        if (version.isNotEmpty) MsFact(v.worldVersion, version.join(', '), child: MsMeta(version)),
+        if (version.isNotEmpty) MsFact(v.worldVersion, version.join(', ')),
         if (lv.difficulty != null)
           MsFact(
             v.difficulty,
-            v.difficultyName(lv.difficulty!),
-            child: MsText.rich(
-              [
-                MsSpan(v.difficultyName(lv.difficulty!), strong: true),
-                if (lv.hardcore != null) MsSpan(' (${v.hardcore(lv.hardcore!)})'),
-              ],
-              kind: MsTextKind.small,
-              strongWeight: 600,
-            ),
+            [
+              v.difficultyName(lv.difficulty!),
+              if (lv.hardcore != null) '(${v.hardcore(lv.hardcore!)})',
+            ].join(' '),
           ),
         if (lv.gameMode != null) MsFact(v.gameMode, v.gameModeName(lv.gameMode!)),
         if (lv.day != null)
@@ -53,25 +48,21 @@ class WorldPanel extends StatelessWidget {
             v.dayLine(s.fmt.number(lv.day!), lv.timeTicks == null ? null : lv.timeTicks! ~/ 72000),
           ),
         if (lv.spawn case final p?)
-          MsFact(
-            v.spawn,
-            'X ${p.x}, Y ${p.y}, Z ${p.z}',
-            child: MsText.mono('X ${_minus(p.x)}, Y ${_minus(p.y)}, Z ${_minus(p.z)}', weight: 600),
-          ),
+          MsFact(v.spawn, 'X ${_minus(p.x)}, Y ${_minus(p.y)}, Z ${_minus(p.z)}', mono: true),
         if (lv.seed != null)
-          MsFact(
-            v.seed,
-            lv.seed!,
-            child: CopyValue(value: lv.seed!, copyLabel: v.copySeed),
-          ),
+          MsFact.widget(v.seed, CopyValue(value: lv.seed!, copyLabel: v.copySeed)),
       ]);
     }
-    return MsPanel(
-      title: v.worldTitle,
-      actions: [
-        if (w != null && w.n > 0) MsText.small(v.fromLevel(f.gen(w.n)), tone: MsTextTone.secondary),
+    return MsStack(
+      children: [
+        MsSectionHead(
+          v.worldTitle,
+          trailing: w == null || w.n == 0
+              ? null
+              : MsText(v.fromLevel(f.gen(w.n)), role: MsTextRole.bodyS, tone: MsTextTone.secondary),
+        ),
+        child,
       ],
-      child: child,
     );
   }
 
@@ -91,46 +82,34 @@ class PropertiesPanel extends StatelessWidget {
     if (w == null) {
       child = LoadState(error: d.world.error, onRetry: d.reload);
     } else if (p == null) {
-      child = MsText.small(w.n == 0 ? v.noSaveYet : v.noProperties, tone: MsTextTone.secondary);
+      child = MsText(w.n == 0 ? v.noSaveYet : v.noProperties, tone: MsTextTone.secondary);
     } else {
       child = MsFacts([
         if (p.motd != null) MsFact(v.motd, p.motd!),
         if (p.maxPlayers != null) MsFact(v.maxPlayers, '${p.maxPlayers}'),
-        if (p.pvp != null)
-          MsFact(
-            v.pvp,
-            v.yesNo(p.pvp!),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: MsPill(v.yesNo(p.pvp!), tone: p.pvp! ? MsStatusTone.ok : MsStatusTone.neutral),
-            ),
-          ),
+        if (p.pvp != null) MsFact(v.pvp, v.yesNo(p.pvp!)),
         if (p.whitelist != null)
           MsFact(
             v.whitelist,
-            v.onOff(p.whitelist!),
-            child: MsRow(
-              gap: 8,
-              children: [
-                MsPill(
-                  v.onOff(p.whitelist!),
-                  tone: p.whitelist! ? MsStatusTone.ok : MsStatusTone.neutral,
-                ),
-                if (p.whitelistCount != null)
-                  MsText.small(v.names(p.whitelistCount!), tone: MsTextTone.secondary),
-              ],
-            ),
+            [
+              v.onOff(p.whitelist!),
+              if (p.whitelistCount != null) v.names(p.whitelistCount!),
+            ].join(', '),
           ),
         if (p.viewDistance != null) MsFact(v.viewDistance, v.chunks(p.viewDistance!)),
         if (p.simulationDistance != null)
           MsFact(v.simulationDistance, v.chunks(p.simulationDistance!)),
       ]);
     }
-    return MsPanel(
-      title: v.propsTitle,
-      actions: [MsText.small(v.fromProperties, tone: MsTextTone.secondary)],
-      foot: [MsText.small(v.propsNote, tone: MsTextTone.secondary)],
-      child: child,
+    return MsStack(
+      children: [
+        MsSectionHead(
+          v.propsTitle,
+          trailing: MsText(v.fromProperties, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
+        ),
+        child,
+        MsText(v.propsNote, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
+      ],
     );
   }
 }

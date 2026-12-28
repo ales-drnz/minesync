@@ -234,33 +234,39 @@ class MsHeader extends StatelessWidget {
           children: [
             Flexible(
               flex: phone ? 1 : 0,
-              child: onHome == null
-                  ? brand
-                  : MergeSemantics(
-                      child: Semantics(
-                        link: true,
-                        label: homeLabel ?? name,
-                        child: MsPressable(
-                          onPressed: onHome,
-                          builder: (context, s) => ExcludeSemantics(
-                            child: MsSurface(
-                              corners: const MsCorners.all(2),
-                              color: s.focused ? c.surface : null,
-                              focused: s.focused,
-                              child: brand,
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                heightFactor: 1,
+                child: onHome == null
+                    ? brand
+                    : MergeSemantics(
+                        child: Semantics(
+                          link: true,
+                          label: homeLabel ?? name,
+                          child: MsPressable(
+                            onPressed: onHome,
+                            builder: (context, s) => ExcludeSemantics(
+                              child: MsSurface(
+                                corners: const MsCorners.all(2),
+                                color: s.focused ? c.surface : null,
+                                focused: s.focused,
+                                child: brand,
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
+              ),
             ),
             if (version != null && !phone)
               MsText(version!, role: MsTextRole.bodyS, tone: MsTextTone.secondary, maxLines: 1),
-            Expanded(
-              child: nav == null
-                  ? const SizedBox.shrink()
-                  : Align(alignment: AlignmentDirectional.centerStart, child: nav),
-            ),
+            // on a phone without places the name has all the room
+            if (!phone || nav != null)
+              Expanded(
+                child: nav == null
+                    ? const SizedBox.shrink()
+                    : Align(alignment: AlignmentDirectional.centerStart, child: nav),
+              ),
             ...end,
           ],
         ),

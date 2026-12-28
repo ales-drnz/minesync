@@ -1,5 +1,5 @@
-// Frame of every page: solid background as in the app, header and content. If
-// the hub answers 401, «Device not recognised» takes the page's place.
+// Frame of every page: header, content and, on a phone, the places at the
+// bottom. If the hub answers 401, «Device not recognised» takes the page's place.
 import 'package:flutter/widgets.dart';
 import 'package:ms_ui/ms_ui.dart';
 
@@ -16,18 +16,15 @@ class HubShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final app = HubStateScope.of(context);
-    final c = MsTheme.colorsOf(context);
-    // same background as the app: the theme color, without texture
+    final denied = HubStateScope.of(context).connection == HubConnection.denied;
     return ColoredBox(
-      color: c.bg,
+      color: MsTheme.colorsOf(context).surface,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           HubHeader(location: location),
-          Expanded(
-            child: app.connection == HubConnection.denied ? const AccessDeniedPage() : child,
-          ),
+          Expanded(child: denied ? const AccessDeniedPage() : child),
+          if (!denied && MsTheme.phoneOf(context)) HubNavBar(location: location),
         ],
       ),
     );

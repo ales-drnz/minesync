@@ -67,7 +67,7 @@ List<(AdminSection, String)> searchLabels(AdminStrings a) {
 }
 
 class SearchResults extends StatelessWidget {
-  const SearchResults({required this.query, required this.onPick});
+  const SearchResults({super.key, required this.query, required this.onPick});
 
   final String query;
   final VoidCallback onPick;
@@ -83,24 +83,27 @@ class SearchResults extends StatelessWidget {
             AdminPage.sectionLabel(a, sec).toLowerCase().contains(q))
           (sec, t),
     ];
-    return MsPanel(
-      title: a.searchLabel,
-      child: hits.isEmpty
-          ? MsText(a.searchNone, tone: MsTextTone.secondary)
-          : MsList(
-              children: [
-                for (final (sec, t) in hits.take(8))
-                  MsListRow(
-                    title: t,
-                    meta: AdminPage.sectionLabel(a, sec),
-                    lead: MsIcon(AdminPage.sectionIcon(sec)),
-                    onTap: () {
-                      onPick();
-                      context.go(HubRoutes.adminSection(sec));
-                    },
-                  ),
-              ],
-            ),
+    return MsStack(
+      children: [
+        MsSectionHead(a.searchLabel),
+        if (hits.isEmpty)
+          MsText(a.searchNone, tone: MsTextTone.secondary)
+        else
+          MsList(
+            children: [
+              for (final (sec, t) in hits.take(8))
+                MsListRow(
+                  title: t,
+                  meta: [AdminPage.sectionLabel(a, sec)],
+                  leading: MsIcon(AdminPage.sectionIcon(sec)),
+                  onPressed: () {
+                    onPick();
+                    context.go(HubRoutes.adminSection(sec));
+                  },
+                ),
+            ],
+          ),
+      ],
     );
   }
 }

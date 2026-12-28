@@ -1,8 +1,7 @@
-// Web hub header: brand, Server / Download / Admin tabs (admin only), live pill
-// with the latency, "name · role", IT/EN and theme. Below 760 design px it
-// becomes two rows (brand and controls, then the tabs); below 480 only the logo
-// remains and the live pill moves next to the tabs. The user name appears only
-// with the wide header.
+// Web hub header: name of the hub, Servers / Download / Admin (admins only), the
+// connection with its latency, who is looking, IT/EN and theme. On a phone the
+// places are in a bar at the bottom ([HubNavBar]) and the name of who is looking
+// is left out.
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ms_protocol/ms_protocol.dart' show Me, minesyncVersion;
@@ -11,7 +10,6 @@ import 'package:ms_ui/ms_ui.dart';
 import '../l10n/l10n.dart';
 import '../router.dart';
 import '../state/hub_state.dart';
-import '../widgets/page.dart';
 
 /// Current main tab from a path.
 enum HubNav { servers, download, admin, none }
@@ -25,6 +23,13 @@ HubNav navFor(String path) {
   return HubNav.none;
 }
 
+/// The places of the hub that [app] may see.
+List<(HubNav, String, MsIconData, String)> _places(HubState app, ShellStrings s) => [
+  (HubNav.servers, s.navServers, MsIcons.server, HubRoutes.overview),
+  (HubNav.download, s.navDownload, MsIcons.download, HubRoutes.download),
+  if (app.isAdmin) (HubNav.admin, s.navAdmin, MsIcons.shield, HubRoutes.admin),
+];
+
 class HubHeader extends StatelessWidget {
   const HubHeader({super.key, required this.location});
 
@@ -35,66 +40,55 @@ class HubHeader extends StatelessWidget {
     final app = HubStateScope.of(context);
     final s = context.s.shell;
     final denied = app.connection == HubConnection.denied;
+    final phone = MsTheme.phoneOf(context);
+    final narrow = MsTheme.stackOf(context);
+    final places = _places(app, s);
+    return MsHeader(
+      name: _short(app.hub?.name ?? 'MineSync', narrow ? 18 : 28),
+      version: narrow ? null : s.version(app.hub?.version ?? minesyncVersion),
+      onHome: denied ? null : () => context.go(HubRoutes.overview),
+      nav: phone || denied
+          ? null
+          : MsTabs<HubNav>(
+              semanticLabel: s.navLabel,
+              value: navFor(location),
+              tabs: [
+                for (final (nav, label, icon, _) in places)
+                  MsTab(value: nav, label: label, icon: icon),
+              ],
+              onChanged: (v) => context.go(places.firstWhere((p) => p.$1 == v).$4),
+            ),
+      end: [
+        if (!denied) _Connection(compact: phone),
+        if (!narrow && app.me != null) _User(me: app.me!),
+        const _LangSwitch(),
+        const _ThemeButton(),
+      ],
+    );
+  }
+}
+
+/// The places of the hub at the bottom of a phone.
+class HubNavBar extends StatelessWidget {
+  const HubNavBar({super.key, required this.location});
+
+  final String location;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.s.shell;
     final current = navFor(location);
-    final nav = denied
-        ? const <Widget>[]
-        : [
-            MsHeaderLink(
-              label: s.navServers,
-              icon: const MsIcon(MsIcons.server),
-              current: current == HubNav.servers,
-              onTap: () => context.go(HubRoutes.overview),
-            ),
-            MsHeaderLink(
-              label: s.navDownload,
-              icon: const MsIcon(MsIcons.download),
-              current: current == HubNav.download,
-              onTap: () => context.go(HubRoutes.download),
-            ),
-            if (app.isAdmin)
-              MsHeaderLink(
-                label: s.navAdmin,
-                icon: const MsIcon(MsIcons.shield),
-                current: current == HubNav.admin,
-                onTap: () => context.go(HubRoutes.admin),
-              ),
-          ];
-    return LayoutBuilder(
-      builder: (context, c) {
-        final w = designWidth(context, c.maxWidth);
-        final narrow = w < 760;
-        final tiny = w < 480;
-        final brand = MsHeaderBrand(
-          // on the phone only the logo: the hub name is at the top of the page
-          name: tiny ? '' : _short(app.hub?.name ?? 'MineSync', narrow ? 18 : 28),
-          version: narrow ? null : s.version(app.hub?.version ?? minesyncVersion),
-          logo: const MsLogo(size: 32),
-          onTap: denied ? null : () => context.go(HubRoutes.overview),
-        );
-        final end = [
-          if (!denied && !tiny) _LivePill(compact: narrow),
-          if (!narrow && app.me != null) _User(me: app.me!),
-          const _LangSwitch(),
-          const _ThemeButton(),
-        ];
-        if (!narrow) {
-          return MsHeader(navLabel: s.navLabel, brand: brand, nav: nav, end: end);
-        }
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            MsHeader(brand: brand, end: end),
-            if (nav.isNotEmpty)
-              MsHeader(
-                navLabel: s.navLabel,
-                nav: nav,
-                // on the phone the live pill sits next to the tabs
-                end: [if (tiny) const _LivePill(compact: true)],
-              ),
-          ],
-        );
-      },
+    return MsNavBar(
+      semanticLabel: s.navLabel,
+      children: [
+        for (final (nav, label, icon, route) in _places(HubStateScope.of(context), s))
+          MsNavItem(
+            label: label,
+            icon: icon,
+            current: nav == current,
+            onPressed: () => context.go(route),
+          ),
+      ],
     );
   }
 }
@@ -103,8 +97,8 @@ class HubHeader extends StatelessWidget {
 String _short(String name, int max) =>
     name.characters.length <= max ? name : '${name.characters.take(max - 1)}…';
 
-class _LivePill extends StatelessWidget {
-  const _LivePill({required this.compact});
+class _Connection extends StatelessWidget {
+  const _Connection({required this.compact});
   final bool compact;
 
   @override
@@ -114,10 +108,21 @@ class _LivePill extends StatelessWidget {
     return switch (app.connection) {
       HubConnection.online => MsTooltip(
         message: s.liveTip,
-        child: MsLive(compact || app.latencyMs == null ? s.liveShort : s.live(app.latencyMs!)),
+        child: compact
+            ? MsIcon(
+                MsIcons.signal,
+                size: 16,
+                color: MsTheme.colorsOf(context).free,
+                semanticLabel: s.liveShort,
+              )
+            : MsConnection(
+                label: app.latencyMs == null ? s.liveShort : s.live(app.latencyMs!),
+                online: true,
+              ),
       ),
-      HubConnection.offline => MsLive(s.offline, online: false),
-      HubConnection.connecting || HubConnection.denied => MsLive(s.connecting, online: false),
+      HubConnection.offline => MsConnection(label: s.offline, online: false),
+      HubConnection.connecting ||
+      HubConnection.denied => MsConnection(label: s.connecting, online: false),
     };
   }
 }
@@ -131,7 +136,7 @@ class _User extends StatelessWidget {
     final s = context.s.shell;
     return MsText.rich(
       [MsSpan(me.name, strong: true), MsSpan(' (${me.admin ? s.roleAdmin : s.roleMember})')],
-      kind: MsTextKind.small,
+      role: MsTextRole.bodyS,
       tone: MsTextTone.secondary,
     );
   }
@@ -163,10 +168,9 @@ class _ThemeButton extends StatelessWidget {
     final app = HubStateScope.of(context);
     final s = context.s.shell;
     final dark = MsTheme.of(context).brightness == Brightness.dark;
-    // same frame and same height as the IT/EN selector beside it
-    return MsSegmentedButton(
-      icon: const MsIcon(MsIcons.sun),
-      semanticLabel: dark ? s.toLight : s.toDark,
+    return MsButton.icon(
+      icon: MsIcons.sun,
+      label: dark ? s.toLight : s.toDark,
       onPressed: () => app.setTheme(dark ? ThemeChoice.light : ThemeChoice.dark),
     );
   }

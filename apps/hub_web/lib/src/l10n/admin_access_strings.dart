@@ -160,7 +160,7 @@ final class _It extends AdminAccessStrings {
   @override
   String get colActions => 'Azioni';
   @override
-  String get you => 'tu';
+  String get you => 'Tu';
   @override
   String get noName => 'senza nome';
   @override
@@ -373,7 +373,7 @@ final class _En extends AdminAccessStrings {
   @override
   String get colActions => 'Actions';
   @override
-  String get you => 'you';
+  String get you => 'You';
   @override
   String get noName => 'no name';
   @override

@@ -4,7 +4,7 @@ import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
 
 import '../../../l10n/l10n.dart';
-import '../../../shell/feedback.dart';
+import '../../../widgets/feedback.dart';
 import '../../../state/hub_state.dart';
 import '../../../widgets/lazy_rows.dart';
 
@@ -28,52 +28,55 @@ class DiffView extends StatelessWidget {
       builder: (context, snap) {
         if (snap.hasError) {
           return MsAlert(
-            tone: MsAlertTone.err,
+            tone: MsTone.error,
             title: s.versions.diffError,
             text: errorText(s, snap.error!),
           );
         }
-        if (!snap.hasData) return const MsSkeleton.text();
+        if (!snap.hasData) {
+          return MsLoading(label: s.actions.loading, child: const MsSkeleton());
+        }
         final d = snap.data!;
         Widget section(String title, MsTextTone tone, String sign, DiffSection sec, String none) {
           return MsStack(
             gap: 8,
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              MsText.rich(
-                [MsSpan('$title '), MsSpan(s.fmt.number(sec.total), strong: true)],
-                kind: MsTextKind.label,
-                tone: tone,
-              ),
-              MsSlot(
-                child: sec.items.isEmpty
-                    ? MsText.small(none, tone: MsTextTone.secondary)
-                    : LazyRows(
-                        count: sec.items.length,
-                        row: (context, i) {
-                          final e = sec.items[i];
-                          return Row(
-                            children: [
-                              MsText.mono(sign, tone: tone),
-                              const PixelGap(8, 0),
-                              Expanded(child: MsText.mono(e.path)),
-                              const PixelGap(8, 0),
-                              MsText.mono(
-                                e.prevSize == null
-                                    ? f.size(e.size)
-                                    : '${f.size(e.prevSize!)} → ${f.size(e.size)}',
-                                tone: MsTextTone.secondary,
-                              ),
-                            ],
-                          );
-                        },
-                        builder: (context, rows, {required all}) => MsStack(gap: 4, children: rows),
-                      ),
-              ),
-              MsText.small(
+              MsText('$title ${s.fmt.number(sec.total)}', role: MsTextRole.label, tone: tone),
+              if (sec.items.isEmpty)
+                MsText(none, role: MsTextRole.bodyS, tone: MsTextTone.secondary)
+              else
+                LazyRows(
+                  count: sec.items.length,
+                  row: (context, i) {
+                    final e = sec.items[i];
+                    return MsStack(
+                      gap: 0,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: PixelScope.of(context).d(8),
+                          children: [
+                            MsText(sign, role: MsTextRole.mono, tone: tone),
+                            Expanded(child: MsText(e.path, role: MsTextRole.mono)),
+                          ],
+                        ),
+                        MsText(
+                          e.prevSize == null
+                              ? f.size(e.size)
+                              : h.sizeChange(f.size(e.prevSize!), f.size(e.size)),
+                          role: MsTextRole.bodyS,
+                          tone: MsTextTone.secondary,
+                        ),
+                      ],
+                    );
+                  },
+                  builder: (context, rows, {required all}) => MsStack(gap: 4, children: rows),
+                ),
+              MsText(
                 sec.truncated
                     ? h.shownOf(s.fmt.number(sec.items.length), s.fmt.number(sec.total))
                     : h.allShown,
+                role: MsTextRole.bodyS,
                 tone: MsTextTone.secondary,
               ),
             ],
@@ -81,81 +84,72 @@ class DiffView extends StatelessWidget {
         }
 
         return MsStack(
-          gap: 16,
           children: [
-            const MsDivider(),
-            MsRow(
-              gap: 12,
+            MsStack(
+              gap: 0,
               children: [
-                MsText.label(s.versions.diffWith(d.parent), tone: MsTextTone.secondary),
-                MsText.small(h.diffLimit(diffDefaultLimit), tone: MsTextTone.secondary),
+                MsText(s.versions.diffWith(d.parent), role: MsTextRole.label),
+                MsText(
+                  h.diffLimit(diffDefaultLimit),
+                  role: MsTextRole.bodyS,
+                  tone: MsTextTone.secondary,
+                ),
               ],
             ),
-            LayoutBuilder(
-              builder: (context, c) {
-                final cols = [
-                  section(s.versions.added, MsTextTone.ok, '+', d.added, h.noneAdded),
-                  section(s.versions.changed, MsTextTone.warn, '~', d.changed, h.noneChanged),
-                  section(s.versions.removed, MsTextTone.err, '−', d.removed, h.noneRemoved),
-                ];
-                final g = PixelScope.of(context);
-                if (c.maxWidth < g.d(3 * 260 + 2 * 16)) return MsStack(gap: 16, children: cols);
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: g.d(16),
-                  children: [for (final x in cols) Expanded(child: x)],
-                );
-              },
+            MsColumns(
+              minWidth: 260,
+              gap: 16,
+              children: [
+                (1, section(s.versions.added, MsTextTone.free, '+', d.added, h.noneAdded)),
+                (1, section(s.versions.changed, MsTextTone.stale, '~', d.changed, h.noneChanged)),
+                (1, section(s.versions.removed, MsTextTone.error, '−', d.removed, h.noneRemoved)),
+              ],
             ),
             if (d.damaged.isNotEmpty)
               MsStack(
                 gap: 12,
                 children: [
                   MsAlert(
-                    tone: MsAlertTone.warn,
+                    tone: MsTone.stale,
                     title: h.damagedTitle(d.damaged.length),
                     text: h.damagedText,
                   ),
-                  MsScrollX(
-                    child: MsTable(
-                      semanticLabel: h.damagedTitle(d.damaged.length),
-                      columns: [
-                        MsTableColumn(h.colFile),
-                        MsTableColumn(h.colChunks),
-                        MsTableColumn(h.colIntact),
-                        MsTableColumn(h.colAction, end: true),
-                      ],
-                      rows: [
-                        for (final r in d.damaged)
-                          [
-                            MsText.mono(r.file.path),
-                            MsText.small(
-                              r.file.bad == null
-                                  ? '—'
-                                  : r.file.total == null
-                                  ? s.fmt.number(r.file.bad!)
-                                  : h.chunksOf(
-                                      s.fmt.number(r.file.bad!),
-                                      s.fmt.number(r.file.total!),
-                                    ),
+                  MsTable(
+                    semanticLabel: h.damagedTitle(d.damaged.length),
+                    minWidth: 720,
+                    columns: [
+                      MsTableColumn(h.colFile, flex: 2),
+                      MsTableColumn(h.colChunks, end: false),
+                      MsTableColumn(h.colIntact, end: false),
+                      MsTableColumn(h.colAction),
+                    ],
+                    rows: [
+                      for (final r in d.damaged)
+                        [
+                          MsText(r.file.path, role: MsTextRole.mono),
+                          MsText(
+                            r.file.bad == null
+                                ? '—'
+                                : r.file.total == null
+                                ? s.fmt.number(r.file.bad!)
+                                : h.chunksOf(
+                                    s.fmt.number(r.file.bad!),
+                                    s.fmt.number(r.file.total!),
+                                  ),
+                          ),
+                          MsText(r.lastIntact == null ? h.noIntact : f.gen(r.lastIntact!)),
+                          if (!app.isAdmin)
+                            MsText(h.needsAdmin, tone: MsTextTone.secondary)
+                          else
+                            MsButton(
+                              label: h.restoreIntact,
+                              semanticLabel: r.lastIntact == null
+                                  ? h.restoreIntact
+                                  : h.restoreIntactLabel(r.file.path, f.gen(r.lastIntact!)),
+                              onPressed: r.lastIntact == null ? null : () => onRestoreFile(r),
                             ),
-                            r.lastIntact == null
-                                ? MsText.small(h.noIntact, tone: MsTextTone.secondary)
-                                : MsLevel(f.gen(r.lastIntact!)),
-                            if (!app.isAdmin)
-                              MsText.small(h.needsAdmin, tone: MsTextTone.secondary)
-                            else
-                              MsButton(
-                                label: h.restoreIntact,
-                                size: MsButtonSize.sm,
-                                semanticLabel: r.lastIntact == null
-                                    ? h.restoreIntact
-                                    : h.restoreIntactLabel(r.file.path, f.gen(r.lastIntact!)),
-                                onPressed: r.lastIntact == null ? null : () => onRestoreFile(r),
-                              ),
-                          ],
-                      ],
-                    ),
+                        ],
+                    ],
                   ),
                 ],
               ),

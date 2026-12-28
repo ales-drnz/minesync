@@ -7,7 +7,7 @@ import 'package:ms_ui/ms_ui.dart';
 
 import '../../l10n/l10n.dart';
 import '../../router.dart';
-import '../../shell/feedback.dart';
+import '../../widgets/feedback.dart';
 import '../../state/hub_state.dart';
 
 /// Maximum length of a server name (design).
@@ -78,32 +78,26 @@ class _NewServerDialogState extends State<NewServerDialog> {
     final o = s.overview;
     return MsDialog(
       title: o.nsTitle,
-      icon: const MsIcon(MsIcons.server),
+      icon: MsIcons.server,
       onDismiss: () => Navigator.of(context).pop(),
       body: MsStack(
         children: [
-          MsField(
+          MsTextInput(
             label: o.nsName,
             help: o.nsNameHint,
             error: _error,
-            trailingLabel: MsText.small(
-              o.nsCounter(_name.text.characters.length, maxServerName),
-              tone: MsTextTone.secondary,
-              tabular: true,
-            ),
-            child: MsTextInput(
-              controller: _name,
-              autofocus: true,
-              maxLength: maxServerName,
-              error: _error != null,
-              onSubmitted: (_) => _create(),
-            ),
+            counter: o.nsCounter(_name.text.characters.length, maxServerName),
+            controller: _name,
+            autofocus: true,
+            maxLength: maxServerName,
+            onSubmitted: (_) => _create(),
           ),
-          MsField(
+          MsFieldNotes(
             label: o.nsType,
             help: _profile == Profile.minecraft ? o.nsMinecraftHint : o.nsGenericHint,
             child: MsSegmented<Profile>(
               semanticLabel: o.nsType,
+              expand: true,
               value: _profile,
               segments: [
                 MsSegment(
@@ -115,11 +109,15 @@ class _NewServerDialogState extends State<NewServerDialog> {
               onChanged: (p) => setState(() => _profile = p),
             ),
           ),
-          MsText.small(o.nsAfter, tone: MsTextTone.secondary),
+          MsText(o.nsAfter, tone: MsTextTone.secondary),
         ],
       ),
       actions: [
-        MsButton(label: s.actions.cancel, onPressed: () => Navigator.of(context).pop()),
+        MsButton(
+          label: s.actions.cancel,
+          variant: MsButtonVariant.text,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
         MsButton(
           label: o.nsCreate,
           variant: MsButtonVariant.primary,

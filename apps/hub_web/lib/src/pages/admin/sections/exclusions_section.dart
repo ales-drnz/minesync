@@ -6,11 +6,9 @@ import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
 
 import '../../../l10n/l10n.dart';
-import '../../../shell/feedback.dart';
 import '../../../state/hub_state.dart';
-import '../../../widgets/page.dart';
+import '../../../widgets/feedback.dart';
 import '../admin_data.dart';
-import '../widgets/section_panel.dart';
 import '../widgets/setting_row.dart';
 
 class ExclusionsSection extends StatefulWidget {
@@ -90,28 +88,12 @@ class _ExclusionsSectionState extends State<ExclusionsSection> {
     final app = HubStateScope.of(context);
     final s = context.s;
     final b = s.admin.bot;
-    final g = PixelScope.of(context);
-    final c = MsTheme.colorsOf(context);
     int count(Profile p) => app.spaces.where((sp) => sp.profile == p).length;
     final list = _list(d);
-    Widget row(Widget child, {required bool locked}) => DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(color: c.pxShadow, width: g.d(2)),
-        ),
-      ),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: g.d(44)),
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(g.d(8), g.d(locked ? 6 : 2), g.d(2), g.d(locked ? 6 : 2)),
-          child: child,
-        ),
-      ),
-    );
-    final listPane = MsStack(
-      gap: 12,
+    MsText small(String t) => MsText(t, role: MsTextRole.bodyS, tone: MsTextTone.secondary);
+    final listPart = MsStack(
       children: [
-        MsField(
+        MsFieldNotes(
           label: b.profile,
           child: MsSegmented<Profile>(
             semanticLabel: b.profile,
@@ -133,55 +115,40 @@ class _ExclusionsSectionState extends State<ExclusionsSection> {
             }),
           ),
         ),
-        MsSlot(
-          padding: const EdgeInsets.all(4),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final p in systemExclusions)
-                row(
-                  locked: true,
-                  Row(
-                    children: [
-                      Expanded(child: MsText(p, kind: MsTextKind.mono)),
-                      MsChip(b.system, icon: const MsIcon(MsIcons.lock)),
-                    ],
-                  ),
+        MsList(
+          dense: true,
+          semanticLabel: b.exTitle,
+          children: [
+            for (final p in systemExclusions)
+              MsListRow(
+                title: p,
+                mono: true,
+                trailing: MsChip(b.system, icon: MsIcons.lock),
+              ),
+            for (final p in list)
+              MsListRow(
+                title: p,
+                mono: true,
+                trailing: MsButton.icon(
+                  icon: MsIcons.x,
+                  label: b.removePattern(p),
+                  size: MsButtonSize.small,
+                  onPressed: () => _remove(p),
                 ),
-              for (final p in list)
-                row(
-                  locked: false,
-                  Row(
-                    children: [
-                      Expanded(child: MsText(p, kind: MsTextKind.mono)),
-                      MsButton.icon(
-                        icon: const MsIcon(MsIcons.x),
-                        semanticLabel: b.removePattern(p),
-                        size: MsButtonSize.sm,
-                        variant: MsButtonVariant.ghost,
-                        onPressed: () => _remove(p),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-        ),
-        MsInputGroup(
-          input: MsTextInput(
-            controller: _add,
-            mono: true,
-            placeholder: b.newPatternHint,
-            semanticLabel: b.newPattern,
-            error: _addError != null,
-            onSubmitted: (_) => _addPattern(),
-          ),
-          actions: [
-            MsButton(label: b.add, icon: const MsIcon(MsIcons.plus), onPressed: _addPattern),
+              ),
           ],
         ),
-        if (_addError != null) MsFieldError(_addError!),
-        FieldFoot(
+        MsTextInput(
+          controller: _add,
+          label: b.newPattern,
+          mono: true,
+          placeholder: b.newPatternHint,
+          error: _addError,
+          onSubmitted: (_) => _addPattern(),
+          actions: [MsButton(label: b.add, icon: MsIcons.plus, onPressed: _addPattern)],
+        ),
+        ?fieldFoot(
+          context,
           section: 'exclusions',
           field: _field,
           text: (v) => '${(v! as List).length} pattern',
@@ -189,79 +156,63 @@ class _ExclusionsSectionState extends State<ExclusionsSection> {
       ],
     );
     final r = _result;
-    final testPane = MsStack(
-      gap: 8,
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final testPart = MsStack(
       children: [
-        MsText(b.testTitle, weight: 600),
-        MsText.small(b.testHint, tone: MsTextTone.secondary),
-        MsInputGroup(
-          input: MsTextInput(
-            controller: _path,
-            mono: true,
-            placeholder: b.testPlaceholder,
-            semanticLabel: b.testTitle,
-            onSubmitted: (_) => _test(),
-          ),
+        MsTextInput(
+          controller: _path,
+          label: b.testTitle,
+          help: b.testHint,
+          error: _testError == null ? null : errorText(s, _testError!),
+          mono: true,
+          placeholder: b.testPlaceholder,
+          onSubmitted: (_) => _test(),
           actions: [
             MsButton(
               label: b.testButton,
-              icon: const MsIcon(MsIcons.search),
+              icon: MsIcons.search,
               loading: _testing,
               onPressed: _testing ? null : _test,
             ),
           ],
         ),
-        if (_testError != null)
-          MsFieldError(errorText(s, _testError!))
-        else if (r != null)
-          r.excluded
-              ? MsRow(
-                  gap: 8,
-                  children: [
-                    MsPill(b.excluded, tone: MsStatusTone.info),
-                    MsText(r.path, kind: MsTextKind.mono, tone: MsTextTone.secondary),
-                    if (r.source == ExclusionSource.system)
-                      MsText.small(b.bySystem)
-                    else
-                      MsText.small(b.byRule),
-                    if (r.pattern != null) MsCode(r.pattern!),
-                  ],
-                )
-              : MsRow(
-                  gap: 8,
-                  children: [
-                    MsText(r.path, kind: MsTextKind.mono, tone: MsTextTone.secondary),
-                    MsPill(b.goesToHub, tone: MsStatusTone.ok),
-                  ],
-                ),
-        MsText.small(b.exNote, tone: MsTextTone.secondary),
-      ],
-    );
-    return SectionPanel(
-      title: b.exTitle,
-      children: [
-        MsText(b.exLead, tone: MsTextTone.secondary),
-        Padding(
-          padding: EdgeInsets.only(top: g.d(8)),
-          child: MsRow(
-            gap: 16,
+        if (_testError == null && r != null)
+          MsStack(
+            gap: 4,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final (code, what) in b.exSyntax)
-                MsRow(
-                  gap: 8,
+              r.excluded
+                  ? MsStateMark(icon: MsIcons.filter, label: b.excluded, tone: MsTone.play)
+                  : MsStateMark(icon: MsIcons.upload, label: b.goesToHub, tone: MsTone.free),
+              MsText(r.path, role: MsTextRole.mono),
+              if (r.excluded)
+                MsWrap(
                   children: [
-                    MsCode(code),
-                    MsText.small(what, tone: MsTextTone.secondary),
+                    small(r.source == ExclusionSource.system ? b.bySystem : b.byRule),
+                    if (r.pattern != null) MsText(r.pattern!, role: MsTextRole.mono),
                   ],
                 ),
             ],
           ),
+        small(b.exNote),
+      ],
+    );
+    return MsStack(
+      children: [
+        MsWrap(
+          gap: 16,
+          children: [
+            for (final (code, what) in b.exSyntax)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: PixelScope.of(context).d(8),
+                children: [
+                  MsText(code, role: MsTextRole.mono),
+                  Flexible(child: small(what)),
+                ],
+              ),
+          ],
         ),
-        Padding(
-          padding: EdgeInsets.only(top: g.d(16)),
-          child: Columns(minWidth: 300, children: [(3, listPane), (2, testPane)]),
-        ),
+        MsColumns(minWidth: 300, children: [(3, listPart), (2, testPart)]),
       ],
     );
   }

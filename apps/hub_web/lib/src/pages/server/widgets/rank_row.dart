@@ -17,32 +17,28 @@ class RankRow extends StatelessWidget {
   final String value;
   final double fraction;
 
-  // a single row: position, avatar, name, bar, hours (the bar below doubled the
-  // height of every entry)
   @override
   Widget build(BuildContext context) {
     final g = PixelScope.of(context);
     return Row(
+      spacing: g.d(12),
       children: [
         SizedBox(
-          width: g.d(20),
-          child: MsText.mono('$rank', tone: MsTextTone.tertiary),
+          width: g.d(12),
+          child: MsText('$rank', role: MsTextRole.mono, tone: MsTextTone.secondary),
         ),
-        MsAvatar(name, size: MsAvatarSize.small),
-        const PixelGap(12, 0),
+        MsAvatar(name, cell: 4, decorative: true),
         // fixed column: the bars all start at the same point; a long name wraps
         // instead of being cut
         SizedBox(width: g.d(96), child: MsText(name)),
-        const PixelGap(8, 0),
         Expanded(
           child: MsProgress(
             value: fraction.clamp(0, 1).toDouble(),
-            thin: true,
+            flat: true,
             semanticLabel: '$name $value',
           ),
         ),
-        const PixelGap(12, 0),
-        MsText.mono(value),
+        MsText(value, role: MsTextRole.mono),
       ],
     );
   }

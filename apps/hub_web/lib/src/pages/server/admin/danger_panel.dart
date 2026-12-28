@@ -8,7 +8,7 @@ import 'package:ms_ui/ms_ui.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../../router.dart';
-import '../../../shell/feedback.dart';
+import '../../../widgets/feedback.dart';
 import '../../../state/hub_state.dart';
 
 class DangerPanel extends StatefulWidget {
@@ -27,13 +27,22 @@ class _DangerPanelState extends State<DangerPanel> {
     final s = context.s;
     final a = s.server.admin;
     final sp = widget.space;
-    final ok = await confirmByName(
-      context,
-      title: a.deleteTitle(sp.name),
-      body: MsText(a.deleteBody(sp.name)),
-      name: sp.name,
-      confirmLabel: a.deleteConfirm(sp.name),
-      help: a.deleteHelp,
+    final ok = await showMsConfirm(
+      context: context,
+      steps: [
+        MsConfirmStep(
+          title: a.deleteTitle(sp.name),
+          body: MsText(a.deleteBody(sp.name)),
+          cancelLabel: s.actions.cancel,
+          confirmLabel: a.deleteConfirm(sp.name),
+          icon: MsIcons.trash,
+          typed: MsTypedName(
+            expected: sp.name,
+            label: '${s.actions.typeBefore}${sp.name}${s.actions.typeAfter}',
+            help: a.deleteHelp,
+          ),
+        ),
+      ],
     );
     if (!ok || !mounted) return;
     final app = HubStateScope.read(context);
@@ -63,33 +72,37 @@ class _DangerPanelState extends State<DangerPanel> {
     final u = widget.details.usage;
     final l = sp.lock;
     final live = l != null && !l.stale;
-    return MsPanel(
-      title: a.dangerTitle,
-      semanticLabel: a.dangerTitle,
-      child: MsStack(
-        gap: 12,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          MsText(a.deleteServer, weight: 700),
-          MsText.small(
-            a.deleteText(sp.name, u?.generations, u == null ? null : f.size(u.logical)),
-            tone: MsTextTone.secondary,
+    return MsStack(
+      children: [
+        MsSectionHead(a.dangerTitle),
+        if (live)
+          MsAlert(
+            tone: MsTone.play,
+            icon: MsIcons.lock,
+            title: a.blockedTitle,
+            text: a.blockedText(l.name, f.duration(app.now().difference(app.localTime(l.since)))),
           ),
-          if (live)
-            MsAlert(
-              tone: MsAlertTone.err,
-              title: a.blockedTitle,
-              text: a.blockedText(l.name, f.duration(app.now().difference(app.localTime(l.since)))),
+        MsList(
+          children: [
+            MsSettingRow(
+              title: a.deleteServer,
+              description: a.deleteText(
+                sp.name,
+                u?.generations,
+                u == null ? null : f.size(u.logical),
+              ),
+              control: MsButton(
+                label: a.deleteButton(sp.name),
+                variant: MsButtonVariant.danger,
+                size: MsButtonSize.medium,
+                icon: MsIcons.trash,
+                loading: _busy,
+                onPressed: _busy || live ? null : _delete,
+              ),
             ),
-          MsButton(
-            label: a.deleteButton(sp.name),
-            variant: MsButtonVariant.danger,
-            icon: const MsIcon(MsIcons.trash),
-            loading: _busy,
-            onPressed: _busy || live ? null : _delete,
-          ),
-        ],
-      ),
+          ],
+        ),
+      ],
     );
   }
 }

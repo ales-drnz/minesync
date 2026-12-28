@@ -10,7 +10,6 @@ import '../../../l10n/l10n.dart';
 import '../../../router.dart';
 import '../../../state/hub_state.dart';
 import '../admin_data.dart';
-import '../widgets/section_panel.dart';
 import '../widgets/setting_inputs.dart';
 import '../widgets/setting_row.dart';
 
@@ -22,28 +21,29 @@ class GeneralSection extends StatelessWidget {
     final d = AdminScope.of(context);
     final s = context.s.admin;
     final name = (d.value('general', 'name') ?? '') as String;
-    return SectionPanel(
-      title: s.general,
+    return MsList(
       children: [
-        SettingRow(
-          label: s.nameLabel,
-          hint: s.nameHint,
-          line: MsLine.input,
-          foot: FieldFoot(
-            section: 'general',
-            field: 'name',
-            text: (v) => '$v',
-            extra: s.nameCount(name.characters.length, maxHubName),
-          ),
-          child: SizedBox(
-            width: PixelScope.of(context).d(320),
-            child: TextSettingInput(
-              section: 'general',
-              field: 'name',
-              maxLength: maxHubName,
-              semanticLabel: s.nameLabel,
-              validate: (v) => v.isEmpty ? s.nameRequired : null,
-            ),
+        MsSettingRow(
+          title: s.nameLabel,
+          description: s.nameHint,
+          below: MsStack(
+            gap: 8,
+            children: [
+              TextSettingInput(
+                section: 'general',
+                field: 'name',
+                maxLength: maxHubName,
+                semanticLabel: s.nameLabel,
+                validate: (v) => v.isEmpty ? s.nameRequired : null,
+              ),
+              ?fieldFoot(
+                context,
+                section: 'general',
+                field: 'name',
+                text: (v) => '$v',
+                extra: s.nameCount(name.characters.length, maxHubName),
+              ),
+            ],
           ),
         ),
         ChoiceSetting(
@@ -51,7 +51,6 @@ class GeneralSection extends StatelessWidget {
           field: 'language',
           label: s.langLabel,
           hint: s.langHint,
-          last: true,
           options: [('auto', s.langAuto), ('it', s.langIt), ('en', s.langEn)],
         ),
       ],
@@ -75,21 +74,19 @@ class OwnValuesAlert extends StatelessWidget {
     final s = context.s.admin;
     final own = d.overriding(section);
     if (own.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      // after the last row, which has no space below
-      padding: EdgeInsets.only(top: PixelScope.of(context).d(16)),
-      child: MsAlert(
-        title: s.ownValues(own.length),
-        text: s.ownValuesText([for (final (sp, f) in own) '${sp.name}: ${describe(f)}'].join('; ')),
-        actions: [
-          for (final (sp, _) in own.take(3))
-            MsButton(
-              label: s.openServer(sp.name),
-              size: MsButtonSize.sm,
-              onPressed: () => context.go(HubRoutes.server(sp.id, ServerTab.admin)),
-            ),
-        ],
-      ),
+    final open = [
+      for (final (sp, _) in own.take(3))
+        MsButton(
+          label: s.openServer(sp.name),
+          onPressed: () => context.go(HubRoutes.server(sp.id, ServerTab.admin)),
+        ),
+    ];
+    return MsAlert(
+      title: s.ownValues(own.length),
+      text: s.ownValuesText([for (final (sp, f) in own) '${sp.name}: ${describe(f)}'].join('; ')),
+      // a notice has room for two buttons beside its text
+      actions: open.length > 2 ? const [] : open,
+      body: open.length > 2 ? MsWrap(children: open) : null,
     );
   }
 }
@@ -112,69 +109,70 @@ class SessionsSection extends StatelessWidget {
     final s = context.s.admin;
     final stop = d.value('sessions', 'autostop') == true;
     final defStop = d.defaultOf('sessions', 'autostopMinutes')! as int;
-    return SectionPanel(
-      title: s.sessions,
-      lead: s.sessionsLead,
+    return MsStack(
       children: [
-        NumberSetting(
-          section: 'sessions',
-          field: 'autosaveMinutes',
-          label: s.autosave,
-          hint: s.autosaveHint,
-          unit: s.unitMinutes,
-          text: (v) => s.minutes(v! as int),
-        ),
-        SwitchSetting(
-          section: 'sessions',
-          field: 'autostop',
-          label: s.autostop,
-          hint: s.autostopHint,
-          footWidget: MsStack(
-            gap: 8,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              FieldFoot(
-                section: 'sessions',
-                field: 'autostop',
-                text: (v) => onOff(context, v),
-                defaultText: s.autostopDefault(defStop),
+        MsList(
+          children: [
+            NumberSetting(
+              section: 'sessions',
+              field: 'autosaveMinutes',
+              label: s.autosave,
+              hint: s.autosaveHint,
+              unit: s.unitMinutes,
+              text: (v) => s.minutes(v! as int),
+            ),
+            SwitchSetting(
+              section: 'sessions',
+              field: 'autostop',
+              label: s.autostop,
+              hint: s.autostopHint,
+              below: MsStack(
+                gap: 8,
+                children: [
+                  MsWrap(
+                    children: [
+                      MsText(s.autostopAfter, tone: MsTextTone.secondary),
+                      NumberInput(
+                        section: 'sessions',
+                        field: 'autostopMinutes',
+                        enabled: stop,
+                        semanticLabel: s.autostopUnit,
+                        unit: s.autostopUnit,
+                      ),
+                    ],
+                  ),
+                  ?fieldFoot(
+                    context,
+                    section: 'sessions',
+                    field: 'autostop',
+                    text: (v) => onOff(context, v),
+                    defaultText: s.autostopDefault(defStop),
+                  ),
+                  ?fieldFoot(
+                    context,
+                    section: 'sessions',
+                    field: 'autostopMinutes',
+                    text: (v) => s.minutes(v! as int),
+                    defaultText: '',
+                  ),
+                ],
               ),
-              FieldFoot(
-                section: 'sessions',
-                field: 'autostopMinutes',
-                text: (v) => s.minutes(v! as int),
-                defaultText: '',
-              ),
-            ],
-          ),
-          after: MsRow(
-            gap: 8,
-            children: [
-              MsText(s.autostopAfter, tone: MsTextTone.secondary),
-              NumberInput(
-                section: 'sessions',
-                field: 'autostopMinutes',
-                enabled: stop,
-                semanticLabel: s.autostopUnit,
-              ),
-              MsText(s.autostopUnit, tone: MsTextTone.secondary),
-            ],
-          ),
-        ),
-        NumberSetting(
-          section: 'sessions',
-          field: 'crashRestarts',
-          label: s.crash,
-          hint: s.crashHint,
-          unit: s.unitAttempts,
-          text: (v) => '$v',
-        ),
-        SwitchSetting(
-          section: 'sessions',
-          field: 'portTest',
-          label: s.portTest,
-          hint: s.portTestHint,
-          last: true,
+            ),
+            NumberSetting(
+              section: 'sessions',
+              field: 'crashRestarts',
+              label: s.crash,
+              hint: s.crashHint,
+              unit: s.unitAttempts,
+              text: (v) => '$v',
+            ),
+            SwitchSetting(
+              section: 'sessions',
+              field: 'portTest',
+              label: s.portTest,
+              hint: s.portTestHint,
+            ),
+          ],
         ),
         OwnValuesAlert(section: 'sessions', describe: (f) => describeSessions(s, f)),
       ],
@@ -207,8 +205,9 @@ class ProtectionSection extends StatelessWidget {
     if (ex != null) {
       final files = ex.head!.stats.files;
       example = files < minFiles
-          ? MsText.small(
+          ? MsText(
               s.exampleSmall(ex.name, context.s.fmt.number(files), context.s.fmt.number(minFiles)),
+              role: MsTextRole.bodyS,
             )
           : MsText.rich([
               for (final (t, b) in s.example(
@@ -217,62 +216,59 @@ class ProtectionSection extends StatelessWidget {
                 context.s.fmt.number(files * pct ~/ 100),
               ))
                 MsSpan(t, strong: b),
-            ], kind: MsTextKind.small);
+            ], role: MsTextRole.bodyS);
     }
-    return SectionPanel(
-      title: s.protection,
-      lead: s.protectionLead,
+    return MsStack(
       children: [
-        SettingRow(
-          label: s.ratio,
-          hint: s.ratioHint,
-          line: MsLine.input,
-          wide: true,
-          foot: FieldFoot(
-            section: 'protection',
-            field: 'massDeletePercent',
-            text: (v) => s.percent(v! as int),
-          ),
-          child: MsStack(
-            gap: 8,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+        MsList(
+          children: [
+            MsSettingRow(
+              title: s.ratio,
+              description: s.ratioHint,
+              below: MsStack(
+                gap: 8,
                 children: [
-                  Expanded(
-                    child: MsSlider(
-                      value: pct.clamp(1, 100).toDouble(),
-                      min: 1,
-                      max: 100,
-                      step: 1,
-                      semanticLabel: s.ratioSlider,
-                      semanticFormatter: (v) => s.percent(v.round()),
-                      onChanged: (v) => d.set('protection', 'massDeletePercent', v.round()),
-                    ),
+                  Row(
+                    spacing: PixelScope.of(context).d(12),
+                    children: [
+                      Expanded(
+                        child: MsSlider(
+                          value: pct.clamp(1, 100).toDouble(),
+                          min: 1,
+                          max: 100,
+                          step: 1,
+                          semanticLabel: s.ratioSlider,
+                          semanticFormatter: (v) => s.percent(v.round()),
+                          onChanged: (v) => d.set('protection', 'massDeletePercent', v.round()),
+                        ),
+                      ),
+                      NumberInput(
+                        section: 'protection',
+                        field: 'massDeletePercent',
+                        semanticLabel: s.ratio,
+                        unit: '%',
+                      ),
+                    ],
                   ),
-                  const PixelGap(12, 0),
-                  NumberInput(
+                  ?example,
+                  ?fieldFoot(
+                    context,
                     section: 'protection',
                     field: 'massDeletePercent',
-                    width: 80,
-                    semanticLabel: s.ratio,
+                    text: (v) => s.percent(v! as int),
                   ),
-                  const PixelGap(8, 0),
-                  MsText(s.unitPercentFiles, tone: MsTextTone.secondary),
                 ],
               ),
-              ?example,
-            ],
-          ),
-        ),
-        NumberSetting(
-          section: 'protection',
-          field: 'massDeleteMinFiles',
-          label: s.minFiles,
-          hint: s.minFilesHint,
-          unit: s.unitFiles,
-          text: (v) => context.s.fmt.number(v! as int),
-          last: true,
+            ),
+            NumberSetting(
+              section: 'protection',
+              field: 'massDeleteMinFiles',
+              label: s.minFiles,
+              hint: s.minFilesHint,
+              unit: s.unitFiles,
+              text: (v) => context.s.fmt.number(v! as int),
+            ),
+          ],
         ),
         OwnValuesAlert(
           section: 'protection',
@@ -291,8 +287,7 @@ class StatsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.s.admin;
-    return SectionPanel(
-      title: s.stats,
+    return MsList(
       children: [
         NumberSetting(
           section: 'stats',
@@ -301,7 +296,6 @@ class StatsSection extends StatelessWidget {
           hint: s.statsKeptHint,
           unit: s.unitSessions,
           text: (v) => '$v',
-          last: true,
         ),
       ],
     );

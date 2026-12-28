@@ -7,7 +7,7 @@ import 'harness.dart';
 
 /// Button with the accessible label [label] (icons, «Copy …»).
 Finder msButtonSem(String label) => find.byWidgetPredicate(
-  (w) => w is MsButton && w.semanticLabel == label,
+  (w) => w is MsButton && (w.semanticLabel ?? w.label) == label,
   description: 'pulsante [$label]',
 );
 
@@ -24,10 +24,10 @@ bool disabled(WidgetTester t, Finder f) => t.widget<MsButton>(f.first).onPressed
 
 /// Titles of the notifications shown.
 List<String> toasts(WidgetTester t) => [
-  for (final w in t.widgetList<MsToast>(find.byType(MsToast))) w.title,
+  for (final w in t.widgetList<MsToast>(find.byType(MsToast))) w.data.text,
 ];
 
 /// Texts of the notifications shown (subtitles).
 List<String?> toastTexts(WidgetTester t) => [
-  for (final w in t.widgetList<MsToast>(find.byType(MsToast))) w.text,
+  for (final w in t.widgetList<MsToast>(find.byType(MsToast))) w.data.detail,
 ];

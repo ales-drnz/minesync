@@ -1,12 +1,12 @@
 // The app: router, theme (light/dark/system) and language from the state,
-// texts, popup notifications. Pages live inside the frame (shell/).
+// texts, popup notifications, what the pieces of ms_views need. Pages live inside the frame (shell/).
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ms_ui/ms_ui.dart';
+import 'package:ms_views/ms_views.dart' show ViewsScope;
 
 import 'l10n/l10n.dart';
 import 'router.dart';
-import 'shell/feedback.dart';
 import 'state/hub_state.dart';
 
 class HubWebApp extends StatefulWidget {
@@ -22,7 +22,6 @@ class HubWebApp extends StatefulWidget {
 }
 
 class _HubWebAppState extends State<HubWebApp> {
-  final toasts = MsToastController();
   GoRouter? _own;
   GoRouter get router => widget.router ?? (_own ??= buildRouter());
 
@@ -56,7 +55,6 @@ class _HubWebAppState extends State<HubWebApp> {
   @override
   void dispose() {
     widget.state.removeListener(_onState);
-    toasts.dispose();
     _own?.dispose();
     super.dispose();
   }
@@ -70,7 +68,7 @@ class _HubWebAppState extends State<HubWebApp> {
       child: WidgetsApp.router(
         routerConfig: router,
         title: hubName ?? 'MineSync',
-        color: pratoDark.accent,
+        color: pratoDark.primary,
         debugShowCheckedModeBanner: false,
         builder: (context, child) {
           final theme = widget.state.themeFor(MediaQuery.platformBrightnessOf(context));
@@ -78,13 +76,11 @@ class _HubWebAppState extends State<HubWebApp> {
             strings: strings,
             child: MsTheme(
               data: theme,
-              child: ToastScope(
-                controller: toasts,
-                child: MsToastHost(
-                  controller: toasts,
-                  closeLabel: strings.actions.close,
-                  child: child!,
-                ),
+              child: ViewsScope(
+                strings: strings,
+                now: widget.state.now,
+                localTime: widget.state.localTime,
+                child: ToastScope(closeLabel: strings.actions.close, child: child!),
               ),
             ),
           );

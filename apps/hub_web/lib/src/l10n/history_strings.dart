@@ -46,6 +46,7 @@ abstract final class HistoryStrings {
   String get colIntact;
   String get colAction;
   String chunksOf(String bad, String total);
+  String sizeChange(String before, String after);
   String get noIntact;
   String get needsAdmin;
   String get restoreIntact;
@@ -146,6 +147,8 @@ final class _It implements HistoryStrings {
   String get colAction => 'Azione';
   @override
   String chunksOf(String bad, String total) => '$bad su $total';
+  @override
+  String sizeChange(String before, String after) => 'da $before a $after';
   @override
   String get noIntact => 'nessuna';
   @override
@@ -261,6 +264,8 @@ final class _En implements HistoryStrings {
   String get colAction => 'Action';
   @override
   String chunksOf(String bad, String total) => '$bad of $total';
+  @override
+  String sizeChange(String before, String after) => 'from $before to $after';
   @override
   String get noIntact => 'none';
   @override

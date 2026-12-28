@@ -8,7 +8,7 @@ import 'package:ms_ui/ms_ui.dart';
 
 import '../../../api/hub_api.dart';
 import '../../../l10n/l10n.dart';
-import '../../../shell/feedback.dart';
+import '../../../widgets/feedback.dart';
 import 'patch.dart';
 
 /// A group of fields that are inherited or customized together.
@@ -135,61 +135,43 @@ class _OverridesPanelState extends State<OverridesPanel> {
     }
   }
 
-  Widget _num(String k, {String? unit, double width = 72}) {
-    final g = PixelScope.of(context);
-    return MsRow(
-      gap: 8,
-      wrap: false,
-      children: [
-        SizedBox(
-          width: g.d(width),
-          child: MsTextInput(
-            controller: _c[k],
-            mono: true,
-            error: _errors.containsKey(k),
-            keyboardType: TextInputType.number,
-            semanticLabel: context.s.server.admin.fieldLabel(k),
-          ),
-        ),
-        if (unit != null) MsText(unit, tone: MsTextTone.secondary),
-      ],
-    );
-  }
+  Widget _num(String k, {String? unit}) => MsTextInput(
+    controller: _c[k],
+    semanticLabel: context.s.server.admin.fieldLabel(k),
+    width: 88,
+    unit: unit,
+    error: _errors[k],
+    keyboardType: TextInputType.number,
+  );
 
-  Widget _row(_Group grp, String label, String inherited, Widget Function() custom) {
+  Widget _switch(String label, {required bool value, required ValueChanged<bool> onChanged}) => Row(
+    spacing: PixelScope.of(context).d(12),
+    children: [
+      MsSwitch(value: value, semanticLabel: label, onChanged: onChanged),
+      Expanded(child: ExcludeSemantics(child: MsText(label))),
+    ],
+  );
+
+  Widget _row(_Group grp, String label, String inherited, List<Widget> Function() custom) {
     final a = context.s.server.admin;
     final on = _custom.contains(grp);
-    final errs = [for (final k in _fields[grp]!.$2) ?_errors[k]];
-    // label on the left centered on the selector (40), choice and values on the
-    // right
-    return MsKeyRow(
-      label: label,
-      line: MsLine.toggle,
-      compact: false,
-      child: MsStack(
-        gap: 8,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          MsRow(
-            gap: 12,
-            children: [
-              MsSegmented<bool>(
-                semanticLabel: a.originOf(label),
-                value: on,
-                segments: [
-                  MsSegment(value: false, label: a.inherit),
-                  MsSegment(value: true, label: a.customize),
-                ],
-                onChanged: (v) => setState(() => v ? _custom.add(grp) : _custom.remove(grp)),
-              ),
-              if (!on) MsText(inherited, tone: MsTextTone.secondary),
-            ],
-          ),
-          if (on) custom(),
-          MsText.small(on ? a.globalIs(inherited) : a.fromGlobal, tone: MsTextTone.tertiary),
-          for (final e in errs) MsFieldError(e),
+    return MsSettingRow(
+      title: label,
+      description: on ? a.globalIs(inherited) : a.fromGlobal,
+      value: on ? null : inherited,
+      wideControl: true,
+      control: MsSegmented<bool>(
+        semanticLabel: a.originOf(label),
+        value: on,
+        segments: [
+          MsSegment(value: false, label: a.inherit),
+          MsSegment(value: true, label: a.customize),
         ],
+        onChanged: (v) => setState(() => v ? _custom.add(grp) : _custom.remove(grp)),
       ),
+      below: on
+          ? MsStack(gap: 8, crossAxisAlignment: CrossAxisAlignment.start, children: custom())
+          : null,
     );
   }
 
@@ -198,96 +180,82 @@ class _OverridesPanelState extends State<OverridesPanel> {
     final s = context.s;
     final a = s.server.admin;
     final i = inh;
-    return MsPanel(
-      title: a.overridesTitle,
-      // note on the left, action on the right
-      foot: [
-        Row(
+    return MsStack(
+      children: [
+        MsSectionHead(a.overridesTitle),
+        MsList(
           children: [
-            Expanded(child: MsText.small(a.overridesNote, tone: MsTextTone.secondary)),
-            const PixelGap(16, 0),
-            MsButton(
-              label: s.actions.save,
-              variant: MsButtonVariant.primary,
-              loading: _busy,
-              onPressed: _busy ? null : _save,
+            _row(
+              _Group.autosave,
+              a.autosave,
+              a.minutes(i.sessions.autosaveMinutes),
+              () => [_num('autosaveMinutes', unit: a.minutesUnit)],
             ),
-          ],
-        ),
-      ],
-      child: MsKeyList(
-        children: [
-          _row(
-            _Group.autosave,
-            a.autosave,
-            a.minutes(i.sessions.autosaveMinutes),
-            () => _num('autosaveMinutes', unit: a.minutesUnit),
-          ),
-          _row(
-            _Group.autostop,
-            a.autostop,
-            i.sessions.autostop ? a.autostopOn(i.sessions.autostopMinutes) : a.off,
-            () => MsStack(
-              gap: 8,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                MsSwitch(
+            _row(
+              _Group.autostop,
+              a.autostop,
+              i.sessions.autostop ? a.autostopOn(i.sessions.autostopMinutes) : a.off,
+              () => [
+                _switch(
+                  a.autostopSwitch,
                   value: _autostop,
-                  label: a.autostopSwitch,
                   onChanged: (v) => setState(() => _autostop = v),
                 ),
                 if (_autostop) _num('autostopMinutes', unit: a.autostopUnit),
               ],
             ),
-          ),
-          _row(
-            _Group.crash,
-            a.crashRestarts,
-            '${i.sessions.crashRestarts}',
-            () => _num('crashRestarts'),
-          ),
-          _row(
-            _Group.port,
-            a.portTest,
-            i.sessions.portTest ? a.on : a.off,
-            () => MsSwitch(
-              value: _portTest,
-              label: a.portTestSwitch,
-              onChanged: (v) => setState(() => _portTest = v),
+            _row(
+              _Group.crash,
+              a.crashRestarts,
+              '${i.sessions.crashRestarts}',
+              () => [_num('crashRestarts')],
             ),
-          ),
-          _row(
-            _Group.retention,
-            a.retention,
-            a.retentionValue(i.history.keepLast, i.history.keepHours, i.history.keepDays),
-            () => MsStack(
-              gap: 8,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+            _row(
+              _Group.port,
+              a.portTest,
+              i.sessions.portTest ? a.on : a.off,
+              () => [
+                _switch(
+                  a.portTestSwitch,
+                  value: _portTest,
+                  onChanged: (v) => setState(() => _portTest = v),
+                ),
+              ],
+            ),
+            _row(
+              _Group.retention,
+              a.retention,
+              a.retentionValue(i.history.keepLast, i.history.keepHours, i.history.keepDays),
+              () => [
                 _num('keepLast', unit: a.keepLastUnit),
                 _num('keepHours', unit: a.keepHoursUnit),
                 _num('keepDays', unit: a.keepDaysUnit),
               ],
             ),
-          ),
-          _row(
-            _Group.protection,
-            a.protection,
-            a.protectionValue(
-              (i.protection.massDeleteRatio * 100).round(),
-              i.protection.massDeleteMinFiles,
-            ),
-            () => MsStack(
-              gap: 8,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+            _row(
+              _Group.protection,
+              a.protection,
+              a.protectionValue(
+                (i.protection.massDeleteRatio * 100).round(),
+                i.protection.massDeleteMinFiles,
+              ),
+              () => [
                 _num('massDeleteRatio', unit: a.ratioUnit),
                 _num('massDeleteMinFiles', unit: a.minFilesUnit),
               ],
             ),
+          ],
+        ),
+        MsSplitRow(
+          start: MsText(a.overridesNote, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
+          end: MsButton(
+            label: s.actions.save,
+            variant: MsButtonVariant.primary,
+            loading: _busy,
+            onPressed: _busy ? null : _save,
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

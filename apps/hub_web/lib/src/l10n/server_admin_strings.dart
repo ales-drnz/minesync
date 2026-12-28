@@ -107,11 +107,11 @@ final class _It implements ServerAdminStrings {
   @override
   String renamed(String name) => 'Nome cambiato in $name';
   @override
-  String get idLabel => 'id';
+  String get idLabel => 'ID';
   @override
   String get profile => 'Profilo';
   @override
-  String get readOnly => 'sola lettura';
+  String get readOnly => 'Sola lettura';
   @override
   String get profileHint =>
       'Scelto alla creazione. Determina il profilo da cui vengono ereditate le esclusioni.';
@@ -128,7 +128,7 @@ final class _It implements ServerAdminStrings {
   @override
   String originOf(String what) => '$what: origine';
   @override
-  String get fromGlobal => "dal valore globale dell'hub";
+  String get fromGlobal => "Dal valore globale dell'hub";
   @override
   String globalIs(String v) => 'Globale: $v';
   @override
@@ -189,9 +189,9 @@ final class _It implements ServerAdminStrings {
   @override
   String get exclusionsTitle => 'Esclusioni';
   @override
-  String get system => 'di sistema';
+  String get system => 'Di sistema';
   @override
-  String get fromProfile => 'dal profilo';
+  String get fromProfile => 'Dal profilo';
   @override
   String moreFromProfile(int n, String profile) => '… altre $n dal profilo $profile';
   @override
@@ -269,11 +269,11 @@ final class _En implements ServerAdminStrings {
   @override
   String renamed(String name) => 'Renamed to $name';
   @override
-  String get idLabel => 'id';
+  String get idLabel => 'ID';
   @override
   String get profile => 'Profile';
   @override
-  String get readOnly => 'read only';
+  String get readOnly => 'Read only';
   @override
   String get profileHint =>
       'Chosen at creation. Determines the profile the exclusions are inherited from.';
@@ -290,7 +290,7 @@ final class _En implements ServerAdminStrings {
   @override
   String originOf(String what) => '$what: source';
   @override
-  String get fromGlobal => 'from the hub global value';
+  String get fromGlobal => 'From the hub global value';
   @override
   String globalIs(String v) => 'Global: $v';
   @override
@@ -351,9 +351,9 @@ final class _En implements ServerAdminStrings {
   @override
   String get exclusionsTitle => 'Exclusions';
   @override
-  String get system => 'system';
+  String get system => 'System';
   @override
-  String get fromProfile => 'from the profile';
+  String get fromProfile => 'From the profile';
   @override
   String moreFromProfile(int n, String profile) => '… $n more from the $profile profile';
   @override

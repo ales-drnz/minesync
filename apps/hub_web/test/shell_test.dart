@@ -58,8 +58,8 @@ void main() {
     await settle(t);
     expect(documentTitle(t), 'Telegram (Homelab)');
     expect(t.state(area), same(page));
-    // the search at the top of the sections bar, as in the app settings
-    final sidebar = t.getRect(find.byType(MsSidebar));
+    // the search above the sections, as in the app settings
+    final sidebar = t.getRect(find.byType(MsSectionedPage<AdminSection?>));
     final search = t.getRect(find.byType(MsTextInput).first);
     expect(sidebar.contains(search.center), isTrue);
     expect(search.top, lessThan(t.getRect(find.byType(MsNavItem).first).top));
@@ -155,11 +155,11 @@ void main() {
   testWidgets('pill: live with latency, offline, connecting', (t) async {
     final s = testState();
     await pumpHub(t, s);
-    expect(find.byWidgetPredicate((w) => w is MsLive && w.label == '18 ms'), findsOneWidget);
+    expect(find.byWidgetPredicate((w) => w is MsConnection && w.label == '18 ms'), findsOneWidget);
     s.debugSet(connection: HubConnection.offline);
     await t.pump();
     expect(
-      find.byWidgetPredicate((w) => w is MsLive && w.label == 'Offline' && !w.online),
+      find.byWidgetPredicate((w) => w is MsConnection && w.label == 'Offline' && !w.online),
       findsOneWidget,
     );
     expect(msText('Hub non raggiungibile'), findsOneWidget);
@@ -196,7 +196,7 @@ void main() {
     );
   });
 
-  testWidgets('golden: header at 600 px (two rows)', (t) async {
+  testWidgets('golden: frame at 600 px (navigation at the bottom)', (t) async {
     await expectHubGolden(
       t,
       'shell_narrow',

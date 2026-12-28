@@ -60,7 +60,7 @@ void main() {
     await settle(t);
     expect(fakePlatform(s).copied, [sampleDownloads().files[1].sha256]);
     expect(
-      find.byWidgetPredicate((w) => w is MsToast && w.title == 'Copiato negli appunti'),
+      find.byWidgetPredicate((w) => w is MsToast && w.data.text == 'Copiato negli appunti'),
       findsOneWidget,
     );
   });

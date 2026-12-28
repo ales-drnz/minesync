@@ -16,13 +16,13 @@ class ChangeCounts extends StatelessWidget {
     return Semantics(
       label: s.changesLabel(stats.added, stats.changed, stats.removed),
       excludeSemantics: true,
-      child: MsRow(
-        gap: 8,
-        wrap: false,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: PixelScope.of(context).d(8),
         children: [
-          MsText.mono('+${stats.added}', tone: MsTextTone.ok),
-          MsText.mono('~${stats.changed}', tone: MsTextTone.warn),
-          MsText.mono('−${stats.removed}', tone: MsTextTone.err),
+          MsText('+${stats.added}', role: MsTextRole.mono, tone: MsTextTone.free),
+          MsText('~${stats.changed}', role: MsTextRole.mono, tone: MsTextTone.stale),
+          MsText('−${stats.removed}', role: MsTextRole.mono, tone: MsTextTone.error),
         ],
       ),
     );
