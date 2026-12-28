@@ -10,10 +10,13 @@ What you need:
 
 - a machine that is always on (a NAS or a small home server), Linux on
   amd64 or arm64, with Docker and Compose;
-- a ZeroTier network managed by ZTNET (the Compose example can run ZTNET
-  too) and a ZTNET API token;
+- a ZeroTier network (ZeroTier 1.14 or newer) managed by ZTNET, and a ZTNET
+  API token. The Compose example can run ZTNET too;
 - a **local** disk for `/data` (ext4, btrfs, …), never SMB/NFS: the hub
   relies on atomic renames and `fsync`.
+
+The web pages work in any current browser. They run as WebAssembly where the
+browser supports it, and as JavaScript elsewhere.
 
 ## Docker Compose with ZeroTier
 
@@ -116,6 +119,21 @@ owns the namespace, or run the hub with `user: "0"`, `cap_drop: [ALL]`,
 shows it in Admin › System and keeps running. Names in the zone are always
 accepted as `Host`, also with `MINESYNC_DNS_ADDR: off`.
 
+## Telegram
+
+The hub can tell your group what happens through a bot of yours. Create one
+with @BotFather, then paste its token in Admin › Telegram, choose the chat and
+send a test message. The bot:
+
+- says when a server opens and when it closes;
+- warns when a live session stops saving (after 30 minutes by default) or when
+  the disk of the hub is filling up;
+- answers `/status` with every server, who hosts it, who is online and the
+  address to join, only in the chat you chose.
+
+Each kind of message can be switched off. In a group with topics, each server
+can have its own topic, and `/status` there answers for that server only.
+
 ## Allowed hosts
 
 To block DNS rebinding the hub answers only when the `Host` header is an IP
@@ -141,6 +159,22 @@ create, rename and delete servers, restore versions, force a lock, delete
 generations, clean up the disk and change settings. While ZTNET is down,
 members already known stay recognised for `members.trustHours` (24 h by
 default).
+
+## Privacy
+
+- The hub is reachable only from inside your ZeroTier network, as long as you
+  do not publish its port.
+- People are recognised by their ZeroTier membership. There are no accounts or
+  passwords, and the ZTNET token never leaves the hub.
+- Worlds stay on your hub and on the PCs of whoever hosts.
+- The app connects to your hub, and to Modrinth for mods. A modpack can also
+  name files on GitHub or GitLab. To install a server, or to set up the official
+  launcher, the app connects to Mojang or to the site of the loader.
+- The hub connects to ZTNET, and to Telegram if you turn the bot on. It also
+  tests the game port on the PC of the host.
+- The web pages load everything from the hub.
+- Updates of the app come from your hub, and their signature is checked before
+  they run.
 
 ## Upgrading
 
@@ -215,11 +249,13 @@ Open `http://<hub-ip>:8084/admin` as an admin. Every change applies live
 (no restart) and is saved automatically; each field shows its default and a
 *Restore* button.
 
+<picture><img src="../../imgs/figures/hub-admin.webp" width="100%" alt="The Admin area in a browser, with its sections and the settings of one of them"></picture>
+
 | Section | What it controls |
 |---|---|
 | General | hub name (shown in the apps), language of the bot and of clients without a choice |
 | Access and members | ZTNET status and refresh, members, roles; trust window and refresh period |
-| History and disk | retention (last 30 generations, all of the last 24 hours, one a day for 7 days), free-space floor (max of 1 GiB and 2 % of the volume by default), cleanup now |
+| History and disk | retention (last 30 generations, all of the last 24 hours, one a day for 7 days), free-space floor (max of 1 GiB and 2 % of the volume by default), cleanup now, which first shows what it would remove |
 | Game sessions | autosave every 5 minutes, crash restarts (2), stop when empty (30 minutes), port test |
 | Protection | mass-delete guard: a push removing more than half of the files is refused when the server has at least 20 files |
 | Exclusions | default exclusions of the `minecraft` and `generic` profiles, with a tester |

@@ -61,6 +61,8 @@ You can change hub at any time from Settings.
 
 ## Playing
 
+<picture><img src="../../imgs/figures/server.webp" width="100%" alt="The page of a server someone else is hosting: who is playing, the address to join and what is on this PC"></picture>
+
 On a server's page (tabs *Overview*, *Mods*, *History*; *More* holds the
 manual download, upload, integrity check and open folder):
 
@@ -76,8 +78,10 @@ manual download, upload, integrity check and open folder):
 - **Someone is playing**: the page shows who and the address to join (open
   Minecraft, *Multiplayer*, *Add Server*, paste it). *Tell me when it is
   free* sends a desktop notification.
-- **Stale**: the host's app has stopped sending signs of life. Wait for them,
-  or force it (two confirmations; for a live host, admins only). At most the
+- **Not responding**: the host's app has sent no sign of life for 90 seconds.
+  Wait for them, or take the server over: anyone can, after two
+  confirmations. While the host still answers, only an admin can force it. On
+  the PC that was hosting, *Resume* picks the session up again. At most the
   minutes since their last save are lost.
 
 While you host, the server's page becomes the session: the steps, the
@@ -102,6 +106,15 @@ The friends' address is your ZeroTier IP and port (the *direct IP*), or, if
 the hub's DNS is on, a fixed name like `zerotier.survival.internal` that
 always points to the current host.
 
+### What happens in a save
+
+<picture><img src="../../imgs/figures/autosave.svg" width="100%" alt="One save in seven steps: the app asks the hub if it is up, sends save-off and save-all flush, waits until the files are still, copies what changed, sends save-on, then uploads. The game goes on all the time. Below, what happens when a step fails, and after how long"></picture>
+
+The copy is made on your disk first, so the server goes back to writing the
+world before the upload starts. If the hub does not answer, the app tries
+again every 15 seconds. If it is still down 90 seconds after you stop, your
+files stay on this PC and the next Play uploads them.
+
 ### Local changes
 
 If your copy has changes that never reached the hub and someone else played
@@ -121,18 +134,32 @@ is playing: it creates a new version identical to the old one, so nothing is
 ever lost. The hub web UI's history also offers a ZIP of any version, the
 restore of a single damaged file, and (admins) deleting old versions.
 
+By default the hub keeps the last 30 versions, all those of the last 24 hours
+and one a day for 7 days. Admins change this in the Admin area.
+
+<picture><img src="../../imgs/figures/pieces.svg" width="100%" alt="A region file of 7 MiB, drawn to scale, is cut in 13 pieces. In the next version three of them changed, so the hub stores 16 pieces for two versions and the upload is 1.8 MiB. Files from 2 MiB up are cut, in pieces of 256 KiB to 2 MiB"></picture>
+
+A version stores only the pieces that no other version has, so many versions
+of a world take little more room than the changes between them.
+
 ## Settings
 
 Settings apply to this PC only; the rules shared by everyone are in the hub's
 Admin area.
 
-- **General**: hub, language, theme and style, interface size, less motion,
+- **General**: hub, language (English or Italian), light or dark theme, style
+  (two palettes, *Prato* and *Abisso*), interface size, less motion,
   start with the computer, keep running in the background when the window is
   closed (a running server stays on), desktop notifications.
 - **Network**: upload bandwidth limit while playing (automatic = 70 % of the
   measured speed, a percentage, a fixed KB/s, or none).
 - **Info**: version, automatic updates, *Check now*, *Copy diagnostic info*
   (paste it to whoever runs the hub).
+
+<picture><img src="../../imgs/figures/light.webp" width="100%" alt="The home of the app in the light theme"></picture>
+
+The app works with the keyboard and with a screen reader, and a state is
+never shown by its colour alone.
 
 The configuration is `config.json` in `%APPDATA%\MineSync` (Windows),
 `~/Library/Application Support/MineSync` (macOS) or `~/.config/minesync`
@@ -188,7 +215,8 @@ this PC as an authorised member.
 
 **Port closed.** The hub tests the host's game port (25565 by default) for
 3 minutes after the server starts. If it reports "Port closed", allow Java
-through this PC's firewall for the ZeroTier network (on Windows, the
+through this PC's firewall for the ZeroTier network (on Linux with ufw,
+`sudo ufw allow 25565/tcp`; on Windows, the
 ZeroTier network is often classified as *Public*: allow Java there or make
 the network *Private*), and check `server-port` in `server.properties`.
 *Try again* reruns the test.
