@@ -28,8 +28,10 @@ ARG BUILDPLATFORM=linux/amd64
 # it from here. FLUTTER_COMMIT is the tag's commit, checked below: change them
 # together. The pub workspace contains Flutter packages: even the hub,
 # which is pure Dart, is resolved with `flutter pub get` and Flutter's Dart.
-ARG FLUTTER_VERSION=3.50.4
-ARG FLUTTER_COMMIT=fd84ba6db81a704a5cc59ea539c3ecc244c930b3
+# Not 3.50 yet: on Linux arm64 what its Dart compiles asks for glibc 2.34, and
+# MineSync runs from 2.31.
+ARG FLUTTER_VERSION=3.47.5
+ARG FLUTTER_COMMIT=6a19cca56475dbfba1478ee68d7bd0c2ef891da1
 ARG DEBIAN_IMAGE=debian:12-slim
 ARG RUNTIME_IMAGE=gcr.io/distroless/cc-debian12:nonroot
 
