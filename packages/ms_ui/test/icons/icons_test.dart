@@ -6,6 +6,7 @@ import 'package:ms_ui/ms_ui.dart';
 import 'package:ms_ui/src/icons/icon_data.dart' show logoLayout;
 
 import '../../tool/export_icon.dart' as exporter;
+import '../support/golden.dart';
 
 String get _dart =>
     Platform.resolvedExecutable.contains('flutter') ? 'dart' : Platform.resolvedExecutable;
@@ -19,7 +20,7 @@ void main() {
   test('icons: unique names, 8 × 8, none empty', () {
     final names = {for (final i in MsIcons.values) i.name};
     expect(names.length, MsIcons.values.length);
-    expect(MsIcons.values.length, 52);
+    expect(MsIcons.values.length, 55);
     for (final i in MsIcons.values) {
       expect((i.width, i.height), (8, 8), reason: i.name);
       expect(i.runs, isNotEmpty, reason: i.name);
@@ -28,8 +29,8 @@ void main() {
         expect(i.runs[k + 1], lessThan(8), reason: i.name);
       }
     }
-    expect(MsIcons.play.filled(2, 0), isTrue);
-    expect(MsIcons.play.filled(3, 0), isFalse);
+    expect(MsIcons.play.filled(1, 0), isTrue);
+    expect(MsIcons.play.filled(2, 0), isFalse);
   });
 
   test('logo: drawings and scales as in the canvas', () {
@@ -102,56 +103,24 @@ void main() {
     }
   });
 
-  testWidgets('MsIcon: decorative without label, current colour', (t) async {
+  testWidgets('MsIcon: silent without a label, in the colour around it', (t) async {
     final handle = t.ensureSemantics();
-    await t.pumpWidget(
-      const MsTheme(
-        data: MsThemeData(),
-        child: Directionality(
-          textDirection: TextDirection.ltr,
-          child: Row(
-            children: [
-              MsIcon(MsIcons.play),
-              MsIcon(MsIcons.stop, semanticLabel: 'Ferma'),
-              MsLogo(),
-            ],
-          ),
-        ),
+    await show(
+      t,
+      const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          MsIcon(MsIcons.play),
+          MsIcon(MsIcons.stop, semanticLabel: 'Stop'),
+        ],
       ),
     );
-    expect(find.bySemanticsLabel('Ferma'), findsOneWidget);
-    expect(find.bySemanticsLabel('MineSync'), findsOneWidget);
-    final ctx = t.element(find.byType(MsIcon).first);
-    expect(MsIcon.currentColor(ctx), pratoDark.text);
+    expect(find.bySemanticsLabel('Stop'), findsOneWidget);
+    expect(t.getSize(find.byType(MsIcon).first), const Size(24, 24));
+    expect((await pixels(t)).colors, {
+      pratoDark.surface.toARGB32(),
+      pratoDark.onSurface.toARGB32(),
+    });
     handle.dispose();
-  });
-
-  testWidgets('without size the icon takes its size from IconTheme', (t) async {
-    t.view.devicePixelRatio = 1.5;
-    addTearDown(t.view.reset);
-    late double got;
-    await t.pumpWidget(
-      MediaQuery(
-        data: const MediaQueryData(devicePixelRatio: 1.5),
-        child: MsTheme(
-          data: const MsThemeData(),
-          child: Builder(
-            builder: (c) {
-              final unit = PixelScope.of(c).unit;
-              return IconTheme(
-                data: IconThemeData(size: 32 / 2 * unit),
-                child: Builder(
-                  builder: (c2) {
-                    got = MsIcon.sizeOf(c2, null);
-                    return const SizedBox();
-                  },
-                ),
-              );
-            },
-          ),
-        ),
-      ),
-    );
-    expect(got, 32);
   });
 }

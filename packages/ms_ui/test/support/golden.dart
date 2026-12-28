@@ -1,27 +1,32 @@
-// Support for the ms_ui goldens: goldens at physical resolution at
-// fractional dprs and a check that the geometry uses only solid colours
-// of the scheme (no blurred pixels).
+// Support for the tests of ms_ui: fonts, a host with the theme, goldens and
+// pixels.
 //
-//   flutter test --update-goldens   regenerates the goldens
-//   flutter test                    compares (zero tolerance)
+//   TZ=UTC flutter test --update-goldens   makes the goldens again
+//   TZ=UTC flutter test                    compares them, with no tolerance
 //
-// Goldens are generated and compared on Linux (flutter_tester): the text
-// of vector fonts is rasterised differently elsewhere.
+// Goldens are made and compared on Linux: elsewhere text is drawn differently.
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:ms_ui/ms_ui.dart';
 
-/// The dprs on which the design is verified: 100, 125, 150, 200 %.
-const goldenDprs = [1.0, 1.25, 1.5, 2.0];
+/// The scales the steps are checked on.
+const dprs = [1.0, 1.25, 1.5, 1.75, 2.0];
 
-/// Loads the package fonts into the test engine.
+/// The four looks, with the name of their golden.
+const looks = {
+  'prato_dark': MsThemeData(),
+  'prato_light': MsThemeData(brightness: Brightness.light),
+  'abisso_dark': MsThemeData(palette: MsPalette.abisso),
+  'abisso_light': MsThemeData(palette: MsPalette.abisso, brightness: Brightness.light),
+};
+
+/// Loads the fonts of the package into the test engine.
 Future<void> loadMsFonts() async {
-  Future<void> fam(String name, List<String> files) async {
+  Future<void> family(String name, List<String> files) async {
     final l = FontLoader('packages/ms_ui/$name');
     for (final f in files) {
       l.addFont(rootBundle.load('packages/ms_ui/assets/fonts/$f'));
@@ -29,131 +34,117 @@ Future<void> loadMsFonts() async {
     await l.load();
   }
 
-  await fam('AtkinsonHyperlegible', [
+  await family('AtkinsonHyperlegible', [
     'AtkinsonHyperlegible-Regular.ttf',
     'AtkinsonHyperlegible-Bold.ttf',
   ]);
-  await fam('JetBrainsMono', ['JetBrainsMono-wght.ttf']);
+  await family('JetBrainsMono', ['JetBrainsMono-wght.ttf']);
 }
 
-const _capKey = Key('ms-golden-capture');
+const _capture = Key('ms-capture');
 
-/// Hosts [child] with theme and grid for [dpr], on a solid background.
-Widget goldenHost(double dpr, Widget child, {MsThemeData theme = const MsThemeData()}) =>
-    Directionality(
-      textDirection: TextDirection.ltr,
-      child: MediaQuery(
-        data: MediaQueryData(devicePixelRatio: dpr),
-        child: MsTheme(
-          data: theme,
-          child: Align(
-            alignment: Alignment.topLeft,
-            child: RepaintBoundary(
-              key: _capKey,
-              child: ColoredBox(
-                color: theme.colors.bg,
-                child: Padding(padding: const EdgeInsets.all(8), child: child),
-              ),
-            ),
-          ),
-        ),
+/// [child] at the top left of a window of [size] with [theme].
+Widget host(
+  Widget child, {
+  MsThemeData theme = const MsThemeData(),
+  double dpr = 1,
+  Size size = const Size(1200, 900),
+  double textScale = 1,
+  bool overlay = false,
+}) {
+  final body = Align(
+    alignment: Alignment.topLeft,
+    child: RepaintBoundary(
+      key: _capture,
+      child: ColoredBox(
+        color: theme.colors.surface,
+        child: Padding(padding: const EdgeInsets.all(8), child: child),
       ),
-    );
+    ),
+  );
+  return Directionality(
+    textDirection: TextDirection.ltr,
+    child: MediaQuery(
+      data: MediaQueryData(
+        size: size,
+        devicePixelRatio: dpr,
+        textScaler: TextScaler.linear(textScale),
+      ),
+      child: MsTheme(data: theme, child: overlay ? _app(body) : body),
+    ),
+  );
+}
 
-/// Prepares the tester view for [dpr] and a logical surface [size].
-void setGoldenView(WidgetTester t, double dpr, {Size size = const Size(1200, 900)}) {
+/// The keys of an app, as `WidgetsApp` gives them, and an overlay.
+Widget _app(Widget body) => Shortcuts(
+  shortcuts: WidgetsApp.defaultShortcuts,
+  child: Actions(
+    actions: WidgetsApp.defaultActions,
+    child: FocusScope(
+      autofocus: true,
+      child: FocusTraversalGroup(child: Overlay.wrap(child: body)),
+    ),
+  ),
+);
+
+/// Sets the window of the tester.
+void setView(WidgetTester t, {double dpr = 1, Size size = const Size(1200, 900)}) {
   t.view
     ..devicePixelRatio = dpr
     ..physicalSize = size * dpr;
   addTearDown(t.view.reset);
 }
 
-/// Captures the host at physical resolution.
-Future<ui.Image> captureGolden(WidgetTester t) async {
-  final ro = t.renderObject<RenderRepaintBoundary>(find.byKey(_capKey));
-  return (await t.runAsync(() => ro.toImage(pixelRatio: t.view.devicePixelRatio)))!;
+/// Shows [child] in a window of [size], with an overlay.
+Future<void> show(
+  WidgetTester t,
+  Widget child, {
+  MsThemeData theme = const MsThemeData(),
+  Size size = const Size(1200, 900),
+  double textScale = 1,
+}) async {
+  setView(t, size: size);
+  await t.pumpWidget(host(child, theme: theme, size: size, textScale: textScale, overlay: true));
 }
 
-/// Non-premultiplied RGBA image.
-final class Px {
-  Px(this.width, this.height, this.rgba);
+/// What [host] shows, in physical pixels.
+Future<ui.Image> capture(WidgetTester t) async {
+  final box = t.renderObject<RenderRepaintBoundary>(find.byKey(_capture));
+  final dpr = t.view.devicePixelRatio;
+  // whole pixels: a last part of a pixel would be half clear
+  final size = Size((box.size.width * dpr).floor() / dpr, (box.size.height * dpr).floor() / dpr);
+  // the only way to the layer of a boundary without a new render object
+  // ignore: invalid_use_of_protected_member
+  final layer = box.layer! as OffsetLayer;
+  return (await t.runAsync(() => layer.toImage(Offset.zero & size, pixelRatio: dpr)))!;
+}
+
+/// Pixels as ARGB.
+final class Pixels {
+  Pixels(this.width, this.height, this._rgba);
+
   final int width;
   final int height;
-  final Uint8List rgba;
+  final Uint8List _rgba;
 
   int at(int x, int y) {
     final i = (y * width + x) * 4;
-    return (rgba[i + 3] << 24) | (rgba[i] << 16) | (rgba[i + 1] << 8) | rgba[i + 2];
+    return (_rgba[i + 3] << 24) | (_rgba[i] << 16) | (_rgba[i + 1] << 8) | _rgba[i + 2];
   }
+
+  /// Every colour there is.
+  Set<int> get colors => {
+    for (var y = 0; y < height; y++)
+      for (var x = 0; x < width; x++) at(x, y),
+  };
 }
 
-Future<Px> pixelsOf(WidgetTester t, ui.Image img) async {
-  final bd = (await t.runAsync(() => img.toByteData(format: ui.ImageByteFormat.rawStraightRgba)))!;
-  return Px(img.width, img.height, bd.buffer.asUint8List());
-}
-
-/// All the solid (opaque) colours of a scheme, plus transparent.
-Set<int> schemePalette(MsColors c, {Iterable<Color> extra = const []}) {
-  final all = <Color>[
-    c.bg, c.bg2, c.panel, c.panelHi, c.inset, c.overlay, c.text, c.text2, c.text3, //
-    c.pxLight, c.pxShadow, c.pxOutline, c.accent, c.accentHi, c.accentLo, c.accentHover,
-    c.onAccent, c.accentBg, c.accentInk, c.ok, c.onOk, c.okBg, c.warn, c.onWarn, c.warnBg,
-    c.err, c.onErr, c.errBg, c.errHi, c.errLo, c.errHover, c.info, c.onInfo, c.infoBg,
-    c.lockFree, c.lockPlay, c.lockStale, c.focus, c.focusHalo, c.sel, c.selText,
-    c.logoO, c.logoH, c.logoG, c.logoD, c.logoK, c.logoW, c.conBg, c.conText, c.conDim,
-    c.conInfo, c.conWarn, c.conErr, c.conJoin, c.conOk, c.conCmd, c.conWarnBg, c.conErrBg,
-    c.conHover, c.conMatch, c.conInput, c.conFocus, c.av1, c.av2, c.av3, c.av4, c.av5,
-    c.av6, c.av7, c.av8, ...extra,
-  ];
-  return {0x00000000, for (final x in all) x.toARGB32()};
-}
-
-/// Pixels outside [palette]: count and examples.
-({int bad, List<String> samples}) impurePixels(Px img, Set<int> palette) {
-  var bad = 0;
-  final samples = <String>[];
-  for (var y = 0; y < img.height; y++) {
-    for (var x = 0; x < img.width; x++) {
-      final c = img.at(x, y);
-      if (!palette.contains(c)) {
-        bad++;
-        if (samples.length < 8) samples.add('($x,$y)=#${c.toRadixString(16).padLeft(8, '0')}');
-      }
-    }
-  }
-  return (bad: bad, samples: samples);
-}
-
-/// Golden of [child] at every dpr of [goldenDprs], in
-/// `goldens/<name>/dpr_X.png` next to the test. With [pure] it also checks
-/// that there are no blurred pixels (use for geometry only, without vector
-/// text); [extraColors] are added to the allowed colours (e.g. the logo
-/// colours, outside the scheme).
-Future<void> expectGoldens(
-  WidgetTester t,
-  String name,
-  Widget child, {
-  MsThemeData theme = const MsThemeData(),
-  bool pure = false,
-  Iterable<Color> extraColors = const [],
-  Size size = const Size(1200, 900),
-}) async {
-  // pure geometry is checked without text, the only antialiased thing
-  debugHideText = pure;
-  addTearDown(() => debugHideText = false);
-  for (final dpr in goldenDprs) {
-    setGoldenView(t, dpr, size: size);
-    await t.pumpWidget(goldenHost(dpr, child, theme: theme));
-    await t.pump();
-    final img = await captureGolden(t);
-    if (pure) {
-      final r = impurePixels(
-        await pixelsOf(t, img),
-        schemePalette(theme.colors, extra: extraColors),
-      );
-      expect(r.bad, 0, reason: '$name dpr $dpr: ${r.samples}');
-    }
-    await expectLater(img, matchesGoldenFile('goldens/$name/dpr_${dpr.toStringAsFixed(2)}.png'));
-    img.dispose();
-  }
+Future<Pixels> pixels(WidgetTester t) async {
+  final image = await capture(t);
+  final bytes = (await t.runAsync(
+    () => image.toByteData(format: ui.ImageByteFormat.rawStraightRgba),
+  ))!;
+  final out = Pixels(image.width, image.height, bytes.buffer.asUint8List());
+  image.dispose();
+  return out;
 }

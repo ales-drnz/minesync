@@ -1,5 +1,5 @@
 // Generates lib/src/tokens.g.dart from tokens/tokens.json, the single source
-// of the tokens (the same as the design canvas and the web hub).
+// of the tokens (the same for the desktop app and the web hub).
 //   dart run tool/gen_tokens.dart          writes the file
 //   dart run tool/gen_tokens.dart --check  exits with 1 if the file is stale
 import 'dart:convert';
@@ -38,7 +38,7 @@ String generate(Map<String, Object?> t) {
   for (final n in names) {
     b
       ..writeln()
-      ..writeln('  /// --ms-$n')
+      ..writeln('  /// `$n`')
       ..writeln('  final Color ${camel(n)};');
   }
   b
@@ -55,7 +55,7 @@ String generate(Map<String, Object?> t) {
       ..writeln(');')
       ..writeln();
   }
-  void ints(String cls, String doc, Map<String, Object?> m, String prefix) {
+  void lengths(String cls, String doc, Map<String, Object?> m, String prefix) {
     b
       ..writeln('/// $doc')
       ..writeln('abstract final class $cls {');
@@ -69,30 +69,40 @@ String generate(Map<String, Object?> t) {
       ..writeln();
   }
 
-  ints(
-    'MsSpace',
-    'Spacings in design pixels (--ms-s-N).',
-    t['space']! as Map<String, Object?>,
-    's',
+  Map<String, Object?> map(String k) => t[k]! as Map<String, Object?>;
+  lengths('MsSpace', 'Spacing in dp, all on the 4 dp cell.', map('space'), 's');
+  lengths(
+    'MsBreak',
+    'Widths of the window, in dp, up to which it is narrow.',
+    map('breakpoints'),
+    '',
   );
-  ints('MsSize', 'Fixed sizes in design pixels.', t['size']! as Map<String, Object?>, '');
-  ints('MsZ', 'Stacking levels.', t['z']! as Map<String, Object?>, '');
+  lengths('MsWidths', 'Widths of columns and panes, in dp.', map('widths'), '');
   b
-    ..writeln('/// Animation durations (--ms-dur-N).')
-    ..writeln('abstract final class MsDuration {');
-  for (final e in (t['duration']! as Map<String, Object?>).entries) {
-    b.writeln('  static const Duration d${e.key} = Duration(milliseconds: ${e.value});');
+    ..writeln('/// Springs: damping ratio and stiffness (mass 1).')
+    ..writeln('abstract final class MsSprings {');
+  for (final e in map('springs').entries) {
+    final v = e.value! as List<Object?>;
+    b.writeln('  static const (double, double) ${camel(e.key)} = (${v[0]}, ${v[1]});');
   }
   b
     ..writeln('}')
     ..writeln()
-    ..writeln('/// Type scale: size and line height in design pixels.')
+    ..writeln('/// Type scale, in dp: size and line, wide and up to [MsBreak.phone], and weight.')
     ..writeln('abstract final class MsTypeScale {');
-  for (final e in (t['type']! as Map<String, Object?>).entries) {
+  for (final e in map('type').entries) {
     final v = e.value! as Map<String, Object?>;
-    b.writeln('  static const (double, double) ${camel(e.key)} = (${v['size']}, ${v['line']});');
+    b.writeln(
+      '  static const MsTypeSize ${camel(e.key)} = (size: ${v['size']}, line: ${v['line']}, '
+      'compactSize: ${v['compact-size']}, compactLine: ${v['compact-line']}, weight: ${v['weight']});',
+    );
   }
-  b.writeln('}');
+  b
+    ..writeln('}')
+    ..writeln()
+    ..writeln('/// One entry of [MsTypeScale].')
+    ..writeln('typedef MsTypeSize = ({double size, double line, double compactSize, ')
+    ..writeln('double compactLine, int weight});');
   return b.toString();
 }
 
