@@ -44,10 +44,13 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - name: Dart package tests
         run: |
+          # all of them, so that one run shows every failure
+          failed=
           for p in packages/ms_protocol packages/ms_core packages/ms_log packages/ms_l10n packages/ms_minecraft packages/ms_session packages/ms_modpack apps/guard apps/cli apps/launcher; do
             echo "== $p"
-            (cd "$p" && dart test -r expanded)
+            (cd "$p" && dart test -r expanded) || failed="$failed $p"
           done
+          [ -z "$failed" ] || { echo "failed:$failed" >&2; exit 1; }
 
   # Only on pull requests: elsewhere `package` builds the apps and
   # hub-image.yml the hub and its web UI.

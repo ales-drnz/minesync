@@ -88,7 +88,8 @@ void main() {
       // no server in the folder: it stops there, after the pull
       final (code, _, err) = await run(['play', '--discard-local']);
       expect(code, 1);
-      final backup = Directory('$folder/.minesync/backup').listSync().single.path;
+      final backups = [folder, '.minesync', 'backup'].join(Platform.pathSeparator);
+      final backup = Directory(backups).listSync().single.path;
       expect(err, contains(backup));
       expect(File('$backup/a.txt').readAsStringSync(), 'mio');
     });

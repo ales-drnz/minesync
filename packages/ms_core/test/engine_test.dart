@@ -210,7 +210,8 @@ void main() {
       engine('a').pull(discardLocal: true),
       throwsA(kind(SyncErrorKind.corruptDownload)),
     );
-    final backup = Directory('${tmp.path}/a/.minesync/backup').listSync().single.path;
+    final backups = ['${tmp.path}/a', '.minesync', 'backup'].join(Platform.pathSeparator);
+    final backup = Directory(backups).listSync().single.path;
     expect(log, contains('INFO 1 local files copied to $backup before the pull replaces them'));
   });
 
