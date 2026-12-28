@@ -218,7 +218,7 @@ String manifestJson(String current, String color) {
   return '${const JsonEncoder.withIndent('    ').convert(m)}\n';
 }
 
-// --- Tutti i file ------------------------------------------------------------
+// --- All the files ------------------------------------------------------------
 
 /// Expected content of each file, by path relative to the repository
 /// root. [msUi] is the packages/ms_ui folder.
@@ -226,7 +226,8 @@ Map<String, List<int>> renderAll(String msUi) {
   final tokens =
       jsonDecode(File('$msUi/tokens/tokens.json').readAsStringSync()) as Map<String, Object?>;
   final bgHex =
-      ((tokens['colors']! as Map<String, Object?>)['prato-dark']! as Map<String, Object?>)['bg']!
+      ((tokens['colors']! as Map<String, Object?>)['prato-dark']!
+              as Map<String, Object?>)['surface']!
           as String;
   final bg = 0xff000000 | int.parse(bgHex.substring(1), radix: 16);
 

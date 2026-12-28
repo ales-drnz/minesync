@@ -6,11 +6,11 @@
 library;
 
 /// A single-colour pixel icon: a bitmap of [width] × [height] cells drawn in
-/// the current colour (the canvas' `fill: currentColor`).
+/// the current colour.
 final class MsIconData {
   const MsIconData(this.name, this.width, this.height, this.runs);
 
-  /// Name in the design canvas (e.g. `play`).
+  /// Its name, as in [MsIcons] (`play`).
   final String name;
   final int width;
   final int height;
@@ -31,7 +31,7 @@ final class MsIconData {
 }
 
 /// A multi-colour pixel bitmap: each run carries a colour role, an index into
-/// a role list that depends on the art (logo palette or `--ms-logo-*` tokens).
+/// a role list that depends on the art (the logo palette).
 final class MsPixelArt {
   const MsPixelArt(this.width, this.height, this.runs);
 
@@ -52,7 +52,7 @@ final class MsPixelArt {
 
 /// Colours of the "Sync block" logo for one palette, as ARGB integers.
 ///
-/// Roles follow the canvas (`Identity.dc.html`, "Palette usata"): outline,
+/// Roles, in order: outline,
 /// light accent, accent, dark accent, side, engraving.
 final class MsLogoPalette {
   const MsLogoPalette({
