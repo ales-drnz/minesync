@@ -155,7 +155,7 @@ final class AppState extends ChangeNotifier {
   // --- preferences -----------------------------------------------------------
 
   MsThemeData get theme => MsThemeData(
-    palette: config.prefs['palette'] == 'abisso' ? MsPalette.abisso : MsPalette.prato,
+    palette: MsPalette.values.asNameMap()[config.prefs['palette']] ?? MsPalette.prato,
     brightness: switch (config.prefs['theme']) {
       'light' => Brightness.light,
       'system' => WidgetsBinding.instance.platformDispatcher.platformBrightness,

@@ -62,6 +62,7 @@ abstract final class SettingsStrings {
   String get styleHint;
   String get prato;
   String get abisso;
+  String get crimson;
   String get size;
   String get sizeHint;
   String get motion;
@@ -219,11 +220,13 @@ final class _It implements SettingsStrings {
   @override
   String get style => 'Stile';
   @override
-  String get styleHint => 'I colori dell\'app: Prato verde, Abisso viola.';
+  String get styleHint => 'I colori dell\'app: Prato verde, Abisso viola, Crimson rosso.';
   @override
   String get prato => 'Prato';
   @override
   String get abisso => 'Abisso';
+  @override
+  String get crimson => 'Crimson';
   @override
   String get size => 'Dimensione dell\'interfaccia';
   @override
@@ -434,11 +437,13 @@ final class _En implements SettingsStrings {
   @override
   String get style => 'Style';
   @override
-  String get styleHint => 'The colours of the app: green Prato, violet Abisso.';
+  String get styleHint => 'The colours of the app: green Prato, violet Abisso, red Crimson.';
   @override
   String get prato => 'Prato';
   @override
   String get abisso => 'Abisso';
+  @override
+  String get crimson => 'Crimson';
   @override
   String get size => 'Interface size';
   @override

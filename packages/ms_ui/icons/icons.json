@@ -578,6 +578,14 @@
         "dark": "#5a3fb0",
         "side": "#3a1f80",
         "engrave": "#120a26"
+      },
+      "crimson": {
+        "outline": "#0d0304",
+        "light": "#ff98a0",
+        "accent": "#d92c48",
+        "dark": "#8c1230",
+        "side": "#5a0a1f",
+        "engrave": "#22040b"
       }
     },
     "grids": {

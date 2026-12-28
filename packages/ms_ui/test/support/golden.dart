@@ -16,12 +16,14 @@ import 'package:ms_ui/ms_ui.dart';
 /// The scales the steps are checked on.
 const dprs = [1.0, 1.25, 1.5, 1.75, 2.0];
 
-/// The four looks, with the name of their golden.
+/// The looks, with the name of their golden.
 const looks = {
   'prato_dark': MsThemeData(),
   'prato_light': MsThemeData(brightness: Brightness.light),
   'abisso_dark': MsThemeData(palette: MsPalette.abisso),
   'abisso_light': MsThemeData(palette: MsPalette.abisso, brightness: Brightness.light),
+  'crimson_dark': MsThemeData(palette: MsPalette.crimson),
+  'crimson_light': MsThemeData(palette: MsPalette.crimson, brightness: Brightness.light),
 };
 
 /// Loads the fonts of the package into the test engine.

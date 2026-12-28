@@ -70,6 +70,24 @@ void main() {
     );
   });
 
+  testWidgets('golden, crimson: Aspetto page', (t) async {
+    await expectAppGolden(
+      t,
+      'settings_crimson',
+      _state(prefs: {'palette': 'crimson'}),
+      prepare: (t) async {
+        await t.tap(find.bySemanticsLabel('Aspetto').first);
+        await t.pump();
+      },
+    );
+  });
+
+  test('a palette this version does not know is Prato', () {
+    for (final p in ['warped', 7, null]) {
+      expect(_state(prefs: {'palette': p}).theme.palette, MsPalette.prato, reason: '$p');
+    }
+  });
+
   testWidgets('one page per section: name and subtitle on top, panel without a title', (t) async {
     final s = _state();
     await pumpApp(t, s, size: const Size(1280, 1100));
@@ -153,6 +171,9 @@ void main() {
     await t.pump();
     expect(s.theme.palette, MsPalette.abisso);
     expect(s.theme.sizeStep, 1);
+    await _tap(t, find.bySemanticsLabel('Crimson').first);
+    expect(s.theme.palette, MsPalette.crimson);
+    expect(s.config.prefs['palette'], 'crimson');
     await _tap(t, find.bySemanticsLabel('English').first);
     await t.pump();
     expect(s.lang, Lang.en);

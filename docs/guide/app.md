@@ -148,7 +148,7 @@ Settings apply to this PC only; the rules shared by everyone are in the hub's
 Admin area.
 
 - **General**: hub, language (English or Italian), light or dark theme, style
-  (two palettes, *Prato* and *Abisso*), interface size, less motion,
+  (three palettes, *Prato*, *Abisso* and *Crimson*), interface size, less motion,
   start with the computer, keep running in the background when the window is
   closed (a running server stays on), desktop notifications.
 - **Network**: upload bandwidth limit while playing (automatic = 70 % of the

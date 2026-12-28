@@ -1,4 +1,4 @@
-// Every component in its states, in the four looks at 100 %. The states and
+// Every component in its states, in every look at 100 %. The states and
 // the texts are those of the page of the design.
 @TestOn('linux')
 library;

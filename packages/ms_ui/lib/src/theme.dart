@@ -13,6 +13,9 @@ enum MsPalette {
 
   /// Violet.
   abisso,
+
+  /// Red, as the Nether: danger is orange here.
+  crimson,
 }
 
 /// What the user chose for the look of the interface.
@@ -40,6 +43,8 @@ final class MsThemeData {
     (MsPalette.prato, Brightness.light) => pratoLight,
     (MsPalette.abisso, Brightness.dark) => abissoDark,
     (MsPalette.abisso, Brightness.light) => abissoLight,
+    (MsPalette.crimson, Brightness.dark) => crimsonDark,
+    (MsPalette.crimson, Brightness.light) => crimsonLight,
   };
 
   MsThemeData copyWith({

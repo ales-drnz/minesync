@@ -1,5 +1,5 @@
 // The tokens: in step with their source, and the contrast of every pair of
-// colours that is used together, in the four looks.
+// colours that is used together, in every look.
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -14,11 +14,48 @@ double _contrast(Color a, Color b) {
   return (math.max(x, y) + .05) / (math.min(x, y) + .05);
 }
 
+/// [c] as seen without the red or the green cones (Machado and others, 2009).
+Color _seen(Color c, List<double> m) {
+  double linear(double v) => v <= .04045 ? v / 12.92 : math.pow((v + .055) / 1.055, 2.4).toDouble();
+  double sent(double v) => v <= .0031308 ? v * 12.92 : 1.055 * math.pow(v, 1 / 2.4) - .055;
+  final (r, g, b) = (linear(c.r), linear(c.g), linear(c.b));
+  double row(int i) => sent((m[i] * r + m[i + 1] * g + m[i + 2] * b).clamp(0, 1).toDouble());
+  return Color.from(alpha: 1, red: row(0), green: row(3), blue: row(6));
+}
+
+const _sights = {
+  'all colours': [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0],
+  'protanopia': [
+    .152286,
+    1.052583,
+    -.204868,
+    .114503,
+    .786281,
+    .099216,
+    -.003882,
+    -.048116,
+    1.051998,
+  ],
+  'deuteranopia': [.367322, .860646, -.227968, .280085, .672501, .047413, -.01182, .04294, .968881],
+};
+
 void main() {
   test('tokens.g.dart is in step with tokens.json', () {
     final r = Process.runSync('dart', ['run', 'tool/gen_tokens.dart', '--check']);
     expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');
   });
+
+  // its primary is red: danger is told from it by lightness, not only by hue
+  for (final look in ['crimson_dark', 'crimson_light']) {
+    test('$look: danger is neither the primary nor what is chosen, whoever looks', () {
+      final c = looks[look]!.colors;
+      for (final MapEntry(key: sight, value: m) in _sights.entries) {
+        double apart(Color a) => _contrast(_seen(a, m), _seen(c.error, m));
+        expect(apart(c.primary), greaterThan(1.55), reason: '$sight: primary');
+        expect(apart(c.chosen), greaterThan(1.4), reason: '$sight: chosen');
+      }
+    });
+  }
 
   for (final MapEntry(key: look, value: theme) in looks.entries) {
     final c = theme.colors;
