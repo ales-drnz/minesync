@@ -281,6 +281,7 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5
         with:
           name: release
@@ -297,16 +298,29 @@ jobs:
           tar -C dist --exclude 'minesync-hub-*' -czf "minesync-hub-$VERSION-dl.tar.gz" .
           pre=""
           case "$VERSION" in *-*) pre=--prerelease ;; esac
-          cat > notes.md <<EOF
-          MineSync $VERSION (draft).
+          # the section of this version in CHANGELOG.md, then the downloads
+          awk -v v="$VERSION" '
+            index($0, "## [" v "]") == 1 { on = 1; next }
+            on && /^## \[/ { exit }
+            on { print }
+          ' CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "::error::no section for $VERSION in CHANGELOG.md"
+            exit 1
+          fi
+          cat >> notes.md <<EOF
 
-          - Desktop: Windows setup, macOS dmg, Linux AppImage. The apps are not code-signed:
-            expect SmartScreen / Gatekeeper warnings on first start.
-          - Hub: \`ghcr.io/${OWNER,,}/minesync-hub:$VERSION\` (linux/amd64, linux/arm64), or
-            \`minesync-hub-$VERSION-linux-*\` with \`minesync-hub-$VERSION-dl.tar.gz\` as \`MINESYNC_DL\`.
-          - \`SHA256SUMS\` is signed with the update key (\`SHA256SUMS.sig\`, ed25519).
+          **Downloads**
+          - Windows: \`MineSync-$VERSION-windows-x64-setup.exe\`, an installer for \`x64\`.
+          - macOS: a \`.dmg\` for Apple silicon (\`arm64\`) or Intel (\`x64\`).
+          - Linux: an \`.AppImage\` for \`x64\` or \`arm64\`.
+          - Command line: the files with \`cli\` in the name.
+          - Hub: \`ghcr.io/${OWNER,,}/minesync-hub:$VERSION\` for \`amd64\` and \`arm64\`. Without Docker, \`minesync-hub-$VERSION-linux-x64\` or \`-arm64\`, with \`minesync-hub-$VERSION-dl.tar.gz\` for \`MINESYNC_DL\`.
+          - \`SHA256SUMS\` lists the checksums, and \`SHA256SUMS.sig\` signs them with the update key.
+
+          The Windows and macOS packages are not signed, so the system may ask before it opens them the first time.
           EOF
           mapfile -t files < <(find dist -maxdepth 1 -type f | sort)
           gh release create "$TAG" --repo "$REPO" --draft --verify-tag $pre \
-            --title "MineSync $VERSION" --notes-file notes.md \
+            --title "$VERSION" --notes-file notes.md \
             "${files[@]}" "minesync-hub-$VERSION-dl.tar.gz"
