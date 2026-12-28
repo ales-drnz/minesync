@@ -48,12 +48,13 @@ Labels are not upper-cased: components write them with an initial capital
 
 `MsTheme(data: MsThemeData(...))` provides:
 
-- `palette`: `prato` (default, grass green) or `abisso` (amethyst);
+- `palette`: `prato` (default, grass green), `abisso` (amethyst) or `crimson`
+  (Nether red; there danger is lava orange, darker or lighter than the primary);
 - `brightness`: dark (default) or light;
 - `reducedMotion`: no animation (the system setting is honoured as well);
 - `sizeStep`: interface size, in physical pixels per grid unit.
 
-Text contrast is at least 4.5:1 in all four schemes (tested).
+Text contrast is at least 4.5:1 in all six schemes (tested).
 
 ## Components
 
@@ -140,6 +141,6 @@ apps pass Italian or English.
 ## Goldens
 
 Every component has goldens at 100, 125, 150 and 200 % in prato dark, plus
-light and abisso variants, under `test/<group>/goldens/`. Geometry-only
+light, abisso and crimson variants, under `test/<group>/goldens/`. Geometry-only
 goldens also assert that every pixel is a solid scheme colour. Goldens are
 generated and compared on Linux (`flutter test --update-goldens`).

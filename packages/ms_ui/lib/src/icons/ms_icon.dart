@@ -69,6 +69,7 @@ class _MonoCells extends StatelessWidget {
 MsLogoPalette msLogoPaletteOf(MsPalette palette) => switch (palette) {
   MsPalette.prato => msLogoPrato,
   MsPalette.abisso => msLogoAbisso,
+  MsPalette.crimson => msLogoCrimson,
 };
 
 /// The MineSync logo.

@@ -52,18 +52,28 @@ List<MsSettingRow> appearanceRows(
     MsSettingRow(
       title: t.style,
       description: t.styleHint,
-      below: MsList(
-        columns: 2,
-        semanticLabel: t.style,
-        children: [
-          for (final (palette, name) in [(MsPalette.prato, t.prato), (MsPalette.abisso, t.abisso)])
-            _PaletteSample(
-              name: name,
-              theme: theme.copyWith(palette: palette),
-              chosen: palette == theme.palette,
-              onPressed: () => app.setPref('palette', palette.name),
-            ),
-        ],
+      below: LayoutBuilder(
+        builder: (context, box) => MsList(
+          // side by side only where no word of a sample breaks
+          columns:
+              box.maxWidth < PixelScope.of(context).d(MediaQuery.textScalerOf(context).scale(480))
+              ? 1
+              : 3,
+          semanticLabel: t.style,
+          children: [
+            for (final (palette, name) in [
+              (MsPalette.prato, t.prato),
+              (MsPalette.abisso, t.abisso),
+              (MsPalette.crimson, t.crimson),
+            ])
+              _PaletteSample(
+                name: name,
+                theme: theme.copyWith(palette: palette),
+                chosen: palette == theme.palette,
+                onPressed: () => app.setPref('palette', palette.name),
+              ),
+          ],
+        ),
       ),
     ),
     // a menu and not a group: everything moves when the size changes, and the

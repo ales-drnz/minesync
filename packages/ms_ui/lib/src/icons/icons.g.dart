@@ -997,4 +997,14 @@ const msLogoAbisso = MsLogoPalette(
   engrave: 0xff120a26,
 );
 
+/// Logo colours of the crimson palette (same in dark and light themes).
+const msLogoCrimson = MsLogoPalette(
+  outline: 0xff0d0304,
+  light: 0xffff98a0,
+  accent: 0xffd92c48,
+  dark: 0xff8c1230,
+  side: 0xff5a0a1f,
+  engrave: 0xff22040b,
+);
+
 // dart format on
