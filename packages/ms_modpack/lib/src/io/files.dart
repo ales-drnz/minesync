@@ -201,7 +201,7 @@ final class Downloader {
         last = e;
       }
     }
-    throw DownloadFailed(urls, last ?? 'nessun URL');
+    throw DownloadFailed(urls, last ?? 'no URL');
   }
 
   Future<LocalFile> _inIsolate(

@@ -1,5 +1,5 @@
-# Contesto di deploy/Dockerfile (la radice del repository): servono solo i
-# sorgenti del workspace, LICENSE, VERSION e deploy/dl/.
+# Context of deploy/Dockerfile (the repository root): only the workspace
+# sources, LICENSE, VERSION and deploy/dl/ are needed.
 .git
 .github
 .claude

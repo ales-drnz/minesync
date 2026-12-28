@@ -20,7 +20,7 @@ repository root.
 
 ## Building locally
 
-Requirements: the Flutter SDK of `.github/workflows/ci.yml` on `PATH`, plus
+Requirements: the Flutter version of `deploy/Dockerfile` on `PATH`, plus
 
 - Linux: Docker (for the glibc 2.31 build; the container brings its own
   Flutter and toolchain), or the Flutter Linux toolchain

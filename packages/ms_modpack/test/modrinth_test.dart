@@ -69,7 +69,7 @@ void main() {
     );
     expect(r.total, 1);
     expect(r.hits.single.title, 'Waystones');
-    expect(r.hits.single.side, (PackSide.both, false));
+    expect(r.hits.single.serverSide, MrEnv.required);
     expect(r.hits.single.pageUrl, 'https://modrinth.com/mod/waystones');
     final q = t.requests.single.url.queryParameters;
     expect(t.requests.single.headers['User-Agent'], ua);
@@ -98,7 +98,6 @@ void main() {
       'icon_url': null,
       'client_side': 'required',
       'server_side': 'unsupported',
-      'date_modified': '2026-10-01T12:00:00Z',
     };
     t.routes['GET api.modrinth.com/v2/search'] = (r) {
       final off = int.parse(r.url.queryParameters['offset']!);
@@ -119,11 +118,10 @@ void main() {
       limit: 20,
     );
     final p3 = await c.search(projectType: 'modpack', offset: 40, limit: 20);
-    expect((p1.hits.length, p1.total, p1.offset), (20, 45, 0));
-    expect((p3.hits.length, p3.offset), (5, 40));
+    expect((p1.hits.length, p1.total), (20, 45));
+    expect(p3.hits.length, 5);
     expect(p3.hits.first.title, 'Pack 40');
     expect(p1.hits.first.serverSide, MrEnv.unsupported);
-    expect(p1.hits.first.dateModified, DateTime.utc(2026, 10, 1, 12).millisecondsSinceEpoch);
     final q1 = t.requests[0].url.queryParameters, q3 = t.requests[1].url.queryParameters;
     expect(q1.containsKey('query'), isFalse);
     expect((q1['index'], q1['offset'], q1['limit']), ('updated', '0', '20'));
@@ -142,13 +140,11 @@ void main() {
       'body': '# Hello\nA **pack**',
       'issues_url': 'https://example.org/issues',
       'discord_url': 'ftp://example.org/x',
-      'updated': '2026-09-01T00:00:00Z',
     });
     final p = await client().project('cobblePk');
     expect(p.body, startsWith('# Hello'));
     expect(p.issuesUrl, 'https://example.org/issues');
     expect(p.discordUrl, isNull);
-    expect(p.updated, DateTime.utc(2026, 9).millisecondsSinceEpoch);
     expect(p.pageUrl, 'https://modrinth.com/modpack/cobblepk');
   });
 
@@ -163,7 +159,6 @@ void main() {
     final p = await c.project('sodiumPr');
     expect(p.title, 'Sodium');
     expect(p.side, (PackSide.client, false));
-    expect(p.license, 'MIT');
     final vs = await c.versions('sodiumPr', gameVersions: ['1.21.1'], loaders: ['fabric']);
     expect(vs.single.primaryFile!.filename, 'sodiumPr-0.6.13.jar');
     expect(vs.single.datePublished, DateTime.utc(2026).millisecondsSinceEpoch);
@@ -176,11 +171,10 @@ void main() {
     expect(await c.versionsByIds(const []), isEmpty);
   });
 
-  test('recognition by hash and updates (POST)', () async {
+  test('recognition by hash (POST)', () async {
     final ver = versionJson(id: 'jadeV2', project: 'jadePr', number: '15.10.2');
     final h = ((ver['files']! as List).single as Map)['hashes'] as Map;
     t.routes['POST api.modrinth.com/v2/version_files'] = (_) => json({h['sha1']: ver});
-    t.routes['POST api.modrinth.com/v2/version_files/update'] = (_) => json({h['sha1']: ver});
     final c = client();
     final m = await c.versionFiles([h['sha1']! as String, 'f' * 40]);
     expect(m[h['sha1']]!.versionNumber, '15.10.2');
@@ -188,13 +182,6 @@ void main() {
       'hashes': [h['sha1'], 'f' * 40]..sort(),
       'algorithm': 'sha1',
     });
-    final u = await c.updates(
-      [h['sha1']! as String],
-      loaders: ['fabric'],
-      gameVersions: ['1.21.1'],
-    );
-    expect(u.values.single.id, 'jadeV2');
-    expect(jsonDecode(utf8.decode(t.requests.last.body!))['game_versions'], ['1.21.1']);
     expect(await c.versionFiles(const []), isEmpty);
   });
 
@@ -219,7 +206,6 @@ void main() {
     );
     final c = client();
     await c.project('a');
-    expect(c.rateLimit!.remaining, 0);
     expect(slept, isEmpty);
     await c.project('b');
     expect(slept, [const Duration(seconds: 12)]);
@@ -244,18 +230,20 @@ void main() {
     t.routes['GET api.modrinth.com/v2/project/shape'] = (_) => json({'id': 'shape', 'slug': 's'});
     // a project without a title decodes (tolerant descriptive fields)
     expect((await client().project('shape')).title, '');
-    t.routes['GET api.modrinth.com/v2/version/x'] = (_) => json({
-      'id': 'x',
-      'project_id': 'p',
-      'files': [
-        {
-          'url': 'ftp://x',
-          'filename': 'a.jar',
-          'hashes': {'sha1': 'a', 'sha512': 'b'},
-        },
-      ],
-    });
-    await expectLater(client().version('x'), throwsA(isA<ModrinthException>()));
+    t.routes['GET api.modrinth.com/v2/versions'] = (_) => json([
+      {
+        'id': 'x',
+        'project_id': 'p',
+        'files': [
+          {
+            'url': 'ftp://x',
+            'filename': 'a.jar',
+            'hashes': {'sha1': 'a', 'sha512': 'b'},
+          },
+        ],
+      },
+    ]);
+    await expectLater(client().versionsByIds(['x']), throwsA(isA<ModrinthException>()));
   });
 
   test('cache: the second identical request does not hit the network while valid', () async {

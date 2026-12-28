@@ -91,9 +91,50 @@ Packaging details (layouts, minimum OS, unsigned apps) are in
   public (or give your NAS credentials to pull it).
 - Install the packages on a test PC per system, and upgrade a test hub: an
   app of the previous version connected to it should offer the update.
+- Go through the [checks on a real machine](#checks-on-a-real-machine).
 
 Then publish the draft on GitHub. Hub owners move to the new hub by changing the image version in their
 compose file; their apps then update from the hub.
+
+## Checks on a real machine
+
+The `e2e` job drives the packages on Windows, macOS and Linux (see
+[tools/e2e/README.md](../tools/e2e/README.md)). It cannot do these. If one
+fails, *Settings › Info › Logs › Export bundle* and the time are enough to
+investigate.
+
+Windows:
+
+- **First open.** SmartScreen lets the setup run after *More info* and *Run
+  anyway*, and the app opens in front.
+- **Update with Defender on.** `launcher.log` shows `trying`, `started` and
+  `PROMOTED` for the new version, never `TIMEOUT`.
+- **Window in front.** With the window hidden in the tray, open MineSync from
+  the Start menu. It comes to the front, and also after *Restart now*.
+- **Start with the system.** After a reboot the icon is in the tray. Stop
+  `explorer.exe` and start it again: the icon comes back.
+
+macOS:
+
+- **First open from the dmg.** The app starts after *Open Anyway*.
+- **Opened from Downloads.** Turn on *Start with the system* with a copy also
+  in Applications. `~/Library/LaunchAgents/io.github.alesdrnz.minesync.plist`
+  names that copy, never a path with `AppTranslocation`.
+- **Quit from the Dock menu, and log out.** The app closes cleanly. The first
+  logout may be refused and need repeating.
+- **Update.** *Restart now* opens the new version.
+- **Menu bar icon.** It is readable in light and dark mode.
+
+Both:
+
+- **Quit during a session.** From the tray on Windows, with Cmd+Q on macOS: the
+  app asks, uploads, closes, and opens again at the first try.
+- **Suspend for three minutes during a session.** The session goes on and the
+  next save reaches the hub.
+- **Second monitor.** Quit with the window on it, unplug it, start again: the
+  window is on the remaining screen, fully visible.
+
+On GNOME without the AppIndicator extension, closing the window minimises it.
 
 ## Dry run
 

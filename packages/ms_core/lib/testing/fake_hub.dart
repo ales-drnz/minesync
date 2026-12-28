@@ -45,22 +45,6 @@ final class _Push {
   }
 }
 
-/// Binary body for a response of [FakeHub.stubs].
-final class FakeBytes {
-  FakeBytes(this.bytes, {ContentType? contentType, this.declaredLength, this.chunked = false})
-    : contentType = contentType ?? ContentType.binary;
-
-  final List<int> bytes;
-  final ContentType contentType;
-
-  /// Content-Length declared if different from the real length (truncated
-  /// response).
-  final int? declaredLength;
-
-  /// Without Content-Length.
-  final bool chunked;
-}
-
 final class FakeHub {
   FakeHub._(this._server);
 
@@ -295,8 +279,8 @@ final class FakeHub {
   /// Responses prepared by tests for the routes the fake does not implement
   /// (or to replace one): key `METHOD path` after `api/v1/`, e.g.
   /// `POST spaces/survival/lock/port-check`. The function receives the query
-  /// and the JSON body and returns the response body, or [FakeBytes]; it may
-  /// throw an [ApiError].
+  /// and the JSON body and returns the response body; it may throw an
+  /// [ApiError].
   final stubs = <String, Object? Function(Map<String, String> query, Object? body)>{};
 
   /// Requests that reached the routes of [stubs], in order.
@@ -309,21 +293,7 @@ final class FakeHub {
     if (stub != null) {
       final body = await _body(req);
       stubbed.add((key: stubKey, query: req.uri.queryParameters, body: body));
-      final out = stub(req.uri.queryParameters, body);
-      if (out is FakeBytes) {
-        final res = req.response
-          ..statusCode = 200
-          ..headers.contentType = out.contentType;
-        if (!out.chunked) res.contentLength = out.declaredLength ?? out.bytes.length;
-        res.add(out.bytes);
-        try {
-          await res.close();
-        } on Object {
-          // body shorter than declared: the connection closes
-        }
-        return _streamed;
-      }
-      return out;
+      return stub(req.uri.queryParameters, body);
     }
     if (s.length == 1 && s[0] == 'hub') {
       return {'name': 'test', 'version': '0.1.0', 'api': 1, 'time': 0};

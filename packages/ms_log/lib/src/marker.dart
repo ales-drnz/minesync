@@ -20,8 +20,8 @@ final class UncleanExit {
 
   @override
   String toString() =>
-      'chiusura non pulita: pid ${pid ?? '?'}, versione ${version ?? '?'}, '
-      'avviata ${startedAt?.toIso8601String() ?? '?'}, sessione ${session ?? '?'}';
+      'unclean exit: pid ${pid ?? '?'}, version ${version ?? '?'}, '
+      'started ${startedAt?.toIso8601String() ?? '?'}, session ${session ?? '?'}';
 }
 
 final class SessionMarker {

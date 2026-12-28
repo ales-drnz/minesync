@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:minesync_hub/minesync_hub.dart';
+import 'package:minesync_hub/testing/fake_clock.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:test/test.dart';
 
@@ -28,12 +29,15 @@ void main() {
     late bool fail;
     late int calls;
 
-    ZtnetResolver resolver({Duration grace = const Duration(hours: 24)}) => ZtnetResolver(
+    ZtnetResolver resolver({Duration grace = const Duration(hours: 24)}) => ZtnetResolver.roster(
       () async {
         calls++;
         await Future<void>.delayed(const Duration(milliseconds: 20));
         if (fail) throw const SocketException('unreachable');
-        return Map.of(upstream);
+        return [
+          for (final MapEntry(key: ip, value: who) in upstream.entries)
+            ZtMember(id: who.id, name: who.name, authorized: true, ips: [ip]),
+        ];
       },
       clock: clock,
       grace: grace,
@@ -108,29 +112,32 @@ void main() {
       expect(await r.resolve(a), isNull);
     });
 
-    test('ZTNET list: only authorized members, name or id', () {
-      final m = parseZtnetMembers([
-        {
-          'id': 'A1A1A1A1A1',
-          'name': 'alice',
-          'authorized': true,
-          'ipAssignments': ['192.0.2.5'],
-        },
-        {
-          'id': 'b2b2b2b2b2',
-          'name': '',
-          'ipAssignments': ['192.0.2.6'],
-        },
-        {
-          'id': 'c3c3c3c3c3',
-          'name': 'mallory',
-          'authorized': false,
-          'ipAssignments': ['192.0.2.7'],
-        },
-      ]);
-      expect(m['192.0.2.5'], const Identity('a1a1a1a1a1', 'alice'));
-      expect(m['192.0.2.6'], const Identity('b2b2b2b2b2', 'b2b2b2b2b2'));
-      expect(m.containsKey('192.0.2.7'), isFalse);
+    test('ZTNET list: only authorized members, name or id', () async {
+      final r = ZtnetResolver.roster(
+        () async => parseZtnetRoster([
+          {
+            'id': 'A1A1A1A1A1',
+            'name': 'alice',
+            'authorized': true,
+            'ipAssignments': ['192.0.2.5'],
+          },
+          {
+            'id': 'b2b2b2b2b2',
+            'name': '',
+            'ipAssignments': ['192.0.2.6'],
+          },
+          {
+            'id': 'c3c3c3c3c3',
+            'name': 'mallory',
+            'authorized': false,
+            'ipAssignments': ['192.0.2.7'],
+          },
+        ]),
+        clock: clock,
+      );
+      expect(await r.resolve(a), const Identity('a1a1a1a1a1', 'alice'));
+      expect(await r.resolve(b), const Identity('b2b2b2b2b2', 'b2b2b2b2b2'));
+      expect(await r.resolve(InternetAddress('192.0.2.7')), isNull);
     });
 
     test('B-AUTH-09 development identity only from loopback', () async {

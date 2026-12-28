@@ -231,7 +231,7 @@ void main() {
 
     test('a newer one is better than an older one', () {
       expect(pickJava([j8, j21], 17), same(j21));
-      expect(pickJava([j8], 17), same(j8), reason: "l'ultima risorsa: il chiamante avvisa");
+      expect(pickJava([j8], 17), same(j8), reason: 'last resort: the caller warns');
     });
 
     test('32-bit penalized, on a tie the pack runtime wins', () {
@@ -305,5 +305,5 @@ void _chmodX(List<String> paths) {
     r = Process.runSync('chmod', ['+x', ...paths]);
     if (r.exitCode == 0) return;
   }
-  throw StateError('chmod (uscita ${r!.exitCode}): ${r.stderr}');
+  throw StateError('chmod (exit ${r!.exitCode}): ${r.stderr}');
 }

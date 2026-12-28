@@ -7,9 +7,6 @@
 // messages, chat mods that reformat names. A false "saved" would start the
 // snapshot while the world is still being written, a false "left the game"
 // would trigger the automatic shutdown with the server full.
-import 'dart:async';
-import 'dart:convert';
-import 'dart:typed_data';
 
 /// Fact recognized in a console line.
 sealed class ConsoleFact {
@@ -187,7 +184,7 @@ final _saving = RegExp(
 
 /// Recognizes the fact contained in a console line, or null for chat and
 /// everything else. Pure and stateless: the pending-flush rule (B-SESSION-15)
-/// is applied by [ConsoleTracker].
+/// is applied by the session, which waits for the confirmation.
 ConsoleFact? parseConsoleLine(String line) {
   final log = _split(line);
   if (log == null) return null;
@@ -235,109 +232,4 @@ String truncateConsoleLine(String line) {
   final last = line.codeUnitAt(end - 1);
   if (last >= 0xD800 && last <= 0xDBFF) end--;
   return line.substring(0, end) + truncatedMarker;
-}
-
-/// Splits the server's stdout/stderr into lines, with bounded memory: a line
-/// beyond [maxBytes] bytes is truncated and reading continues, so the pipe
-/// stays drained and the next line arrives intact (B-SESSION-16). Stopping
-/// reading would block java on the write, leaving a frozen server with no
-/// error message. Non-UTF-8 bytes (Windows console) interrupt nothing: they
-/// become U+FFFD.
-final class ConsoleLineSplitter extends StreamTransformerBase<List<int>, String> {
-  const ConsoleLineSplitter({this.maxBytes = maxConsoleLine});
-
-  final int maxBytes;
-
-  @override
-  Stream<String> bind(Stream<List<int>> stream) {
-    return Stream<String>.eventTransformed(stream, (sink) => _SplitterSink(sink, maxBytes));
-  }
-}
-
-final class _SplitterSink implements EventSink<List<int>> {
-  _SplitterSink(this._out, this._max);
-
-  final EventSink<String> _out;
-  final int _max;
-  final BytesBuilder _buf = BytesBuilder(copy: true);
-  bool _truncated = false;
-
-  @override
-  void add(List<int> data) {
-    var start = 0;
-    for (var i = 0; i < data.length; i++) {
-      if (data[i] != 0x0A) continue;
-      _append(data, start, i);
-      _emit();
-      start = i + 1;
-    }
-    _append(data, start, data.length);
-  }
-
-  void _append(List<int> data, int start, int end) {
-    if (start >= end) return;
-    final room = _max - _buf.length;
-    if (room <= 0) {
-      _truncated = true;
-      return;
-    }
-    if (end - start > room) {
-      _truncated = true;
-      end = start + room;
-    }
-    _buf.add(data.sublist(start, end));
-  }
-
-  void _emit() {
-    var line = utf8.decode(_buf.takeBytes(), allowMalformed: true);
-    if (line.endsWith('\r')) line = line.substring(0, line.length - 1);
-    if (_truncated) line += truncatedMarker;
-    _truncated = false;
-    _out.add(line);
-  }
-
-  @override
-  void addError(Object error, [StackTrace? stackTrace]) => _out.addError(error, stackTrace);
-
-  @override
-  void close() {
-    // last line without a trailing newline
-    if (_buf.length > 0 || _truncated) _emit();
-    _out.close();
-  }
-}
-
-/// Queue of console facts with the save confirmation rule: [SaveConfirmed]
-/// becomes a fact only while a `save-all flush` is pending, and only once per
-/// flush (B-SESSION-15). Facts stay queued even if nobody reads the lines and
-/// are emptied with [drain] (B-SESSION-17): losing "Done" among the tens of
-/// thousands of lines of a modpack startup meant no autosave anymore.
-final class ConsoleTracker {
-  final List<ConsoleFact> _queue = [];
-  bool _savePending = false;
-
-  /// There is a `save-all flush` whose confirmation is awaited.
-  bool get savePending => _savePending;
-
-  /// To call right after sending `save-all flush`.
-  void expectSave() => _savePending = true;
-
-  /// Classifies [line], queues and returns the fact (null if it does not count).
-  ConsoleFact? feed(String line) {
-    final fact = parseConsoleLine(line);
-    if (fact == null) return null;
-    if (fact is SaveConfirmed) {
-      if (!_savePending) return null;
-      _savePending = false;
-    }
-    _queue.add(fact);
-    return fact;
-  }
-
-  /// Returns the accumulated facts and empties the queue.
-  List<ConsoleFact> drain() {
-    final out = List<ConsoleFact>.of(_queue);
-    _queue.clear();
-    return out;
-  }
 }

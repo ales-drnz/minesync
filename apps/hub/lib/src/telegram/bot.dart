@@ -154,8 +154,6 @@ final class TelegramBot {
   String? _pollToken;
   final _recent = <TelegramChat>[];
 
-  TelegramConfig get config => _cfg;
-
   /// Tracked sessions (tests and diagnostics).
   Set<String> get tracked => {..._open.keys, ..._pending.keys};
 

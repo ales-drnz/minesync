@@ -1,12 +1,10 @@
-// Disk space and file permissions.
+// Disk space and sizes.
 //
 // Free space is read through an injectable [DiskProbe]: the disk_full tests
 // use a fake value, [systemDiskProbe] is the real one from ms_core.
-import 'dart:ffi';
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:ffi/ffi.dart';
 import 'package:ms_core/ms_core.dart' show diskSpace;
 
 /// Space of a volume, in bytes.
@@ -19,12 +17,6 @@ const int _gib = 1 << 30;
 
 /// Default minimum threshold: max(1 GiB, 2 % of the volume).
 int defaultMinFree(int total) => math.max(_gib, total ~/ 50);
-
-typedef _ChmodC = Int32 Function(Pointer<Utf8>, Uint32);
-typedef _ChmodD = int Function(Pointer<Utf8>, int);
-
-final DynamicLibrary _libc = DynamicLibrary.process();
-final _ChmodD? _chmod = Platform.isWindows ? null : _libc.lookupFunction<_ChmodC, _ChmodD>('chmod');
 
 /// Space of the volume containing [path]; null if the system does not answer.
 DiskUsage? systemDiskProbe(String path) {
@@ -48,18 +40,6 @@ bool isNoSpace(Object e) {
   return code == 28 || code == 122;
 }
 
-/// chmod(2) of the file [path]; no-op on Windows.
-void chmodSync(String path, int mode) {
-  final fn = _chmod;
-  if (fn == null) return;
-  final p = path.toNativeUtf8();
-  try {
-    if (fn(p, mode) != 0) throw FileSystemException('chmod failed', path);
-  } finally {
-    malloc.free(p);
-  }
-}
-
 final _sizeRe = RegExp(r'^\s*([0-9]+(?:\.[0-9]+)?)\s*([a-zA-Z]*)\s*$');
 
 /// Parses a size such as `5GiB`, `500MB`, `1024`, `1.5 GiB`.
@@ -78,7 +58,7 @@ int parseBytes(String v) {
     'gib' => 1 << 30,
     't' || 'tb' => 1000 * 1000 * 1000 * 1000,
     'tib' => 1 << 40,
-    _ => throw FormatException('unità sconosciuta: "$v"'),
+    _ => throw FormatException('unknown unit: "$v"'),
   };
   return (n * mult).round();
 }

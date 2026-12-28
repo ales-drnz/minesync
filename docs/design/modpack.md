@@ -88,10 +88,8 @@ whether files must be downloaded, moved or deleted.
 
 ### Unrecognised jars
 
-`checkPack(pack, files)` compares the pack with the jars in `mods/` and
-`client-overrides/mods/` (top level, also `.disabled`): `missing` (in the pack,
-not on disk), `mismatched` (same location, other SHA-1: replaced by hand) and
-`untracked` (on disk, unknown). The desktop first asks Modrinth
+A jar in `mods/` or `client-overrides/mods/` (top level, also `.disabled`)
+that the pack does not list is unknown. The desktop first asks Modrinth
 (`version_files` by SHA-1); what stays unknown becomes a `manual` entry with
 its hashes (`manualEntry`), side chosen by the admin, **default `server`**
 (a jar under `client-overrides/mods/` defaults to `client`). Manual entries
@@ -270,8 +268,8 @@ the reset; `429` waits `Retry-After` (or the reset, at most 60 s) and retries;
 
 ## CurseForge
 
-Model only: `source: curseforge`, `CurseForgeRef` and `curseForgeEntry` for a
-file the admin downloaded by hand from the page. No API client (it needs a
+Model only: `source: curseforge` and `CurseForgeRef` for a file the admin
+downloaded by hand from the page. No API client (it needs a
 per-application key). Mods whose author disabled third-party distribution are
 never put in the player pack: players get the same page link.
 

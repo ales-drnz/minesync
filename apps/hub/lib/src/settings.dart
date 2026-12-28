@@ -195,16 +195,6 @@ final class Settings {
     protection: sections.protection,
   );
 
-  /// New settings with [patch] applied to section [name]. Throws
-  /// [ApiError] `not_found` for an unknown section, `bad_request` for an
-  /// unknown or invalid field (`details.field`).
-  Settings patched(String name, Object? patch) {
-    if (!_schema.containsKey(name)) {
-      throw ApiError(ErrorCode.notFound, 'no such settings section: $name');
-    }
-    return withValues(name, validateSection(name, patch));
-  }
-
   /// New settings with the already validated [values] in section [name].
   Settings withValues(String name, Map<String, Object> values) {
     final out = {for (final s in _data.entries) s.key: Map<String, Object>.of(s.value)};

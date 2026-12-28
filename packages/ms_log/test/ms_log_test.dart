@@ -32,7 +32,7 @@ void main() {
     test('level from the variable', () {
       expect(levelFromEnv({'MINESYNC_LOG_LEVEL': 'debug'}), Level.FINE);
       expect(levelFromEnv({'MINESYNC_LOG_LEVEL': 'warning'}), Level.WARNING);
-      expect(levelFromEnv({'MINESYNC_LOG_LEVEL': 'boh'}), isNull);
+      expect(levelFromEnv({'MINESYNC_LOG_LEVEL': 'nonsense'}), isNull);
       expect(levelFromEnv({}), isNull);
     });
   });
@@ -43,10 +43,10 @@ void main() {
     test('token, password, Bearer, JWT, Telegram bot', () {
       const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.dGhpc2lzYXNpZ25hdHVyZQ';
       final out = r(
-        'token=abc123 password: "segreta" Authorization: Bearer sk-live-xyz123456 '
+        'token=abc123 password: "hidden2" Authorization: Bearer sk-live-xyz123456 '
         '{"apiToken":"t0k3n"} $jwt https://api.telegram.org/bot123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw/send',
       );
-      for (final s in ['abc123', 'segreta', 'sk-live-xyz123456', 't0k3n', jwt, 'AAHdqTcvCH1v']) {
+      for (final s in ['abc123', 'hidden2', 'sk-live-xyz123456', 't0k3n', jwt, 'AAHdqTcvCH1v']) {
         expect(out, isNot(contains(s)), reason: s);
       }
       expect(out, contains(redacted));
@@ -56,7 +56,7 @@ void main() {
       expect(r(r'C:\Users\Anna\AppData\x.json'), r'~\AppData\x.json');
       expect(r('C:/Users/Anna/MineSync'), '~/MineSync');
       expect(r(r'c:\users\anna\x'), r'~\x');
-      expect(r('ciao anna, ciao Annalisa'), 'ciao <utente>, ciao Annalisa');
+      expect(r('hello anna, hello Annalisa'), 'hello <user>, hello Annalisa');
     });
 
     test('IPs stay (needed for the network)', () {
@@ -73,7 +73,7 @@ void main() {
       );
       Logger(
         'sync.push',
-      ).severe('push fallito in /home/anna/w', StateError('token=xyz'), StackTrace.current);
+      ).severe('push failed in /home/anna/w', StateError('token=xyz'), StackTrace.current);
       final lines = File(s.path).readAsLinesSync();
       expect(lines, hasLength(1));
       final j = jsonDecode(lines.single) as Map<String, Object?>;
@@ -81,7 +81,7 @@ void main() {
       expect(j['l'], 'SEVERE');
       expect(j['n'], 'sync.push');
       expect(j['s'], s.session);
-      expect(j['m'], 'push fallito in ~/w');
+      expect(j['m'], 'push failed in ~/w');
       expect(j['e'], contains(redacted));
       expect(j['st'], isNotEmpty);
       expect(DateTime.parse(j['t']! as String).isUtc, isTrue);
@@ -97,7 +97,7 @@ void main() {
     test('size-based rotation, at most keep files', () {
       final s = LogSystem.start(process: 'app', dir: tmp.path, maxBytes: 400, keep: 3);
       for (var i = 0; i < 40; i++) {
-        Logger('x').info('riga $i ${'.' * 40}');
+        Logger('x').info('line $i ${'.' * 40}');
       }
       final names = tmp.listSync().map((e) => e.uri.pathSegments.last).toSet();
       expect(names, containsAll(['app.log', 'app.1.log', 'app.2.log']));
@@ -105,7 +105,7 @@ void main() {
       expect(File(s.path).lengthSync(), lessThan(800));
       // the newest lines can still be read, in order
       final recent = readRecent(tmp.path, processes: ['app'], max: 5);
-      expect(recent.last.message, startsWith('riga 39'));
+      expect(recent.last.message, startsWith('line 39'));
     });
 
     test('a new start with a large file begins with a new file', () {
@@ -118,9 +118,9 @@ void main() {
     test('unwritable folder: no exceptions, memory remains', () {
       final file = File('${tmp.path}/file')..writeAsStringSync('');
       final s = LogSystem.start(process: 'app', dir: '${file.path}/sotto');
-      Logger('x').warning('ancora qui');
+      Logger('x').warning('still here');
       expect(s.fileError, isNotNull);
-      expect(s.recent().single.message, 'ancora qui');
+      expect(s.recent().single.message, 'still here');
     });
   });
 
@@ -141,21 +141,21 @@ void main() {
   });
 
   group('details and bundle', () {
-    test('Copia dettagli: header, error, last lines, redacted', () {
+    test('Copy details: header, error, last lines, redacted', () {
       LogSystem.start(process: 'app', dir: tmp.path);
-      Logger('ui').info('aperto /home/anna/x');
+      Logger('ui').info('opened /home/anna/x');
       final text = detailsText(
-        header: {'MineSync': '0.1.6', 'sistema': 'windows 11'},
-        title: 'Push fallito',
+        header: {'MineSync': '0.1.6', 'system': 'windows 11'},
+        title: 'Push failed',
         errorId: 'deadbeef',
-        error: 'token=segreto',
+        error: 'token=hidden1',
         stack: StackTrace.fromString('#0 main (file:///home/anna/a.dart:1)'),
         recent: readRecent(tmp.path),
         redactor: Redactor(home: '/home/anna'),
       );
-      expect(text, startsWith('```\nPush fallito\nrif. deadbeef\nMineSync: 0.1.6'));
-      expect(text, contains('ui  aperto ~/x'));
-      expect(text, isNot(contains('segreto')));
+      expect(text, startsWith('```\nPush failed\nref. deadbeef\nMineSync: 0.1.6'));
+      expect(text, contains('ui  opened ~/x'));
+      expect(text, isNot(contains('hidden1')));
       expect(text, isNot(contains('/home/anna')));
       expect(text, endsWith('```'));
     });
@@ -169,12 +169,12 @@ void main() {
         dir: tmp.path,
         header: {'MineSync': '0.1.6'},
         out: '${tmp.path}/out/diag.zip',
-        extra: {'installazione/launcher.log': extra.path},
+        extra: {'install/launcher.log': extra.path},
         redactor: Redactor(home: '/home/anna'),
       );
       final zip = ZipDecoder().decodeBytes(out.readAsBytesSync());
       final names = zip.files.map((f) => f.name).toSet();
-      expect(names, containsAll(['diagnostica.txt', 'log/app.log', 'installazione/launcher.log']));
+      expect(names, containsAll(['diagnostics.txt', 'log/app.log', 'install/launcher.log']));
       final all = zip.files.map((f) => utf8.decode(f.content as List<int>)).join('\n');
       expect(all, contains('canary ~/q'));
       expect(all, isNot(contains('/home/anna')));

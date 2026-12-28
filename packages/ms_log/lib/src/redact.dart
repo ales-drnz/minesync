@@ -4,11 +4,11 @@
 // problems (ZeroTier, LAN) and the developer already knows them.
 
 /// Replacement text for a secret.
-const redacted = '«redatto»';
+const redacted = '«redacted»';
 
 final class Redactor {
   /// [home] is the home folder (replaced with `~`); [names] are other words
-  /// to hide (e.g. the system user name), replaced with `<utente>`.
+  /// to hide (e.g. the system user name), replaced with `<user>`.
   Redactor({String? home, Iterable<String> names = const []})
     : _home = (home == null || home.length < 3) ? null : home,
       _names = [
@@ -57,13 +57,13 @@ final class Redactor {
     if (h != null) {
       t = t.replaceAll(h, '~');
       // on Windows paths also arrive with forward slashes or in
-      // lowercase (C:/Users/Nome, c:\users\nome)
+      // lowercase (C:/Users/Name, c:\users\name)
       final alt = h.replaceAll('\\', '/');
       if (alt != h) t = t.replaceAll(alt, '~');
       t = t.replaceAll(RegExp(RegExp.escape(h), caseSensitive: false), '~');
     }
     for (final n in _names) {
-      t = t.replaceAll(n, '<utente>');
+      t = t.replaceAll(n, '<user>');
     }
     return t;
   }

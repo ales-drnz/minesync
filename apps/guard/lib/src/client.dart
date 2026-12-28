@@ -457,7 +457,7 @@ final class GuardClient {
         exitCode: null,
         reason: _started.isCompleted ? GuardExit.guardDied : GuardExit.startFailed,
         forced: true,
-        message: 'guard uscito con codice $_procCode${tail.isEmpty ? '' : ': $tail'}',
+        message: 'guard exited with code $_procCode${tail.isEmpty ? '' : ': $tail'}',
       );
     }
     _running = false;

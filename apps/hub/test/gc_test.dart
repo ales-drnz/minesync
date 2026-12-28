@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:minesync_hub/minesync_hub.dart';
+import 'package:minesync_hub/testing/fake_clock.dart';
 import 'package:ms_core/ms_core.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:test/test.dart';
@@ -101,7 +102,7 @@ void main() {
         7: now.millisecondsSinceEpoch,
         8: now.millisecondsSinceEpoch,
       });
-      final s = Settings.defaults().patched('history', {'keepLast': 2});
+      final s = Settings.defaults().withValues('history', {'keepLast': 2});
       expect(HubStore.retained(ts, head: 8, s: s, now: now), {4, 5, 6, 7, 8});
     },
   );

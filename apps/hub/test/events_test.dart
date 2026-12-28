@@ -3,6 +3,7 @@
 import 'dart:io';
 
 import 'package:minesync_hub/minesync_hub.dart';
+import 'package:minesync_hub/testing/fake_clock.dart';
 import 'package:test/test.dart';
 
 void main() {

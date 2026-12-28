@@ -24,6 +24,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'lines.dart';
 import 'pid_file.dart';
 import 'process_tree.dart';
 import 'protocol.dart';
@@ -398,7 +399,7 @@ final class Guard {
   StreamSubscription<String> _pump(Stream<List<int>> s, String tag, void Function() done) {
     return s
         .transform(const Utf8Decoder(allowMalformed: true))
-        .transform(const LineSplitter())
+        .transform(const BoundedLineSplitter())
         .listen(
           (l) {
             _lastOut = DateTime.now();

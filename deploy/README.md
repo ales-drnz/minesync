@@ -75,7 +75,7 @@ DOCKER_BUILDKIT=0 docker build --build-arg BUILDPLATFORM=linux/arm64 \
 ```
 
 The build stages run on the build machine's architecture: they fetch
-Flutter (pinned to the CI version and checked against its commit), build
+Flutter (the version CI uses, checked against its commit), build
 the web UI once and cross-compile the hub for each target with
 `dart compile exe --target-os linux --target-arch`. The final stage has no
 `RUN`, so arm64 images need no emulation. `--build-arg BROTLI=0` skips the
@@ -91,7 +91,7 @@ checks the API, the web UI, `/b/<buildId>/…`, `/dl` and the health check.
 
 - `.github/workflows/hub-image.yml`: every push to `main` and every pull
   request builds both architectures and smoke-tests the amd64 image; nothing
-  is published.
+  is published. A push that starts the release dry run leaves this to it.
 - `.github/workflows/release.yml`: on a `v*` tag (which must equal
   `v$(cat VERSION)`), builds and signs the desktop packages, builds the hub
   binaries, publishes `ghcr.io/<owner>/minesync-hub` as `:X.Y.Z`, `:X.Y` and

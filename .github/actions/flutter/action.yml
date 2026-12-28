@@ -1,0 +1,28 @@
+name: Flutter
+description: Flutter at the version of deploy/Dockerfile, on every runner
+
+runs:
+  using: composite
+  steps:
+    # The version is written once, in deploy/Dockerfile with its commit.
+    - name: Flutter version
+      id: flutter
+      shell: bash
+      run: |
+        version=$(sed -n 's/^ARG FLUTTER_VERSION=//p' deploy/Dockerfile | tr -d '\r')
+        [ -n "$version" ] || { echo "::error::no Flutter version in deploy/Dockerfile"; exit 1; }
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+    - uses: subosito/flutter-action@v2
+      if: runner.arch != 'ARM64' || runner.os != 'Linux'
+      with:
+        flutter-version: ${{ steps.flutter.outputs.version }}
+        cache: true
+    # flutter-action has no SDK for Linux arm64: it is taken from the git tag
+    - name: Flutter (Linux arm64)
+      if: runner.arch == 'ARM64' && runner.os == 'Linux'
+      shell: bash
+      env:
+        VERSION: ${{ steps.flutter.outputs.version }}
+      run: |
+        git clone --depth 1 -b "$VERSION" https://github.com/flutter/flutter.git "$HOME/flutter"
+        echo "$HOME/flutter/bin" >> "$GITHUB_PATH"

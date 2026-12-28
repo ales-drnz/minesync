@@ -23,11 +23,13 @@
 
 # Values for the classic builder; BuildKit overrides them.
 ARG BUILDPLATFORM=linux/amd64
-# Flutter pinned to the same version as CI (ci.yml) and checked against the
-# tag's commit. The pub workspace contains Flutter packages: even the hub,
+# The one place where the Flutter version is written: CI
+# (.github/actions/flutter) and the Linux packages (tools/package/linux) read
+# it from here. FLUTTER_COMMIT is the tag's commit, checked below: change them
+# together. The pub workspace contains Flutter packages: even the hub,
 # which is pure Dart, is resolved with `flutter pub get` and Flutter's Dart.
-ARG FLUTTER_VERSION=3.47.5
-ARG FLUTTER_COMMIT=6a19cca56475dbfba1478ee68d7bd0c2ef891da1
+ARG FLUTTER_VERSION=3.50.4
+ARG FLUTTER_COMMIT=fd84ba6db81a704a5cc59ea539c3ecc244c930b3
 ARG DEBIAN_IMAGE=debian:12-slim
 ARG RUNTIME_IMAGE=gcr.io/distroless/cc-debian12:nonroot
 

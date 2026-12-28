@@ -85,26 +85,6 @@ final class TelegramConfig {
     return t != null && t > 1 ? t : null;
   }
 
-  TelegramConfig copyWith({
-    bool? enabled,
-    String? Function()? token,
-    String? Function()? chat,
-    String? language,
-    TelegramNotify? notify,
-    int? coalesceMinutes,
-    int? pushWarnMinutes,
-    Map<String, int>? topics,
-  }) => TelegramConfig(
-    enabled: enabled ?? this.enabled,
-    token: token == null ? this.token : token(),
-    chat: chat == null ? this.chat : chat(),
-    language: language ?? this.language,
-    notify: notify ?? this.notify,
-    coalesceMinutes: coalesceMinutes ?? this.coalesceMinutes,
-    pushWarnMinutes: pushWarnMinutes ?? this.pushWarnMinutes,
-    topics: Map.unmodifiable(topics ?? this.topics),
-  );
-
   /// On-disk form (with the token).
   Map<String, Object?> toJson() => {
     'enabled': enabled,

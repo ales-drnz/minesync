@@ -141,10 +141,11 @@ void main() {
   test('B-PUSH-24 bandwidth limit respected, 0 = no limit', () async {
     final data = List.generate(20, (_) => List.filled(10000, 1));
     var sw = Stopwatch()..start();
-    await throttle(Stream.fromIterable(data), 0).drain<void>();
+    await Throttle(0).apply(Stream.fromIterable(data)).drain<void>();
     expect(sw.elapsedMilliseconds, lessThan(200));
     sw = Stopwatch()..start();
-    await throttle(Stream.fromIterable(data), 400000).drain<void>(); // 200 kB at 400 kB/s
+    // 200 kB at 400 kB/s
+    await Throttle(400000).apply(Stream.fromIterable(data)).drain<void>();
     expect(sw.elapsedMilliseconds, greaterThanOrEqualTo(200));
     expect(sw.elapsedMilliseconds, lessThan(1500));
   });
