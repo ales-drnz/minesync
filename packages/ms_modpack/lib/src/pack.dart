@@ -11,11 +11,9 @@ import 'dart:collection';
 import 'dart:convert';
 
 import 'package:ms_protocol/ms_protocol.dart';
+import 'package:ms_protocol/shared.dart' show packFileName;
 
 import 'json.dart';
-
-/// Name of the pack file at the server root.
-const String packFileName = 'minesync-pack.json';
 
 /// Folder (at the server root) of the files only for the players: client-only
 /// mods and the `client-overrides/` of a `.mrpack`. The server ignores it.
@@ -587,14 +585,6 @@ final class PackDiff {
       toggled.isEmpty &&
       changed.isEmpty &&
       !sharedChanged;
-
-  /// Changes that touch files (download, remove, rename, move).
-  bool get touchesFiles =>
-      added.isNotEmpty ||
-      removed.isNotEmpty ||
-      updated.isNotEmpty ||
-      toggled.isNotEmpty ||
-      changed.any((c) => c.$1.location != c.$2.location);
 }
 
 /// A file found in the server folder (computed by lib/io.dart).

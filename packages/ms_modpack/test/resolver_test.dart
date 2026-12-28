@@ -340,7 +340,7 @@ void main() {
         loader: Loader.fabric,
         loaderVersion: '0.17.3',
       );
-      expect(r.entries.single.unchanged, isTrue);
+      expect(r.entries.single.next!.versionId, r.entries.single.mod.versionId);
     });
 
     test('new dependencies required by the chosen versions', () {

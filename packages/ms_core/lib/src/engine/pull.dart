@@ -116,6 +116,13 @@ extension SyncPull on SyncEngine {
       if (!checkOnly) {
         final (dir, failed) = await _backup(atRisk, blind);
         backup = dir;
+        if (dir != null) {
+          // now, not with the result: a pull that fails later has none
+          _log.info(
+            '${atRisk.length - failed.length} local files copied to $dir before the pull '
+            'replaces them',
+          );
+        }
         // without a copy nothing is overwritten: the local file stays
         for (final p in failed) {
           untouched.add(p);
@@ -271,6 +278,9 @@ extension SyncPull on SyncEngine {
     await state.saveBase(Base(space, remoteN, remoteDigest, remote, pull: pullId));
     await state.saveCache(HashCache(cacheOut));
     await state.clearPullTarget();
+    for (final w in warnings) {
+      _log.warning('pull: $w');
+    }
     return PullResult(
       n: remoteN,
       written: toWrite.length,

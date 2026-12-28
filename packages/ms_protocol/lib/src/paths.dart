@@ -60,9 +60,6 @@ PathProblem? checkPath(String path) {
   return null;
 }
 
-/// True if [path] is valid.
-bool isValidPath(String path) => checkPath(path) == null;
-
 /// Comparison key for upper/lower case collisions: two paths with the same
 /// key would become the same file on Windows and macOS. The lowercase NFC
 /// form is used (enough for real names).

@@ -4,12 +4,15 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:logging/logging.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 
 import 'atomic.dart';
 import 'scanner.dart';
 import 'snapshot.dart';
 import 'windows_retry.dart';
+
+final _log = Logger('sync');
 
 /// Generation the local copy starts from.
 final class Base {
@@ -113,12 +116,20 @@ final class LocalState {
   /// Removes `pull.json`. On Windows it retries if Defender or the indexer
   /// hold it open; if it does not succeed it leaves it: the base written by
   /// the pull carries the same id and [interruptedPull] recognises it as done.
+  /// After an upload over the hub's head there is no such id: the next pull
+  /// then resumes an interrupted one, and backs up what it replaces.
   Future<void> clearPullTarget() async {
     try {
       await retryOnWindowsLock(() => File(_pullPath).delete());
-    } on FileSystemException {
-      // it was not there, or it remained: see above
+    } on FileSystemException catch (e) {
+      _pullTargetLeft(e);
     }
+  }
+
+  /// `pull.json` could not be deleted: nothing to say if it was not there.
+  void _pullTargetLeft(FileSystemException e) {
+    if (FileSystemEntity.typeSync(_pullPath) == FileSystemEntityType.notFound) return;
+    _log.warning('pull.json not deleted: $dir', e);
   }
 
   /// The interrupted pull to resume, or null. A `pull.json` left after a
@@ -133,8 +144,9 @@ final class LocalState {
     if (t.id != null && b != null && b.pull == t.id && b.n == t.n && b.digest == t.digest) {
       try {
         retryOnWindowsLockSync(() => File(_pullPath).deleteSync());
-      } on FileSystemException {
+      } on FileSystemException catch (e) {
         // it remains: next time it is recognised again
+        _pullTargetLeft(e);
       }
       return null;
     }

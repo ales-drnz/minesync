@@ -13,7 +13,7 @@ export 'src/disk.dart' show DiskProbe, DiskUsage, defaultMinFree, parseBytes, sy
 export 'src/events.dart' show EventLog;
 export 'src/healthcheck.dart';
 export 'src/members.dart';
-export 'src/port_check.dart' show PortChecker, PortConnector, tcpConnect, defaultGamePort;
+export 'src/port_check.dart' show PortChecker, PortConnector, tcpConnect;
 export 'src/meta/meta.dart' show WorldExtras, SessionRecorder, WorldMeta;
 export 'src/meta/pack.dart' show PackRoutes;
 export 'src/server.dart';

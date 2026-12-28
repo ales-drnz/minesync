@@ -5,6 +5,7 @@ import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 
+import 'guard_log.dart';
 import 'posix.dart' as px;
 import 'protocol.dart';
 
@@ -114,7 +115,7 @@ final class GuardStartFailed implements Exception {
 /// the end of the server also arrive late, so whoever uses the client must
 /// listen to [lines] (even just to discard them).
 final class GuardClient {
-  GuardClient._(this._proc, this._grace, this._graceMax);
+  GuardClient._(this._proc, this._grace, this._graceMax, this._onDiagnostic);
 
   /// Lines kept by the client for a slow or absent listener.
   static const maxBufferedLines = 100000;
@@ -127,8 +128,10 @@ final class GuardClient {
   /// [env] is added to the current environment and reaches the server.
   /// [grace] is the console silence after "stop" beyond which the tree is
   /// killed (restarts at every server line), [graceMax] the cap on that wait
-  /// even if the server is still writing. [logPath] collects the console when
-  /// the app is gone. [pidFile] is where the guard records the running tree
+  /// even if the server is still writing. [onDiagnostic] receives what the
+  /// guard and the client do, one plain line at a time, from the start of the
+  /// server on (a failed start included): it is for the log. [logPath] is the
+  /// file where the guard writes the same once the app is gone. [pidFile] is where the guard records the running tree
   /// (see [settleEarlierServer]).
   ///
   /// Completes when the server has started; [GuardStartFailed] if it does not.
@@ -140,6 +143,7 @@ final class GuardClient {
     Map<String, String>? env,
     Duration grace = const Duration(seconds: 60),
     Duration graceMax = const Duration(minutes: 10),
+    void Function(String line)? onDiagnostic,
     String? logPath,
     String? pidFile,
   }) async {
@@ -166,7 +170,7 @@ final class GuardClient {
     } on ProcessException catch (e) {
       throw GuardStartFailed('guard could not be started: ${e.message}');
     }
-    final c = GuardClient._(p, grace, graceMax > grace ? graceMax : grace);
+    final c = GuardClient._(p, grace, graceMax > grace ? graceMax : grace, onDiagnostic);
     c._listen();
     try {
       await c._started.future.timeout(const Duration(seconds: 30));
@@ -182,6 +186,7 @@ final class GuardClient {
   final Process _proc;
   final Duration _grace;
   final Duration _graceMax;
+  final void Function(String line)? _onDiagnostic;
   final Completer<void> _started = Completer<void>();
   final Completer<GuardExit> _exit = Completer<GuardExit>();
   final Map<int, Completer<void>> _pending = {};
@@ -212,14 +217,10 @@ final class GuardClient {
       _resumeUp();
     },
   );
-  final StreamController<String> _diag = StreamController<String>.broadcast();
 
   /// Every console line, in order (single-listener stream). Closes after the
   /// last line, when the guard has finished.
   Stream<ConsoleLine> get lines => _lines.stream;
-
-  /// Diagnostics from the guard and the client, in plain text, for logs.
-  Stream<String> get diagnostics => _diag.stream;
 
   /// True from the moment the server started until it ends.
   bool get running => _running && _exitMsg == null && !_exit.isCompleted;
@@ -342,13 +343,12 @@ final class GuardClient {
         _serverPid = m['pid'] as int?;
         _guardPid = m['guard'] as int?;
         _running = true;
-        _diagLine('server started: pid $_serverPid, containment ${jsonEncode(m['contain'])}');
+        _diagLine(describeGuardMsg(m)!);
         if (!_started.isCompleted) _started.complete();
-      case GuardMsg.state:
-        _diagLine('stopping (${m['trigger']})');
-      case GuardMsg.diag:
-        _diagLine('guard: ${m['m']}');
+      case GuardMsg.state || GuardMsg.diag:
+        _diagLine(describeGuardMsg(m)!);
       case GuardMsg.exit:
+        _diagLine(describeGuardMsg(m)!);
         _exitMsg = m;
         _failPending();
     }
@@ -411,9 +411,7 @@ final class GuardClient {
     _pending.clear();
   }
 
-  void _diagLine(String s) {
-    if (!_diag.isClosed) _diag.add(s);
-  }
+  void _diagLine(String s) => _onDiagnostic?.call(s);
 
   bool _finishing = false;
 
@@ -468,7 +466,6 @@ final class GuardClient {
     }
     _exit.complete(result);
     _maybeCloseLines();
-    unawaited(_diag.close());
   }
 
   /// The guard died without an outcome: on POSIX its process group outlives

@@ -8,6 +8,7 @@ import 'package:minesync_hub/minesync_hub.dart';
 import 'package:minesync_hub/testing/fake_clock.dart';
 import 'package:minesync_hub/src/state.dart';
 import 'package:ms_protocol/ms_protocol.dart';
+import 'package:ms_protocol/shared.dart' show defaultGamePort;
 import 'package:test/test.dart';
 
 import 'support.dart';
@@ -174,8 +175,9 @@ void main() {
       expect(r.state('s1'), PortState.pending);
       expect(r.calls, hasLength(2));
       r.locks.remove('s1');
+      r.clock.advance(const Duration(hours: 1));
       await r.checker.tick();
-      expect(r.checker.stateOf('s1'), isNull);
+      expect(r.calls, hasLength(2));
     });
 
     test('outcome of a probe arriving after the lock changed: discarded', () async {

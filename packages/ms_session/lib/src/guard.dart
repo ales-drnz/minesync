@@ -2,6 +2,7 @@
 // which stops it cleanly even if the app dies.
 import 'dart:io';
 
+import 'package:logging/logging.dart';
 import 'package:minesync_guard/minesync_guard.dart';
 import 'package:ms_minecraft/ms_minecraft.dart';
 
@@ -9,6 +10,8 @@ import 'server_process.dart';
 
 export 'package:minesync_guard/minesync_guard.dart'
     show EarlierServer, GuardPidFile, settleEarlierServer;
+
+final _log = Logger('guard');
 
 /// Where the guard records a running server of the folder [root] (inside
 /// MineSync's state folder, never synced).
@@ -24,6 +27,8 @@ final class GuardServerProcess implements ServerProcess {
   /// After a stop the server is killed only after [grace] of console
   /// silence, or after [graceMax] even if it is still writing. With
   /// [pidFile] the guard records the running tree there ([guardPidFile]).
+  /// What the guard does goes to the log; once the app is gone, to [logPath]
+  /// (`guard.log` in the folder of the logs).
   static Future<GuardServerProcess> start(
     List<String> guard,
     LaunchCommand launch, {
@@ -40,6 +45,7 @@ final class GuardServerProcess implements ServerProcess {
       env: launch.env,
       grace: grace,
       graceMax: graceMax,
+      onDiagnostic: _log.info,
       logPath: logPath,
       pidFile: pidFile,
     ),
@@ -66,8 +72,4 @@ final class GuardServerProcess implements ServerProcess {
 
   @override
   bool get running => _g.running;
-
-  /// "Clean" exit requested by us or by the server itself (not a crash).
-  static bool isClean(ServerEnd e) =>
-      e.reason == GuardExit.stopped || (e.reason == GuardExit.exited && e.exitCode == 0);
 }

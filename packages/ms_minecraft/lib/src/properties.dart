@@ -4,10 +4,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:ms_core/ms_core.dart' show writeAtomic;
+import 'package:ms_protocol/shared.dart' show defaultGamePort;
 import 'package:path/path.dart' as p;
-
-/// Default port of a Java Edition server.
-const int defaultServerPort = 25565;
 
 /// Parses text in .properties format. Keeps all keys, even unknown ones, in
 /// file order; the last occurrence wins.
@@ -105,11 +103,11 @@ Map<String, String> readServerProperties(String root) {
   }
 }
 
-/// Server port: [defaultServerPort] if missing or empty, null if the value
+/// Server port: [defaultGamePort] if missing or empty, null if the value
 /// is not a valid port.
 int? serverPort(Map<String, String> props) {
   final raw = props['server-port']?.trim();
-  if (raw == null || raw.isEmpty) return defaultServerPort;
+  if (raw == null || raw.isEmpty) return defaultGamePort;
   final port = int.tryParse(raw);
   if (port == null || port < 1 || port > 65535) return null;
   return port;

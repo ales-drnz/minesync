@@ -729,9 +729,6 @@ final class ModCompat {
   /// The entry for the new target (even if equal to the old one).
   final PackMod? next;
   final List<Blocker> blockers;
-
-  /// Stays at the same version (it already runs on the new target).
-  bool get unchanged => next != null && next!.versionId == mod.versionId;
 }
 
 /// The full report before changing Minecraft version or loader.

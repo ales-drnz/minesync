@@ -97,8 +97,6 @@ final class ZipEntry {
   final int compressedSize;
   final int size;
   final int _localOffset;
-
-  bool get isDirectory => name.endsWith('/');
 }
 
 /// Index of a zip archive.

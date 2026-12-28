@@ -6,6 +6,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:logging/logging.dart';
 import 'package:ms_core/ms_core.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:test/test.dart';
@@ -57,6 +58,14 @@ void main() {
     } finally {
       await client.releaseLock(space, lock.token);
     }
+  }
+
+  /// What the engine writes in the log from here to the end of the test.
+  List<String> logged() {
+    final out = <String>[];
+    final sub = Logger.root.onRecord.listen((r) => out.add('${r.level.name} ${r.message}'));
+    addTearDown(sub.cancel);
+    return out;
   }
 
   TypeMatcher<SyncException> kind(SyncErrorKind k) =>
@@ -188,6 +197,33 @@ void main() {
     put('a', 'x', '3');
     expect((await push('a')).generation, isNotNull);
     expect(st.loadPullTarget(), isNull);
+  });
+
+  test('the log says where the replaced local changes are, even if the pull then fails', () async {
+    put('a', 'x', '1');
+    await push('a');
+    put('a', 'x', 'mio');
+    hub.commitDirect(space, {'x': utf8.encode('di bob')});
+    hub.corrupt.addAll(hub.head(space)!.manifest.blobs);
+    final log = logged();
+    await expectLater(
+      engine('a').pull(discardLocal: true),
+      throwsA(kind(SyncErrorKind.corruptDownload)),
+    );
+    final backup = Directory('${tmp.path}/a/.minesync/backup').listSync().single.path;
+    expect(log, contains('INFO 1 local files copied to $backup before the pull replaces them'));
+  });
+
+  test('S1 a pull.json that cannot be deleted is in the log; a missing one is not', () async {
+    final state = LocalState('${tmp.path}/a');
+    final log = logged();
+    await state.clearPullTarget();
+    expect(log, isEmpty);
+    // a folder with something in it is not deleted, as a file held open on
+    // Windows
+    put('a', '.minesync/pull.json/held', '');
+    await state.clearPullTarget();
+    expect(log, ['WARNING pull.json not deleted: ${state.dir}']);
   });
 
   test('S1 pull.json of another pull: it stays interrupted', () async {

@@ -8,6 +8,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:ms_protocol/ms_protocol.dart';
+import 'package:ms_protocol/shared.dart' show EventPage;
 
 import 'compress.dart';
 
@@ -524,29 +525,4 @@ final class _Watchdog {
   }
 
   void stop() => _t?.cancel();
-}
-
-/// A page of `GET /events`: [events] in the order of the request (oldest
-/// first with `after`, most recent first with `before`), [last] = last seq
-/// of the hub, [oldest] = the oldest still on disk, [more] = there are
-/// more beyond this page.
-final class EventPage {
-  const EventPage({required this.events, this.last, this.oldest, this.more = false});
-
-  factory EventPage.fromJson(Object? j) {
-    if (j is! Map<String, Object?>) throw const FormatException('events: expected an object');
-    final list = j['events'];
-    if (list is! List<Object?>) throw const FormatException('events: expected a list');
-    return EventPage(
-      events: [for (final e in list) HubEvent.fromJson(e)],
-      last: j['last'] as int?,
-      oldest: j['oldest'] as int?,
-      more: j['more'] == true,
-    );
-  }
-
-  final List<HubEvent> events;
-  final int? last;
-  final int? oldest;
-  final bool more;
 }

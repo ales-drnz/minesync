@@ -1,6 +1,7 @@
 // Bot message texts, in Italian and English (Telegram HTML). Each line starts
 // with its own emoji, so the message can be read at a glance in the chat list
 // (B-TG-04).
+import 'package:ms_protocol/shared.dart' show defaultGamePort;
 
 /// Replaces the special characters of Telegram HTML.
 String esc(String s) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -15,7 +16,7 @@ String dur(Duration d) {
 
 /// Direct address to show: the port only if it is not the default one.
 String hostAddress(String ip, int? port) {
-  if (port == null || port == 25565) return ip;
+  if (port == null || port == defaultGamePort) return ip;
   return ip.contains(':') ? '[$ip]:$port' : '$ip:$port';
 }
 

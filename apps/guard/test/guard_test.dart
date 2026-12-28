@@ -9,6 +9,7 @@ import 'dart:io';
 
 import 'package:minesync_guard/minesync_guard.dart';
 import 'package:minesync_guard/src/lines.dart';
+import 'package:ms_log/ms_log.dart' show readRecent;
 import 'package:test/test.dart';
 
 import 'support/harness.dart';
@@ -292,17 +293,17 @@ void main() {
 
   test('paused listener: lines wait and are not lost', () async {
     final s = scenario('paused');
+    final diag = <String>[];
     final c = await GuardClient.start(
       guard: [bin.guard],
       executable: bin.fakeServer,
       args: ['--state', s.path, '--stop-ms', '100'],
       workDir: s.path,
+      onDiagnostic: diag.add,
     );
     addTearDown(() async {
       if (c.running) await c.kill();
     });
-    final diag = <String>[];
-    c.diagnostics.listen(diag.add);
     final got = <String>[];
     final ready = Completer<void>();
     final end = Completer<void>();
@@ -326,6 +327,9 @@ void main() {
     expect(_burstSeq(got), List.generate(n, (i) => i));
     expect(diag, contains(contains('reading from the guard paused')));
     await c.stop();
+    // from the first message to the last
+    expect(diag.first, startsWith('server started: pid ${c.serverPid}'));
+    expect(diag.last, 'server ended: stopped, code 0, trigger app');
   });
 
   test('guard killed: app fallback (POSIX) or job object (Windows)', () async {
@@ -495,11 +499,13 @@ void main() {
       expect(await s.waitFile('saved'), isTrue, reason: 'stop was not clean');
       expect(s.read('saved'), 'console');
       expect(await s.waitNoLeftovers(), isEmpty);
-      // after the app's death the guard's console ends up in the --log
-      final glog = File(s.file('guard.log')).readAsStringSync();
-      expect(glog, contains('"t":"exit"'));
-      expect(glog, contains('"reason":"stopped"'));
-      if (trigger != null) expect(glog, contains('"trigger":"$trigger"'));
+      // after the app's death what the guard did is read like the app's log
+      final glog = [
+        for (final l in readRecent(s.path, processes: ['guard'])) l.message,
+      ];
+      expect(glog.last, startsWith('server ended: stopped, code 0, trigger ${trigger ?? ''}'));
+      // without the console, which is in the server's own log
+      expect(glog.where((l) => l.contains('[Server thread')), isEmpty);
     });
   }
 }

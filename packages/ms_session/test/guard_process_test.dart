@@ -36,6 +36,6 @@ void main() {
     expect(lines[i] == '${'x' * maxConsoleLine}$truncatedMarker', isTrue);
     expect(lines[i + 1], endsWith('FLOOD-END'));
     expect(lines.map(parseConsoleLine), contains(const ServerStarted()));
-    expect(GuardServerProcess.isClean(await server.exit), isTrue);
+    expect((await server.exit).reason, 'stopped');
   }, timeout: const Timeout(Duration(minutes: 2)));
 }

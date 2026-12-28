@@ -17,13 +17,14 @@
 //
 // "Finished" means: direct child exited, its pipes closed and the tree
 // empty. The guard does not die on an EPIPE; when the app is gone, the
-// console goes to the --log file.
+// what it does goes to the --log file (guard_log.dart).
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'guard_log.dart';
 import 'lines.dart';
 import 'pid_file.dart';
 import 'process_tree.dart';
@@ -70,7 +71,7 @@ final class GuardOptions {
   final bool parentWatch;
   final bool selfPdeathsig;
 
-  /// Where to write the console when the app is gone.
+  /// Where to write what the guard does when the app is gone ([GuardLog]).
   final String? logPath;
 
   /// Working directory of the server.
@@ -217,7 +218,10 @@ final class Guard {
   bool _pipesPaused = false;
   bool _outBroken = false;
   bool _appGone = false;
-  IOSink? _log;
+  late final GuardLog? _log = switch (_o.logPath) {
+    final p? => GuardLog(p),
+    null => null,
+  };
 
   // Commands to the server, written one at a time.
   static const _maxQueued = 1024;
@@ -314,8 +318,7 @@ final class Guard {
 
   void _parentGone(String trigger) {
     _appGone = true;
-    // nobody reads any more: the console goes to the log, the server must
-    // not be slowed
+    // nobody reads any more: the server must not be slowed
     _resumePipes();
     _beginStop(trigger);
   }
@@ -542,7 +545,7 @@ final class Guard {
   void _emit(Map<String, Object?> m) {
     final bytes = utf8.encode('${jsonEncode(m)}\n');
     if (_appGone || _outBroken) {
-      _toLog(bytes);
+      _log?.add(bytes);
       return;
     }
     _out.add(bytes);
@@ -562,7 +565,7 @@ final class Guard {
     while (_out.isNotEmpty) {
       final data = _out.takeBytes();
       if (_appGone || _outBroken) {
-        _toLog(data);
+        _log?.add(data);
         continue;
       }
       try {
@@ -570,7 +573,7 @@ final class Guard {
         await stdout.flush();
       } on Object {
         _outBroken = true;
-        _toLog(data);
+        _log?.add(data);
       }
       if (_out.length < _outLow) _resumePipes();
     }
@@ -585,32 +588,16 @@ final class Guard {
     _errSub?.resume();
   }
 
-  void _toLog(List<int> bytes) {
-    final p = _o.logPath;
-    if (p == null) return;
-    try {
-      _log ??= File(p).openWrite(mode: FileMode.append);
-      _log!.add(bytes);
-    } on Object {
-      // the log is an aid, it must not stop anything
-    }
-  }
-
   Future<void> _flushAndExit(int code) async {
     final end = DateTime.now().add(const Duration(seconds: 2));
     while ((_writerActive || _out.isNotEmpty) && DateTime.now().isBefore(end)) {
       await Future<void>.delayed(const Duration(milliseconds: 10));
     }
-    if (_out.isNotEmpty) _toLog(_out.takeBytes());
+    if (_out.isNotEmpty) _log?.add(_out.takeBytes());
     try {
       if (!_outBroken && !_appGone) await stdout.flush().timeout(const Duration(seconds: 2));
     } on Object {
       // the app no longer reads: never mind
-    }
-    try {
-      await _log?.close();
-    } on Object {
-      // same
     }
     exit(code);
   }
