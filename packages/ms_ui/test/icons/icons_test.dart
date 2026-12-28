@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -33,38 +34,28 @@ void main() {
     expect(MsIcons.play.filled(2, 0), isFalse);
   });
 
-  test('logo: arrows and block stand out in every palette', () {
-    double contrast(int a, int b) {
-      final x = Color(a).computeLuminance() + .05, y = Color(b).computeLuminance() + .05;
-      return x > y ? x / y : y / x;
-    }
-
+  test('logo: the blocks stand out in every palette, the ring lies between', () {
+    double light(int c) => Color(c).computeLuminance() + .05;
     for (final p in [msLogoPrato, msLogoAbisso, msLogoCrimson]) {
       final name = '0x${p.disc.toRadixString(16)}';
-      expect(contrast(p.up, p.left), greaterThan(4.5), reason: name);
-      expect(contrast(p.down, p.right), greaterThanOrEqualTo(3), reason: name);
-      expect(contrast(p.left, p.disc), greaterThanOrEqualTo(3), reason: name);
-      expect(contrast(p.right, p.disc), greaterThanOrEqualTo(3), reason: name);
-      expect(
-        Color(p.down).computeLuminance(),
-        greaterThan(Color(p.up).computeLuminance()),
-        reason: name,
-      );
+      expect(light(p.mark) / light(p.disc), greaterThan(4.5), reason: name);
+      expect(light(p.mark) / light(p.ring), greaterThan(1.8), reason: name);
+      expect(light(p.ring) / light(p.disc), greaterThan(1.8), reason: name);
     }
   });
 
-  test('logo: symmetrical, and the block stays inside its circle', () {
+  test('logo: the same after a third of a turn, inside the safe circle', () {
     for (final small in [false, true]) {
       final shapes = msLogoShapes(msLogoPrato, small: small);
-      expect(shapes, hasLength(5));
-      for (final (x, y) in shapes.first.points) {
-        final r = Offset(x - .5, y - .5).distance;
-        expect(r, lessThan(small ? .4454 : .3986));
-        // the outline has a point mirrored in the centre for each point
+      final corners = [
+        for (final s in shapes)
+          for (final (x, y) in s.points) (s.color, s.grow, Offset(x - .5, y - .5)),
+      ];
+      for (final (color, grow, o) in corners) {
+        if (color == msLogoPrato.mark) expect(o.distance + grow, lessThan(small ? .402 : .4));
+        final turned = Offset.fromDirection(o.direction + math.pi * 2 / 3, o.distance);
         expect(
-          shapes.first.points.any(
-            (q) => (q.$1 + x - 1).abs() < 1e-9 && (q.$2 + y - 1).abs() < 1e-9,
-          ),
+          corners.any((c) => c.$1 == color && c.$2 == grow && (c.$3 - turned).distance < 1e-9),
           isTrue,
         );
       }
@@ -102,9 +93,10 @@ void main() {
     final px = exporter.renderRgba((size: 256, content: 256, bleed: false));
     expect(at(px, 256, 0, 0), 0);
     expect(at(px, 256, 128, 4), msLogoPrato.disc);
-    expect(at(px, 256, 128, 90), msLogoPrato.top);
-    expect(at(px, 256, 86, 140), msLogoPrato.up);
-    expect(at(px, 256, 171, 140), msLogoPrato.down);
+    expect(at(px, 256, 128, 50), msLogoPrato.mark); // a small block
+    expect(at(px, 256, 128, 100), msLogoPrato.mark); // the top of the large one
+    expect(at(px, 256, 128, 150), msLogoPrato.disc); // one of its edges
+    expect(at(px, 256, 128, 205), msLogoPrato.ring);
     final full = exporter.renderRgba((size: 192, content: 192, bleed: true));
     expect(at(full, 192, 0, 0), msLogoPrato.disc);
     expect(at(full, 192, 191, 191), msLogoPrato.disc);

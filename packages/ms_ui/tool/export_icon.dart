@@ -28,7 +28,7 @@ IconSpec _full(int size) => (size: size, content: size, bleed: false);
 IconSpec _macSpec(int size) =>
     size < 128 ? _full(size) : (size: size, content: size * 15 ~/ 16, bleed: false);
 
-/// "Maskable" manifest icon: the block stays inside the safe zone, the circle
+/// "Maskable" manifest icon: the blocks stay inside the safe zone, the circle
 /// of radius 40 %.
 IconSpec _maskable(int size) => (size: size, content: size, bleed: true);
 
@@ -69,23 +69,40 @@ Uint8List renderRgba(IconSpec spec) {
       return [s / 2 - dx, s / 2 + dx];
     });
   }
-  for (final (:color, :points) in msLogoShapes(
+  for (final (:color, :grow, :points) in msLogoShapes(
     msLogoPrato,
     small: spec.content <= msLogoSmallMax,
   )) {
+    final g = grow * spec.content;
     final p = [for (final (x, y) in points) (offset + x * spec.content, offset + y * spec.content)];
     final ys = [for (final (_, y) in p) y];
-    image.fill(color, ys.reduce(math.min), ys.reduce(math.max), (y) {
-      final xs = <double>[];
-      for (var i = 0; i < p.length; i++) {
-        final (x0, y0) = p[i];
-        final (x1, y1) = p[(i + 1) % p.length];
-        if ((y0 <= y) != (y1 <= y)) xs.add(x0 + (x1 - x0) * (y - y0) / (y1 - y0));
-      }
-      return xs..sort();
-    });
+    image.fill(color, ys.reduce(math.min) - g, ys.reduce(math.max) + g, (y) => _span(p, g, y));
   }
   return image.bytes();
+}
+
+/// Start and end, at the height [y], of the convex figure [p] grown by [g]:
+/// the outermost points of the circles round its corners and of its sides moved
+/// out by [g].
+List<double> _span(List<(double, double)> p, double g, double y) {
+  final xs = <double>[];
+  for (var i = 0; i < p.length; i++) {
+    final (x0, y0) = p[i];
+    final (x1, y1) = p[(i + 1) % p.length];
+    final dy = y - y0;
+    if (dy.abs() <= g) {
+      final dx = math.sqrt(g * g - dy * dy);
+      xs.addAll([x0 - dx, x0 + dx]);
+    }
+    final length = math.sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0));
+    if (length == 0) continue;
+    for (final side in [-g, g]) {
+      final ox = (y1 - y0) / length * side, oy = (x0 - x1) / length * side;
+      final from = y0 + oy, to = y1 + oy;
+      if ((from <= y) != (to <= y)) xs.add(x0 + ox + (x1 - x0) * (y - from) / (to - from));
+    }
+  }
+  return xs.isEmpty ? xs : [xs.reduce(math.min), xs.reduce(math.max)];
 }
 
 /// Colours painted one over the other, with smooth edges.
@@ -147,13 +164,20 @@ String _rgbHex(int argb) => '#${(argb & 0xffffff).toRadixString(16).padLeft(6, '
 /// The logo as SVG, 512 units wide.
 String logoSvg({String attributes = ''}) {
   String n(double v) => (v * 512).toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
-  final shapes = [
-    for (final (:color, :points) in msLogoShapes(msLogoPrato))
-      '<path fill="${_rgbHex(color)}" d="M${points.map((p) => '${n(p.$1)} ${n(p.$2)}').join('L')}Z"/>',
-  ];
+  String shape(MsLogoShape s) {
+    final color = _rgbHex(s.color);
+    if (s.points case [(final x, final y)]) {
+      return '<circle cx="${n(x)}" cy="${n(y)}" r="${n(s.grow)}" fill="$color"/>';
+    }
+    final line = s.points.map((p) => '${n(p.$1)} ${n(p.$2)}').join('L');
+    return '<path fill="$color" stroke="$color" stroke-width="${n(s.grow * 2)}" '
+        'stroke-linecap="round" stroke-linejoin="round" '
+        'd="M$line${s.points.length > 2 ? 'Z' : ''}"/>';
+  }
+
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"$attributes>'
       '<circle cx="256" cy="256" r="256" fill="${_rgbHex(msLogoPrato.disc)}"/>'
-      '${shapes.join()}</svg>';
+      '${msLogoShapes(msLogoPrato).map(shape).join()}</svg>';
 }
 
 /// The page with the logo of its splash up to date.

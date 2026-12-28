@@ -72,7 +72,7 @@ MsLogoPalette msLogoPaletteOf(MsPalette palette) => switch (palette) {
   MsPalette.crimson => msLogoCrimson,
 };
 
-/// The MineSync logo: a block in a disc, in the colours of the palette, the
+/// The MineSync logo: blocks over a ring in a disc, in the colours of the palette, the
 /// same in dark and light. Up to [msLogoSmallMax] physical pixels it is a
 /// simpler drawing.
 class MsLogo extends StatelessWidget {
@@ -113,11 +113,24 @@ class _LogoPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final s = size.width;
     canvas.drawCircle(Offset(s / 2, s / 2), s / 2, Paint()..color = Color(palette.disc));
-    for (final (:color, :points) in msLogoShapes(palette, small: small)) {
-      canvas.drawPath(
-        Path()..addPolygon([for (final (x, y) in points) Offset(x * s, y * s)], true),
-        Paint()..color = Color(color),
-      );
+    for (final (:color, :grow, :points) in msLogoShapes(palette, small: small)) {
+      final paint = Paint()
+        ..color = Color(color)
+        ..strokeWidth = grow * 2 * s
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round;
+      final at = [for (final (x, y) in points) Offset(x * s, y * s)];
+      switch (at) {
+        case [final c]:
+          canvas.drawCircle(c, grow * s, paint);
+        case [final a, final b]:
+          canvas.drawLine(a, b, paint);
+        default:
+          final path = Path()..addPolygon(at, true);
+          canvas
+            ..drawPath(path, paint)
+            ..drawPath(path, paint..style = PaintingStyle.stroke);
+      }
     }
   }
 

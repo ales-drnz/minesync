@@ -24,9 +24,9 @@ Tests fail when a generated file is out of date (`--check` modes).
 - Text is vector text and is the only place where anti-aliasing is allowed.
   The block look comes from borders, bevels and colours, never from the
   typeface.
-- The logo is the one drawing with smooth edges: a disc and a block in
-  perspective, drawn from shapes. Up to 32 physical pixels it is a simpler
-  drawing with thicker arrows.
+- The logo is the one drawing with smooth edges: a white block
+  joined to three smaller ones, over a ring in a disc, drawn from shapes. Up
+  to 32 physical pixels it is a simpler drawing with thicker lines.
 
 ## Type
 
