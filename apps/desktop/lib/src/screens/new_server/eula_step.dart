@@ -1,9 +1,8 @@
-// Step: the EULA and the summary.
+// Step: the summary and the EULA.
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:ms_modpack/ms_modpack.dart';
-import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
 
 import '../../dialogs/eula_dialog.dart';
@@ -13,22 +12,27 @@ import '../modpack/mod_labels.dart';
 import 'wizard.dart';
 
 class EulaStep extends StatelessWidget {
-  const EulaStep({required this.c});
+  const EulaStep({super.key, required this.c});
   final NewServerController c;
 
   @override
   Widget build(BuildContext context) {
-    final s = context.s.newServer;
+    final strings = context.s;
+    final s = strings.newServer;
     final app = AppStateScope.of(context);
     final name = c.name.trim();
-    final (mc, loader, lv) = switch (c.origin) {
-      NsOrigin.scratch => (c.mc, c.loader, c.loaderVersion),
+    final pack = c.imported?.pack;
+    final layout = c.folderLayout;
+    final (mc, loader) = switch (c.origin) {
+      NsOrigin.scratch => (c.mc, [loaderLabel(context, c.loader), ?c.loaderVersion].join(' ')),
       NsOrigin.modpack => (
-        c.imported?.pack.mcVersion,
-        c.imported?.pack.loader,
-        c.imported?.pack.loaderVersion,
+        pack?.mcVersion,
+        pack == null ? null : [loaderLabel(context, pack.loader), ?pack.loaderVersion].join(' '),
       ),
-      NsOrigin.folder => (c.folderLayout?.mcVersion, null, c.folderLayout?.loaderVersion),
+      NsOrigin.folder => (
+        layout?.mcVersion,
+        layout?.loader == null ? null : strings.world.loader(layout!.loader!, layout.loaderVersion),
+      ),
     };
     final mods = switch (c.origin) {
       NsOrigin.scratch => [
@@ -36,48 +40,50 @@ class EulaStep extends StatelessWidget {
         for (final m in c.recommended)
           if (c.chosenMods.contains(m.slug)) m.name,
       ].join(', '),
-      NsOrigin.modpack => () {
-        final sp = c.split;
-        if (sp == null) return '${c.imported?.pack.mods.length ?? 0}';
-        final ex = c.excludedUnknown;
-        return s.modsValue(sp.serverCount(ex), sp.clientCount(ex));
-      }(),
-      NsOrigin.folder => '${c.folderMods}',
+      NsOrigin.modpack => switch (c.split) {
+        null => '${pack?.mods.length ?? 0}',
+        final sp => s.modsValue(
+          sp.serverCount(c.excludedUnknown),
+          sp.clientCount(c.excludedUnknown),
+        ),
+      },
+      NsOrigin.folder => strings.world.mods(c.folderMods),
     };
-    return MsStack(
-      gap: 8,
+    return WizardPage(
+      c: c,
+      title: s.eulaTitle,
+      text: s.eulaIntro(name),
+      next: c.acceptAndCreate,
+      nextLabel: s.accept,
       children: [
-        MsSectionHead(s.eulaTitle),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            MsSectionHead(s.summary),
+            MsPane(
+              child: MsFacts([
+                MsFact(s.name, name),
+                if (mc != null) MsFact('Minecraft', mc),
+                if (loader != null) MsFact(s.loader, loader),
+                MsFact(s.mods, mods.isEmpty ? s.none : mods),
+                if (c.origin == NsOrigin.scratch) MsFact(s.memory, s.gb(c.memoryGb)),
+              ]),
+            ),
+          ],
+        ),
         MsStack(
           children: [
-            MsText(s.eulaIntro(name), strong: true),
             MsText(s.eulaText),
             MsWrap(
-              gap: 12,
               children: [
                 MsButton(
                   label: s.eulaRead,
-                  variant: MsButtonVariant.text,
                   icon: MsIcons.globe,
                   onPressed: () => unawaited(app.modpackEnv.tools.openUrl(minecraftEulaUrl)),
                 ),
               ],
             ),
-            MsText(s.summary, strong: true),
-            MsFacts([
-              MsFact(s.name, name),
-              baseFact(s.base, [
-                [if (loader != null) loaderLabel(context, loader), ?lv].join(' '),
-                if (mc != null) 'Minecraft $mc',
-              ]),
-              MsFact(s.mods, mods.isEmpty ? s.none : mods),
-              if (c.origin == NsOrigin.scratch) MsFact(s.memory, s.gb(c.memoryGb)),
-            ]),
           ],
-        ),
-        MsWrap(
-          end: true,
-          children: [WizardNav(c: c, next: c.acceptAndCreate, nextLabel: s.accept)],
         ),
       ],
     );

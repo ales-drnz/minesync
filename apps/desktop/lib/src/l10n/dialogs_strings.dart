@@ -21,7 +21,7 @@ abstract final class DialogsStrings {
   String get updateFailed;
   String get updateText;
   String get updateNotes;
-  String updateHint(String version);
+  String get updateHint;
   String get notNow;
 
   // unexpected errors and unclean shutdown
@@ -51,20 +51,18 @@ final class _It implements DialogsStrings {
   String updateFoundTitle(String version) => 'È disponibile MineSync $version';
   @override
   String get updateDownloading =>
-      'Lo sto scaricando: quando è pronto puoi riavviare da qui. Puoi anche chiudere, '
-      'lo scaricamento continua.';
+      'Il download è in corso: quando finisce puoi riavviare da qui. Se chiudi, continua in '
+      'background.';
   @override
   String get updateFailed =>
-      'Scaricamento non riuscito: riprovo più tardi da solo. Puoi usare l\'app come sempre.';
+      'Download non riuscito. MineSync riprova da solo più tardi e intanto funziona come sempre.';
   @override
   String get updateText =>
       'Aggiornamento scaricato, firma verificata. Il riavvio richiede pochi secondi.';
   @override
   String get updateNotes => 'Novità';
   @override
-  String updateHint(String version) =>
-      'Prima di una partita, scegli Non ora: l\'aggiornamento resta disponibile in alto, '
-      '«Riavvia per $version». Il riavvio non avviene mai mentre ospiti un server.';
+  String get updateHint => 'MineSync non si riavvia mai mentre ospiti un server.';
   @override
   String get notNow => 'Non ora';
   @override
@@ -104,19 +102,17 @@ final class _En implements DialogsStrings {
   String updateFoundTitle(String version) => 'MineSync $version is available';
   @override
   String get updateDownloading =>
-      'Downloading it: once it is ready you can restart from here. You can also close this, '
-      'the download goes on.';
+      'The download is in progress: when it ends you can restart from here. If you close this, it '
+      'goes on in the background.';
   @override
   String get updateFailed =>
-      'Download failed: I will retry later on my own. You can use the app as usual.';
+      'The download failed. MineSync tries again later by itself and works as usual meanwhile.';
   @override
   String get updateText => 'Update downloaded, signature verified. Restarting takes a few seconds.';
   @override
   String get updateNotes => 'What\'s new';
   @override
-  String updateHint(String version) =>
-      'Before playing, choose Not now: the update stays available at the top, “Restart for '
-      '$version”. MineSync never restarts while you host a server.';
+  String get updateHint => 'MineSync never restarts while you host a server.';
   @override
   String get notNow => 'Not now';
   @override

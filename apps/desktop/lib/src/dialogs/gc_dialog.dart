@@ -4,14 +4,11 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
+import 'package:ms_views/ms_views.dart';
 
 import '../l10n/l10n.dart';
-import '../screens/common.dart';
 import '../screens/errors.dart';
 import '../state/app_state.dart';
-
-/// Choices of the dialog (versions to keep per server).
-const gcKeepChoices = [5, 10, 20, 50];
 
 /// «Clean up…» (admin): preview of what is removed, confirmation, cleanup
 /// and notification with the result.
@@ -38,10 +35,13 @@ class GcDialog extends StatefulWidget {
 }
 
 class _GcDialogState extends State<GcDialog> {
-  var _keep = CleanupKeep.preset;
+  final _keep = TextEditingController(text: '${CleanupKeep.preset}');
   GcPreview? _preview;
   Object? _error;
   var _running = false;
+
+  /// Waits for the end of the typing.
+  Timer? _typing;
 
   /// Latest request: an old response does not overwrite the new one.
   var _ask = 0;
@@ -49,30 +49,44 @@ class _GcDialogState extends State<GcDialog> {
   @override
   void initState() {
     super.initState();
-    unawaited(_load());
+    unawaited(_load(CleanupKeep.preset));
   }
 
-  Future<void> _load() async {
-    final ask = ++_ask;
+  @override
+  void dispose() {
+    _typing?.cancel();
+    _keep.dispose();
+    super.dispose();
+  }
+
+  void _onKeep(int? keep) {
+    _typing?.cancel();
+    _ask++;
     setState(() {
       _preview = null;
       _error = null;
     });
+    if (keep != null) _typing = Timer(const Duration(milliseconds: 300), () => _load(keep));
+  }
+
+  Future<void> _load(int keep) async {
+    final ask = ++_ask;
     try {
-      final p = await widget.preview(_keep);
+      final p = await widget.preview(keep);
       if (mounted && ask == _ask) setState(() => _preview = p);
     } on Object catch (e) {
       if (mounted && ask == _ask) setState(() => _error = e);
     }
   }
 
-  Future<void> _run() async {
+  Future<void> _run(int keep, GcPreview preview) async {
+    if (!await confirmCleanup(context, keep: keep, preview: preview) || !mounted) return;
     setState(() {
       _running = true;
       _error = null;
     });
     try {
-      final r = await widget.run(_keep);
+      final r = await widget.run(keep);
       if (mounted) Navigator.of(context).pop(r);
     } on Object catch (e) {
       if (mounted) {
@@ -86,73 +100,36 @@ class _GcDialogState extends State<GcDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final strings = context.s;
-    final s = strings.home;
-    final f = strings.fmt;
+    final s = context.s;
+    final keep = CleanupKeep.parse(_keep.text);
     final p = _preview;
-    final nothing = p != null && p.now == p.after;
+    final error = _error;
+    void close() => Navigator.of(context).pop();
     return MsDialog(
-      title: s.gcTitle,
+      title: s.home.gcTitle,
       icon: MsIcons.trash,
-      onDismiss: _running ? null : () => Navigator.of(context).pop(),
-      body: MsStack(
+      onDismiss: _running ? null : close,
+      body: MsList(
         children: [
-          MsText(s.gcText, tone: MsTextTone.secondary),
-          MsFieldNotes(
-            label: strings.cleanup.keepLabel,
-            child: MsSegmented<int>(
-              semanticLabel: strings.cleanup.keepLabel,
-              value: _keep,
-              segments: [for (final n in gcKeepChoices) MsSegment(value: n, label: s.gcKeepN(n))],
-              onChanged: _running
-                  ? null
-                  : (n) {
-                      setState(() => _keep = n);
-                      unawaited(_load());
-                    },
-            ),
+          CleanupForm(
+            controller: _keep,
+            preview: p,
+            onKeep: _onKeep,
+            showButton: false,
+            busy: _running,
+            error: error == null ? null : '${s.cleanup.failed}. ${errorText(s, error)}',
           ),
-          if (p == null && _error == null) LoadingNote(s.gcLoading),
-          if (p != null) ...[
-            if (!nothing) MsText(strings.cleanup.wouldFree(p.now - p.after, f.size(p.bytes))),
-            MsFacts([
-              MsFact(s.gcVersions, s.gcVersionsValue(p.now, p.after)),
-              for (final r in p.spaces.where((r) => r.now != r.after || r.ownRules))
-                MsFact(
-                  r.name,
-                  [
-                    s.gcVersionsValue(r.now, r.after),
-                    f.size(r.bytes),
-                    if (r.ownRules) strings.cleanup.ownRules,
-                  ].join(', '),
-                ),
-            ]),
-            MsText(
-              nothing ? strings.cleanup.nothing : strings.cleanup.forever,
-              role: MsTextRole.bodyS,
-              tone: MsTextTone.secondary,
-            ),
-          ],
-          if (_error != null)
-            MsAlert(
-              tone: MsTone.error,
-              icon: MsIcons.warn,
-              title: strings.cleanup.failed,
-              text: errorText(strings, _error!),
-            ),
         ],
       ),
       actions: [
+        MsButton(label: s.actions.cancel, onPressed: _running ? null : close),
         MsButton(
-          label: strings.actions.cancel,
-          onPressed: _running ? null : () => Navigator.of(context).pop(),
-        ),
-        MsButton(
-          label: strings.cleanup.run,
+          label: s.cleanup.button(null),
           variant: MsButtonVariant.danger,
-          icon: MsIcons.trash,
           loading: _running,
-          onPressed: p == null || nothing || _running ? null : _run,
+          onPressed: _running || keep == null || p == null || cleanupOutcome(p, null).versions <= 0
+              ? null
+              : () => _run(keep, p),
         ),
       ],
     );

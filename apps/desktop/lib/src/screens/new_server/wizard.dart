@@ -9,40 +9,146 @@ import '../../l10n/l10n.dart';
 import '../../state/app_state.dart';
 import '../common.dart';
 
-/// Closes the flow and returns to [to] (Home if null).
-Future<void> leaveWizard(BuildContext context, NewServerController c, [AppRoute? to]) async {
+/// Closes the flow and goes to [to].
+Future<void> leaveWizard(
+  BuildContext context,
+  NewServerController c, [
+  AppRoute to = const HomeRoute(),
+]) async {
   final app = AppStateScope.read(context);
   await c.abandon();
   app
     ..resetNewServer()
-    ..go(to ?? const HomeRoute());
+    ..go(to);
 }
 
-/// Footer of the steps: «Cancel» or «Back», «Next»; with «Next» disabled,
-/// beside it, [why] says what is missing.
-class WizardNav extends StatelessWidget {
-  const WizardNav({required this.c, this.next, this.nextLabel, this.why, this.extra = const []});
+/// One step: its question under the title, the steps, [children], and the
+/// buttons below, always in sight.
+class WizardPage extends StatelessWidget {
+  const WizardPage({
+    super.key,
+    required this.c,
+    required this.title,
+    this.text,
+    required this.children,
+    this.next,
+    this.nextLabel,
+    this.why,
+    this.extra,
+    this.hasNext = true,
+  });
+
   final NewServerController c;
+  final String title;
+  final String? text;
+  final List<Widget> children;
   final VoidCallback? next;
   final String? nextLabel;
+
+  /// Beside a disabled «Next»: what is missing.
   final String? why;
-  final List<Widget> extra;
+
+  /// Before «Back».
+  final Widget? extra;
+
+  /// False while the step goes on with a button of its own.
+  final bool hasNext;
 
   @override
   Widget build(BuildContext context) {
     final s = context.s.newServer;
-    return MsWrap(
-      gap: 12,
+    final steps = c.steps;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (c.step == NsStep.origin)
-          MsButton(label: context.s.actions.cancel, onPressed: () => leaveWizard(context, c))
-        else
-          MsButton(label: s.back, onPressed: c.back),
-        ...extra,
-        if (next == null && why != null)
-          MsText(why!, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
-        MsButton(label: nextLabel ?? s.next, variant: MsButtonVariant.primary, onPressed: next),
+        Expanded(
+          child: ScreenBody(
+            // a step opens from its top
+            key: ValueKey(c.step),
+            children: [
+              MsPageHead(title: s.title, text: text == null ? title : '$title. $text'),
+              MsSteps(
+                semanticLabel: s.stepsLabel,
+                positionLabel: s.stepOf,
+                current: steps.indexOf(c.step),
+                steps: [for (final st in steps) MsStep(s.step(st.name), skipped: c.skipped(st))],
+              ),
+              ...children,
+            ],
+          ),
+        ),
+        WizardFooter(
+          onCancel: () => leaveWizard(context, c),
+          note: hasNext && next == null ? why : null,
+          children: [
+            ?extra,
+            if (c.step != NsStep.origin) MsButton(label: s.back, onPressed: c.back),
+            if (hasNext)
+              MsButton(
+                label: nextLabel ?? s.next,
+                variant: MsButtonVariant.primary,
+                onPressed: next,
+              ),
+          ],
+        ),
       ],
+    );
+  }
+}
+
+/// The bar at the foot of the page: «Cancel», and [children] at the right, with
+/// [note] before them, or above in a narrow window.
+class WizardFooter extends StatelessWidget {
+  const WizardFooter({super.key, required this.onCancel, this.note, this.children = const []});
+  final VoidCallback onCancel;
+  final String? note;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final edge = pagePadding(context);
+    final g = PixelScope.of(context);
+    final narrow = MsTheme.stackOf(context);
+    final said = note == null ? null : MsText(note!, tone: MsTextTone.secondary);
+    final cancel = MsButton(
+      label: context.s.actions.cancel,
+      variant: MsButtonVariant.text,
+      onPressed: onCancel,
+    );
+    return ColoredBox(
+      color: MsTheme.colorsOf(context).surfaceContainerLow,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(edge - g.d(16), g.d(12), edge, g.d(12)),
+        child: Align(
+          alignment: AlignmentDirectional.topStart,
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: g.d(MsWidths.page + 16)),
+            child: MsButtonScope(
+              size: MsButtonSize.large,
+              child: MsStack(
+                gap: 4,
+                children: [
+                  if (narrow && said != null)
+                    Padding(
+                      padding: EdgeInsets.only(left: g.d(16)),
+                      child: said,
+                    ),
+                  MsSplitRow(
+                    minStart: 104,
+                    start: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      heightFactor: 1,
+                      child: cancel,
+                    ),
+                    end: MsWrap(end: true, children: [if (!narrow) ?said, ...children]),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -51,7 +157,7 @@ class WizardNav extends StatelessWidget {
 /// [NewServerController.name] when the flow proposes it (modpack title, folder
 /// name).
 class ServerNameField extends StatefulWidget {
-  const ServerNameField({required this.c, this.onSubmitted, this.autofocus = false});
+  const ServerNameField({super.key, required this.c, this.onSubmitted, this.autofocus = false});
   final NewServerController c;
   final VoidCallback? onSubmitted;
   final bool autofocus;
@@ -95,43 +201,46 @@ String? javaMissing(BuildContext context, NewServerController c) {
   return c.javas == null ? s.javaSearching : s.needJava(c.javaNeeded);
 }
 
-Widget javaAlert(BuildContext context, NewServerController c) {
+/// The Java that the server needs, as a row; null while the version is unknown.
+Widget? javaRow(BuildContext context, NewServerController c) {
   final s = context.s.newServer;
   final mc = c.targetMc;
   final need = c.javaNeeded;
-  if (mc == null || need == 0) return const SizedBox.shrink();
-  if (c.javas == null) return LoadingNote(s.javaSearching);
+  if (mc == null || need == 0) return null;
+  if (c.javas == null) {
+    return MsSettingRow(icon: MsIcons.java, title: s.javaSearching);
+  }
   final j = c.java;
   if (c.javaOk) {
-    return MsAlert(
+    return MsSettingRow(
+      icon: MsIcons.check,
+      tone: MsTextTone.free,
       title: s.javaOk(need),
-      text: s.javaOkText(mc, need, 'Java ${j?.version ?? need}'),
-      icon: MsIcons.java,
-      tone: MsTone.free,
+      description: s.javaOkText(mc, need, 'Java ${j?.version ?? need}'),
     );
   }
   final app = AppStateScope.of(context);
-  return MsAlert(
+  return MsSettingRow(
+    icon: MsIcons.warn,
+    tone: MsTextTone.stale,
     title: s.javaMissing(need),
-    text: s.javaMissingText(mc, need, j == null ? '' : 'Java ${j.version}'),
-    icon: MsIcons.java,
-    tone: MsTone.stale,
-    actions: [
-      MsButton(
-        label: s.javaHow,
-        icon: MsIcons.globe,
-        onPressed: () => unawaited(app.modpackEnv.tools.openUrl(temurinUrl(need))),
-      ),
-      MsButton(
-        label: s.javaRescan,
-        icon: MsIcons.refresh,
-        loading: c.javaLoading,
-        onPressed: c.javaLoading ? null : c.findJava,
-      ),
-    ],
+    description: s.javaMissingText(mc, need, j == null ? null : 'Java ${j.version}'),
+    wideControl: true,
+    control: MsWrap(
+      end: true,
+      children: [
+        MsButton(
+          label: s.javaHow,
+          icon: MsIcons.globe,
+          onPressed: () => unawaited(app.modpackEnv.tools.openUrl(temurinUrl(need))),
+        ),
+        MsButton(
+          label: s.javaRescan,
+          icon: MsIcons.refresh,
+          loading: c.javaLoading,
+          onPressed: c.javaLoading ? null : c.findJava,
+        ),
+      ],
+    ),
   );
 }
-
-/// The server base (loader with version, Minecraft) as a fact.
-MsFact baseFact(String term, List<String> items) =>
-    MsFact(term, items.where((p) => p.isNotEmpty).join(', '));

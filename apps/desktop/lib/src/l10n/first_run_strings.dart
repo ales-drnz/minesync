@@ -25,11 +25,9 @@ abstract final class FirstRunStrings {
 
   String get connectingTitle;
   String get connectingText;
-  String get progressLabel;
   String get checkAddress;
   String get checkReach;
   String get checkWho;
-  String get connectingButton;
 
   String get errNotMemberTitle;
   String get errNotMemberText;
@@ -38,17 +36,18 @@ abstract final class FirstRunStrings {
   String get errTimeoutTitle;
   String get errTimeoutText;
   String get errOtherTitle;
-  String errOtherText(String message);
+  String get errOtherText;
   String get whatToDo;
-  List<Rich> get todo;
+
+  /// What to do, in order, for each reason.
+  List<Rich> get todoNotMember;
+  List<Rich> get todoUnreachable;
+  List<Rich> get todoOther;
   String get untouched;
   String get changeAddress;
   String get copyDetails;
   String get copied;
-  String get otherReasons;
-  List<Rich> get reasons;
 
-  String get connected;
   String hello(String name);
   Rich youAre(String hub, bool admin);
   String waiting(int servers);
@@ -100,64 +99,66 @@ final class _It implements FirstRunStrings {
   @override
   String get connectingText => 'Di solito richiede pochi secondi.';
   @override
-  String get progressLabel => 'Connessione in corso';
-  @override
   String get checkAddress => 'Indirizzo valido';
   @override
-  String get checkReach => 'Contatto con l\'hub…';
+  String get checkReach => 'Contatto con l\'hub';
   @override
   String get checkWho => 'Identificazione tramite la rete ZeroTier';
-  @override
-  String get connectingButton => 'Connessione…';
 
   @override
   String get errNotMemberTitle => 'PC non presente nella rete ZeroTier';
   @override
   String get errNotMemberText =>
-      'L\'hub ha risposto ma non riconosce questo PC. MineSync identifica gli utenti tramite la '
-      'rete ZeroTier: questo PC non è collegato o non è ancora approvato.';
+      'L\'hub ha risposto ma non riconosce questo PC: non è collegato alla rete, o non è ancora '
+      'approvato.';
   @override
   String get errUnreachableTitle => 'Hub non raggiungibile';
   @override
   String errUnreachableText(String address) =>
-      'Nessuna risposta da $address: l\'hub è spento, l\'indirizzo è errato o ZeroTier non è '
+      'Nessuna risposta da $address: l\'hub è spento, l\'indirizzo è sbagliato o ZeroTier non è '
       'attivo.';
   @override
   String get errTimeoutTitle => 'Tempo scaduto';
   @override
   String get errTimeoutText =>
-      'L\'hub non ha risposto in tempo: la rete è lenta. Riprova tra qualche istante.';
+      'L\'hub non ha risposto in tempo: la rete è lenta, o l\'hub non si raggiunge da questo PC.';
   @override
   String get errOtherTitle => 'Errore imprevisto';
   @override
-  String errOtherText(String message) => 'Risposta inattesa dall\'hub: $message';
+  String get errOtherText => 'L\'hub ha risposto in un modo che MineSync non capisce.';
   @override
   String get whatToDo => 'Cosa fare';
   @override
-  List<Rich> get todo => const [
+  List<Rich> get todoNotMember => const [
     [('Apri ZeroTier e controlla che la rete del gruppo sia ', false), ('connessa', true)],
     [('Al primo accesso, chiedi a chi gestisce la rete di ', false), ('approvarti', true)],
     [('Premi ', false), ('Riprova', true)],
   ];
   @override
-  String get untouched => 'Nessuna modifica su questo PC.';
+  List<Rich> get todoUnreachable => const [
+    [('Apri ZeroTier e controlla che la rete del gruppo sia ', false), ('connessa', true)],
+    [
+      ('Controlla con l\'admin che l\'', false),
+      ('indirizzo', true),
+      (' sia giusto e l\'hub acceso', false),
+    ],
+    [('Premi ', false), ('Riprova', true)],
+  ];
+  @override
+  List<Rich> get todoOther => const [
+    [('Controlla che l\'', false), ('indirizzo', true), (' sia quello dell\'hub', false)],
+    [('Premi ', false), ('Riprova', true)],
+    [('Se succede ancora, copia i dettagli e mandali all\'', false), ('admin', true)],
+  ];
+  @override
+  String get untouched => 'Su questo PC non è cambiato niente.';
   @override
   String get changeAddress => 'Cambia indirizzo';
   @override
   String get copyDetails => 'Copia dettagli';
   @override
   String get copied => 'Dettagli copiati negli appunti';
-  @override
-  String get otherReasons => 'Altri motivi possibili';
-  @override
-  List<Rich> get reasons => const [
-    [('Hub non raggiungibile', true), (': l\'hub è spento o l\'indirizzo è errato.', false)],
-    [('Tempo scaduto', true), (': la rete è lenta. Riprova tra qualche istante.', false)],
-    [('Fuori dalla rete', true), (': ZeroTier è spento o il PC non è ancora approvato.', false)],
-  ];
 
-  @override
-  String get connected => 'Connesso';
   @override
   String hello(String name) => 'Ciao, $name';
   @override
@@ -168,9 +169,9 @@ final class _It implements FirstRunStrings {
   ];
   @override
   String waiting(int servers) => switch (servers) {
-    0 => 'Ancora nessun server. Compariranno qui.',
-    1 => '1 server disponibile',
-    _ => '$servers server disponibili',
+    0 => 'Non c\'è ancora nessun server.',
+    1 => 'C\'è 1 server disponibile.',
+    _ => 'Ci sono $servers server disponibili.',
   };
   @override
   String get worldsLabel => 'Cartella dei mondi su questo PC';
@@ -181,11 +182,11 @@ final class _It implements FirstRunStrings {
   @override
   String get autostart => 'Avvia MineSync con il computer';
   @override
-  String get autostartText => 'gli aggiornamenti sono già scaricati al momento di giocare';
+  String get autostartText => 'Gli aggiornamenti sono già scaricati quando è ora di giocare.';
   @override
   String get start => 'Inizia';
   @override
-  String get footer => 'L\'hub si può cambiare in qualsiasi momento da Impostazioni.';
+  String get footer => 'L\'hub si può cambiare in qualsiasi momento dalle Impostazioni.';
 }
 
 final class _En implements FirstRunStrings {
@@ -228,22 +229,18 @@ final class _En implements FirstRunStrings {
   @override
   String get connectingText => 'This usually takes a few seconds.';
   @override
-  String get progressLabel => 'Connecting';
-  @override
   String get checkAddress => 'Valid address';
   @override
-  String get checkReach => 'Contacting the hub…';
+  String get checkReach => 'Contacting the hub';
   @override
   String get checkWho => 'Identifying through the ZeroTier network';
-  @override
-  String get connectingButton => 'Connecting…';
 
   @override
   String get errNotMemberTitle => 'PC not on the ZeroTier network';
   @override
   String get errNotMemberText =>
-      'The hub responded but does not recognise this PC. MineSync identifies users through the '
-      'ZeroTier network: this PC is not joined or not approved yet.';
+      'The hub responded but does not recognise this PC: it is not joined to the network, or not '
+      'approved yet.';
   @override
   String get errUnreachableTitle => 'Hub unreachable';
   @override
@@ -253,18 +250,34 @@ final class _En implements FirstRunStrings {
   String get errTimeoutTitle => 'Timed out';
   @override
   String get errTimeoutText =>
-      'The hub did not respond in time: the network is slow. Try again shortly.';
+      'The hub did not respond in time: the network is slow, or the hub cannot be reached from this PC.';
   @override
   String get errOtherTitle => 'Unexpected error';
   @override
-  String errOtherText(String message) => 'Unexpected response from the hub: $message';
+  String get errOtherText => 'The hub responded in a way MineSync does not understand.';
   @override
   String get whatToDo => 'What to do';
   @override
-  List<Rich> get todo => const [
+  List<Rich> get todoNotMember => const [
     [('Open ZeroTier and check that the group\'s network is ', false), ('connected', true)],
     [('On first use, ask the network admin to ', false), ('approve you', true)],
     [('Press ', false), ('Try again', true)],
+  ];
+  @override
+  List<Rich> get todoUnreachable => const [
+    [('Open ZeroTier and check that the group\'s network is ', false), ('connected', true)],
+    [
+      ('Check with the admin that the ', false),
+      ('address', true),
+      (' is right and the hub is on', false),
+    ],
+    [('Press ', false), ('Try again', true)],
+  ];
+  @override
+  List<Rich> get todoOther => const [
+    [('Check that the ', false), ('address', true), (' is that of the hub', false)],
+    [('Press ', false), ('Try again', true)],
+    [('If it happens again, copy the details and send them to the ', false), ('admin', true)],
   ];
   @override
   String get untouched => 'No changes were made on this PC.';
@@ -274,17 +287,7 @@ final class _En implements FirstRunStrings {
   String get copyDetails => 'Copy details';
   @override
   String get copied => 'Details copied to the clipboard';
-  @override
-  String get otherReasons => 'Other possible reasons';
-  @override
-  List<Rich> get reasons => const [
-    [('Hub unreachable', true), (': the hub is off or the address is wrong.', false)],
-    [('Timed out', true), (': the network is slow. Try again shortly.', false)],
-    [('Not on the network', true), (': ZeroTier is off or this PC is not approved yet.', false)],
-  ];
 
-  @override
-  String get connected => 'Connected';
   @override
   String hello(String name) => 'Hi, $name';
   @override
@@ -295,9 +298,9 @@ final class _En implements FirstRunStrings {
   ];
   @override
   String waiting(int servers) => switch (servers) {
-    0 => 'No servers yet. They will appear here.',
-    1 => '1 server available',
-    _ => '$servers servers available',
+    0 => 'There are no servers yet.',
+    1 => '1 server is available.',
+    _ => '$servers servers are available.',
   };
   @override
   String get worldsLabel => 'Worlds folder on this PC';
@@ -308,7 +311,7 @@ final class _En implements FirstRunStrings {
   @override
   String get autostart => 'Start MineSync with the computer';
   @override
-  String get autostartText => 'updates are already downloaded when it is time to play';
+  String get autostartText => 'Updates are already downloaded when it is time to play.';
   @override
   String get start => 'Start';
   @override

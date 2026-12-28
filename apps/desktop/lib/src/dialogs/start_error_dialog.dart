@@ -40,11 +40,10 @@ class StartErrorDialog extends StatelessWidget {
     final disk = e is SyncException && e.kind == SyncErrorKind.localDiskFull;
     return MsDialog(
       title: java != null ? t.javaTitle(java) : t.startErrorTitle(server),
-      tone: MsDialogTone.normal,
+      tone: MsDialogTone.warn,
       icon: java != null ? MsIcons.java : (disk ? MsIcons.disk : MsIcons.warn),
       onDismiss: () => onAction(StartErrorAction.close),
       body: MsStack(
-        gap: 12,
         children: [
           MsText(text),
           MsAlert(
@@ -57,7 +56,7 @@ class StartErrorDialog extends StatelessWidget {
             MsText(t.javaHint(java), tone: MsTextTone.secondary, role: MsTextRole.bodyS),
         ],
       ),
-      actions: [
+      leadingActions: [
         if (java != null)
           MsButton(
             label: t.openSettings,
@@ -65,6 +64,8 @@ class StartErrorDialog extends StatelessWidget {
             icon: MsIcons.gear,
             onPressed: () => onAction(StartErrorAction.settings),
           ),
+      ],
+      actions: [
         MsButton(label: context.s.actions.close, onPressed: () => onAction(StartErrorAction.close)),
         MsButton(
           label: context.s.actions.retry,
