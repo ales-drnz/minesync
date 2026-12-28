@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minesync_desktop/src/dialogs/gc_dialog.dart';
-import 'package:minesync_desktop/src/screens/common.dart';
+import 'package:minesync_desktop/src/screens/home/activity_panel.dart';
 import 'package:minesync_desktop/src/screens/new_server/new_server_screen.dart';
 import 'package:minesync_desktop/src/state/app_state.dart';
 import 'package:minesync_desktop/src/state/space_types.dart';
@@ -260,7 +260,7 @@ void main() {
     await t.pump();
     expect(msButton('Riprendi'), findsOneWidget);
     expect(msButton('Cosa fare'), findsNothing);
-    expect(find.byWidgetPredicate((w) => w is MsLock && w.meta == 'tu'), findsOneWidget);
+    expect(msState('Non risponde, tu'), findsOneWidget);
   });
 
   testWidgets('warnings: hub disk almost full, offline with retry', (t) async {
@@ -275,8 +275,8 @@ void main() {
   testWidgets('live activity with the server names', (t) async {
     await pumpApp(t, homeState());
     expect(msTextContaining('ha salvato'), findsOneWidget);
-    expect(msText('Salvato'), findsWidgets);
-    expect(msText('ieri'), findsOneWidget);
+    expect(find.byWidgetPredicate((w) => w is MsIcon && w.icon == MsIcons.save), findsWidgets);
+    expect(msTextContaining('ieri'), findsWidgets);
   });
 
   testWidgets('non-admins do not see "Nuovo server"', (t) async {
@@ -443,20 +443,22 @@ void main() {
     expect(msTextContaining('ZTNET non risponde'), findsOneWidget);
     expect(msTextContaining('Invio del bot Telegram non riuscito'), findsOneWidget);
     expect(msText('bob ha chiuso il server dopo 2 h 05 min'), findsOneWidget);
-    final badges = t.widgetList<MsBadge>(find.byType(MsBadge)).toList();
-    MsBadgeKind kindOf(String label) => badges.firstWhere((b) => b.label == label).kind;
-    // color only where needed: warnings and problems, the rest neutral
-    expect(kindOf('Non risponde'), MsBadgeKind.disk);
-    expect(kindOf('Porta'), MsBadgeKind.force);
-    expect(kindOf('Ripristino'), MsBadgeKind.restore);
-    expect(kindOf('Membri'), MsBadgeKind.neutral);
   });
 
   test('event colours: resuming your own session is not a takeover', () {
     HubEvent force(Map<String, Object?> data) =>
         HubEvent(seq: 3, ts: 0, type: EventType.force, actor: 'dave', data: data);
-    expect(eventBadgeKind(force({'from': 'dave', 'released': true})), MsBadgeKind.neutral);
-    expect(eventBadgeKind(force({'from': 'carol'})), MsBadgeKind.force);
+    expect(eventTone(force({'from': 'dave', 'released': true})), MsTextTone.secondary);
+    expect(eventTone(force({'from': 'carol'})), MsTextTone.error);
+  });
+
+  test('event colours: only for warnings and problems', () {
+    MsTextTone of(String type, [Map<String, Object?> data = const {}]) =>
+        eventTone(HubEvent(seq: 3, ts: 0, type: type, actor: 'dave', data: data));
+    expect(of(EventType.stale), MsTextTone.stale);
+    expect(of(EventType.port, {'state': 'blocked'}), MsTextTone.error);
+    expect(of(EventType.restore), MsTextTone.secondary);
+    expect(of(EventType.memberRole), MsTextTone.secondary);
   });
 
   testWidgets('home: golden', (t) async {
@@ -472,11 +474,13 @@ void main() {
     final s = homeState(fullDisk: false);
     s.config.prefs['theme'] = 'light';
     s.debugSet(connection: Connection.offline);
-    await expectAppGolden(t, 'home_offline_light', s, size: const Size(1280, 1400), dprs: [1.0]);
+    await expectAppGolden(t, 'home_offline_light', s, size: const Size(1280, 1400));
   });
 
   testWidgets('home and sidebar: saving, nothing to join', (t) async {
-    Finder lock(String label) => find.byWidgetPredicate((w) => w is MsLock && w.label == label);
+    Finder lock(String label) => find.byWidgetPredicate(
+      (w) => w is MsStateMark && (w.label == label || w.label.startsWith('$label, ')),
+    );
     final s = homeState();
     await pumpApp(t, s);
     expect(lock('In gioco'), findsOneWidget);
@@ -484,8 +488,8 @@ void main() {
     s.debugSet(spaces: savingSpaces());
     await t.pump();
     expect(lock('In gioco'), findsNothing);
-    expect(lock('Salvataggio'), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('^Survival.*, Salvataggio')), findsOneWidget);
+    expect(lock('Caricamento'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^Survival.*, Caricamento')), findsOneWidget);
     expect(msButton('Copia indirizzo'), findsNothing);
     expect(msTextContaining('online'), findsNothing);
   });

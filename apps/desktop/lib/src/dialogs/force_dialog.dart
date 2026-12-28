@@ -35,13 +35,13 @@ Future<void> showForceDialog(BuildContext context, String id) async {
   final first = MsConfirmStep(
     title: l.stale ? s.releaseTitle(sp.name) : s.forceTitle(sp.name),
     step: l.stale ? s.forceStep : s.forceStepAdmin,
-    icon: const MsIcon(MsIcons.warn),
+    icon: MsIcons.warn,
     cancelLabel: strings.actions.cancel,
     confirmLabel: s.continueLabel,
     body: MsStack(
       children: [
-        MsRow(
-          wrap: false,
+        Row(
+          spacing: PixelScope.of(context).d(12),
           children: [
             MsAvatar(l.name),
             Expanded(
@@ -54,17 +54,21 @@ Future<void> showForceDialog(BuildContext context, String id) async {
           ],
         ),
         MsFacts([if (safe != null) MsFact(s.safeOnHub, safe), MsFact(s.risk, s.riskValue(l.name))]),
-        MsText.small(l.stale ? s.releaseAdvice(l.name) : s.forceAdvice, tone: MsTextTone.secondary),
+        MsText(
+          l.stale ? s.releaseAdvice(l.name) : s.forceAdvice,
+          role: MsTextRole.bodyS,
+          tone: MsTextTone.secondary,
+        ),
       ],
     ),
   );
   final second = MsConfirmStep(
     title: s.sureTitle,
     step: d.forceStep2,
-    icon: const MsIcon(MsIcons.warn),
+    icon: MsIcons.warn,
     cancelLabel: s.noWait,
     confirmLabel: s.yesForce,
-    confirmIcon: const MsIcon(MsIcons.unlock),
+    confirmIcon: MsIcons.unlock,
     body: MsStack(
       children: [
         RichLine(s.sureBody),
@@ -78,13 +82,13 @@ Future<void> showForceDialog(BuildContext context, String id) async {
       ],
     ),
   );
-  final ok = await showMsTwoStepConfirm(context: context, first: first, second: second);
+  final ok = await showMsConfirm(context: context, steps: [first, second]);
   if (!ok || !context.mounted) return;
   try {
     await startPlay(app, id, force: true, expect: l);
   } on Object catch (e) {
     if (context.mounted) {
-      toast(context, s.forceFailed, text: errorText(strings, e), tone: MsToastTone.err);
+      toast(context, s.forceFailed, detail: errorText(strings, e), error: true);
     }
   }
 }

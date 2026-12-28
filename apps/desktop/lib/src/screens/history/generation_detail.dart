@@ -28,14 +28,7 @@ class GenerationTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.s.history;
     // the explanation is always below the title, as in the other sections
-    return MsStack(
-      gap: 4,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        MsText.h2(s.title(space.name)),
-        MsText(s.intro, tone: MsTextTone.secondary),
-      ],
-    );
+    return MsPageHead(title: s.title(space.name), text: s.intro);
   }
 }
 
@@ -75,98 +68,86 @@ class GenerationDetail extends StatelessWidget {
     // restore is offered only to admins and never for the current version
     final canOffer = admin && !isHead;
     final title = strings.versions.title(gen);
-    return MsPanel(
-      fillBody: scroll,
-      raised: true,
-      head: MsPanelHead(
-        title: s.detailTitle,
-        plain: true,
-        leading: MsLevel(
-          '#${gen.n}',
-          tone: switch (gen.kind) {
-            GenerationKind.push => MsLevelTone.accent,
-            GenerationKind.autosave => MsLevelTone.info,
-            GenerationKind.restore => MsLevelTone.warn,
-          },
-        ),
-        actions: [
-          MsTooltip(
-            message: s.nextTip,
-            child: MsButton.icon(
-              icon: const RotatedBox(quarterTurns: 2, child: MsIcon(MsIcons.chevDown)),
-              semanticLabel: s.next,
-              size: MsButtonSize.sm,
-              onPressed: onNewer,
-            ),
+    final body = [
+      Row(
+        spacing: PixelScope.of(context).d(8),
+        children: [
+          Expanded(child: MsText('#${gen.n}', role: MsTextRole.headline)),
+          MsButton.icon(
+            icon: MsIcons.arrowUp,
+            label: s.next,
+            size: MsButtonSize.small,
+            onPressed: onNewer,
+            tooltip: s.nextTip,
           ),
-          MsTooltip(
-            message: s.prevTip,
-            child: MsButton.icon(
-              icon: const MsIcon(MsIcons.chevDown),
-              semanticLabel: s.prev,
-              size: MsButtonSize.sm,
-              onPressed: onOlder,
+          MsButton.icon(
+            icon: MsIcons.arrowDown,
+            label: s.prev,
+            size: MsButtonSize.small,
+            onPressed: onOlder,
+            tooltip: s.prevTip,
+          ),
+        ],
+      ),
+      // who, and below when, how much and from where
+      Row(
+        spacing: PixelScope.of(context).d(12),
+        children: [
+          MsAvatar(gen.author, cell: 6, decorative: true),
+          Expanded(
+            child: MsStack(
+              gap: 0,
+              children: [
+                MsText(title, role: MsTextRole.titleS),
+                MsText(
+                  [
+                    gen.author,
+                    f.whenLong(app.localTime(gen.ts), app.now()),
+                    f.size(gen.stats.size),
+                    strings.versions.files(gen.stats.files),
+                    gen.parent > 0 ? s.fromN(gen.parent) : s.firstVersion,
+                  ].join(', '),
+                  tone: MsTextTone.secondary,
+                ),
+              ],
             ),
           ),
         ],
       ),
-      foot: [
-        if (canOffer) ...[
-          MsText.small(s.restoreQuestion(space.name), tone: MsTextTone.secondary),
-          MsButton(
-            label: s.restoreButton(gen.n),
-            variant: MsButtonVariant.primary,
-            icon: const MsIcon(MsIcons.history),
-            onPressed: free && app.connection == Connection.online
-                ? () => _restore(context, app)
-                : null,
-          ),
-        ],
-      ],
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: PixelScope.of(context).d(16),
-        children: [
-          // the version message as it is, not uppercase like the header
-          // label
-          MsText.h3(title),
-          // who, and below the name when, how much and from where
-          Row(
-            children: [
-              MsAvatar(gen.author),
-              SizedBox(width: PixelScope.of(context).d(12)),
-              Expanded(
-                child: MsStack(
-                  gap: 4,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    MsText(gen.author, weight: 700),
-                    MsMeta([
-                      f.whenLong(app.localTime(gen.ts), app.now()),
-                      f.size(gen.stats.size),
-                      strings.versions.files(gen.stats.files),
-                      gen.parent > 0 ? s.fromN(gen.parent) : s.firstVersion,
-                    ]),
-                  ],
+    ];
+    final diff = FutureBuilder<GenerationDiff>(future: state.diff(gen.n), builder: _diff);
+    return Semantics(
+      container: true,
+      label: s.detailTitle,
+      child: MsPane(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: PixelScope.of(context).d(16),
+          children: [
+            ...body,
+            // with the column as tall as the window, the files reach the bottom
+            if (scroll) Expanded(child: diff) else diff,
+            if (canOffer) ...[
+              MsText(
+                s.restoreQuestion(space.name),
+                role: MsTextRole.bodyS,
+                tone: MsTextTone.secondary,
+              ),
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: MsButton(
+                  label: s.restoreButton(gen.n),
+                  variant: MsButtonVariant.primary,
+                  icon: MsIcons.restore,
+                  onPressed: free && app.connection == Connection.online
+                      ? () => _restore(context, app)
+                      : null,
                 ),
               ),
             ],
-          ),
-          // with the column as tall as the window, the files reach the bottom
-          if (scroll)
-            Expanded(
-              child: FutureBuilder<GenerationDiff>(
-                future: state.diff(gen.n),
-                builder: (context, snap) => _diff(context, snap),
-              ),
-            )
-          else
-            FutureBuilder<GenerationDiff>(
-              future: state.diff(gen.n),
-              builder: (context, snap) => _diff(context, snap),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -174,9 +155,17 @@ class GenerationDetail extends StatelessWidget {
   Widget _diff(BuildContext context, AsyncSnapshot<GenerationDiff> snap) {
     final strings = context.s;
     final s = strings.history;
-    if (snap.hasError) return MsText.small(strings.versions.diffError, tone: MsTextTone.err);
+    if (snap.hasError) return MsText(strings.versions.diffError, tone: MsTextTone.error);
     final d = snap.data;
-    if (d == null) return const MsSkeleton.text();
+    if (d == null) {
+      return MsLoading(
+        label: strings.actions.loading,
+        child: const Align(
+          alignment: AlignmentDirectional.topStart,
+          child: MsSkeleton(part: .6, height: 16),
+        ),
+      );
+    }
     final files = switch (tab) {
       DiffTab.added => d.added,
       DiffTab.changed => d.changed,
@@ -186,33 +175,40 @@ class GenerationDetail extends StatelessWidget {
     // filter inside a panel: a segmented selector like the others, the big
     // tabs stay for the page navigation
     final shown = scroll ? _filesShownScroll : _filesShown;
-    final box = MsSlot(
-      fill: scroll,
-      padding: EdgeInsets.fromLTRB(g.d(12), g.d(8), g.d(12), g.d(8)),
-      child: LazyRows(
-        // a tab has its own rows
-        key: ValueKey(tab),
-        count: files.length < shown ? files.length : shown,
-        row: (context, i) {
-          final (path, size) = files[i];
-          return Row(
-            spacing: g.d(12),
-            children: [
-              Expanded(child: MsText.mono(path)),
-              MsText.mono(strings.fmt.size(size), tone: MsTextTone.secondary),
-            ],
-          );
-        },
-        builder: (context, rows, {required all}) => MsStack(
-          gap: 8,
+    final list = LazyRows(
+      // a tab has its own rows
+      key: ValueKey(tab),
+      count: files.length < shown ? files.length : shown,
+      row: (context, i) {
+        final (path, size) = files[i];
+        return Row(
+          spacing: g.d(12),
           children: [
-            if (files.isEmpty) MsText.small(s.noFiles, tone: MsTextTone.secondary),
-            ...rows,
-            if (all && files.length > shown)
-              MsText.small(s.andMore(files.length - shown), tone: MsTextTone.secondary),
+            Expanded(child: MsText(path, role: MsTextRole.mono)),
+            MsText(strings.fmt.size(size), role: MsTextRole.mono, tone: MsTextTone.secondary),
           ],
-        ),
+        );
+      },
+      builder: (context, rows, {required all}) => MsStack(
+        gap: 8,
+        children: [
+          if (files.isEmpty) MsText(s.noFiles, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
+          ...rows,
+          if (all && files.length > shown)
+            MsText(
+              s.andMore(files.length - shown),
+              role: MsTextRole.bodyS,
+              tone: MsTextTone.secondary,
+            ),
+        ],
       ),
+    );
+    final box = MsSurface(
+      color: MsTheme.colorsOf(context).surface,
+      clip: true,
+      child: scroll
+          ? SingleChildScrollView(padding: EdgeInsets.all(g.d(12)), child: list)
+          : Padding(padding: EdgeInsets.all(g.d(12)), child: list),
     );
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -222,19 +218,24 @@ class GenerationDetail extends StatelessWidget {
         Align(
           alignment: Alignment.centerLeft,
           child: MsSegmented<DiffTab>(
-            expand: true,
             semanticLabel: strings.versions.diffWith(d.parent),
             value: tab,
             onChanged: onTab,
             segments: [
-              MsSegment(value: DiffTab.added, label: '${strings.versions.added} ${d.added.length}'),
+              MsSegment(
+                value: DiffTab.added,
+                label: strings.versions.added,
+                count: '${d.added.length}',
+              ),
               MsSegment(
                 value: DiffTab.changed,
-                label: '${strings.versions.changed} ${d.changed.length}',
+                label: strings.versions.changed,
+                count: '${d.changed.length}',
               ),
               MsSegment(
                 value: DiffTab.removed,
-                label: '${strings.versions.removed} ${d.removed.length}',
+                label: strings.versions.removed,
+                count: '${d.removed.length}',
               ),
             ],
           ),
@@ -253,7 +254,7 @@ class GenerationDetail extends StatelessWidget {
       context: context,
       builder: (ctx) => MsDialog(
         title: strings.versions.restoreTitle(gen.n),
-        icon: const MsIcon(MsIcons.history),
+        icon: MsIcons.history,
         onDismiss: () => Navigator.of(ctx).pop(false),
         body: MsStack(
           children: [
@@ -265,10 +266,11 @@ class GenerationDetail extends StatelessWidget {
               ),
             ),
             MsFacts([MsFact(strings.versions.nextPlayer, strings.versions.startsFrom(next))]),
-            MsText.small(
+            MsText(
               l == null
                   ? s.lockFree(space.name)
                   : strings.versions.restoreBlocked(l.name, space.name),
+              role: MsTextRole.bodyS,
               tone: MsTextTone.secondary,
             ),
           ],
@@ -294,7 +296,7 @@ class GenerationDetail extends StatelessWidget {
       unawaited(state.loadHistory());
     } on Object catch (e) {
       if (context.mounted) {
-        toast(context, s.restoreFailed, text: errorText(strings, e), tone: MsToastTone.err);
+        toast(context, s.restoreFailed, detail: errorText(strings, e), error: true);
       }
     }
   }

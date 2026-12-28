@@ -44,35 +44,42 @@ class EulaStep extends StatelessWidget {
       }(),
       NsOrigin.folder => '${c.folderMods}',
     };
-    return MsPanel(
-      title: s.eulaTitle,
-      foot: [WizardNav(c: c, next: c.acceptAndCreate, nextLabel: s.accept)],
-      child: MsStack(
-        children: [
-          MsText(s.eulaIntro(name), weight: 700),
-          MsText(s.eulaText),
-          MsRow(
-            children: [
-              MsButton(
-                label: s.eulaRead,
-                variant: MsButtonVariant.ghost,
-                icon: const MsIcon(MsIcons.globe),
-                onPressed: () => unawaited(app.modpackEnv.tools.openUrl(minecraftEulaUrl)),
-              ),
-            ],
-          ),
-          MsText(s.summary, weight: 700),
-          MsFacts([
-            MsFact(s.name, name),
-            baseFact(s.base, [
-              [if (loader != null) loaderLabel(context, loader), ?lv].join(' '),
-              if (mc != null) 'Minecraft $mc',
+    return MsStack(
+      gap: 8,
+      children: [
+        MsSectionHead(s.eulaTitle),
+        MsStack(
+          children: [
+            MsText(s.eulaIntro(name), strong: true),
+            MsText(s.eulaText),
+            MsWrap(
+              gap: 12,
+              children: [
+                MsButton(
+                  label: s.eulaRead,
+                  variant: MsButtonVariant.text,
+                  icon: MsIcons.globe,
+                  onPressed: () => unawaited(app.modpackEnv.tools.openUrl(minecraftEulaUrl)),
+                ),
+              ],
+            ),
+            MsText(s.summary, strong: true),
+            MsFacts([
+              MsFact(s.name, name),
+              baseFact(s.base, [
+                [if (loader != null) loaderLabel(context, loader), ?lv].join(' '),
+                if (mc != null) 'Minecraft $mc',
+              ]),
+              MsFact(s.mods, mods.isEmpty ? s.none : mods),
+              if (c.origin == NsOrigin.scratch) MsFact(s.memory, s.gb(c.memoryGb)),
             ]),
-            MsFact(s.mods, mods.isEmpty ? s.none : mods),
-            if (c.origin == NsOrigin.scratch) MsFact(s.memory, s.gb(c.memoryGb)),
-          ]),
-        ],
-      ),
+          ],
+        ),
+        MsWrap(
+          end: true,
+          children: [WizardNav(c: c, next: c.acceptAndCreate, nextLabel: s.accept)],
+        ),
+      ],
     );
   }
 }

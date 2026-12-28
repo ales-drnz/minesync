@@ -115,6 +115,8 @@ void main() {
     expect(msText('Manca Java 21'), findsOneWidget);
     expect(t.widget<MsButton>(msButton('Avanti')).onPressed, isNull);
     expect(msText('Serve Java 21'), findsOneWidget);
+    await t.ensureVisible(msButton('Come installare Java (Temurin)'));
+    await t.pump();
     await t.tap(msButton('Come installare Java (Temurin)'));
     await t.pump();
     expect((s.modpackEnv.tools as FakeTools).opened.single, temurinUrl(21));
@@ -125,6 +127,8 @@ void main() {
     final s = nsState(step: NsStep.version);
     await pumpApp(t, s);
     expect(msText('Java 21: presente'), findsOneWidget);
+    await t.ensureVisible(msButton('Avanti'));
+    await t.pump();
     await t.tap(msButton('Avanti'));
     await t.pump();
     expect(msText('Mod iniziali'), findsOneWidget);

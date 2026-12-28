@@ -1,6 +1,7 @@
 // The app state against the real in-process hub: first run, connection,
 // live events, the hub going down and coming back.
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,9 @@ import 'package:minesync_desktop/src/state/app_state.dart';
 import 'package:minesync_hub/minesync_hub.dart';
 import 'package:ms_core/ms_core.dart';
 import 'package:ms_protocol/ms_protocol.dart';
+import 'package:ms_ui/ms_ui.dart';
+
+import 'support/app_harness.dart';
 
 Future<void> until(bool Function() ok, {Duration max = const Duration(seconds: 10)}) async {
   final sw = Stopwatch()..start();
@@ -102,7 +106,7 @@ void main() {
 
   test('theme and language preferences saved', () async {
     await app.setPref('reducedMotion', true);
-    await app.setPref('sizeStep', 1);
+    await app.setSizeStep(1);
     final again = AppState(
       AppDeps(configDir: '${tmp.path}/config', platform: PlatformServices.inert()),
     );
@@ -158,5 +162,45 @@ void main() {
     // effective server settings (factory defaults)
     await app.loadDetails(sp.id);
     expect(app.sessionSettings(sp.id).autosaveMinutes, 5);
+  });
+
+  group('interface size', () {
+    /// How big the interface is at [step], as people see it.
+    double shown(int step) => PixelGrid.forDpr(1, step: step).scale;
+
+    test('chosen in an older version: the real size stays', () {
+      expect(shown(AppState.sizeStepOf({})), 1);
+      expect(shown(AppState.sizeStepOf({'sizeStep': 0})), 1);
+      expect(shown(AppState.sizeStepOf({'sizeStep': 1})), 1.5);
+      expect(shown(AppState.sizeStepOf({'sizeStep': 2})), 2);
+    });
+
+    test('five sizes, read again as they were chosen', () async {
+      final s = testState();
+      for (final (step, scale) in [(0, 1.0), (1, 1.25), (2, 1.5), (3, 1.75), (4, 2.0)]) {
+        await s.setSizeStep(step);
+        expect(s.theme.sizeStep, step);
+        expect(shown(s.theme.sizeStep), scale);
+      }
+    });
+
+    test('an older version finds a size it knows, never a bigger one', () async {
+      final s = testState();
+      for (final (step, old) in [(0, 0), (1, 0), (2, 1), (3, 1), (4, 2)]) {
+        await s.setSizeStep(step);
+        final saved = jsonDecode(jsonEncode(s.config.prefs)) as Map<String, Object?>;
+        // as 0.1.8 reads it: `prefs['sizeStep'] as int?`, from 0 to 2
+        expect(saved['sizeStep'] as int?, old);
+      }
+    });
+
+    test('changed by an older version in between: the last choice wins', () async {
+      final s = testState();
+      await s.setSizeStep(3);
+      s.config.prefs['sizeStep'] = 2;
+      expect(shown(s.theme.sizeStep), 2);
+      s.config.prefs['sizeStep'] = 0;
+      expect(shown(s.theme.sizeStep), 1);
+    });
   });
 }

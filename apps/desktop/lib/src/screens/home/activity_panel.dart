@@ -38,8 +38,8 @@ class _ActivityPanelState extends State<ActivityPanel> {
     final more = !app.olderEventsEnd && app.connection == Connection.online;
     final toggle = MsButton(
       label: _all ? s.showLess : s.showAll,
-      variant: MsButtonVariant.ghost,
-      size: MsButtonSize.sm,
+      variant: MsButtonVariant.text,
+      size: MsButtonSize.small,
       onPressed: () {
         setState(() => _all = !_all);
         // few rows in memory: the previous page is requested right away
@@ -49,70 +49,95 @@ class _ActivityPanelState extends State<ActivityPanel> {
       },
     );
     final canToggle = events.length > _feedShort || more;
-    // «All activity» in the panel head; the footer only for the full list
-    // (older pages)
-    return MsPanel(
-      title: s.activity,
-      padding: MsPanelPadding.none,
-      actions: [if (canToggle) toggle],
-      foot: [
+    return MsStack(
+      gap: 8,
+      children: [
+        MsSectionHead(s.activity, trailing: canToggle ? toggle : null),
+        if (shown.isEmpty)
+          MsText(s.noActivity, tone: MsTextTone.secondary)
+        else
+          LazyRows(
+            count: shown.length,
+            row: (context, i) => _ActivityRow(shown[i], now: now),
+            builder: (context, rows, {required all}) => MsStack(children: rows),
+          ),
+        // the older pages, only under the full list
         if (_all && app.olderEventsError != null)
-          MsText.small(s.olderFailed, tone: MsTextTone.secondary),
+          MsText(s.olderFailed, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
         if (_all && more)
-          MsButton(
-            label: s.olderActivity,
-            variant: MsButtonVariant.ghost,
-            size: MsButtonSize.sm,
-            icon: const MsIcon(MsIcons.history),
-            loading: app.olderEventsLoading,
-            onPressed: app.olderEventsLoading ? null : () => unawaited(app.loadOlderEvents()),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: MsButton(
+              label: s.olderActivity,
+              variant: MsButtonVariant.text,
+              icon: MsIcons.history,
+              loading: app.olderEventsLoading,
+              onPressed: () => unawaited(app.loadOlderEvents()),
+            ),
           ),
       ],
-      // rows flush with the panel: their margin (16) is the head's
-      child: shown.isEmpty
-          ? Padding(
-              padding: EdgeInsets.all(PixelScope.of(context).d(16)),
-              child: MsText.small(s.noActivity, tone: MsTextTone.secondary),
-            )
-          : LazyRows(
-              count: shown.length,
-              row: (context, i) {
-                final e = shown[i];
-                return MsListRow(
-                  lead: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox(
-                        width: PixelScope.of(context).d(52),
-                        child: MsText(
-                          strings.fmt.eventTime(app.localTime(e.ts), now),
-                          kind: MsTextKind.mono,
-                          tone: MsTextTone.secondary,
-                          maxLines: 1,
-                        ),
-                      ),
-                      // fixed-width column: the text always starts at the same
-                      // point
-                      SizedBox(
-                        width: PixelScope.of(context).d(116),
-                        child: MsBadge(
-                          strings.events.badge(e.type, upload: e.isUpload, resume: e.isResume),
-                          kind: eventBadgeKind(e),
-                        ),
-                      ),
-                    ],
-                  ),
-                  titleSpans: [
-                    for (final p in strings.events.text(e, _serverName(app, e), strings.fmt))
-                      MsSpan(p.$1, strong: p.$2),
-                  ],
-                  meta: listMeta(strings.events.meta(e, _serverName(app, e))),
-                );
-              },
-              builder: (context, rows, {required all}) => MsList(flat: true, children: rows),
-            ),
     );
   }
 }
 
-String? _serverName(AppState app, HubEvent e) => e.space == null ? null : app.space(e.space!)?.name;
+/// What happened, with when and the details below. The icon says the kind.
+class _ActivityRow extends StatelessWidget {
+  const _ActivityRow(this.event, {required this.now});
+  final HubEvent event;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppStateScope.of(context);
+    final strings = context.s;
+    final e = event;
+    final server = e.space == null ? null : app.space(e.space!)?.name;
+    final tone = eventTone(e);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: PixelScope.of(context).d(12),
+      children: [
+        MsIcon(_icon(e, tone), color: msToneColor(context, tone)),
+        Expanded(
+          child: MsStack(
+            gap: 0,
+            children: [
+              RichLine(strings.events.text(e, server, strings.fmt)),
+              MsText(
+                [
+                  strings.fmt.eventTime(app.localTime(e.ts), now),
+                  ...strings.events.meta(e, server),
+                ].join(', '),
+                role: MsTextRole.bodyS,
+                tone: MsTextTone.secondary,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  static MsIconData _icon(HubEvent e, MsTextTone tone) => switch (e.type) {
+    EventType.lock => e.isUpload ? MsIcons.upload : MsIcons.play,
+    EventType.unlock => MsIcons.stop,
+    EventType.push => MsIcons.save,
+    EventType.restore || EventType.restoreFile => MsIcons.restore,
+    EventType.gc => MsIcons.trash,
+    _ => tone == MsTextTone.secondary ? MsIcons.info : MsIcons.warn,
+  };
+}
+
+/// Colour of an event: none for normal life (saves, games), a warning to look
+/// at, the error when something is wrong. This way it is noticed only when
+/// needed.
+MsTextTone eventTone(HubEvent e) => switch (e.type) {
+  // one's own hung session resumed: nothing wrong
+  EventType.force when e.isResume => MsTextTone.secondary,
+  EventType.force || EventType.gcError => MsTextTone.error,
+  EventType.stale || EventType.telegramError => MsTextTone.stale,
+  EventType.port => e.data['state'] == 'reachable' ? MsTextTone.secondary : MsTextTone.error,
+  EventType.disk => e.data['level'] == 'full' ? MsTextTone.error : MsTextTone.stale,
+  EventType.ztnet => e.data['state'] == 'ok' ? MsTextTone.secondary : MsTextTone.stale,
+  _ => MsTextTone.secondary,
+};

@@ -1,38 +1,30 @@
-// Finders for design system text in tests: MsText (also with bold parts),
-// buttons, eyebrows and code, by exact or partial text.
+// Finders by what is written on the screen, by exact or partial text.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ms_ui/ms_ui.dart';
 
-String? _textOf(Widget w) => switch (w) {
-  MsText(:final spans?) => spans.map((s) => s.text).join(),
-  MsText(:final text) => text,
-  MsButton(:final label?) => label,
-  MsEyebrow(:final text) || MsCode(:final text) => text,
-  MsFieldError(:final message) => message,
-  MsDialog(:final title) => title,
-  MsSwitch(:final label?) => label,
-  _ => null,
-};
-
-/// Design system widget with the text [text] (exact string or RegExp).
+/// Text on the screen equal to [text], or that matches it if it is a [RegExp].
+/// The bold parts of a line count as one text.
 Finder msText(Pattern text) => find.byWidgetPredicate((w) {
-  final t = _textOf(w);
-  if (t == null) return false;
+  if (w is! Text) return false;
+  final t = w.data ?? w.textSpan!.toPlainText();
   return text is String ? t == text : text.allMatches(t).isNotEmpty;
-}, description: 'testo "$text"');
+}, description: 'text "$text"');
 
-/// Design system widget whose text contains [part].
+/// Text on the screen that contains [part].
 Finder msTextContaining(String part) => msText(RegExp(RegExp.escape(part)));
 
-/// Short data as labels ([MsMeta]) with exactly [items], in order.
-Finder msMeta(List<String> items) => find.byWidgetPredicate(
-  (w) => w is MsMeta && w.items.join('\n') == items.join('\n'),
-  description: 'etichette $items',
-);
+/// Line of short facts, in this order.
+Finder msMeta(List<String> items) => msText(items.join(', '));
 
 /// Button with the label [label].
 Finder msButton(String label) => find.byWidgetPredicate(
-  (w) => w is MsButton && w.label == label,
-  description: 'pulsante "$label"',
+  (w) => w is MsButton && w.label == label || w is MsKey && w.label == label,
+  description: 'button "$label"',
+);
+
+/// State of a server or of a session, with its icon.
+Finder msState(String label) => find.byWidgetPredicate(
+  (w) => w is MsStateMark && w.label == label,
+  description: 'state "$label"',
 );

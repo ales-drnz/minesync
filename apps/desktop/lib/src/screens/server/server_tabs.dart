@@ -25,18 +25,18 @@ class ServerTabs extends StatelessWidget {
       semanticLabel: s.tabsLabel,
       value: current,
       tabs: [
-        MsTab(value: ServerTab.overview, label: s.tabOverview, icon: const MsIcon(MsIcons.server)),
+        MsTab(value: ServerTab.overview, label: s.tabOverview, icon: MsIcons.server),
         if (sp?.profile != Profile.generic)
           MsTab(
             value: ServerTab.mods,
             label: context.s.modpack.tab,
-            icon: const MsIcon(MsIcons.mods),
+            icon: MsIcons.mods,
             count: (sp?.world?.mods ?? 0) > 0 ? '${sp!.world!.mods}' : null,
           ),
         MsTab(
           value: ServerTab.history,
           label: s.tabHistory,
-          icon: const MsIcon(MsIcons.history),
+          icon: MsIcons.history,
           count: head?.toString(),
         ),
       ],

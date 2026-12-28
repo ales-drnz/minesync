@@ -5,7 +5,6 @@ import 'package:ms_ui/ms_ui.dart';
 
 import '../../l10n/l10n.dart';
 import '../../state/app_state.dart';
-import '../common.dart';
 
 /// Console filter by level.
 enum ConsoleFilter { all, warn, err }
@@ -172,10 +171,8 @@ class _SessionConsoleState extends State<SessionConsole> {
       lines: l.lines,
       semanticLabel: t.consoleLabel,
       liveLabel: t.liveLabel,
-      liveIcon: const MsIcon(MsIcons.arrowDown),
-      toolbar: MsRow(
-        wrap: false,
-        gap: 8,
+      toolbar: Row(
+        spacing: PixelScope.of(context).d(8),
         children: [
           MsSegmented<ConsoleFilter>(
             semanticLabel: t.filterLabel,
@@ -183,8 +180,8 @@ class _SessionConsoleState extends State<SessionConsole> {
             onChanged: (f) => setState(() => _filter = f),
             segments: [
               MsSegment(value: ConsoleFilter.all, label: t.filterAll),
-              MsSegment(value: ConsoleFilter.warn, label: '${t.filterWarn} ${l.warnings}'),
-              MsSegment(value: ConsoleFilter.err, label: '${t.filterErr} ${l.errors}'),
+              MsSegment(value: ConsoleFilter.warn, label: t.filterWarn, count: '${l.warnings}'),
+              MsSegment(value: ConsoleFilter.err, label: t.filterErr, count: '${l.errors}'),
             ],
           ),
           Expanded(
@@ -192,26 +189,24 @@ class _SessionConsoleState extends State<SessionConsole> {
               controller: _search,
               focusNode: widget.searchFocus,
               mono: true,
-              dense: true,
               placeholder: t.searchHint,
               semanticLabel: t.searchLabel,
               onChanged: (_) => setState(() {}),
             ),
           ),
-          if (l.query.isNotEmpty) MsText.small(t.results(l.matches), tabular: true),
+          if (l.query.isNotEmpty) MsText(t.results(l.matches), role: MsTextRole.bodyS),
           // square button as tall as the search field beside it
           MsButton.icon(
-            icon: const MsIcon(MsIcons.copy),
-            semanticLabel: t.copyLog,
-            size: MsButtonSize.sm,
+            icon: MsIcons.copy,
+            label: t.copyLog,
+            size: MsButtonSize.small,
             onPressed: () =>
-                copyText(context, MsConsole.plainText(l.lines), context.s.actions.copied),
+                copyText(context, MsConsole.plainText(l.lines), done: context.s.actions.copied),
           ),
         ],
       ),
-      input: MsRow(
-        wrap: false,
-        gap: 8,
+      input: Row(
+        spacing: PixelScope.of(context).d(8),
         children: [
           Expanded(
             child: MsTextInput(
@@ -232,12 +227,15 @@ class _SessionConsoleState extends State<SessionConsole> {
           ),
         ],
       ),
-      footer: MsRow(
-        gap: 8,
+      footer: MsWrap(
         children: [
-          MsText.small(t.quick, color: c.conDim),
+          MsText(t.quick, role: MsTextRole.bodyS, color: c.conDim),
           for (final cmd in const ['list', 'say ', 'time set day', 'weather clear'])
-            MsChip(cmd == 'say ' ? 'say …' : cmd, onTap: running ? () => fill(cmd) : null),
+            MsButton(
+              label: cmd == 'say ' ? 'say …' : cmd,
+              size: MsButtonSize.small,
+              onPressed: running ? () => fill(cmd) : null,
+            ),
         ],
       ),
     );

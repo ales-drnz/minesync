@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 import 'package:ms_core/ms_core.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
+import 'package:ms_views/ms_views.dart' show LockView;
 
 import '../../dialogs/force_dialog.dart';
 import '../../l10n/l10n.dart';
@@ -71,15 +72,15 @@ class _ServerScreenState extends State<ServerScreen> {
       builder: (context, _) {
         _maybeLoadHistory(app, sp, ss);
         final online = app.connection == Connection.online;
-        final view = lockViewOf(sp, app.me);
+        final view = LockView.of(sp, me: app.me);
         return ScreenBody(
           children: [
             ServerTabs(space: sp.id, current: ServerTab.overview),
             _Header(space: sp, state: ss, view: view),
             switch (view) {
               LockView.free => FreePanel(space: sp, state: ss, online: online),
-              LockView.play => OtherPanel(space: sp),
-              LockView.saving => SavingPanel(space: sp),
+              LockView.playing => OtherPanel(space: sp),
+              LockView.uploading => SavingPanel(space: sp),
               LockView.stale => StalePanel(space: sp),
               LockView.mine => MinePanel(space: sp),
             },
@@ -124,16 +125,13 @@ class _Gone extends StatelessWidget {
     final t = s.sync.errSpaceGone;
     return ScreenBody(
       children: [
-        MsPanel(
-          child: MsEmptyState(
-            title: t[0].toUpperCase() + t.substring(1),
-            art: const MsArt(MsArts.crackedBlock),
-            error: true,
-            action: MsButton(
-              label: s.shell.home,
-              icon: const MsIcon(MsIcons.home),
-              onPressed: () => app.go(const HomeRoute()),
-            ),
+        MsEmptyState(
+          title: t[0].toUpperCase() + t.substring(1),
+          icon: MsIcons.warn,
+          action: MsButton(
+            label: s.shell.home,
+            icon: MsIcons.home,
+            onPressed: () => app.go(const HomeRoute()),
           ),
         ),
       ],
@@ -162,58 +160,56 @@ class _Header extends StatelessWidget {
     final canSync = state.linked && !state.busy && app.connection == Connection.online;
     return Row(
       children: [
-        // 64 like the server icon in the web hub, 16 from the text
-        ServerTile(id: space.id, size: 64, iconUrl: serverIconUrl(app, space.id, space.head?.n)),
+        MsTile(id: space.id, cell: 8, image: serverIcon(app, space)),
         SizedBox(width: g.d(16)),
         Expanded(
           child: MsStack(
             gap: 8,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              MsText.h2(space.name),
+              MsText(space.name, role: MsTextRole.headline, fitWords: true),
               // same order as the web hub: Minecraft, loader, mods
-              MsRow(
-                gap: 8,
+              MsWrap(
                 children: [
                   if (space.profile == Profile.generic) MsChip(context.s.world.genericFolder),
                   if (mcVersion != null) MsChip(context.s.world.minecraft(mcVersion)),
                   if (loader != null && loader != 'vanilla')
                     MsChip(context.s.world.loader(loader, loaderVersion)),
-                  if (mods > 0)
-                    MsChip(context.s.world.mods(mods), icon: const MsIcon(MsIcons.mods)),
+                  if (mods > 0) MsChip(context.s.world.mods(mods)),
                 ],
               ),
             ],
           ),
         ),
         SizedBox(width: g.d(16)),
-        MsMenuButton(
+        MsMenu(
           label: s.more,
           items: [
             MsMenuItem(
               label: s.pull,
-              icon: const MsIcon(MsIcons.download),
+              icon: MsIcons.download,
               onSelected: canSync ? state.pull : null,
             ),
             MsMenuItem(
               label: s.push,
-              icon: const MsIcon(MsIcons.upload),
+              icon: MsIcons.upload,
               onSelected: canSync && view == LockView.free ? state.push : null,
             ),
             MsMenuItem(
               label: s.verify,
-              icon: const MsIcon(MsIcons.shield),
+              icon: MsIcons.shield,
               onSelected: canSync ? state.verify : null,
             ),
             MsMenuItem(
               label: s.openFolder,
-              icon: const MsIcon(MsIcons.folder),
+              icon: MsIcons.folder,
               onSelected: state.folder != null ? state.openFolder : null,
             ),
-            if ((view == LockView.play || view == LockView.saving) && (app.me?.admin ?? false))
+            if ((view == LockView.playing || view == LockView.uploading) &&
+                (app.me?.admin ?? false))
               MsMenuItem(
                 label: s.forceAdmin,
-                icon: const MsIcon(MsIcons.unlock),
+                icon: MsIcons.unlock,
                 onSelected: () => showForceDialog(context, space.id),
               ),
           ],

@@ -6,20 +6,6 @@ import 'package:ms_ui/ms_ui.dart';
 
 import '../../l10n/l10n.dart';
 
-/// Short data of a row ([items], flat labels) and below an explanatory
-/// sentence ([note]) in small text: sentences do not go in [MsMeta].
-Widget? metaWithNote(List<String> items, String? note) {
-  if (items.isEmpty && note == null) return null;
-  return MsStack(
-    gap: 4,
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      if (items.isNotEmpty) MsMeta(items),
-      if (note != null) MsText.small(note, tone: MsTextTone.secondary),
-    ],
-  );
-}
-
 /// Name of a mod to show.
 String modName(PackMod m) => m.name ?? m.file;
 
@@ -37,18 +23,23 @@ Widget sideMarker(BuildContext context, PackSide side) {
     width: g.d(24),
     child: switch (side) {
       PackSide.both => null,
-      PackSide.server => MsIconTag(const MsIcon(MsIcons.server), tooltip: s.sideServerTip),
-      PackSide.client => MsIconTag(const MsIcon(MsIcons.user), tooltip: s.sideClientTip),
+      PackSide.server => _tip(MsIcons.server, s.sideServerTip),
+      PackSide.client => _tip(MsIcons.user, s.sideClientTip),
     },
   );
 }
 
+Widget _tip(MsIconData icon, String text) => MsTooltip(
+  message: text,
+  child: MsIcon(icon, semanticLabel: text),
+);
+
 /// Segments of the «Where it is needed» selector, with the side icons, in the
 /// order server · server and players · players.
 List<MsSegment<PackSide>> sideSegments(ModpackStrings s) => [
-  MsSegment(value: PackSide.server, label: s.sideServer, icon: const MsIcon(MsIcons.server)),
-  MsSegment(value: PackSide.both, label: s.sideBoth, icon: const MsIcon(MsIcons.sideBoth)),
-  MsSegment(value: PackSide.client, label: s.sideClient, icon: const MsIcon(MsIcons.user)),
+  MsSegment(value: PackSide.server, label: s.sideServer, icon: MsIcons.server),
+  MsSegment(value: PackSide.both, label: s.sideBoth, icon: MsIcons.sideBoth),
+  MsSegment(value: PackSide.client, label: s.sideClient, icon: MsIcons.user),
 ];
 
 /// Name of a loader.

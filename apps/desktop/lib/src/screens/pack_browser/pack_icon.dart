@@ -6,17 +6,16 @@ import 'package:flutter/widgets.dart';
 import 'package:ms_ui/ms_ui.dart';
 
 import '../../state/app_state.dart';
-import '../common.dart';
 
-/// Icon of a Modrinth project in a recessed slot; without an icon (or if it
-/// cannot be read) a pixel texture chosen from the slug.
+/// Icon of a Modrinth project; without an icon (or if it cannot be
+/// read) a drawing chosen from the slug.
 class PackIcon extends StatefulWidget {
   const PackIcon({super.key, required this.url, required this.seed, this.size = 48});
 
   final String? url;
   final String seed;
 
-  /// Outer side in design px.
+  /// Side in dp: 8 cells.
   final double size;
 
   @override
@@ -50,30 +49,24 @@ class _PackIconState extends State<PackIcon> {
     } else {
       _load(icons, url);
     }
-    final inner = g.d(widget.size - 8);
-    final fallback = MsTexture(textureFor(widget.seed), width: inner, height: inner);
+    final drawn = MsTile(id: widget.seed, cell: widget.size / 8);
     final b = _bytes;
+    if (b == null) return drawn;
     return ExcludeSemantics(
       child: SizedBox.square(
         dimension: g.d(widget.size),
-        child: MsSlot(
-          padding: const EdgeInsets.all(4),
-          child: SizedBox.square(
-            dimension: inner,
-            child: b == null
-                ? fallback
-                : Image.memory(
-                    b,
-                    width: inner,
-                    height: inner,
-                    fit: BoxFit.cover,
-                    filterQuality: FilterQuality.medium,
-                    gaplessPlayback: true,
-                    errorBuilder: (_, _, _) {
-                      if (url != null) icons.markFailed(url);
-                      return fallback;
-                    },
-                  ),
+        child: MsSurface(
+          corners: const MsCorners.all(1),
+          clip: true,
+          child: Image.memory(
+            b,
+            fit: BoxFit.cover,
+            filterQuality: FilterQuality.medium,
+            gaplessPlayback: true,
+            errorBuilder: (_, _, _) {
+              if (url != null) icons.markFailed(url);
+              return drawn;
+            },
           ),
         ),
       ),

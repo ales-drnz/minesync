@@ -35,7 +35,7 @@ class PendingBar extends StatelessWidget {
           app.now().difference(DateTime.fromMillisecondsSinceEpoch(l.since)),
         ),
         online: l.info.players.length,
-        saving: isSaving(l),
+        saving: l.info.action == 'push',
       );
       if (queue) mp.queueApply(true);
       return;
@@ -60,18 +60,23 @@ class PendingBar extends StatelessWidget {
         ? const <String>[]
         : changeLines(context, diff, packIsNew: mp.firstSetup);
     final who = mp.holder;
-    final saving = space.lock != null && isSaving(space.lock!);
+    final saving = space.lock?.info.action == 'push';
     switch (st) {
       case Applying(:final step, :final done, :final total, :final current):
-        return MsPanel(
-          raised: true,
-          semanticLabel: s.changesLabel,
+        return Semantics(
+          container: true,
+          label: s.changesLabel,
           child: MsStack(
             gap: 8,
             children: [
-              MsText(s.applyStep(step), weight: 700),
-              MsProgress(value: total > 0 ? (done / total).clamp(0.0, 1.0) : null),
-              if (current != null) MsText.small(s.downloading(current), tone: MsTextTone.secondary),
+              if (total > 0)
+                MsProgress(
+                  value: (done / total).clamp(0.0, 1.0),
+                  label: s.applyStep(step),
+                  detail: current == null ? null : s.downloading(current),
+                )
+              else
+                LoadingNote(s.applyStep(step)),
             ],
           ),
         );
@@ -79,14 +84,8 @@ class PendingBar extends StatelessWidget {
         return MsAlert(
           title: n == null ? s.appliedNothing : s.applied(n),
           text: s.appliedText,
-          tone: MsAlertTone.ok,
-          actions: [
-            MsButton(
-              label: context.s.actions.close,
-              size: MsButtonSize.sm,
-              onPressed: mp.clearApply,
-            ),
-          ],
+          tone: MsTone.free,
+          actions: [MsButton(label: context.s.actions.close, onPressed: mp.clearApply)],
         );
       case ApplyFailed(:final reason, :final error, :final mods)
           when !mp.dirty || reason != 'locked':
@@ -96,32 +95,29 @@ class PendingBar extends StatelessWidget {
             s.applyFailedText(reason, error),
             if (mods.isNotEmpty) mods.map(modName).join(', '),
           ].join(' '),
-          tone: MsAlertTone.err,
+          tone: MsTone.error,
+          body: mods.any((m) => m.source == PackSource.curseforge) && mp.root != null
+              ? MsWrap(
+                  children: [
+                    for (final m in mods)
+                      if (m.source == PackSource.curseforge)
+                        MsButton(
+                          label: s.cfTitle(modName(m)),
+                          onPressed: () => showCurseForgeDialog(
+                            context,
+                            m,
+                            root: mp.root!,
+                            loader: mp.draft!.loader,
+                            mcVersion: mp.draft!.mcVersion,
+                          ),
+                        ),
+                  ],
+                )
+              : null,
           actions: [
-            for (final m in mods)
-              if (m.source == PackSource.curseforge && mp.root != null)
-                MsButton(
-                  label: s.cfTitle(modName(m)),
-                  size: MsButtonSize.sm,
-                  onPressed: () => showCurseForgeDialog(
-                    context,
-                    m,
-                    root: mp.root!,
-                    loader: mp.draft!.loader,
-                    mcVersion: mp.draft!.mcVersion,
-                  ),
-                ),
             if (mp.dirty)
-              MsButton(
-                label: context.s.actions.retry,
-                size: MsButtonSize.sm,
-                onPressed: () => _apply(context),
-              ),
-            MsButton(
-              label: context.s.actions.close,
-              size: MsButtonSize.sm,
-              onPressed: mp.clearApply,
-            ),
+              MsButton(label: context.s.actions.retry, onPressed: () => _apply(context)),
+            MsButton(label: context.s.actions.close, onPressed: mp.clearApply),
           ],
         );
       default:
@@ -136,89 +132,39 @@ class PendingBar extends StatelessWidget {
         : waiting
         ? s.waitingModrinthText
         : s.appliesNext;
-    // count with the help in the "i" tooltip, below the first changes
-    final gap = PixelScope.of(context).d(8);
-    final summary = MsStack(
-      gap: 4,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Flexible(child: MsText('${mp.changeCount} ${s.changes(mp.changeCount)}', weight: 700)),
-            SizedBox(width: gap),
-            MsTooltip(
-              message: note,
-              child: Semantics(label: note, child: const MsIcon(MsIcons.info)),
-            ),
-          ],
-        ),
-        // the changes that fit whole, then "and N more": no labels
-        // cut in half at the edge
-        MsMeta([if (waiting) s.waitingModrinth, ...lines], maxLines: 1, more: s.andMore),
-      ],
-    );
-    // as in dialogs and in the wizard: «Cancel» then the main action, on
-    // the right even when they wrap
-    final actions = MsRow(
-      gap: 8,
-      end: true,
-      children: [
-        MsButton(label: s.discard, size: MsButtonSize.sm, onPressed: mp.discard),
-        if (who != null)
-          mp.queued
-              ? MsButton(
-                  label: s.unqueue,
-                  size: MsButtonSize.sm,
-                  onPressed: () => mp.queueApply(false),
-                )
-              : MsButton(
-                  label: s.applyWhen(who, saving: saving),
-                  size: MsButtonSize.sm,
-                  variant: MsButtonVariant.primary,
-                  icon: const MsIcon(MsIcons.clock),
-                  onPressed: () => mp.queueApply(true),
-                ),
-        MsButton(
-          label: s.apply,
-          size: MsButtonSize.sm,
-          variant: who == null ? MsButtonVariant.primary : MsButtonVariant.secondary,
-          icon: const MsIcon(MsIcons.upload),
-          onPressed: waiting || mp.queued ? null : () => _apply(context),
-        ),
-      ],
-    );
-    final g = PixelScope.of(context);
-    return MsPanel(
-      raised: true,
-      padding: MsPanelPadding.none,
-      semanticLabel: s.changesLabel,
-      child: Padding(
-        padding: EdgeInsets.symmetric(vertical: g.d(12), horizontal: g.d(16)),
-        child: LayoutBuilder(
-          // narrow: the buttons go below, on the right; never past the edge
-          builder: (context, box) => box.maxWidth < g.d(640)
-              ? MsStack(
-                  gap: 12,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    summary,
-                    Align(alignment: Alignment.centerRight, child: actions),
-                  ],
-                )
-              : Row(
-                  children: [
-                    Expanded(child: summary),
-                    SizedBox(width: g.d(16)),
-                    // the buttons on one row, with the space they need; the
-                    // summary keeps at least 180 px (below that, they wrap
-                    // among themselves)
-                    ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: box.maxWidth - g.d(196)),
-                      child: actions,
-                    ),
-                  ],
-                ),
-        ),
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      label: s.changesLabel,
+      child: MsChangeBar(
+        count: mp.changeCount,
+        title: s.changes(mp.changeCount),
+        text: '${[if (waiting) s.waitingModrinth, ...lines].join(', ')}. $note',
+        // «Cancel» then the main action, as in the dialogs
+        actions: [
+          MsButton(label: s.discard, size: MsButtonSize.medium, onPressed: mp.discard),
+          if (who != null)
+            mp.queued
+                ? MsButton(
+                    label: s.unqueue,
+                    size: MsButtonSize.medium,
+                    onPressed: () => mp.queueApply(false),
+                  )
+                : MsButton(
+                    label: s.applyWhen(who, saving: saving),
+                    size: MsButtonSize.medium,
+                    variant: MsButtonVariant.primary,
+                    icon: MsIcons.clock,
+                    onPressed: () => mp.queueApply(true),
+                  ),
+          MsButton(
+            label: s.apply,
+            size: MsButtonSize.medium,
+            variant: who == null ? MsButtonVariant.primary : MsButtonVariant.tonal,
+            icon: MsIcons.upload,
+            onPressed: waiting || mp.queued ? null : () => _apply(context),
+          ),
+        ],
       ),
     );
   }

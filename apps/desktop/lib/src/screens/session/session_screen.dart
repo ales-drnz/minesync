@@ -10,7 +10,6 @@ import 'package:flutter/widgets.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
 
-import '../../app.dart';
 import '../../dialogs/conflict_dialog.dart';
 import '../../dialogs/crash_dialog.dart';
 import '../../dialogs/eula_dialog.dart';
@@ -131,7 +130,7 @@ class _SessionScreenState extends State<SessionScreen> {
         final l = e.details['lock'];
         final who = (l is Map<String, Object?> ? l['name'] as String? : null) ?? '?';
         final t = context.s.session;
-        toast(context, t.startedFirstTitle(who), text: t.startedFirstText, tone: MsToastTone.info);
+        toast(context, t.startedFirstTitle(who), detail: t.startedFirstText);
         app.closeSession();
         unawaited(app.refreshSpaces().catchError((Object _) {}));
         app.go(ServerRoute(widget.space));
@@ -165,9 +164,7 @@ class _SessionScreenState extends State<SessionScreen> {
         _crashOpen = false;
         if (a == CrashAction.dontRestart && s.active) await s.stop();
       case SignalHubBack():
-        ToastScope.of(
-          context,
-        ).show(MsToastData(title: t.hubBackTitle, text: t.hubBackText, tone: MsToastTone.ok));
+        ToastScope.of(context).show(MsToastData(t.hubBackTitle, detail: t.hubBackText));
       case SignalEnded(:final ok) when ok && s.alerts.isEmpty:
         final app = AppStateScope.read(context);
         final again = await showSessionEnded(context, s);
@@ -234,7 +231,7 @@ class _SessionScreenState extends State<SessionScreen> {
     );
     final console = SessionConsole(key: _consoleKey, session: s, searchFocus: _searchFocus);
     // same margins as ScreenBody
-    final pad = EdgeInsets.all(g.d(24));
+    final pad = EdgeInsets.all(pagePadding(context));
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyS, control: true): _save,
@@ -295,7 +292,7 @@ class _SessionScreenState extends State<SessionScreen> {
     final s = _bound;
     if (s == null) return;
     if (s.saveNow() == SaveRequest.queued) {
-      ToastScope.of(context).show(MsToastData(title: context.s.session.saveQueued));
+      ToastScope.of(context).show(MsToastData(context.s.session.saveQueued));
     }
   }
 

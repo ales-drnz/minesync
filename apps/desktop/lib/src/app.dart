@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:ms_log/ms_log.dart' show LogSystem, UncleanExit, logDir;
 import 'package:ms_ui/ms_ui.dart';
+import 'package:ms_views/ms_views.dart' show ViewsScope;
 
 import 'dialogs/error_dialog.dart';
 import 'dialogs/quit_dialog.dart';
@@ -41,7 +42,6 @@ class MinesyncApp extends StatefulWidget {
 }
 
 class _MinesyncAppState extends State<MinesyncApp> {
-  final toasts = MsToastController();
   final _navigator = GlobalKey<NavigatorState>();
   StreamSubscription<ReportedError>? _errors;
   bool _errorOpen = false;
@@ -129,7 +129,6 @@ class _MinesyncAppState extends State<MinesyncApp> {
     widget.state.removeListener(_onState);
     unawaited(_errors?.cancel());
     widget.platform.window.onCloseRequested = null;
-    toasts.dispose();
     super.dispose();
   }
 
@@ -142,7 +141,7 @@ class _MinesyncAppState extends State<MinesyncApp> {
       child: WidgetsApp(
         navigatorKey: _navigator,
         title: 'MineSync',
-        color: theme.colors.accent,
+        color: theme.colors.primary,
         debugShowCheckedModeBanner: false,
         pageRouteBuilder: <T>(settings, builder) => PageRouteBuilder<T>(
           settings: settings,
@@ -153,13 +152,12 @@ class _MinesyncAppState extends State<MinesyncApp> {
           strings: strings,
           child: MsTheme(
             data: theme,
-            child: ToastScope(
-              controller: toasts,
-              child: MsToastHost(
-                controller: toasts,
-                closeLabel: strings.actions.close,
-                child: child!,
-              ),
+            // above the Navigator: the dialogs use the shared pieces too
+            child: ViewsScope(
+              strings: strings,
+              now: () => widget.state.now(),
+              localTime: (ms) => widget.state.localTime(ms),
+              child: ToastScope(closeLabel: strings.actions.close, child: child!),
             ),
           ),
         ),
@@ -167,19 +165,4 @@ class _MinesyncAppState extends State<MinesyncApp> {
       ),
     );
   }
-}
-
-/// Access to the toast notifications controller.
-class ToastScope extends InheritedWidget {
-  const ToastScope({super.key, required this.controller, required super.child});
-  final MsToastController controller;
-
-  static MsToastController of(BuildContext context) =>
-      context.getInheritedWidgetOfExactType<ToastScope>()!.controller;
-
-  static MsToastController? maybeOf(BuildContext context) =>
-      context.getInheritedWidgetOfExactType<ToastScope>()?.controller;
-
-  @override
-  bool updateShouldNotify(ToastScope old) => old.controller != controller;
 }

@@ -5,7 +5,6 @@ import 'package:flutter/widgets.dart';
 import 'package:ms_ui/ms_ui.dart';
 
 import '../l10n/l10n.dart';
-import 'dialog_text.dart';
 
 /// Address of the Minecraft EULA.
 const minecraftEulaUrl = 'https://aka.ms/MinecraftEULA';
@@ -21,14 +20,19 @@ class EulaDialog extends StatelessWidget {
     final t = context.s.sessionDialogs;
     return MsDialog(
       title: t.eulaTitle,
-      icon: const MsIcon(MsIcons.shield),
+      icon: MsIcons.shield,
       onDismiss: () => onAnswer(false),
       body: MsStack(
         gap: 12,
         children: [
-          dialogText(t.eulaText(server)),
-          MsRow(gap: 8, children: [MsText(t.eulaRead), const MsCode(minecraftEulaUrl)]),
-          dialogText(t.eulaHint, tone: MsTextTone.secondary, small: true),
+          MsText(t.eulaText(server)),
+          MsWrap(
+            children: [
+              MsText(t.eulaRead),
+              const MsText(minecraftEulaUrl, role: MsTextRole.mono),
+            ],
+          ),
+          MsText(t.eulaHint, tone: MsTextTone.secondary, role: MsTextRole.bodyS),
         ],
       ),
       actions: [

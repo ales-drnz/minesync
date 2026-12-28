@@ -7,7 +7,6 @@ import 'package:ms_ui/ms_ui.dart';
 import '../l10n/l10n.dart';
 import '../platform/platform.dart' show UpdateService;
 import '../state/app_state.dart';
-import 'dialog_text.dart';
 
 class UpdateReadyDialog extends StatelessWidget {
   const UpdateReadyDialog({
@@ -35,19 +34,19 @@ class UpdateReadyDialog extends StatelessWidget {
     final ready = stage == UpdateStage.ready;
     return MsDialog(
       title: ready ? t.updateTitle(version) : t.updateFoundTitle(version),
-      icon: const MsIcon(MsIcons.download),
+      icon: MsIcons.download,
       onDismiss: onLater,
       body: MsStack(
         gap: 12,
         children: [
           switch (stage) {
-            UpdateStage.ready => dialogText(t.updateText),
-            UpdateStage.downloading => dialogText(t.updateDownloading),
-            UpdateStage.failed => dialogText(t.updateFailed, tone: MsTextTone.secondary),
+            UpdateStage.ready => MsText(t.updateText),
+            UpdateStage.downloading => MsText(t.updateDownloading),
+            UpdateStage.failed => MsText(t.updateFailed, tone: MsTextTone.secondary),
           },
           if (stage == UpdateStage.downloading)
             progress == null
-                ? MsProgress.indeterminate(semanticLabel: t.updateDownloading)
+                ? MsLoading(label: t.updateDownloading, child: const MsSkeleton(height: 12))
                 : MsProgress(
                     value: progress!,
                     semanticLabel: t.updateDownloading,
@@ -59,7 +58,7 @@ class UpdateReadyDialog extends StatelessWidget {
               container: true,
               child: MsStack(gap: 8, children: [for (final n in notes) MsText(n)]),
             ),
-          dialogText(t.updateHint(version), tone: MsTextTone.secondary, small: true),
+          MsText(t.updateHint(version), tone: MsTextTone.secondary, role: MsTextRole.bodyS),
         ],
       ),
       actions: [

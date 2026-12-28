@@ -1,5 +1,5 @@
 // Support for the screen tests: the app with preloaded data (no network),
-// design system fonts and goldens at the design dprs.
+// design system fonts and goldens.
 import 'dart:io';
 
 import 'package:flutter/rendering.dart';
@@ -160,22 +160,22 @@ Future<void> pumpApp(
   await t.pump();
 }
 
-/// Golden of the whole window at dpr 1.0 and 1.5 (at physical resolution).
+/// Golden of the whole window, at physical resolution. The library has its own
+/// goldens at the other scales.
 Future<void> expectAppGolden(
   WidgetTester t,
   String name,
   AppState state, {
   Size size = const Size(1280, 860),
-  List<double> dprs = const [1.0, 1.5],
   Future<void> Function(WidgetTester t)? prepare,
 }) async {
-  for (final dpr in dprs) {
-    await pumpApp(t, state, dpr: dpr, size: size);
-    // e.g. open a dialog (it stays open between one dpr and the next)
-    await prepare?.call(t);
-    final ro = t.renderObject<RenderRepaintBoundary>(find.byKey(const Key('app')));
-    final img = (await t.runAsync(() => ro.toImage(pixelRatio: dpr)))!;
-    await expectLater(img, matchesGoldenFile('goldens/$name/dpr_${dpr.toStringAsFixed(2)}.png'));
-    img.dispose();
-  }
+  await pumpApp(t, state, size: size);
+  // e.g. open a dialog
+  await prepare?.call(t);
+  // springs at rest
+  await t.pump(const Duration(seconds: 1));
+  final ro = t.renderObject<RenderRepaintBoundary>(find.byKey(const Key('app')));
+  final img = (await t.runAsync(ro.toImage))!;
+  await expectLater(img, matchesGoldenFile('goldens/$name/dpr_1.00.png'));
+  img.dispose();
 }

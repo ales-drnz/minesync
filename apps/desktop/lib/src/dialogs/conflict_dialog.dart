@@ -6,7 +6,6 @@ import 'package:ms_ui/ms_ui.dart';
 
 import '../l10n/l10n.dart';
 import '../state/app_state.dart';
-import 'dialog_text.dart';
 
 /// Conflict data shown in the dialog.
 @immutable
@@ -58,18 +57,18 @@ class _ConflictDialogState extends State<ConflictDialog> {
         title: t.conflict2Title,
         step: t.conflict2Step,
         tone: MsDialogTone.danger,
-        icon: const MsIcon(MsIcons.upload),
+        icon: MsIcons.upload,
         onDismiss: () => setState(() => _second = false),
         body: MsStack(
           gap: 12,
           children: [
-            dialogText(t.conflict2Text),
+            MsText(t.conflict2Text),
             MsFacts([
               MsFact(t.uploading, t.uploadingValue(f.changed, f.removed)),
               MsFact(t.replaced, t.replacedValue(f.lastAuthor)),
               MsFact(t.goBack, t.goBackValue),
             ]),
-            dialogText(t.conflict2Hint, tone: MsTextTone.secondary, small: true),
+            MsText(t.conflict2Hint, tone: MsTextTone.secondary, role: MsTextRole.bodyS),
           ],
         ),
         actions: [
@@ -90,36 +89,35 @@ class _ConflictDialogState extends State<ConflictDialog> {
       key: const ValueKey('conflict1'),
       title: t.conflictTitle,
       tone: MsDialogTone.warn,
-      icon: const MsIcon(MsIcons.warn),
-      stackedActions: true,
+      icon: MsIcons.warn,
       onDismiss: () => widget.onChoice(ConflictChoice.cancel),
+      // two choices of the same weight: neither is the one to press by habit
       body: MsStack(
-        gap: 12,
         children: [
-          dialogText(t.conflictText(f.server)),
+          MsText(t.conflictText(f.server)),
           MsFacts([MsFact(t.changedFiles, '${f.changed}'), MsFact(t.removedFiles, '${f.removed}')]),
+          MsList(
+            semanticLabel: t.conflictTitle,
+            children: [
+              MsListRow(
+                leading: const MsIcon(MsIcons.download),
+                title: t.useHub,
+                onPressed: () => widget.onChoice(ConflictChoice.useHub),
+              ),
+              MsListRow(
+                leading: const MsIcon(MsIcons.upload),
+                title: t.keepMine,
+                onPressed: () => setState(() => _second = true),
+              ),
+            ],
+          ),
         ],
       ),
       actions: [
         MsButton(
-          label: t.useHub,
-          variant: MsButtonVariant.primary,
-          block: true,
+          label: context.s.actions.cancel,
           autofocus: true,
-          onPressed: () => widget.onChoice(ConflictChoice.useHub),
-        ),
-        MsButton(
-          label: t.keepMine,
-          variant: MsButtonVariant.danger,
-          block: true,
-          onPressed: () => setState(() => _second = true),
-        ),
-        Align(
-          alignment: Alignment.centerRight,
-          child: MsButton(
-            label: context.s.actions.cancel,
-            onPressed: () => widget.onChoice(ConflictChoice.cancel),
-          ),
+          onPressed: () => widget.onChoice(ConflictChoice.cancel),
         ),
       ],
     );

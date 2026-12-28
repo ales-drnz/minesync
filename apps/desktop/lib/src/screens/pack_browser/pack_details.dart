@@ -7,6 +7,7 @@ import 'package:ms_ui/ms_ui.dart';
 
 import '../../l10n/l10n.dart';
 import '../../state/app_state.dart';
+import '../common.dart';
 import '../modpack/mod_labels.dart';
 import 'pack_icon.dart';
 import 'pack_row.dart';
@@ -42,10 +43,7 @@ class PackDetails extends StatelessWidget {
         child: _detailsBody(context, h),
       );
     }
-    return MsSlot(
-      padding: const EdgeInsets.all(16),
-      child: SizedBox.expand(child: body),
-    );
+    return MsPane(padding: 16, child: SizedBox.expand(child: body));
   }
 
   Widget _detailsBody(BuildContext context, MrSearchHit h) {
@@ -71,8 +69,8 @@ class PackDetails extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: MsButton(
               label: s.backToList,
-              variant: MsButtonVariant.ghost,
-              size: MsButtonSize.sm,
+              variant: MsButtonVariant.text,
+              size: MsButtonSize.small,
               onPressed: b.clearSelection,
             ),
           ),
@@ -85,8 +83,9 @@ class PackDetails extends StatelessWidget {
               child: MsStack(
                 gap: 4,
                 children: [
-                  MsText.h3(h.title, maxLines: 2),
-                  if (h.author.isNotEmpty) MsText.small(s.by(h.author), tone: MsTextTone.secondary),
+                  MsText(h.title, role: MsTextRole.titleS, maxLines: 2),
+                  if (h.author.isNotEmpty)
+                    MsText(s.by(h.author), role: MsTextRole.bodyS, tone: MsTextTone.secondary),
                   packMeta(context, h),
                 ],
               ),
@@ -96,14 +95,8 @@ class PackDetails extends StatelessWidget {
         if (b.projectError != null && b.versionsError != null)
           MsAlert(
             title: s.detailsError,
-            tone: MsAlertTone.err,
-            actions: [
-              MsButton(
-                label: context.s.actions.retry,
-                size: MsButtonSize.sm,
-                onPressed: b.retryDetails,
-              ),
-            ],
+            tone: MsTone.error,
+            actions: [MsButton(label: context.s.actions.retry, onPressed: b.retryDetails)],
           )
         else
           _versionPicker(context),
@@ -111,7 +104,7 @@ class PackDetails extends StatelessWidget {
           MsAlert(
             title: context.s.newServer.importError,
             text: '${c.importError}',
-            tone: MsAlertTone.err,
+            tone: MsTone.error,
           ),
         if (c.importing)
           ValueListenableBuilder(
@@ -119,27 +112,16 @@ class PackDetails extends StatelessWidget {
             builder: (context, v, _) {
               final (got, total) = v ?? (0, 0);
               final fmt = context.s.fmt;
-              return MsStack(
-                gap: 4,
-                children: [
-                  MsProgress(value: total > 0 ? (got / total).clamp(0.0, 1.0) : null),
-                  MsText.small(
-                    total > 0
-                        ? s.downloading(fmt.size(got), fmt.size(total))
-                        : s.downloading(null, null),
-                    tone: MsTextTone.secondary,
-                    tabular: true,
-                  ),
-                ],
-              );
+              return total > 0
+                  ? MsProgress(
+                      value: (got / total).clamp(0.0, 1.0),
+                      label: s.downloading(fmt.size(got), fmt.size(total)),
+                    )
+                  : LoadingNote(s.downloading(null, null));
             },
           ),
         if (h.serverSide == MrEnv.unsupported)
-          MsAlert(
-            title: s.clientOnlyChip,
-            text: s.clientOnlyNote,
-            icon: const MsIcon(MsIcons.players),
-          ),
+          MsAlert(title: s.clientOnlyChip, text: s.clientOnlyNote, icon: MsIcons.players),
         if (h.description.isNotEmpty) MsText(decodeHtmlEntities(h.description)),
         if (b.detailsLoading && b.projectError == null)
           const MsStack(
@@ -147,20 +129,19 @@ class PackDetails extends StatelessWidget {
             children: [
               MsSkeleton(height: 14),
               MsSkeleton(height: 14),
-              MsSkeleton(widthFactor: .6, height: 14),
+              MsSkeleton(part: .6, height: 14),
             ],
           )
         else if (text != null)
           _Description(text: text),
-        MsRow(
-          gap: 8,
+        MsWrap(
           children: [
             for (final (label, url) in links)
               MsButton(
                 label: label,
-                size: MsButtonSize.sm,
-                variant: MsButtonVariant.ghost,
-                icon: const MsIcon(MsIcons.globe),
+                size: MsButtonSize.small,
+                variant: MsButtonVariant.text,
+                icon: MsIcons.globe,
                 onPressed: () => unawaited(open(url)),
               ),
           ],
@@ -176,41 +157,31 @@ class PackDetails extends StatelessWidget {
     if (b.versionsError != null && b.projectError == null) {
       return MsAlert(
         title: s.versionsError,
-        tone: MsAlertTone.err,
-        actions: [
-          MsButton(
-            label: context.s.actions.retry,
-            size: MsButtonSize.sm,
-            onPressed: b.retryDetails,
-          ),
-        ],
+        tone: MsTone.error,
+        actions: [MsButton(label: context.s.actions.retry, onPressed: b.retryDetails)],
       );
     }
-    if (vs.isEmpty) return MsAlert(title: s.noVersions, tone: MsAlertTone.warn);
+    if (vs.isEmpty) return MsAlert(title: s.noVersions, tone: MsTone.stale);
     final visible = b.visibleVersions;
     return MsStack(
       gap: 12,
       children: [
-        MsField(
+        MsSelect<String>(
           label: s.version,
-          child: MsSelect<String>(
-            semanticLabel: s.version,
-            value: b.version?.id,
-            options: [
-              for (final v in visible)
-                MsSelectOption(value: v.id, label: _versionLabel(context, v)),
-            ],
-            onChanged: c.importing
-                ? null
-                : (id) => b.chooseVersion(visible.firstWhere((v) => v.id == id)),
-          ),
+          value: b.version?.id,
+          options: [
+            for (final v in visible) MsSelectOption(value: v.id, label: _versionLabel(context, v)),
+          ],
+          onChanged: c.importing
+              ? null
+              : (id) => b.chooseVersion(visible.firstWhere((v) => v.id == id)),
         ),
-        MsSwitch(value: b.showBeta, label: s.showBeta, onChanged: b.setShowBeta),
+        MsCheckbox(value: b.showBeta, label: s.showBeta, onChanged: b.setShowBeta),
         MsButton(
           label: s.use,
           variant: MsButtonVariant.primary,
-          block: true,
-          icon: const MsIcon(MsIcons.check),
+          expand: true,
+          icon: MsIcons.check,
           loading: c.importing,
           onPressed: b.version == null || c.importing ? null : c.usePack,
         ),
@@ -241,7 +212,7 @@ class _Description extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.s.packBrowser;
-    if (text.isEmpty) return MsText.small(s.noDescription, tone: MsTextTone.secondary);
+    if (text.isEmpty) return MsText(s.noDescription, tone: MsTextTone.secondary);
     return MsStack(
       gap: 8,
       children: [
@@ -249,7 +220,7 @@ class _Description extends StatelessWidget {
           switch (b.kind) {
             MdBlockKind.heading => Padding(
               padding: EdgeInsets.only(top: PixelScope.of(context).d(8)),
-              child: MsText(b.text, weight: 700),
+              child: MsText(b.text, strong: true),
             ),
             MdBlockKind.bullet => MsText('•  ${b.text}', tone: MsTextTone.secondary),
             MdBlockKind.paragraph => MsText(b.text, tone: MsTextTone.secondary),

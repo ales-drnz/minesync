@@ -6,7 +6,6 @@ import 'package:ms_ui/ms_ui.dart';
 
 import '../l10n/l10n.dart';
 import '../state/app_state.dart';
-import 'dialog_text.dart';
 
 /// App close during a session: the clean shutdown starts by itself (up to
 /// 60 s) and the dialog closes at the end.
@@ -78,35 +77,34 @@ class _QuitDialogState extends State<QuitDialog> {
         Widget row(int i, String label) {
           final done = i < step;
           final now = i == step;
-          return MsRow(
-            wrap: false,
-            gap: 12,
+          return Row(
+            spacing: PixelScope.of(context).d(12),
             children: [
               SizedBox(
                 width: PixelScope.of(context).d(16),
                 child: done
-                    ? MsIcon(MsIcons.check, color: c.ok)
+                    ? MsIcon(MsIcons.check, color: c.primary)
                     : now
-                    ? MsSpinner(color: c.accent)
-                    : MsIcon(MsIcons.stop, color: c.text3),
+                    ? MsIcon(MsIcons.wait, color: c.primary)
+                    : MsIcon(MsIcons.stop, color: c.onSurfaceVariant),
               ),
               Expanded(
-                child: MsText(label, tone: done || now ? MsTextTone.primary : MsTextTone.tertiary),
+                child: MsText(label, tone: done || now ? MsTextTone.primary : MsTextTone.secondary),
               ),
               if (now && i == 2 && up != null)
-                MsText.small('${(up.fraction * 100).round()}%', tabular: true),
+                MsText('${(up.fraction * 100).round()}%', role: MsTextRole.bodyS),
             ],
           );
         }
 
         return MsDialog(
           title: t.quitTitle,
-          icon: const MsIcon(MsIcons.save),
+          icon: MsIcons.save,
           onDismiss: () {},
           body: MsStack(
             gap: 12,
             children: [
-              dialogText(t.quitText(s.name)),
+              MsText(t.quitText(s.name)),
               Semantics(
                 container: true,
                 liveRegion: true,
@@ -123,14 +121,14 @@ class _QuitDialogState extends State<QuitDialog> {
               if (up != null)
                 MsProgress(value: up.fraction, semanticLabel: t.quitProgress)
               else
-                MsProgress.indeterminate(semanticLabel: t.quitProgress),
-              dialogText(t.quitHint, tone: MsTextTone.secondary, small: true),
+                MsLoading(label: t.quitProgress, child: const MsSkeleton(height: 12)),
+              MsText(t.quitHint, tone: MsTextTone.secondary, role: MsTextRole.bodyS),
             ],
           ),
           actions: [
             MsButton(
               label: t.quitBackground,
-              variant: MsButtonVariant.ghost,
+              variant: MsButtonVariant.text,
               onPressed: widget.onBackground,
             ),
           ],

@@ -6,7 +6,6 @@ import 'package:ms_ui/ms_ui.dart';
 
 import '../../l10n/l10n.dart';
 import '../../state/app_state.dart';
-import '../common.dart';
 import '../modpack/mod_labels.dart';
 import 'pack_icon.dart';
 
@@ -43,8 +42,8 @@ class _PackSummaryState extends State<PackSummary> {
     return MsStack(
       gap: 16,
       children: [
-        MsCard(
-          kind: MsCardKind.static,
+        MsPane(
+          padding: 16,
           child: Row(
             children: [
               PackIcon(url: h?.iconUrl, seed: h?.slug ?? imp.index.name, size: 64),
@@ -53,18 +52,14 @@ class _PackSummaryState extends State<PackSummary> {
                 child: MsStack(
                   gap: 4,
                   children: [
-                    MsText.label(s.chosenTitle, tone: MsTextTone.secondary),
-                    MsText.h3(h?.title ?? imp.index.name, maxLines: 1),
-                    MsMeta(base),
+                    MsText(s.chosenTitle, role: MsTextRole.label, tone: MsTextTone.secondary),
+                    MsText(h?.title ?? imp.index.name, role: MsTextRole.titleS, maxLines: 1),
+                    MsText(base.join(', '), role: MsTextRole.bodyS, tone: MsTextTone.secondary),
                   ],
                 ),
               ),
               const PixelGap(16, 0),
-              MsButton(
-                label: s.change,
-                icon: const MsIcon(MsIcons.refresh),
-                onPressed: c.changePack,
-              ),
+              MsButton(label: s.change, icon: MsIcons.refresh, onPressed: c.changePack),
             ],
           ),
         ),
@@ -74,19 +69,18 @@ class _PackSummaryState extends State<PackSummary> {
           MsAlert(
             title: s.splitTitle(sp.serverCount(ex), sp.clientCount(ex)),
             text: c.packClientOnly ? s.splitWhyClientOnly : s.splitWhy,
-            icon: const MsIcon(MsIcons.mods),
-            tone: MsAlertTone.info,
+            icon: MsIcons.mods,
+            tone: MsTone.play,
             actions: [
               MsButton(
                 label: _open ? s.hideList : s.showList,
-                size: MsButtonSize.sm,
-                icon: MsIcon(_open ? MsIcons.chevDown : MsIcons.chev),
+                icon: _open ? MsIcons.chevDown : MsIcons.chev,
                 onPressed: () => setState(() => _open = !_open),
               ),
             ],
           ),
           if (_open)
-            Columns(
+            MsColumns(
               minWidth: 300,
               children: [
                 (1, _side(context, s.onServer, sp.onServer)),
@@ -97,20 +91,16 @@ class _PackSummaryState extends State<PackSummary> {
             MsAlert(
               title: s.unknownTitle(sp.unknown.length),
               text: s.unknownText,
-              tone: MsAlertTone.warn,
+              tone: MsTone.stale,
             ),
             MsList(
               children: [
                 for (final e in sp.unknown)
-                  MsListRow(
-                    title: e.name,
-                    meta: e.name == e.mod.file ? null : e.mod.file,
-                    trail: MsCheckbox(
-                      value: !ex.contains(e.key),
-                      label: s.keepOnServer,
-                      semanticLabel: '${s.keepOnServer}: ${e.name}',
-                      onChanged: (on) => c.keepUnknownOnServer(e.key, on),
-                    ),
+                  MsCheckbox(
+                    value: !ex.contains(e.key),
+                    label: e.name,
+                    description: [s.keepOnServer, if (e.name != e.mod.file) e.mod.file].join(', '),
+                    onChanged: (on) => c.keepUnknownOnServer(e.key, on),
                   ),
               ],
             ),
@@ -125,9 +115,11 @@ class _PackSummaryState extends State<PackSummary> {
     return MsStack(
       gap: 8,
       children: [
-        MsText('$title (${list.length})', weight: 700),
+        MsText('$title (${list.length})', strong: true),
         MsList(
-          children: [for (final e in list) MsListRow(title: e.name, meta: s.reason(e.reason.name))],
+          children: [
+            for (final e in list) MsListRow(title: e.name, meta: [s.reason(e.reason.name)]),
+          ],
         ),
       ],
     );

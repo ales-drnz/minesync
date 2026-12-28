@@ -7,6 +7,7 @@ import 'package:ms_ui/ms_ui.dart';
 
 import '../../l10n/l10n.dart';
 import '../../state/app_state.dart';
+import '../common.dart';
 
 /// Closes the flow and returns to [to] (Home if null).
 Future<void> leaveWizard(BuildContext context, NewServerController c, [AppRoute? to]) async {
@@ -30,7 +31,7 @@ class WizardNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.s.newServer;
-    return MsRow(
+    return MsWrap(
       gap: 12,
       children: [
         if (c.step == NsStep.origin)
@@ -38,7 +39,8 @@ class WizardNav extends StatelessWidget {
         else
           MsButton(label: s.back, onPressed: c.back),
         ...extra,
-        if (next == null && why != null) MsText.small(why!, tone: MsTextTone.secondary),
+        if (next == null && why != null)
+          MsText(why!, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
         MsButton(label: nextLabel ?? s.next, variant: MsButtonVariant.primary, onPressed: next),
       ],
     );
@@ -75,15 +77,13 @@ class _NameFieldState extends State<ServerNameField> {
 
   @override
   Widget build(BuildContext context) {
-    return MsField(
+    return MsTextInput(
       label: context.s.newServer.name,
-      child: MsTextInput(
-        controller: _name,
-        autofocus: widget.autofocus,
-        maxLength: nsMaxName,
-        onChanged: widget.c.setName,
-        onSubmitted: (_) => widget.onSubmitted?.call(),
-      ),
+      controller: _name,
+      autofocus: widget.autofocus,
+      maxLength: nsMaxName,
+      onChanged: widget.c.setName,
+      onSubmitted: (_) => widget.onSubmitted?.call(),
     );
   }
 }
@@ -100,33 +100,31 @@ Widget javaAlert(BuildContext context, NewServerController c) {
   final mc = c.targetMc;
   final need = c.javaNeeded;
   if (mc == null || need == 0) return const SizedBox.shrink();
-  if (c.javas == null) return MsRow(children: [const MsSpinner(), MsText.small(s.javaSearching)]);
+  if (c.javas == null) return LoadingNote(s.javaSearching);
   final j = c.java;
   if (c.javaOk) {
     return MsAlert(
       title: s.javaOk(need),
       text: s.javaOkText(mc, need, 'Java ${j?.version ?? need}'),
-      icon: const MsIcon(MsIcons.java),
-      tone: MsAlertTone.ok,
+      icon: MsIcons.java,
+      tone: MsTone.free,
     );
   }
   final app = AppStateScope.of(context);
   return MsAlert(
     title: s.javaMissing(need),
     text: s.javaMissingText(mc, need, j == null ? '' : 'Java ${j.version}'),
-    icon: const MsIcon(MsIcons.java),
-    tone: MsAlertTone.warn,
+    icon: MsIcons.java,
+    tone: MsTone.stale,
     actions: [
       MsButton(
         label: s.javaHow,
-        size: MsButtonSize.sm,
-        icon: const MsIcon(MsIcons.globe),
+        icon: MsIcons.globe,
         onPressed: () => unawaited(app.modpackEnv.tools.openUrl(temurinUrl(need))),
       ),
       MsButton(
         label: s.javaRescan,
-        size: MsButtonSize.sm,
-        icon: const MsIcon(MsIcons.refresh),
+        icon: MsIcons.refresh,
         loading: c.javaLoading,
         onPressed: c.javaLoading ? null : c.findJava,
       ),
@@ -134,11 +132,6 @@ Widget javaAlert(BuildContext context, NewServerController c) {
   );
 }
 
-/// The server base (loader with version, Minecraft) as labels.
-MsFact baseFact(String term, List<String> items) {
-  final parts = [
-    for (final p in items)
-      if (p.isNotEmpty) p,
-  ];
-  return MsFact(term, parts.join(', '), child: MsMeta(parts));
-}
+/// The server base (loader with version, Minecraft) as a fact.
+MsFact baseFact(String term, List<String> items) =>
+    MsFact(term, items.where((p) => p.isNotEmpty).join(', '));

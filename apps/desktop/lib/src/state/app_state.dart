@@ -162,8 +162,31 @@ final class AppState extends ChangeNotifier {
       _ => Brightness.dark,
     },
     reducedMotion: config.prefs['reducedMotion'] == true,
-    sizeStep: (config.prefs['sizeStep'] as int?) ?? 0,
+    sizeStep: sizeStepOf(config.prefs),
   );
+
+  /// Largest interface size: steps of 25 %, from 0 (100 %) to 4 (200 %).
+  static const maxSizeStep = 4;
+
+  /// Interface size in [prefs].
+  ///
+  /// Up to 0.1.8 there was only `sizeStep`, in steps of 50 %. It is still
+  /// written, as the nearest size below, so that an older app opens at a size it
+  /// knows; `sizeQuarters` is the exact one. It counts only while the two agree:
+  /// otherwise an older app has changed the size since.
+  static int sizeStepOf(Map<String, Object?> prefs) {
+    final halves = prefs['sizeStep'] as int? ?? 0;
+    final quarters = prefs['sizeQuarters'];
+    final step = quarters is int && quarters ~/ 2 == halves ? quarters : halves * 2;
+    return step.clamp(0, maxSizeStep);
+  }
+
+  Future<void> setSizeStep(int step) async {
+    config.prefs['sizeStep'] = step ~/ 2;
+    config.prefs['sizeQuarters'] = step;
+    _notify();
+    await _save();
+  }
 
   Lang get lang => parseLang(config.lang) ?? langFromEnv(deps.env, fallback: Lang.it);
 

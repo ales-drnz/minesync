@@ -21,9 +21,9 @@ class PackRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.s.packBrowser;
-    return MsCard(
+    return MsRowBox(
       selected: selected,
-      onTap: onTap,
+      onPressed: onTap,
       semanticLabel: hit.title,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -44,13 +44,14 @@ class PackRow extends StatelessWidget {
                     ),
                     if (hit.serverSide == MrEnv.unsupported) ...[
                       const PixelGap(8, 0),
-                      MsChip(s.clientOnlyChip, tone: MsChipTone.accent),
+                      MsChip(s.clientOnlyChip, tone: MsChipTone.good),
                     ],
                   ],
                 ),
                 if (hit.description.isNotEmpty)
-                  MsText.small(
+                  MsText(
                     decodeHtmlEntities(hit.description),
+                    role: MsTextRole.bodyS,
                     tone: MsTextTone.secondary,
                     maxLines: 2,
                   ),
@@ -74,7 +75,7 @@ Widget packMeta(BuildContext context, MrSearchHit hit) {
     for (final l in hitLoaders(hit)) loaderLabel(context, l),
     if (mc != null) 'Minecraft $mc',
   ];
-  return MsMeta(parts);
+  return MsText(parts.join(', '), role: MsTextRole.bodyS, tone: MsTextTone.secondary);
 }
 
 class PackRowSkeleton extends StatelessWidget {
@@ -83,27 +84,23 @@ class PackRowSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final g = PixelScope.of(context);
-    return Padding(
-      padding: EdgeInsets.only(bottom: g.d(12)),
-      child: MsCard(
-        kind: MsCardKind.static,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox.square(dimension: g.d(56), child: const MsSkeleton(height: 56)),
-            const PixelGap(12, 0),
-            const Expanded(
-              child: MsStack(
-                gap: 8,
-                children: [
-                  MsSkeleton(widthFactor: .5, height: 16),
-                  MsSkeleton(height: 12),
-                  MsSkeleton(widthFactor: .7, height: 12),
-                ],
-              ),
+    return MsRowBox(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox.square(dimension: g.d(56), child: const MsSkeleton(height: 56)),
+          const PixelGap(12, 0),
+          const Expanded(
+            child: MsStack(
+              gap: 8,
+              children: [
+                MsSkeleton(part: .5, height: 16),
+                MsSkeleton(height: 12),
+                MsSkeleton(part: .7, height: 12),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

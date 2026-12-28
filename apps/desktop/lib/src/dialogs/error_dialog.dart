@@ -1,13 +1,10 @@
 // Unexpected error of the app, with the details to copy.
 import 'dart:async';
 
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter/widgets.dart';
 import 'package:ms_ui/ms_ui.dart';
 
-import '../app.dart' show ToastScope;
 import '../l10n/l10n.dart';
-import 'dialog_text.dart';
 
 /// Unexpected error (or unclean close, with [unclean]): what happened, the
 /// reference to quote and «Copy details» with header, error and last log
@@ -36,29 +33,25 @@ class ErrorReportDialog extends StatelessWidget {
     final t = context.s.dialogs;
     return MsDialog(
       title: unclean ? t.uncleanTitle : t.errorTitle,
-      icon: const MsIcon(MsIcons.warn),
+      icon: MsIcons.warn,
       onDismiss: onClose,
       body: MsStack(
         gap: 12,
         children: [
-          dialogText(unclean ? t.uncleanText(version) : t.errorText),
-          if (reference != null) MsText.mono(t.errorRef(reference!), tone: MsTextTone.secondary),
+          MsText(unclean ? t.uncleanText(version) : t.errorText),
+          if (reference != null)
+            MsText(t.errorRef(reference!), role: MsTextRole.mono, tone: MsTextTone.secondary),
         ],
       ),
       actions: [
-        MsButton(label: t.openLogs, variant: MsButtonVariant.ghost, onPressed: onOpenLogs),
+        MsButton(label: t.openLogs, variant: MsButtonVariant.text, onPressed: onOpenLogs),
         MsButton(label: context.s.actions.close, onPressed: onClose),
         MsButton(
           label: t.copyDetails,
           variant: MsButtonVariant.primary,
-          icon: const MsIcon(MsIcons.copy),
+          icon: MsIcons.copy,
           autofocus: true,
-          onPressed: () {
-            unawaited(Clipboard.setData(ClipboardData(text: details())));
-            ToastScope.maybeOf(
-              context,
-            )?.show(MsToastData(title: t.detailsCopied, tone: MsToastTone.ok));
-          },
+          onPressed: () => unawaited(copyText(context, details(), done: t.detailsCopied)),
         ),
       ],
     );

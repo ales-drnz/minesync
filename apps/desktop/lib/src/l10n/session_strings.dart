@@ -90,7 +90,6 @@ abstract final class SessionStrings {
   String playersCount(int n, int? max);
   String since(String duration);
   String get nobodyYet;
-  String avatarOf(String name);
 
   // server
   String get panelServer;
@@ -307,8 +306,6 @@ final class _It implements SessionStrings {
   String since(String duration) => 'da $duration';
   @override
   String get nobodyYet => 'Nessun giocatore.';
-  @override
-  String avatarOf(String name) => 'Avatar di $name';
   @override
   String get panelServer => 'Server';
   @override
@@ -597,8 +594,6 @@ final class _En implements SessionStrings {
   String since(String duration) => 'for $duration';
   @override
   String get nobodyYet => 'No players.';
-  @override
-  String avatarOf(String name) => '$name\'s avatar';
   @override
   String get panelServer => 'Server';
   @override

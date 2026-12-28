@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minesync_desktop/src/l10n/l10n.dart';
 import 'package:minesync_desktop/src/screens/session/session_console.dart';
+import 'package:minesync_desktop/src/screens/session/session_panels.dart';
 import 'package:minesync_desktop/src/screens/session/session_status.dart';
 import 'package:minesync_desktop/src/shell/shell.dart';
 import 'package:minesync_desktop/src/shell/sidebar.dart';
@@ -35,7 +36,7 @@ void main() {
       await t.pump();
     });
     expect(m[MsConsole], 1);
-    for (final w in [WidgetsApp, Shell, StatusPanel, MsPanel]) {
+    for (final w in [WidgetsApp, Shell, StatusPanel, SavesPanel]) {
       expect(m[w], isNull, reason: '$w');
     }
   });

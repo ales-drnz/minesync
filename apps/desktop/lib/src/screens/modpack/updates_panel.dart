@@ -8,6 +8,7 @@ import '../../l10n/l10n.dart';
 import '../../state/app_state.dart';
 import '../pack_browser/pack_icon.dart';
 import 'mod_dialogs.dart';
+import '../common.dart';
 import 'mod_labels.dart';
 
 /// Updates shown before «Show all (…)»: the panel must not push the mod list
@@ -39,90 +40,104 @@ class _UpdatesPanelState extends State<UpdatesPanel> {
       (u) => u.status == UpdateStatus.available && !mp.updateQueued(u.mod.key),
     );
     final at = mp.updatesAt;
-    return MsPanel(
-      title: s.updates,
-      actions: [
-        if (at != null)
-          MsText.small(s.checkedAgo(context.s.fmt.ago(at, app.now())), tone: MsTextTone.secondary),
-        if (available.isNotEmpty)
-          MsButton(
-            label: s.updateAll(available.length),
-            size: MsButtonSize.sm,
-            onPressed: mp.updateAll,
-          )
-        // during the check only the panel body says so
-        else if (!mp.updatesLoading)
-          MsButton(
-            label: s.checkUpdates,
-            size: MsButtonSize.sm,
-            icon: const MsIcon(MsIcons.refresh),
-            onPressed: mp.modrinthDown ? null : mp.checkUpdates,
-          ),
-      ],
-      child: list.isEmpty
-          ? mp.updatesLoading
-                ? MsRow(
-                    children: [
-                      const MsSpinner(),
-                      MsText.small(s.checking, tone: MsTextTone.secondary),
-                    ],
-                  )
-                : MsText.small(at == null ? s.notChecked : s.noUpdates, tone: MsTextTone.secondary)
-          : MsStack(
-              gap: 8,
-              children: [
-                MsList(
-                  children: [
-                    for (final u in list)
-                      MsListRow(
-                        // the name, the versions below; for blocked ones
-                        // also the reason
-                        title: modName(u.mod),
-                        // the versions as data, the reason (a sentence)
-                        // below as text
-                        metaChild: metaWithNote(
-                          [s.fromTo(modVersion(u.mod), u.latest?.versionNumber ?? '?')],
-                          u.status == UpdateStatus.blocked && u.blockers.isNotEmpty
-                              ? blockerText(s, u.blockers.first, _name)
-                              : null,
-                        ),
-                        lead: PackIcon(
-                          url: mp.iconUrlOf(u.mod.projectId),
-                          seed: u.mod.projectId ?? u.mod.key,
-                          size: 32,
-                        ),
-                        trail: u.status == UpdateStatus.blocked
-                            ? MsButton(
-                                label: s.why,
-                                size: MsButtonSize.sm,
-                                variant: MsButtonVariant.ghost,
-                                onPressed: () async {
-                                  final c = await showBlockedUpdateDialog(context, u, name: _name);
-                                  if (c == BlockedUpdateChoice.hide) mp.setPinned(u.mod.key, true);
-                                },
-                              )
-                            : mp.updateQueued(u.mod.key)
-                            ? MsChip(s.inChanges, tone: MsChipTone.accent)
-                            : MsButton(
-                                label: s.update,
-                                size: MsButtonSize.sm,
-                                onPressed: () => mp.update(u.mod.key),
-                              ),
-                      ),
-                  ],
+    return MsStack(
+      gap: 8,
+      children: [
+        MsSectionHead(
+          s.updates,
+          trailing: MsWrap(
+            end: true,
+            children: [
+              if (at != null)
+                MsText(
+                  s.checkedAgo(context.s.fmt.ago(at, app.now())),
+                  role: MsTextRole.bodyS,
+                  tone: MsTextTone.secondary,
                 ),
-                if (all.length > _updatesShort)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: MsButton(
-                      label: _all ? s.showFewer : s.showAll(all.length),
-                      size: MsButtonSize.sm,
-                      variant: MsButtonVariant.ghost,
-                      onPressed: () => setState(() => _all = !_all),
-                    ),
+              if (available.isNotEmpty)
+                MsButton(
+                  label: s.updateAll(available.length),
+                  size: MsButtonSize.small,
+                  onPressed: mp.updateAll,
+                )
+              // during the check only the panel body says so
+              else if (!mp.updatesLoading)
+                MsButton(
+                  label: s.checkUpdates,
+                  size: MsButtonSize.small,
+                  icon: MsIcons.refresh,
+                  onPressed: mp.modrinthDown ? null : mp.checkUpdates,
+                ),
+            ],
+          ),
+        ),
+        list.isEmpty
+            ? mp.updatesLoading
+                  ? LoadingNote(s.checking)
+                  : MsText(
+                      at == null ? s.notChecked : s.noUpdates,
+                      role: MsTextRole.bodyS,
+                      tone: MsTextTone.secondary,
+                    )
+            : MsStack(
+                gap: 8,
+                children: [
+                  MsList(
+                    children: [
+                      for (final u in list)
+                        MsListRow(
+                          // the name, the versions below; for blocked ones
+                          // also the reason
+                          title: modName(u.mod),
+                          meta: [
+                            s.fromTo(modVersion(u.mod), u.latest?.versionNumber ?? '?'),
+                            if (u.status == UpdateStatus.blocked && u.blockers.isNotEmpty)
+                              blockerText(s, u.blockers.first, _name),
+                          ],
+                          leading: PackIcon(
+                            url: mp.iconUrlOf(u.mod.projectId),
+                            seed: u.mod.projectId ?? u.mod.key,
+                            size: 32,
+                          ),
+                          trailing: u.status == UpdateStatus.blocked
+                              ? MsButton(
+                                  label: s.why,
+                                  size: MsButtonSize.small,
+                                  variant: MsButtonVariant.text,
+                                  onPressed: () async {
+                                    final c = await showBlockedUpdateDialog(
+                                      context,
+                                      u,
+                                      name: _name,
+                                    );
+                                    if (c == BlockedUpdateChoice.hide) {
+                                      mp.setPinned(u.mod.key, true);
+                                    }
+                                  },
+                                )
+                              : mp.updateQueued(u.mod.key)
+                              ? MsChip(s.inChanges, tone: MsChipTone.good)
+                              : MsButton(
+                                  label: s.update,
+                                  size: MsButtonSize.small,
+                                  onPressed: () => mp.update(u.mod.key),
+                                ),
+                        ),
+                    ],
                   ),
-              ],
-            ),
+                  if (all.length > _updatesShort)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: MsButton(
+                        label: _all ? s.showFewer : s.showAll(all.length),
+                        size: MsButtonSize.small,
+                        variant: MsButtonVariant.text,
+                        onPressed: () => setState(() => _all = !_all),
+                      ),
+                    ),
+                ],
+              ),
+      ],
     );
   }
 }

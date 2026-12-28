@@ -4,13 +4,11 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
+import 'package:ms_views/ms_views.dart' show JoinAddresses, JoinMain, defaultGamePort;
 
-import '../../app.dart';
 import '../../l10n/l10n.dart';
 import '../../state/app_state.dart';
-import '../common.dart';
 import '../errors.dart';
-import 'ticking.dart';
 
 /// Saves, automatic shutdown, upload in progress and server lag.
 class SavesPanel extends StatelessWidget {
@@ -18,7 +16,9 @@ class SavesPanel extends StatelessWidget {
   final SessionController session;
 
   @override
-  Widget build(BuildContext context) => session.active ? Ticking(builder: _panel) : _panel(context);
+  Widget build(BuildContext context) => session.active
+      ? Ticking(every: const Duration(seconds: 1), builder: _panel)
+      : _panel(context);
 
   Widget _panel(BuildContext context) {
     final s = session;
@@ -33,74 +33,68 @@ class SavesPanel extends StatelessWidget {
     Widget cell(String term, String value) => MsStack(
       gap: 2,
       children: [
-        MsText.small(term, tone: MsTextTone.secondary),
-        MsText(value, weight: 600, tabular: true),
+        MsText(term, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
+        MsText(value, strong: true),
       ],
     );
 
     final uploading = up != null && s.active;
-    return MsPanel(
-      title: t.panelSession,
-      child: MsStack(
-        gap: 16,
-        children: [
-          Table(
-            children: [
-              TableRow(
-                children: [
-                  Padding(
-                    padding: EdgeInsets.only(right: g.d(16)),
-                    child: cell(
-                      t.onHub,
-                      uploading
-                          ? t.uploadingValue((up.fraction * 100).round())
-                          : saved == null
-                          ? t.nothingYet
-                          : context.s.fmt.clockAgo(saved.at, now),
-                    ),
-                  ),
-                  cell(
-                    t.nextSave,
-                    next == null ? '—' : t.inTime(context.s.fmt.countdown(next.difference(now))),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          // full width: in a table column "30 min without players" wrapped
-          // with empty space beside it
-          cell(t.autostopTerm, s.autostop ? t.autostopValue(after) : t.autostopOff),
-          if (uploading)
-            MsStack(
-              gap: 4,
+    return MsStack(
+      gap: 8,
+      children: [
+        MsSectionHead(t.panelSession),
+        MsStack(
+          gap: 16,
+          children: [
+            Table(
               children: [
-                MsProgress(value: up.fraction, semanticLabel: t.uploadProgress),
-                MsProgressMeta(
-                  start: MsText.small(
-                    t.uploadMeta(
-                      context.s.fmt.size(up.done),
-                      context.s.fmt.size(up.total),
-                      context.s.fmt.size(up.bytesPerSecond),
+                TableRow(
+                  children: [
+                    Padding(
+                      padding: EdgeInsets.only(right: g.d(16)),
+                      child: cell(
+                        t.onHub,
+                        uploading
+                            ? t.uploadingValue((up.fraction * 100).round())
+                            : saved == null
+                            ? t.nothingYet
+                            : context.s.fmt.clockAgo(saved.at, now),
+                      ),
                     ),
-                    tabular: true,
-                  ),
-                  end: up.secondsLeft == null
-                      ? null
-                      : MsText.small(
-                          t.timeLeft(context.s.fmt.timeLeft(Duration(seconds: up.secondsLeft!))),
-                        ),
+                    cell(
+                      t.nextSave,
+                      next == null ? '—' : t.inTime(context.s.fmt.countdown(next.difference(now))),
+                    ),
+                  ],
                 ),
               ],
             ),
-          if (s.lagMs != null)
-            MsAlert(
-              tone: MsAlertTone.warn,
-              icon: const MsIcon(MsIcons.warn),
-              title: t.lagTitle,
-              text: t.lagText(s.lagMs! / 1000),
-            ),
-        ],
-      ),
+            // full width: in a table column "30 min without players" wrapped
+            // with empty space beside it
+            cell(t.autostopTerm, s.autostop ? t.autostopValue(after) : t.autostopOff),
+            if (uploading)
+              MsProgress(
+                value: up.fraction,
+                semanticLabel: t.uploadProgress,
+                label: t.uploadMeta(
+                  context.s.fmt.size(up.done),
+                  context.s.fmt.size(up.total),
+                  context.s.fmt.size(up.bytesPerSecond),
+                ),
+                detail: up.secondsLeft == null
+                    ? null
+                    : t.timeLeft(context.s.fmt.timeLeft(Duration(seconds: up.secondsLeft!))),
+              ),
+            if (s.lagMs != null)
+              MsAlert(
+                tone: MsTone.stale,
+                icon: MsIcons.warn,
+                title: t.lagTitle,
+                text: t.lagText(s.lagMs! / 1000),
+              ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -115,8 +109,8 @@ class AddressPanel extends StatelessWidget {
     final s = session;
     final app = AppStateScope.of(context);
     final t = context.s.session;
-    final port = s.launchInfo?.port ?? defaultMcPort;
-    void copy(String text) => unawaited(copyText(context, text, context.s.actions.copied));
+    final port = s.launchInfo?.port ?? defaultGamePort;
+    void copy(String text) => unawaited(copyText(context, text, done: context.s.actions.copied));
 
     // the hub's fixed address (DNS) if there is one, then the direct IP seen
     // by the hub; without a hub, this PC's interfaces
@@ -132,50 +126,46 @@ class AddressPanel extends StatelessWidget {
       fixed: s.active && sp?.dnsName != null && sp!.dnsName!.isNotEmpty ? sp.dnsName : null,
       direct: ip == null ? null : '$ip:$port',
     );
-    final main = ja.fixed ?? ja.direct;
+    final main = ja.main;
     final check = s.active ? mine?.portCheck : null;
-    return MsPanel(
-      title: t.panelAddress,
-      child: main == null
-          ? MsText.small(t.noAddress, tone: MsTextTone.secondary)
-          : MsStack(
-              gap: 12,
-              children: [
-                // the address in the box, «Copy» beside it and equal height;
-                // the address does not break in half: if there is no room the
-                // button goes below
-                MsRow(
-                  gap: 8,
-                  children: [
-                    // 44 px like the square button beside it
-                    MsSlot(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-                      child: MsText.mono(main, weight: 700),
-                    ),
-                    MsButton.icon(
-                      icon: const MsIcon(MsIcons.copy),
-                      semanticLabel: t.copyAddress(main),
-                      onPressed: () => copy(main),
-                    ),
-                  ],
-                ),
-                if (ja.fixed != null && ja.direct != null)
-                  MsRow(
-                    gap: 8,
+    return MsStack(
+      gap: 8,
+      children: [
+        MsSectionHead(t.panelAddress),
+        main == null
+            ? MsText(t.noAddress, role: MsTextRole.bodyS, tone: MsTextTone.secondary)
+            : MsStack(
+                gap: 12,
+                children: [
+                  // the address does not break in half: if there is no room the
+                  // button goes below
+                  MsWrap(
                     children: [
-                      MsText.small(t.directIp, tone: MsTextTone.secondary),
-                      MsCode(ja.direct!),
+                      MsText(main, role: MsTextRole.address),
                       MsButton.icon(
-                        icon: const MsIcon(MsIcons.copy),
-                        semanticLabel: context.s.actions.copyDirectIp,
-                        size: MsButtonSize.sm,
-                        onPressed: () => copy(ja.direct!),
+                        icon: MsIcons.copy,
+                        label: t.copyAddress(main),
+                        onPressed: () => copy(main),
                       ),
                     ],
                   ),
-                if (check != null) PortCheckRow(space: s.space, check: check),
-              ],
-            ),
+                  if (ja.fixed != null && ja.direct != null)
+                    MsWrap(
+                      children: [
+                        MsText(t.directIp, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
+                        MsText(ja.direct!, role: MsTextRole.mono),
+                        MsButton.icon(
+                          icon: MsIcons.copy,
+                          label: context.s.actions.copyDirectIp,
+                          size: MsButtonSize.small,
+                          onPressed: () => copy(ja.direct!),
+                        ),
+                      ],
+                    ),
+                  if (check != null) PortCheckRow(space: s.space, check: check),
+                ],
+              ),
+      ],
     );
   }
 }
@@ -186,7 +176,9 @@ class PlayersPanel extends StatelessWidget {
   final SessionController session;
 
   @override
-  Widget build(BuildContext context) => session.active ? Ticking(builder: _panel) : _panel(context);
+  Widget build(BuildContext context) => session.active
+      ? Ticking(every: const Duration(seconds: 1), builder: _panel)
+      : _panel(context);
 
   Widget _panel(BuildContext context) {
     final s = session;
@@ -194,30 +186,32 @@ class PlayersPanel extends StatelessWidget {
     final now = s.now();
     final info = s.launchInfo;
     final players = s.players.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
-    return MsPanel(
-      title: t.panelOnline,
-      actions: [MsText.small(t.playersCount(players.length, info?.maxPlayers), tabular: true)],
-      padding: MsPanelPadding.tight,
-      child: players.isEmpty
-          ? MsText.small(t.nobodyYet, tone: MsTextTone.secondary)
-          : MsList(
-              flat: true,
-              children: [
-                for (final p in players)
-                  MsListRow(
-                    title: p.key,
-                    meta: listMeta([
-                      if (p.key == s.me) context.s.lock.you,
-                      t.since(context.s.fmt.duration(now.difference(p.value))),
-                    ]),
-                    lead: MsAvatar(
-                      p.key,
-                      size: MsAvatarSize.small,
-                      semanticLabel: t.avatarOf(p.key),
+    return MsStack(
+      gap: 8,
+      children: [
+        MsSectionHead(
+          t.panelOnline,
+          trailing: MsText(
+            t.playersCount(players.length, info?.maxPlayers),
+            role: MsTextRole.bodyS,
+          ),
+        ),
+        players.isEmpty
+            ? MsText(t.nobodyYet, role: MsTextRole.bodyS, tone: MsTextTone.secondary)
+            : MsList(
+                children: [
+                  for (final p in players)
+                    MsListRow(
+                      title: p.key,
+                      meta: [
+                        if (p.key == s.me) context.s.lock.you,
+                        t.since(context.s.fmt.duration(now.difference(p.value))),
+                      ],
+                      leading: MsAvatar(p.key, decorative: true),
                     ),
-                  ),
-              ],
-            ),
+                ],
+              ),
+      ],
     );
   }
 }
@@ -232,23 +226,26 @@ class ServerPanel extends StatelessWidget {
     final s = session;
     final t = context.s.session;
     final info = s.launchInfo;
-    final port = info?.port ?? defaultMcPort;
-    return MsPanel(
-      title: t.panelServer,
-      child: MsFacts([
-        MsFact(t.launchTerm, info?.label ?? '—'),
-        MsFact(t.javaTerm, info == null ? '—' : (info.javaVersion ?? t.javaFromScript)),
-        MsFact(
-          t.memoryTerm,
-          info == null
-              ? '—'
-              : info.xmxMiB == null
-              ? t.memoryFromScript
-              : context.s.fmt.memory(info.xmxMiB!),
-        ),
-        MsFact(t.portTerm, '$port'),
-        MsFact(t.folderTerm, s.folder, child: MsText.mono(s.folder)),
-      ]),
+    final port = info?.port ?? defaultGamePort;
+    return MsStack(
+      gap: 8,
+      children: [
+        MsSectionHead(t.panelServer),
+        MsFacts([
+          MsFact(t.launchTerm, info?.label ?? '—'),
+          MsFact(t.javaTerm, info == null ? '—' : (info.javaVersion ?? t.javaFromScript)),
+          MsFact(
+            t.memoryTerm,
+            info == null
+                ? '—'
+                : info.xmxMiB == null
+                ? t.memoryFromScript
+                : context.s.fmt.memory(info.xmxMiB!),
+          ),
+          MsFact(t.portTerm, '$port'),
+          MsFact(t.folderTerm, s.folder, mono: true),
+        ]),
+      ],
     );
   }
 }
@@ -265,30 +262,32 @@ class NoticesPanel extends StatelessWidget {
     final list = session.notices.take(6).toList();
     // without notes the panel is not needed (WARN rows are in the console)
     if (list.isEmpty) return const SizedBox.shrink();
-    return MsPanel(
-      title: t.panelNotices,
-      child: MsStack(
-        gap: 8,
-        children: [
-          for (final n in list)
-            MsRow(
-              wrap: false,
-              gap: 8,
-              children: [
-                MsIcon(
-                  _info(n.code) ? MsIcons.info : MsIcons.warn,
-                  color: _info(n.code) ? c.info : c.warn,
-                ),
-                Expanded(
-                  child: MsText.rich([
-                    MsSpan(context.s.fmt.clock(n.at), strong: true),
-                    MsSpan('  ${t.noticeText(n.code, n.paths, context.s.sync)}'),
-                  ], kind: MsTextKind.small),
-                ),
-              ],
-            ),
-        ],
-      ),
+    return MsStack(
+      gap: 8,
+      children: [
+        MsSectionHead(t.panelNotices),
+        MsStack(
+          gap: 8,
+          children: [
+            for (final n in list)
+              Row(
+                spacing: PixelScope.of(context).d(8),
+                children: [
+                  MsIcon(
+                    _info(n.code) ? MsIcons.info : MsIcons.warn,
+                    color: _info(n.code) ? c.play : c.stale,
+                  ),
+                  Expanded(
+                    child: MsText.rich([
+                      MsSpan(context.s.fmt.clock(n.at), strong: true),
+                      MsSpan('  ${t.noticeText(n.code, n.paths, context.s.sync)}'),
+                    ], role: MsTextRole.bodyS),
+                  ),
+                ],
+              ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -298,10 +297,10 @@ class NoticesPanel extends StatelessWidget {
 /// Notice for a refused port «Try again»: the hub's expected refusals
 /// (too soon, no lock, test off) are gentle notices, the rest is an
 /// error.
-(String, MsToastTone) portRetryNotice(AppStrings s, Object e) {
+MsToastData portRetryNotice(AppStrings s, Object e) {
   final expected = e is ApiError ? s.port.refused(e.code) : null;
-  if (expected != null) return (expected, MsToastTone.warn);
-  return (errorText(s, e), MsToastTone.err);
+  if (expected != null) return MsToastData(expected);
+  return MsToastData(errorText(s, e), error: true);
 }
 
 /// Outcome of the port test the hub ran towards this PC, with
@@ -325,10 +324,9 @@ class _PortCheckRowState extends State<PortCheckRow> {
     setState(() => _busy = true);
     try {
       await app.retryPortCheck(widget.space);
-      toasts.show(MsToastData(title: s.port.retrying, tone: MsToastTone.ok));
+      toasts.show(MsToastData(s.port.retrying));
     } on Object catch (e) {
-      final (msg, tone) = portRetryNotice(s, e);
-      toasts.show(MsToastData(title: msg, tone: tone));
+      toasts.show(portRetryNotice(s, e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -339,47 +337,49 @@ class _PortCheckRowState extends State<PortCheckRow> {
     final app = AppStateScope.of(context);
     final t = context.s.port;
     final c = widget.check;
-    final port = c.port ?? defaultMcPort;
+    final port = c.port ?? defaultGamePort;
     final at = c.checkedAt;
     final meta = t.detail(
       c.state,
       port,
       ago: at == null ? null : context.s.fmt.ago(app.localTime(at), app.now()),
     );
-    final tone = switch (c.state) {
-      PortState.reachable => MsStatusTone.ok,
-      PortState.blocked => MsStatusTone.err,
+    final (icon, tone) = switch (c.state) {
+      PortState.reachable => (MsIcons.check, MsTone.free),
+      PortState.blocked => (MsIcons.warn, MsTone.error),
       // test in progress: information, as on the web hub
-      PortState.pending => MsStatusTone.info,
-      PortState.off => MsStatusTone.neutral,
+      PortState.pending => (MsIcons.wait, MsTone.play),
+      PortState.off => (MsIcons.info, MsTone.neutral),
     };
     return MsStack(
       gap: 8,
       children: [
-        // compact pill and button (24): the row is as tall as the text
-        MsCompact(
-          child: MsRow(
-            children: [
-              MsPill(t.state(c.state), tone: tone),
-              MsText.small(meta, tone: MsTextTone.secondary),
-              if (c.state != PortState.off)
-                MsTooltip(
-                  message: t.retryTip,
-                  child: MsButton(
-                    label: context.s.actions.retry,
-                    size: MsButtonSize.sm,
-                    variant: MsButtonVariant.ghost,
-                    icon: const MsIcon(MsIcons.refresh),
-                    loading: _busy,
-                    // during the test the hub already retries by itself
-                    onPressed: _busy || c.state == PortState.pending ? null : _retry,
-                  ),
+        MsWrap(
+          gap: 12,
+          children: [
+            MsStateMark(icon: icon, label: t.state(c.state), tone: tone),
+            MsText(meta, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
+            if (c.state != PortState.off)
+              MsTooltip(
+                message: t.retryTip,
+                child: MsButton(
+                  label: context.s.actions.retry,
+                  size: MsButtonSize.small,
+                  variant: MsButtonVariant.text,
+                  icon: MsIcons.refresh,
+                  loading: _busy,
+                  // during the test the hub already retries by itself
+                  onPressed: _busy || c.state == PortState.pending ? null : _retry,
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
         if (c.state == PortState.blocked)
-          MsText.small(t.blockedHint(port, here: true), tone: MsTextTone.secondary),
+          MsText(
+            t.blockedHint(port, here: true),
+            role: MsTextRole.bodyS,
+            tone: MsTextTone.secondary,
+          ),
       ],
     );
   }

@@ -12,7 +12,6 @@ import 'package:ms_log/ms_log.dart' show LogSystem, Logger, logDir;
 import 'package:ms_protocol/ms_protocol.dart' show minesyncVersion;
 import 'package:ms_ui/ms_ui.dart';
 
-import '../app.dart';
 import '../l10n/l10n.dart';
 import '../platform/diagnostics.dart';
 import '../state/app_state.dart';
@@ -28,18 +27,16 @@ class SettingsScreen extends StatefulWidget {
 /// One settings row: label, explanation and control. The words are used
 /// by the search.
 final class _Item {
-  const _Item(this.label, this.control, {required this.hint, this.line = MsLine.toggle});
+  const _Item(this.label, this.control, {required this.hint, this.group = false});
   final String label;
 
   /// Subtitle: every row has one.
   final String? hint;
   final Widget control;
 
-  /// [MsLine.text] for groups (checkboxes, choices with description): they
-  /// go below the label at full width; other controls sit on the right.
-  final MsLine line;
-
-  bool get group => line == MsLine.text;
+  /// Checkboxes and choices with a description: they go below the label at
+  /// full width; the other controls sit on the right.
+  final bool group;
 
   bool matches(String q) =>
       q.isEmpty || label.toLowerCase().contains(q) || (hint?.toLowerCase().contains(q) ?? false);
@@ -95,7 +92,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final app = AppStateScope.of(context);
     final t = context.s.settings;
-    final g = PixelScope.of(context);
     final q = _search.text.trim().toLowerCase();
     // name, subtitle (at the top of the page), icon and rows
     final sections = [
@@ -107,168 +103,94 @@ class _SettingsScreenState extends State<SettingsScreen> {
       (t.network, t.subNetwork, MsIcons.signal, _network(context, app)),
       (t.info, t.subInfo, MsIcons.info, _info(context, app)),
     ];
-    // one page per section; when searching, entries from all are seen
-    final visible = <Widget>[];
-    for (var i = 0; i < sections.length; i++) {
-      if (q.isEmpty && i != _section) continue;
-      final (title, _, _, items) = sections[i];
-      final shown = items.where((it) => it.matches(q)).toList();
-      if (shown.isEmpty) continue;
-      // the section name is at the top of the page; when searching, entries
-      // from several sections together keep their title
-      visible.add(MsPanel(title: q.isEmpty ? null : title, child: _rows(shown)));
-    }
-
-    final search = MsTextInput(
-      key: const ValueKey('settings-search'),
-      controller: _search,
-      focusNode: _searchFocus,
-      placeholder: t.searchHint,
-      semanticLabel: t.searchLabel,
-      onChanged: (_) => setState(() {}),
-    );
-    // own sidebar, lighter than the app's: search at the top and sections
-    // with an icon, the selected one filled like in the main
-    // sidebar
-    final nav = MsSidebar(
-      raised: true,
-      width: 240,
-      semanticLabel: t.sectionsLabel,
-      children: [
-        search,
-        const PixelGap(0, 8),
-        for (var i = 0; i < sections.length; i++)
-          MsNavItem(
-            label: sections[i].$1,
-            icon: MsIcon(sections[i].$3),
-            current: q.isEmpty && _section == i,
-            trailing: i == sections.length - 1 && app.deps.platform.updates.ready != null
-                ? const MsNavTrail(dot: MsNavDotKind.play)
-                : null,
-            onPressed: () {
-              if (_search.text.isNotEmpty) _search.clear();
-              _go(i);
-            },
-          ),
-      ],
-    );
+    // one page per section; when searching, entries from all are seen, each
+    // section with its name
+    final found = [
+      for (final (title, _, _, items) in sections)
+        if (items.where((it) => it.matches(q)).toList() case final shown when shown.isNotEmpty)
+          (title, shown),
+    ];
+    final ready = app.deps.platform.updates.ready;
 
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyF, control: true): _searchFocus.requestFocus,
       },
-      // as wide as the other pages: in a large window controls do not end up
-      // far from their labels
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final panels = visible.isEmpty
-              ? MsText(t.noMatch, tone: MsTextTone.secondary)
-              : MsStack(gap: 16, children: visible);
-          // at the top the name and subtitle of the chosen section
-          final (name, sub, _, _) = sections[_section];
-          final title = MsStack(
-            gap: 4,
-            children: [
-              MsText(q.isEmpty ? name : t.searchTitle, kind: MsTextKind.h2),
-              MsText(
-                q.isEmpty ? sub : t.searchSub(_search.text.trim()),
-                tone: MsTextTone.secondary,
+      child: SingleChildScrollView(
+        controller: _scroll,
+        padding: EdgeInsets.all(pagePadding(context)),
+        child: MsSectionedPage<int>(
+          semanticLabel: t.sectionsLabel,
+          // while searching no section is the current one
+          value: q.isEmpty ? _section : -1,
+          sections: [
+            for (final (i, (name, sub, icon, _)) in sections.indexed)
+              MsPageSection(
+                value: i,
+                label: name,
+                icon: icon,
+                text: sub,
+                // the version ready to install
+                figure: i == sections.length - 1 ? ready : null,
               ),
-            ],
-          );
-          // with the interface enlarged in a narrow window the index
-          // disappears and everything scrolls together
-          if (box.maxWidth < g.d(820) + g.d(64)) {
-            return SingleChildScrollView(
-              controller: _scroll,
-              padding: EdgeInsets.all(g.d(24)),
-              child: MsStack(
-                gap: 16,
-                children: [
-                  title,
-                  search,
-                  // without the side index sections are chosen here
-                  if (q.isEmpty)
-                    MsSegmented<int>(
-                      semanticLabel: t.sectionsLabel,
-                      expand: true,
-                      value: _section,
-                      segments: [
-                        for (var i = 0; i < sections.length; i++)
-                          MsSegment(value: i, label: sections[i].$1),
-                      ],
-                      onChanged: _go,
-                    ),
-                  panels,
-                ],
-              ),
-            );
-          }
-          // the sections bar at full height on the left; title, explanation and
-          // section panel in the scrolling area
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              nav,
-              Expanded(
-                child: SingleChildScrollView(
-                  controller: _scroll,
-                  padding: EdgeInsets.all(g.d(24)),
-                  child: MsStack(gap: 16, children: [title, panels]),
+          ],
+          onChanged: (i) {
+            if (_search.text.isNotEmpty) _search.clear();
+            _go(i);
+          },
+          search: MsTextInput(
+            key: const ValueKey('settings-search'),
+            controller: _search,
+            focusNode: _searchFocus,
+            icon: MsIcons.search,
+            placeholder: t.searchHint,
+            semanticLabel: t.searchLabel,
+            onChanged: (_) => setState(() {}),
+          ),
+          child: q.isEmpty
+              ? _rows(sections[_section].$4)
+              : MsStack(
+                  gap: 24,
+                  children: [
+                    MsPageHead(title: t.searchTitle, text: t.searchSub(_search.text.trim())),
+                    if (found.isEmpty) MsText(t.noMatch, tone: MsTextTone.secondary),
+                    for (final (title, shown) in found)
+                      MsStack(gap: 0, children: [MsSectionHead(title), _rows(shown)]),
+                  ],
                 ),
-              ),
-            ],
-          );
-        },
+        ),
       ),
     );
   }
 
-  /// Rows separated by a thin line, with no margin to the panel edges.
-  Widget _rows(List<_Item> items) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      for (var i = 0; i < items.length; i++) ...[
-        if (i > 0) const MsDivider(),
-        _row(items[i], first: i == 0, last: i == items.length - 1),
-      ],
-    ],
-  );
+  /// Rows with the control on the right, one list for those in a row; the
+  /// groups below their name, at full width, instead of squeezing the text.
+  Widget _rows(List<_Item> items) {
+    final out = <Widget>[];
+    var rows = <Widget>[];
+    void flush() {
+      if (rows.isNotEmpty) out.add(MsList(children: rows));
+      rows = [];
+    }
 
-  /// Setting row like in the system settings: label and explanation on the
-  /// left with all the space, the control against the right edge. Groups
-  /// (checkboxes, choices with description) go below the label at full width
-  /// instead of squeezing the text.
-  Widget _row(_Item it, {required bool first, required bool last}) {
-    if (!it.group) {
-      return MsSettingRow(
-        title: it.label,
-        description: it.hint,
-        control: it.control,
-        edgeTop: first,
-        edgeBottom: last,
+    for (final it in items) {
+      if (!it.group) {
+        rows.add(MsSettingRow(title: it.label, description: it.hint, control: it.control));
+        continue;
+      }
+      flush();
+      out.add(
+        MsStack(
+          gap: 0,
+          children: [
+            MsSectionHead(it.label, text: it.hint),
+            it.control,
+          ],
+        ),
       );
     }
-    final g = PixelScope.of(context);
-    return Padding(
-      padding: EdgeInsets.only(top: first ? 0 : g.d(16), bottom: last ? 0 : g.d(16)),
-      child: MsStack(
-        gap: 12,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              MsText(it.label, weight: 700, lineHeight: 20),
-              if (it.hint != null)
-                MsText.small(it.hint!, tone: MsTextTone.secondary, lineHeight: 18),
-            ],
-          ),
-          it.control,
-        ],
-      ),
-    );
+    flush();
+    return MsStack(gap: 24, children: out);
   }
 
   // --- server ---------------------------------------------------------------------
@@ -281,25 +203,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _Item(
         t.worldsDir,
         hint: t.worldsDirHint,
-        SizedBox(
-          width: g.d(320),
-          child: MsTextInput(
-            key: const ValueKey('settings-worlds'),
-            controller: _worlds,
-            semanticLabel: t.worldsDir,
-            mono: true,
-            onChanged: (v) => app.setWorldsDir(v),
-          ),
+        MsTextInput(
+          key: const ValueKey('settings-worlds'),
+          controller: _worlds,
+          semanticLabel: t.worldsDir,
+          mono: true,
+          onChanged: (v) => app.setWorldsDir(v),
         ),
       ),
       _Item(
         t.defaultMemory,
         hint: t.defaultMemoryHint,
         SizedBox(
-          width: g.d(320),
+          width: g.d(280),
           child: Row(
             children: [
-              SizedBox(width: g.d(56), child: MsText(t.gb(mem), weight: 700, tabular: true)),
+              SizedBox(width: g.d(56), child: MsText(t.gb(mem), strong: true)),
               Expanded(
                 child: MsSlider(
                   value: mem.toDouble(),
@@ -337,7 +256,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             : t.notConnected,
         MsButton(
           label: t.changeHub,
-          size: MsButtonSize.sm,
+          size: MsButtonSize.small,
           onPressed: app.hosting ? null : () => app.go(const FirstRunRoute()),
         ),
       ),
@@ -401,12 +320,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         hint: t.sizeHint,
         MsSegmented<int>(
           semanticLabel: t.size,
-          value: theme.sizeStep.clamp(0, 2),
-          onChanged: (v) => app.setPref('sizeStep', v),
+          value: theme.sizeStep,
+          onChanged: app.setSizeStep,
           segments: [
-            MsSegment(value: 0, label: t.sizeNormal),
-            MsSegment(value: 1, label: t.sizeLarge),
-            MsSegment(value: 2, label: t.sizeLarger),
+            for (var i = 0; i <= AppState.maxSizeStep; i++)
+              MsSegment(value: i, label: context.s.fmt.percent(_scale(context, i))),
           ],
         ),
       ),
@@ -421,6 +339,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     ];
   }
+
+  /// Real size of interface size [step] on this screen: whole steps of the grid,
+  /// so on a scaled screen it is not always a multiple of 25 %.
+  static double _scale(BuildContext context, int step) =>
+      PixelGrid.forDpr(MediaQuery.devicePixelRatioOf(context), step: step).scale;
 
   // --- startup ---
 
@@ -479,10 +402,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _Item(
         t.notifications,
         hint: t.notificationsHint,
-        line: MsLine.text,
-        AutoGrid(
-          minWidth: 316,
-          gap: 12,
+        group: true,
+        MsList(
           children: [
             for (final (k, label, hint) in notify)
               MsCheckbox(
@@ -519,7 +440,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _Item(
         t.bandwidth,
         hint: t.bandwidthHint,
-        line: MsLine.text,
+        group: true,
         MsRadioGroup<UploadLimitMode>(
           semanticLabel: t.bandwidthLabel,
           value: l.mode,
@@ -527,7 +448,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           options: [
             MsRadioOption(
               value: UploadLimitMode.auto,
-              title: t.bwAuto,
+              label: t.bwAuto,
               description: t.bwAutoMeta(
                 measured == null
                     ? null
@@ -536,15 +457,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             MsRadioOption(
               value: UploadLimitMode.percent,
-              title: t.bwPercent,
+              label: t.bwPercent,
               description: t.bwPercentMeta(l.percent),
             ),
             MsRadioOption(
               value: UploadLimitMode.fixed,
-              title: t.bwFixed,
+              label: t.bwFixed,
               description: t.bwFixedMeta(l.kib),
             ),
-            MsRadioOption(value: UploadLimitMode.none, title: t.bwNone, description: t.bwNoneMeta),
+            MsRadioOption(value: UploadLimitMode.none, label: t.bwNone, description: t.bwNoneMeta),
           ],
         ),
       ),
@@ -556,9 +477,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           hint: t.bwPercentHint,
           SizedBox(
             width: g.d(260),
-            child: MsRow(
-              wrap: false,
-              gap: 8,
+            child: Row(
+              spacing: PixelScope.of(context).d(8),
               children: [
                 Expanded(
                   child: MsSlider(
@@ -571,7 +491,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     onChanged: (v) => _setLimit(app, l.copyWith(percent: v.round())),
                   ),
                 ),
-                MsText.small('${l.percent}%', tabular: true),
+                MsText('${l.percent}%', role: MsTextRole.bodyS),
               ],
             ),
           ),
@@ -580,25 +500,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _Item(
           t.kibLabel,
           hint: t.kibHint,
-          MsRow(
-            wrap: false,
-            gap: 8,
-            children: [
-              SizedBox(
-                width: g.d(110),
-                child: MsTextInput(
-                  controller: _kib,
-                  mono: true,
-                  semanticLabel: t.kibLabel,
-                  keyboardType: TextInputType.number,
-                  onChanged: (v) {
-                    final n = int.tryParse(v.trim());
-                    if (n != null && n > 0) unawaited(_setLimit(app, l.copyWith(kib: n)));
-                  },
-                ),
-              ),
-              MsText.small(t.kibUnit),
-            ],
+          MsTextInput(
+            controller: _kib,
+            width: 88,
+            unit: t.kibUnit,
+            semanticLabel: t.kibLabel,
+            keyboardType: TextInputType.number,
+            onChanged: (v) {
+              final n = int.tryParse(v.trim());
+              if (n != null && n > 0) unawaited(_setLimit(app, l.copyWith(kib: n)));
+            },
           ),
         ),
     ];
@@ -628,14 +539,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
         // any
         ready == null
             ? const SizedBox.shrink()
-            : MsRow(
-                gap: 8,
+            : MsWrap(
+                end: true,
                 children: [
-                  MsChip(t.ready(ready), tone: MsChipTone.update),
+                  MsChip(t.ready(ready), tone: MsChipTone.good),
                   MsButton(
                     label: t.restartUpdate,
                     variant: MsButtonVariant.primary,
-                    icon: const MsIcon(MsIcons.refresh),
+                    size: MsButtonSize.medium,
+                    icon: MsIcons.refresh,
                     onPressed: app.hosting ? null : up.restart,
                   ),
                 ],
@@ -644,13 +556,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _Item(
         t.updates,
         hint: t.updatesHint,
-        MsRow(
-          gap: 8,
+        MsWrap(
           children: [
-            if (ready == null) MsPill(t.upToDate, tone: MsStatusTone.ok),
+            if (ready == null)
+              MsStateMark(icon: MsIcons.check, label: t.upToDate, tone: MsTone.free),
             MsButton(
               label: t.checkNow,
-              size: MsButtonSize.sm,
+              size: MsButtonSize.small,
               // searched by hand: if there is a version the dialog opens
               // even if it had been postponed
               onPressed: app.config.hub == null
@@ -668,41 +580,40 @@ class _SettingsScreenState extends State<SettingsScreen> {
         hint: t.diagnosticsHint,
         MsButton(
           label: t.copyDiagnostics,
-          size: MsButtonSize.sm,
-          icon: const MsIcon(MsIcons.copy),
-          onPressed: () {
-            final text = copyableDetails(env: env, extra: extra, title: 'Diagnostics');
-            unawaited(Clipboard.setData(ClipboardData(text: text)));
-            toasts.show(MsToastData(title: context.s.actions.copied, tone: MsToastTone.ok));
-          },
+          size: MsButtonSize.small,
+          icon: MsIcons.copy,
+          onPressed: () => unawaited(
+            copyText(
+              context,
+              copyableDetails(env: env, extra: extra, title: 'Diagnostics'),
+              done: context.s.actions.copied,
+            ),
+          ),
         ),
       ),
       _Item(
         t.logs,
         hint: t.logsHint,
-        MsRow(
-          gap: 8,
+        MsWrap(
           children: [
             MsButton(
               label: t.openLogs,
-              size: MsButtonSize.sm,
-              icon: const MsIcon(MsIcons.folder),
+              size: MsButtonSize.small,
+              icon: MsIcons.folder,
               onPressed: () => unawaited(openFolder(LogSystem.current?.dir ?? logDir(env))),
             ),
             MsButton(
               label: t.exportBundle,
-              size: MsButtonSize.sm,
-              icon: const MsIcon(MsIcons.download),
+              size: MsButtonSize.small,
+              icon: MsIcons.download,
               onPressed: () async {
                 try {
                   final path = await exportDiagnostics(env: env, extra: extra);
-                  toasts.show(
-                    MsToastData(title: t.exported(app.displayPath(path)), tone: MsToastTone.ok),
-                  );
+                  toasts.show(MsToastData(t.exported(app.displayPath(path))));
                   await openFolder(File(path).parent.path);
                 } on Object catch (e, st) {
                   Logger('diagnostics').warning('export failed', e, st);
-                  toasts.show(MsToastData(title: t.exportFailed, tone: MsToastTone.err));
+                  toasts.show(MsToastData(t.exportFailed, error: true));
                 }
               },
             ),

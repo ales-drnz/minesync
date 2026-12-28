@@ -2,7 +2,7 @@
 // transfer and outcomes, actions, double confirmation to force.
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart' show RichText;
+import 'package:flutter/widgets.dart' show RichText, Text;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minesync_desktop/src/l10n/l10n.dart';
 import 'package:minesync_desktop/src/screens/errors.dart';
@@ -132,7 +132,7 @@ void main() {
     final text = msText(long);
     expect(text, findsOneWidget);
     // no line limit: the whole text, on several lines
-    expect(t.widget<MsText>(text).maxLines, isNull);
+    expect(t.widget<Text>(text).maxLines, isNull);
     final para = t.renderObject<RenderParagraph>(
       find.descendant(of: text, matching: find.byType(RichText)),
     );
@@ -415,7 +415,7 @@ void main() {
     await t.pump(const Duration(seconds: 1));
     await t.tap(msButton('Continua…'));
     await t.pump(const Duration(seconds: 1));
-    await expectAppGolden(t, 'force_confirm', s, dprs: [1.0]);
+    await expectAppGolden(t, 'force_confirm', s);
   });
 
   testWidgets('server page: who is saving, and a notice when it is free', (t) async {

@@ -9,7 +9,6 @@ import '../l10n/l10n.dart';
 import '../screens/common.dart';
 import '../screens/errors.dart';
 import '../state/app_state.dart';
-import 'dialog_text.dart';
 
 /// Choices of the dialog (versions to keep per server).
 const gcKeepChoices = [5, 10, 20, 50];
@@ -94,12 +93,12 @@ class _GcDialogState extends State<GcDialog> {
     final nothing = p != null && p.now == p.after;
     return MsDialog(
       title: s.gcTitle,
-      icon: const MsIcon(MsIcons.trash),
+      icon: MsIcons.trash,
       onDismiss: _running ? null : () => Navigator.of(context).pop(),
       body: MsStack(
         children: [
           MsText(s.gcText, tone: MsTextTone.secondary),
-          MsField(
+          MsFieldNotes(
             label: strings.cleanup.keepLabel,
             child: MsSegmented<int>(
               semanticLabel: strings.cleanup.keepLabel,
@@ -113,34 +112,31 @@ class _GcDialogState extends State<GcDialog> {
                     },
             ),
           ),
-          if (p == null && _error == null)
-            MsRow(
-              gap: 8,
-              children: [
-                const MsSpinner(),
-                MsText.small(s.gcLoading, tone: MsTextTone.secondary),
-              ],
-            ),
+          if (p == null && _error == null) LoadingNote(s.gcLoading),
           if (p != null) ...[
+            if (!nothing) MsText(strings.cleanup.wouldFree(p.now - p.after, f.size(p.bytes))),
             MsFacts([
               MsFact(s.gcVersions, s.gcVersionsValue(p.now, p.after)),
-              MsFact(strings.cleanup.freed, f.size(p.bytes)),
               for (final r in p.spaces.where((r) => r.now != r.after || r.ownRules))
-                metaFact(r.name, [
-                  s.gcVersionsValue(r.now, r.after),
-                  f.size(r.bytes),
-                  if (r.ownRules) strings.cleanup.ownRules,
-                ]),
+                MsFact(
+                  r.name,
+                  [
+                    s.gcVersionsValue(r.now, r.after),
+                    f.size(r.bytes),
+                    if (r.ownRules) strings.cleanup.ownRules,
+                  ].join(', '),
+                ),
             ]),
-            MsText.small(
+            MsText(
               nothing ? strings.cleanup.nothing : strings.cleanup.forever,
+              role: MsTextRole.bodyS,
               tone: MsTextTone.secondary,
             ),
           ],
           if (_error != null)
             MsAlert(
-              tone: MsAlertTone.err,
-              icon: const MsIcon(MsIcons.warn),
+              tone: MsTone.error,
+              icon: MsIcons.warn,
               title: strings.cleanup.failed,
               text: errorText(strings, _error!),
             ),
@@ -154,7 +150,7 @@ class _GcDialogState extends State<GcDialog> {
         MsButton(
           label: strings.cleanup.run,
           variant: MsButtonVariant.danger,
-          icon: const MsIcon(MsIcons.trash),
+          icon: MsIcons.trash,
           loading: _running,
           onPressed: p == null || nothing || _running ? null : _run,
         ),

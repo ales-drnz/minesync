@@ -177,7 +177,7 @@ void main() {
     final (_, menu) = trayContent(s, onOpen: () {}, onQuit: () {});
     expect(
       menu.map((a) => a.label),
-      contains('Survival: ${homeSpaces().first.lock!.name}, salvataggio'),
+      contains('Survival: ${homeSpaces().first.lock!.name}, caricamento'),
     );
   });
 }

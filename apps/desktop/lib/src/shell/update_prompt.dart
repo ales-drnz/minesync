@@ -21,11 +21,11 @@ class UpdateChip extends StatelessWidget {
     builder: (context, _) {
       final v = platform.updates.ready;
       if (v == null) return const SizedBox.shrink();
-      return MsChip(
-        context.s.shell.restartFor(v),
-        tone: MsChipTone.update,
-        icon: const MsIcon(MsIcons.download),
-        onTap: () async {
+      return MsButton(
+        label: context.s.shell.restartFor(v),
+        icon: MsIcons.download,
+        size: MsButtonSize.small,
+        onPressed: () async {
           if (await showUpdateReady(context, version: v)) await platform.updates.restart();
         },
       );

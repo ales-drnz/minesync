@@ -117,10 +117,7 @@ void main() {
             sampleGen(55),
           ],
         );
-    Finder row(int n) => find.descendant(
-      of: find.byType(GenerationRow),
-      matching: find.byWidgetPredicate((w) => w is MsLevel && w.text == '#$n'),
-    );
+    Finder row(int n) => find.descendant(of: find.byType(GenerationRow), matching: msText('#$n'));
     await pumpApp(t, s);
     await t.enterText(find.byType(EditableText), '#56');
     await t.pump();
@@ -184,7 +181,7 @@ void main() {
     await t.pump();
     await t.tap(msButton('Ripristina #56…'));
     await t.pump(const Duration(seconds: 1));
-    await expectAppGolden(t, 'history_restore', s, size: const Size(1280, 1180), dprs: [1.0]);
+    await expectAppGolden(t, 'history_restore', s, size: const Size(1280, 1180));
   });
 
   testWidgets('history of 500 versions, with 300 files in one', (t) async {

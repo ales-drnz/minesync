@@ -22,6 +22,7 @@ import 'package:minesync_desktop/src/state/space_types.dart';
 import 'package:ms_minecraft/ms_minecraft.dart' show ServerLayout;
 import 'package:ms_modpack/io.dart' show ModIncompat, ModsIncompatible;
 import 'package:ms_modpack/ms_modpack.dart';
+import 'package:minesync_desktop/src/shell/sidebar.dart';
 import 'package:ms_ui/ms_ui.dart';
 
 import 'home_test.dart' show homeSpaces;
@@ -218,7 +219,11 @@ const serverTip = 'Solo sul server: i giocatori non la scaricano';
 const clientTip = 'Solo per i giocatori: il server non la carica';
 
 Finder _tag(String tip) =>
-    find.byWidgetPredicate((w) => w is MsIconTag && w.tooltip == tip, description: tip);
+    find.byWidgetPredicate((w) => w is MsTooltip && w.message == tip, description: tip);
+
+/// The bar with [n] changes.
+Finder _changes(int n) =>
+    find.byWidgetPredicate((w) => w is MsChangeBar && w.count == n, description: '$n changes');
 
 void main() {
   setUpAll(loadFonts);
@@ -249,24 +254,21 @@ void main() {
     expect(msButton('Pacchetto per i giocatori'), findsNothing);
     // filters: all, the two side exceptions, disabled
     final filters = t.widget<MsSegmented<ModFilter>>(find.byType(MsSegmented<ModFilter>));
-    expect(filters.segments.map((s) => s.label.split(' ').first), [
+    expect(filters.segments.map((s) => s.label), [
       'Tutte',
-      'Solo',
-      'Solo',
+      'Solo server',
+      'Solo giocatori',
       'Disattivate',
     ]);
-    expect(filters.segments[1].label, 'Solo server 2');
-    expect(filters.segments[2].label, 'Solo giocatori 3');
+    expect(filters.segments[1].count, '2');
+    expect(filters.segments[2].count, '3');
     // «Server and players» is the normal case: no signal, only the exceptions
     expect(_tag(serverTip), findsNWidgets(2));
     expect(_tag(clientTip), findsNWidgets(3));
-    // the bar's help is in the tooltip of the «i»
+    // the bar says when the changes apply
     expect(
-      find.byWidgetPredicate(
-        (w) =>
-            w is MsTooltip &&
-            w.message ==
-                'Valgono per tutti dal prossimo Gioca. Si può tornare indietro dalla Storia.',
+      msTextContaining(
+        'Valgono per tutti dal prossimo Gioca. Si può tornare indietro dalla Storia.',
       ),
       findsOneWidget,
     );
@@ -274,14 +276,14 @@ void main() {
     // the state in the row; version and file are in the detail («i» button)
     expect(msTextContaining('nuova'), findsWidgets);
     expect(find.bySemanticsLabel('Dettaglio: Farmers Delight Refabricated'), findsOneWidget);
-    expect(msText('aggiunto a mano'), findsOneWidget);
+    expect(msTextContaining('aggiunto a mano'), findsOneWidget);
     // in the bar only the changes that fit whole, the others counted
     expect(
       msTextContaining('Non trovato su Modrinth').evaluate().isNotEmpty ||
           msTextContaining('e altre').evaluate().isNotEmpty,
       isTrue,
     );
-    expect(msText('3 modifiche da applicare'), findsOneWidget);
+    expect(_changes(3), findsOneWidget);
     expect(msButton('Applica e carica sull\'hub'), findsOneWidget);
     // version and loader on top as flat labels
     expect(msMeta(['Minecraft 1.21.1', 'Fabric 0.16.14']), findsOneWidget);
@@ -291,7 +293,7 @@ void main() {
     for (final space in ['creativo', 'survival']) {
       await pumpApp(t, modState(space: space), size: const Size(700, 900));
       expect(t.takeException(), isNull);
-      expect(msText('3 modifiche da applicare'), findsOneWidget);
+      expect(_changes(3), findsOneWidget);
     }
   });
 
@@ -305,9 +307,11 @@ void main() {
       expect(apply.top, discard.top, reason: 'width $w');
       expect(discard.right, lessThan(when.left));
       expect(when.right, lessThan(apply.left));
-      final count = t.getRect(msText('3 modifiche da applicare'));
-      final chips = t.getRect(find.byWidgetPredicate((x) => x is MsMeta && x.maxLines == 1).last);
-      expect(chips.top, greaterThan(count.bottom - 1), reason: 'chip under the count');
+      expect(_changes(3), findsOneWidget);
+      final count = t.getRect(msText('modifiche da applicare'));
+      final text = t.widget<MsChangeBar>(_changes(3)).text!;
+      final lines = t.getRect(msText(text));
+      expect(lines.top, greaterThan(count.bottom - 1), reason: 'changes under the count');
     }
   });
 
@@ -330,8 +334,7 @@ void main() {
     await t.pump(const Duration(milliseconds: 400));
     expect(find.byType(MsDialog), findsOneWidget);
     expect(msText('Chunky'), findsWidgets);
-    expect(msText('Modrinth'), findsOneWidget);
-    expect(msText(RegExp(r'^1[,.]?0? MB$')), findsOneWidget);
+    expect(msText(RegExp(r'^Modrinth, 1[,.]?0? MB$')), findsOneWidget);
     expect(msButton('Apri su Modrinth'), findsOneWidget);
     expect(msText('Le modifiche vanno nell\'elenco da applicare.'), findsOneWidget);
     // selector with the side icons, in the order server · both · players
@@ -358,6 +361,8 @@ void main() {
     await t.pump(const Duration(milliseconds: 400));
     expect(find.byType(MsDialog), findsNothing);
     // the row opens the detail too
+    await t.ensureVisible(msText('Lithium'));
+    await t.pump();
     await t.tap(msText('Lithium'));
     await t.pump(const Duration(milliseconds: 400));
     expect(find.byType(MsDialog), findsOneWidget);
@@ -412,8 +417,8 @@ void main() {
     addTearDown(mouse.removePointer);
     await mouse.addPointer(location: Offset.zero);
     await mouse.moveTo(t.getCenter(tag));
-    await t.pump(MsDuration.d4);
-    expect(find.byType(MsTooltipBubble), findsOneWidget);
+    await t.pump(const Duration(seconds: 1));
+    expect(msText(serverTip), findsOneWidget);
   });
 
   testWidgets('updates: «Aggiorna tutte» and «Perché?» for the blocked one', (t) async {
@@ -509,7 +514,9 @@ void main() {
     // here too only the side exceptions, with the tooltip
     expect(_tag(clientTip), findsWidgets);
     expect(_tag(serverTip), findsWidgets);
-    final box = find.byWidgetPredicate((w) => w is MsCheckbox && w.label == 'includi').first;
+    final box = find
+        .byWidgetPredicate((w) => w is MsCheckbox && (w.description ?? '').endsWith('includi'))
+        .first;
     await t.ensureVisible(box);
     await t.pump();
     await t.tap(box);
@@ -534,16 +541,7 @@ void main() {
     expect(msText('Le mod non trovate su Modrinth restano come sono.'), findsOneWidget);
     expect(find.byType(MsAlert), findsNothing);
     expect(msTextContaining('minesync-pack'), findsNothing);
-    expect(
-      find.byWidgetPredicate((w) => w is MsMeta && w.items.any((i) => i.contains('minesync-pack'))),
-      findsNothing,
-    );
-    expect(
-      find.byWidgetPredicate(
-        (w) => w is MsMeta && w.items.contains('Prima configurazione delle mod'),
-      ),
-      findsOneWidget,
-    );
+    expect(msTextContaining('Prima configurazione delle mod'), findsOneWidget);
   });
 
   testWidgets('first time with other changes: the count and the list match', (t) async {
@@ -551,16 +549,11 @@ void main() {
     await pumpApp(t, s, size: _big);
     final mp = s.modpack('creativo');
     expect(mp.firstSetup, isTrue);
-    final lines = changeLines(t.element(find.byType(MsMeta).first), mp.changes!, packIsNew: true);
+    final lines = changeLines(t.element(find.byType(AppSidebar)), mp.changes!, packIsNew: true);
     expect(lines.first, 'Prima configurazione delle mod');
     expect(lines, hasLength(mp.changeCount));
-    expect(msText('${mp.changeCount} modifiche da applicare'), findsOneWidget);
-    expect(
-      find.byWidgetPredicate(
-        (w) => w is MsMeta && w.items.first == 'Prima configurazione delle mod',
-      ),
-      findsOneWidget,
-    );
+    expect(_changes(mp.changeCount), findsOneWidget);
+    expect(msText(RegExp('^Prima configurazione delle mod')), findsOneWidget);
   });
 
   testWidgets('search: install, already there, not for this loader', (t) async {
@@ -660,14 +653,14 @@ void main() {
       Future<void> Function()? before,
     }) async {
       await pumpApp(t, modState(dirty: false, search: false));
-      final r = open(t.element(find.byType(MsSidebar)));
+      final r = open(t.element(find.byType(AppSidebar)));
       await t.pump();
       await t.pump(const Duration(milliseconds: 400));
       final rows = {
         for (final w in t.widgetList<MsListRow>(
           find.descendant(of: find.byType(MsDialog), matching: find.byType(MsListRow)),
         ))
-          '${w.title}: ${w.meta}',
+          '${w.title}: ${w.meta.join(', ')}',
       };
       await before?.call();
       await t.tap(msButton(press));
@@ -721,7 +714,9 @@ void main() {
         open,
         'Attendi',
         before: () async {
-          await t.tap(find.descendant(of: find.byType(MsDialog), matching: find.byType(MsSwitch)));
+          await t.tap(
+            find.descendant(of: find.byType(MsDialog), matching: find.byType(MsCheckbox)),
+          );
           await t.pump();
         },
       );
@@ -741,7 +736,7 @@ void main() {
       await pumpApp(t, s);
       unawaited(
         showCurseForgeDialog(
-          t.element(find.byType(MsSidebar)),
+          t.element(find.byType(AppSidebar)),
           cf,
           root: dir.path,
           loader: Loader.fabric,
@@ -803,15 +798,12 @@ void main() {
     testWidgets('change version or loader: mod check', (t) async {
       final s = modState(dirty: false, search: false);
       RetargetPanel.debugReport = _report(s.modpack('creativo').base!);
-      var opened = false;
       await expectAppGolden(
         t,
         'modpack_retarget',
         s,
         size: _big,
         prepare: (t) async {
-          if (opened) return;
-          opened = true;
           await t.tap(msButton('Cambia versione o loader…'));
           await t.pump(const Duration(milliseconds: 400));
         },
@@ -858,15 +850,12 @@ void main() {
       String name,
       Future<Object?> Function(BuildContext) open,
     ) async {
-      var opened = false;
       await expectAppGolden(
         t,
         'modpack_dialog_$name',
         modState(dirty: false, search: false),
         prepare: (t) async {
-          if (opened) return;
-          opened = true;
-          unawaited(open(t.element(find.byType(MsSidebar))));
+          unawaited(open(t.element(find.byType(AppSidebar))));
           await t.pump();
           await t.pump(const Duration(milliseconds: 400));
         },

@@ -6,7 +6,6 @@ import 'package:ms_ui/ms_ui.dart';
 
 import '../l10n/l10n.dart';
 import '../state/app_state.dart';
-import 'dialog_text.dart';
 
 class SessionEndedDialog extends StatelessWidget {
   const SessionEndedDialog({
@@ -29,12 +28,12 @@ class SessionEndedDialog extends StatelessWidget {
     final saved = s.lastSaved;
     return MsDialog(
       title: t.endedTitle,
-      icon: const MsIcon(MsIcons.check),
+      icon: MsIcons.check,
       onDismiss: onClose,
       body: MsStack(
         gap: 12,
         children: [
-          dialogText(s.finalUploadFailed ? t.endedNotUploaded(s.name) : t.endedText(s.name)),
+          MsText(s.finalUploadFailed ? t.endedNotUploaded(s.name) : t.endedText(s.name)),
           MsFacts([
             if (start != null)
               MsFact(t.endedDuration, context.s.fmt.duration(end.difference(start))),
@@ -48,7 +47,7 @@ class SessionEndedDialog extends StatelessWidget {
         MsButton(
           label: t.playAgain,
           variant: MsButtonVariant.primary,
-          icon: const MsIcon(MsIcons.play),
+          icon: MsIcons.play,
           onPressed: onPlayAgain,
         ),
       ],

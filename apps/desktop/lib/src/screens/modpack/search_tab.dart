@@ -54,22 +54,19 @@ class _AddJarDialogState extends State<_AddJarDialog> {
     final s = context.s.modpack;
     return MsDialog(
       title: s.addJar.replaceAll('…', ''),
-      icon: const MsIcon(MsIcons.plus),
+      icon: MsIcons.plus,
       onDismiss: () => Navigator.of(context).pop(),
       body: MsStack(
         gap: 12,
         children: [
-          MsField(
+          MsTextInput(
             label: s.cfPath,
             error: _error,
-            child: MsTextInput(
-              controller: _path,
-              mono: true,
-              autofocus: true,
-              error: _error != null,
-            ),
+            controller: _path,
+            mono: true,
+            autofocus: true,
           ),
-          MsField(
+          MsFieldNotes(
             label: s.whereLabel,
             help: s.whereHint,
             child: MsSegmented<PackSide>(
@@ -138,7 +135,7 @@ class _SearchPanelState extends State<SearchPanel> {
     } on Object catch (e) {
       if (!mounted) return;
       setState(() => _busy = null);
-      toast(context, context.s.modpack.searchDown, text: '$e', tone: MsToastTone.err);
+      toast(context, context.s.modpack.searchDown, detail: '$e', error: true);
     }
   }
 
@@ -148,93 +145,96 @@ class _SearchPanelState extends State<SearchPanel> {
     final mp = widget.mp;
     final d = mp.draft!;
     final ln = loaderLabel(context, d.loader);
-    return MsPanel(
-      title: s.searchTitle(ln, d.mcVersion),
-      // the only place mods are added from: Modrinth, or a separately
-      // downloaded file
-      actions: [
-        MsButton(
-          label: s.addJar,
-          size: MsButtonSize.sm,
-          variant: MsButtonVariant.ghost,
-          icon: const MsIcon(MsIcons.plus),
-          onPressed: () => showAddJarDialog(context, mp),
+    return MsStack(
+      gap: 8,
+      children: [
+        MsSectionHead(
+          s.searchTitle(ln, d.mcVersion),
+          trailing: MsButton(
+            label: s.addJar,
+            size: MsButtonSize.small,
+            variant: MsButtonVariant.text,
+            icon: MsIcons.plus,
+            onPressed: () => showAddJarDialog(context, mp),
+          ),
         ),
-      ],
-      child: MsStack(
-        gap: 12,
-        children: [
-          MsTextInput(
-            controller: _q,
-            placeholder: s.searchPlaceholder,
-            semanticLabel: s.searchLabel,
-            onChanged: _changed,
-            onSubmitted: (v) => unawaited(mp.search(v)),
-          ),
-          MsRow(
-            gap: 8,
-            children: [
-              MsSelect<MrSearchIndex>(
-                semanticLabel: s.sortLabel,
-                value: mp.sort,
-                options: [
-                  MsSelectOption(value: MrSearchIndex.relevance, label: s.sortRelevance),
-                  MsSelectOption(value: MrSearchIndex.downloads, label: s.sortDownloads),
-                  MsSelectOption(value: MrSearchIndex.updated, label: s.sortUpdated),
-                ],
-                onChanged: (v) => mp.sort = v,
-              ),
-            ],
-          ),
-          MsSwitch(
-            value: mp.onlyCompatible,
-            label: s.onlyCompatible(widget.space.name),
-            description: s.onlyCompatibleHint([ln, ?d.loaderVersion].join(' '), d.mcVersion),
-            onChanged: (v) => mp.onlyCompatible = v,
-          ),
-          if (mp.modrinthDown && mp.results.isEmpty)
-            MsEmptyState(
-              title: s.searchDown,
-              text: s.searchDownText,
-              art: const MsArt(MsArts.crackedBlock),
-              error: true,
-              action: MsButton(label: context.s.actions.retry, onPressed: mp.retryModrinth),
-            )
-          else if (mp.searching && mp.results.isEmpty)
-            const MsRow(children: [MsSpinner()])
-          else if (mp.query.isEmpty)
-            MsText.small(s.searchEmpty, tone: MsTextTone.secondary)
-          else if (mp.results.isEmpty)
-            MsText.small(s.searchNone, tone: MsTextTone.secondary)
-          else
-            MsList(
+        // the only place mods are added from: Modrinth, or a separately
+        // downloaded file
+        MsStack(
+          gap: 12,
+          children: [
+            MsTextInput(
+              controller: _q,
+              placeholder: s.searchPlaceholder,
+              semanticLabel: s.searchLabel,
+              onChanged: _changed,
+              onSubmitted: (v) => unawaited(mp.search(v)),
+            ),
+            MsWrap(
               children: [
-                for (final h in mp.results)
-                  MsListRow(
-                    title: h.hit.title,
-                    meta: s.hitMeta(h.hit.author, s.downloads(h.hit.downloads), h.hit.description),
-                    // states, not attributes: pills as in the rest of the app
-                    trail: h.installed
-                        ? MsPill(s.chipInstalled, tone: MsStatusTone.ok)
-                        : !h.fits
-                        ? MsPill(
-                            h.loaders.isNotEmpty &&
-                                    !h.loaders.any(compatibleLoaders(d.loader).contains)
-                                ? s.notFor(ln)
-                                : s.notFor(d.mcVersion),
-                          )
-                        : MsButton(
-                            label: _busy == h.hit.projectId ? s.installing : s.install,
-                            size: MsButtonSize.sm,
-                            loading: _busy == h.hit.projectId,
-                            onPressed: _busy != null ? null : () => _install(h),
-                          ),
-                  ),
+                MsSelect<MrSearchIndex>(
+                  semanticLabel: s.sortLabel,
+                  value: mp.sort,
+                  options: [
+                    MsSelectOption(value: MrSearchIndex.relevance, label: s.sortRelevance),
+                    MsSelectOption(value: MrSearchIndex.downloads, label: s.sortDownloads),
+                    MsSelectOption(value: MrSearchIndex.updated, label: s.sortUpdated),
+                  ],
+                  onChanged: (v) => mp.sort = v,
+                ),
               ],
             ),
-          if (!mp.onlyCompatible) MsText.small(s.searchHint, tone: MsTextTone.secondary),
-        ],
-      ),
+            MsCheckbox(
+              value: mp.onlyCompatible,
+              label: s.onlyCompatible(widget.space.name),
+              description: s.onlyCompatibleHint([ln, ?d.loaderVersion].join(' '), d.mcVersion),
+              onChanged: (v) => mp.onlyCompatible = v,
+            ),
+            if (mp.modrinthDown && mp.results.isEmpty)
+              MsEmptyState(
+                title: s.searchDown,
+                text: s.searchDownText,
+                icon: MsIcons.warn,
+                action: MsButton(label: context.s.actions.retry, onPressed: mp.retryModrinth),
+              )
+            else if (mp.searching && mp.results.isEmpty)
+              LoadingNote(context.s.actions.loading)
+            else if (mp.query.isEmpty)
+              MsText(s.searchEmpty, role: MsTextRole.bodyS, tone: MsTextTone.secondary)
+            else if (mp.results.isEmpty)
+              MsText(s.searchNone, role: MsTextRole.bodyS, tone: MsTextTone.secondary)
+            else
+              MsList(
+                children: [
+                  for (final h in mp.results)
+                    MsListRow(
+                      title: h.hit.title,
+                      meta: [
+                        s.hitMeta(h.hit.author, s.downloads(h.hit.downloads), h.hit.description),
+                      ],
+                      trailing: h.installed
+                          ? MsChip(s.chipInstalled, tone: MsChipTone.good)
+                          : !h.fits
+                          ? MsChip(
+                              h.loaders.isNotEmpty &&
+                                      !h.loaders.any(compatibleLoaders(d.loader).contains)
+                                  ? s.notFor(ln)
+                                  : s.notFor(d.mcVersion),
+                            )
+                          : MsButton(
+                              label: _busy == h.hit.projectId ? s.installing : s.install,
+                              size: MsButtonSize.small,
+                              loading: _busy == h.hit.projectId,
+                              onPressed: _busy != null ? null : () => _install(h),
+                            ),
+                    ),
+                ],
+              ),
+            if (!mp.onlyCompatible)
+              MsText(s.searchHint, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
+          ],
+        ),
+      ],
     );
   }
 }

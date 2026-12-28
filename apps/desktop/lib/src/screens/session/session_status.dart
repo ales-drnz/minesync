@@ -5,7 +5,6 @@ import 'package:ms_ui/ms_ui.dart';
 
 import '../../l10n/l10n.dart';
 import '../../state/app_state.dart';
-import 'ticking.dart';
 
 /// How the session looks: pill, title, subtitle, current phase.
 enum _Look {
@@ -60,33 +59,37 @@ class StatusPanel extends StatelessWidget {
     final pct = ((s.upload?.fraction ?? 0) * 100).round();
     final (tone, pill, head, sub) = switch (look) {
       _Look.syncing => (
-        MsStatusTone.info,
+        MsTone.play,
         s.download == null
             ? t.pillSyncing
             : t.pillSyncingPercent((s.download!.fraction * 100).round()),
         t.headSyncing(s.name),
         t.subSyncing,
       ),
-      _Look.conflict => (MsStatusTone.warn, t.pillSyncing, t.headConflict, t.subConflict),
-      _Look.starting => (MsStatusTone.info, t.pillStarting, t.headStarting(s.name), t.subStarting),
-      _Look.playing => (MsStatusTone.ok, t.pillRunning, t.headRunning(s.name), t.subRunning),
-      _Look.saving => (MsStatusTone.info, t.pillSaving, t.headSaving, t.subSaving),
-      _Look.uploading => (MsStatusTone.info, t.pillUploading(pct), t.headUploading, t.subUploading),
-      _Look.stopping => (MsStatusTone.warn, t.pillStopping, t.headStopping(s.name), t.subStopping),
-      _Look.finalPush => (
-        MsStatusTone.warn,
-        t.pillFinalPush,
-        t.headStopping(s.name),
-        t.subStopping,
-      ),
-      _Look.stopped => (MsStatusTone.err, t.pillStopped, t.headStopped, t.subStopped(s.name)),
+      _Look.conflict => (MsTone.stale, t.pillSyncing, t.headConflict, t.subConflict),
+      _Look.starting => (MsTone.play, t.pillStarting, t.headStarting(s.name), t.subStarting),
+      _Look.playing => (MsTone.play, t.pillRunning, t.headRunning(s.name), t.subRunning),
+      _Look.saving => (MsTone.play, t.pillSaving, t.headSaving, t.subSaving),
+      _Look.uploading => (MsTone.play, t.pillUploading(pct), t.headUploading, t.subUploading),
+      _Look.stopping => (MsTone.stale, t.pillStopping, t.headStopping(s.name), t.subStopping),
+      _Look.finalPush => (MsTone.stale, t.pillFinalPush, t.headStopping(s.name), t.subStopping),
+      _Look.stopped => (MsTone.error, t.pillStopped, t.headStopped, t.subStopped(s.name)),
       _Look.ended => (
-        MsStatusTone.neutral,
+        MsTone.neutral,
         t.pillEnded,
         t.headEnded(s.name),
         s.finalUploadFailed ? t.subEndedNotUploaded : t.subEnded,
       ),
-      _Look.failed => (MsStatusTone.err, t.pillFailed, t.headFailed(s.name), ''),
+      _Look.failed => (MsTone.error, t.pillFailed, t.headFailed(s.name), ''),
+    };
+    final icon = switch (look) {
+      _Look.syncing => MsIcons.download,
+      _Look.starting || _Look.stopping => MsIcons.wait,
+      _Look.playing => MsIcons.play,
+      _Look.saving => MsIcons.save,
+      _Look.uploading || _Look.finalPush => MsIcons.upload,
+      _Look.ended => MsIcons.check,
+      _Look.conflict || _Look.stopped || _Look.failed => MsIcons.warn,
     };
     final step = switch (look) {
       _Look.syncing || _Look.conflict => 0,
@@ -103,7 +106,8 @@ class StatusPanel extends StatelessWidget {
     final stopping = look == _Look.stopping || look == _Look.finalPush;
     final live = s.active;
 
-    final buttons = MsRow(
+    final buttons = MsWrap(
+      gap: 12,
       children: [
         if (live) ...[
           // Ctrl+S stays as a shortcut, without a visible hint
@@ -111,7 +115,7 @@ class StatusPanel extends StatelessWidget {
             message: t.saveNowTip,
             child: MsButton(
               label: t.saveNow,
-              icon: const MsIcon(MsIcons.save),
+              icon: MsIcons.save,
               onPressed: canSave ? onSave : null,
             ),
           ),
@@ -120,7 +124,7 @@ class StatusPanel extends StatelessWidget {
             child: MsButton(
               label: stopping ? t.stopping : t.stopAndSave,
               variant: MsButtonVariant.danger,
-              icon: const MsIcon(MsIcons.stop),
+              icon: MsIcons.stop,
               loading: stopping,
               onPressed: stopping || look == _Look.syncing ? null : onStop,
             ),
@@ -130,9 +134,9 @@ class StatusPanel extends StatelessWidget {
       ],
     );
 
-    return MsPanel(
-      raised: true,
-      semanticLabel: t.statusLabel,
+    return Semantics(
+      container: true,
+      label: t.statusLabel,
       child: MsStack(
         gap: 16,
         children: [
@@ -142,29 +146,28 @@ class StatusPanel extends StatelessWidget {
               gap: 8,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                MsRow(
+                MsWrap(
+                  gap: 12,
                   children: [
-                    // while playing it shows like the lock in the rest of the
-                    // app (blue, "play"); the other states stay solid pills
                     Semantics(
                       liveRegion: true,
-                      child: look == _Look.playing
-                          ? MsLock(label: pill, state: MsLockState.play)
-                          : MsPill(pill, tone: tone, solid: true),
+                      child: MsStateMark(icon: icon, label: pill, tone: tone),
                     ),
                     if (since != null && live)
                       Ticking(
-                        builder: (context) => MsText.small(
+                        every: const Duration(seconds: 1),
+                        builder: (context) => MsText(
                           t.sinceStarted(
                             context.s.fmt.duration(s.now().difference(since)),
                             context.s.fmt.clock(since),
                           ),
+                          role: MsTextRole.bodyS,
                           tone: MsTextTone.secondary,
                         ),
                       ),
                   ],
                 ),
-                MsText(head, kind: MsTextKind.h2),
+                MsText(head, role: MsTextRole.titleL, fitWords: true),
                 if (sub.isNotEmpty) MsText(sub, tone: MsTextTone.secondary),
                 // download of updates: like the upload, with bytes, speed, time
                 // remaining and file
@@ -239,21 +242,14 @@ class _DownloadProgress extends StatelessWidget {
     final t = context.s.session;
     final f = context.s.fmt;
     final left = info.secondsLeft;
-    return MsStack(
-      gap: 4,
-      children: [
-        MsProgress(value: info.fraction, semanticLabel: t.downloadProgress),
-        MsProgressMeta(
-          start: MsText.small(
-            [
-              t.uploadMeta(f.size(info.done), f.size(info.total), f.size(info.bytesPerSecond)),
-              if (info.totalFiles > 0) t.downloadFiles(info.files, info.totalFiles),
-            ].join(' · '),
-            tabular: true,
-          ),
-          end: left == null ? null : MsText.small(t.timeLeft(f.timeLeft(Duration(seconds: left)))),
-        ),
-      ],
+    return MsProgress(
+      value: info.fraction,
+      semanticLabel: t.downloadProgress,
+      label: [
+        t.uploadMeta(f.size(info.done), f.size(info.total), f.size(info.bytesPerSecond)),
+        if (info.totalFiles > 0) t.downloadFiles(info.files, info.totalFiles),
+      ].join(', '),
+      detail: left == null ? null : t.timeLeft(f.timeLeft(Duration(seconds: left))),
     );
   }
 }

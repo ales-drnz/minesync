@@ -2,12 +2,12 @@
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:minesync_desktop/src/shell/sidebar.dart';
 import 'package:minesync_desktop/src/state/app_state.dart';
-import 'package:ms_ui/ms_ui.dart';
 
 import 'app_harness.dart';
 
-BuildContext dialogContext(WidgetTester t) => t.element(find.byType(MsSidebar));
+BuildContext dialogContext(WidgetTester t) => t.element(find.byType(AppSidebar));
 
 AppState dialogApp({SessionController? session, SessionRoute? route}) => testState(
   setup: (a) {
@@ -29,18 +29,14 @@ Future<void> dialogGolden(
   AppState? state,
   Future<void> Function(WidgetTester)? then,
 }) async {
-  var opened = false;
   await expectAppGolden(
     t,
     'dialog_$name',
     state ?? dialogApp(),
     prepare: (t) async {
-      if (!opened) {
-        opened = true;
-        open(dialogContext(t));
-        await settleDialog(t);
-        await then?.call(t);
-      }
+      open(dialogContext(t));
+      await settleDialog(t);
+      await then?.call(t);
       await settleDialog(t);
     },
   );

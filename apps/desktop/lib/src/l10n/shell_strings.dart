@@ -11,6 +11,9 @@ abstract final class ShellStrings {
   String get appName;
   String get minimize;
   String get maximize;
+
+  /// Name of the sidebar for a screen reader.
+  String get navigation;
   String get home;
   String get servers;
   String get newServer;
@@ -34,6 +37,8 @@ final class _It implements ShellStrings {
   String get minimize => 'Riduci a icona';
   @override
   String get maximize => 'Ingrandisci';
+  @override
+  String get navigation => 'Navigazione';
   @override
   String get home => 'Home';
   @override
@@ -71,6 +76,8 @@ final class _En implements ShellStrings {
   String get minimize => 'Minimise';
   @override
   String get maximize => 'Maximise';
+  @override
+  String get navigation => 'Navigation';
   @override
   String get home => 'Home';
   @override

@@ -45,7 +45,7 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           ...alerts,
           const _EmptyHome(),
-          Center(child: MsLive(s.connectedTo(app.hub?.name ?? '', app.latencyMs ?? 0))),
+          MsConnection(label: s.connectedTo(app.hub?.name ?? '', app.latencyMs ?? 0), online: true),
         ],
       );
     }
@@ -54,31 +54,22 @@ class _HomeScreenState extends State<HomeScreen> {
       child: ScreenBody(
         children: [
           ...alerts,
-          // the title sits with its content (12), closer than the page
-          // containers are to each other (16)
-          MsStack(
-            gap: 12,
+          MsPageHead(title: s.question),
+          // servers and activity side by side when there is room: the log has
+          // short rows, at full width it would leave half empty
+          MsColumns(
+            minWidth: 460,
             children: [
-              MsText.h2(s.question),
-              // servers on the left and activity on the right when there is
-              // room: the log has short rows, at full width it would leave half
-              // empty
-              Columns(
-                minWidth: 460,
-                equal: false,
-                children: [
-                  (
-                    2,
-                    AutoGrid(
-                      minWidth: 360,
-                      children: [
-                        for (final sp in app.spaces) ServerCard(key: ValueKey(sp.id), space: sp),
-                      ],
-                    ),
-                  ),
-                  (3, const ActivityPanel()),
-                ],
+              (
+                2,
+                MsAutoGrid(
+                  minWidth: 360,
+                  children: [
+                    for (final sp in app.spaces) ServerCard(key: ValueKey(sp.id), space: sp),
+                  ],
+                ),
               ),
+              (3, const ActivityPanel()),
             ],
           ),
         ],
@@ -100,16 +91,11 @@ class _OfflineAlert extends StatelessWidget {
     final app = AppStateScope.of(context);
     final s = context.s.home;
     return MsAlert(
-      tone: MsAlertTone.warn,
+      tone: MsTone.stale,
       title: s.offlineTitle,
       text: s.offlineText(app.deps.retryEvery.inSeconds),
       actions: [
-        MsButton(
-          label: context.s.actions.retry,
-          size: MsButtonSize.sm,
-          icon: const MsIcon(MsIcons.refresh),
-          onPressed: app.retry,
-        ),
+        MsButton(label: context.s.actions.retry, icon: MsIcons.refresh, onPressed: app.retry),
       ],
     );
   }
@@ -124,7 +110,7 @@ class _HubFullAlert extends StatelessWidget {
     final s = context.s;
     final d = app.hub!.disk;
     return MsAlert(
-      tone: MsAlertTone.err,
+      tone: MsTone.error,
       title: s.home.hubFullTitle(s.fmt.size(d.free), s.fmt.size(d.total)),
       text: s.home.hubFullText,
       // only an admin does the cleanup; the others just read the text
@@ -132,8 +118,7 @@ class _HubFullAlert extends StatelessWidget {
         if (app.me?.admin ?? false)
           MsButton(
             label: s.home.cleanup,
-            size: MsButtonSize.sm,
-            icon: const MsIcon(MsIcons.trash),
+            icon: MsIcons.trash,
             onPressed: app.connection == Connection.online ? () => showGcDialog(context) : null,
           ),
       ],
@@ -150,20 +135,15 @@ class _UpdateAlert extends StatelessWidget {
     final s = context.s.home;
     final updates = app.deps.platform.updates;
     return MsAlert(
-      tone: MsAlertTone.ok,
+      tone: MsTone.free,
       title: s.updateTitle(updates.ready!),
       text: s.updateText,
       actions: [
-        MsButton(
-          label: s.later,
-          variant: MsButtonVariant.ghost,
-          size: MsButtonSize.sm,
-          onPressed: app.dismissUpdate,
-        ),
+        MsButton(label: s.later, variant: MsButtonVariant.text, onPressed: app.dismissUpdate),
         MsButton(
           label: s.restartNow,
           variant: MsButtonVariant.primary,
-          size: MsButtonSize.sm,
+          size: MsButtonSize.medium,
           // never while hosting a server: the chip in the bar remains
           onPressed: app.hosting ? null : updates.restart,
         ),
@@ -180,29 +160,22 @@ class _EmptyHome extends StatelessWidget {
     final app = AppStateScope.of(context);
     final s = context.s.home;
     final admin = app.me?.admin ?? false;
-    // the margins are given by MsEmptyState
-    return MsPanel(
-      child: MsStack(
-        gap: 16,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          MsEmptyState(
-            title: s.emptyTitle,
-            text: s.emptyText,
-            art: const MsArt(MsArts.emptyIsland),
-            action: admin
-                ? MsButton(
-                    label: s.createFirst,
-                    variant: MsButtonVariant.primary,
-                    size: MsButtonSize.lg,
-                    icon: const MsIcon(MsIcons.plus),
-                    onPressed: () => AppStateScope.read(context).go(const NewServerRoute()),
-                  )
-                : null,
-          ),
-          MsText.small(s.notAdminHint, tone: MsTextTone.secondary, align: TextAlign.center),
-        ],
-      ),
+    return MsStack(
+      children: [
+        MsEmptyState(
+          icon: MsIcons.server,
+          title: s.emptyTitle,
+          text: s.emptyText,
+          action: admin
+              ? MsKey(
+                  label: s.createFirst,
+                  icon: MsIcons.plus,
+                  onPressed: () => app.go(const NewServerRoute()),
+                )
+              : null,
+        ),
+        MsText(s.notAdminHint, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
+      ],
     );
   }
 }

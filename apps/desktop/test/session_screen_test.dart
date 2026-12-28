@@ -18,9 +18,6 @@ import 'support/app_harness.dart';
 import 'support/finders.dart';
 import 'support/session_fixtures.dart';
 
-Finder _pill(String label) =>
-    find.byWidgetPredicate((w) => w is MsPill && w.label == label, description: 'pill "$label"');
-
 void main() {
   setUpAll(loadFonts);
 
@@ -95,7 +92,6 @@ void main() {
       'session_uploading_light',
       sessionAppState(s, prefs: const {'theme': 'light'}),
       size: const Size(1280, 1500),
-      dprs: const [1.0],
     );
   });
 
@@ -117,12 +113,8 @@ void main() {
       'session_downloading',
       sessionAppState(s),
       size: const Size(1280, 1500),
-      dprs: const [1.0],
     );
-    expect(
-      find.byWidgetPredicate((w) => w is MsPill && w.label == 'Aggiornamento 18%'),
-      findsOneWidget,
-    );
+    expect(msState('Aggiornamento 18%'), findsOneWidget);
     expect(msTextContaining('file 2140 di 7911'), findsOneWidget);
     // 6 GB at 900 KiB/s: in hours and minutes, not in seconds
     expect(msText(RegExp(r'^circa \d+ h \d+ min$')), findsOneWidget);
@@ -180,7 +172,7 @@ void main() {
       ),
     );
     await pumpApp(t, sessionAppState(s), size: const Size(1280, 1500));
-    expect(_pill('Caricamento 45%'), findsOneWidget);
+    expect(msState('Caricamento 45%'), findsOneWidget);
     expect(msTextContaining('in caricamento… 45%'), findsOneWidget);
     expect(find.textContaining('Server sovraccarico', findRichText: true), findsOneWidget);
     expect(t.widget<MsButton>(msButton('Salva ora')).onPressed, isNull);
@@ -249,7 +241,7 @@ void main() {
     final s = sampleSession();
     await pumpApp(t, sessionAppState(s), size: const Size(1280, 1500));
     expect(find.text('bob joined the game'), findsOneWidget);
-    await t.tap(find.bySemanticsLabel('Errori 1').first);
+    await t.tap(msText('Errori'));
     await t.pump();
     expect(find.text('bob joined the game'), findsNothing);
     expect(find.textContaining('Failed to load contraption'), findsOneWidget);
@@ -301,7 +293,7 @@ void main() {
     );
     expect(find.text('zerotier.survival.internal'), findsOneWidget);
     expect(msText('192.0.2.10:25565'), findsWidgets);
-    expect(_pill('Porta raggiungibile'), findsOneWidget);
+    expect(msState('Porta raggiungibile'), findsOneWidget);
     expect(find.text('porta 25565 verificata dall\'hub 1 min fa'), findsOneWidget);
     expect(msButton('Riprova'), findsOneWidget);
   });
@@ -316,11 +308,11 @@ void main() {
       ),
     );
     await pumpApp(t, a, size: const Size(1280, 1500));
-    expect(_pill('Porta chiusa'), findsOneWidget);
+    expect(msState('Porta chiusa'), findsOneWidget);
     expect(find.textContaining('Controlla il firewall'), findsOneWidget);
     a.debugSet(spaces: hostedSpaces(const PortCheck(state: PortState.pending, port: 25565)));
     await t.pump();
-    expect(_pill('Verifica della porta…'), findsOneWidget);
+    expect(msState('Verifica della porta…'), findsOneWidget);
     final retry = t.widget<MsButton>(msButton('Riprova'));
     expect(retry.onPressed, isNull);
   });
@@ -328,23 +320,19 @@ void main() {
   testWidgets('without DNS and without a hub session: the interfaces of this PC', (t) async {
     await pumpApp(t, sessionAppState(sampleSession()), size: const Size(1280, 1500));
     expect(find.text('192.0.2.10:25565'), findsOneWidget);
-    expect(_pill('Porta raggiungibile'), findsNothing);
+    expect(msState('Porta raggiungibile'), findsNothing);
   });
 
   test('Riprova refused by the hub (409/429): gentle notices, the rest is an error', () {
     final s = AppStrings(Lang.it);
-    (String, MsToastTone) of(ErrorCode c) => portRetryNotice(s, ApiError(c, ''));
-    expect(of(ErrorCode.rateLimited), (
-      'Verifica appena eseguita. Attendi qualche secondo.',
-      MsToastTone.warn,
-    ));
-    expect(of(ErrorCode.notLocked).$2, MsToastTone.warn);
-    expect(of(ErrorCode.featureOff), (
-      'Verifica della porta disattivata sull\'hub.',
-      MsToastTone.warn,
-    ));
-    expect(of(ErrorCode.forbidden).$2, MsToastTone.err);
-    expect(portRetryNotice(s, const HubUnreachable('x')).$2, MsToastTone.err);
+    MsToastData of(ErrorCode c) => portRetryNotice(s, ApiError(c, ''));
+    expect(of(ErrorCode.rateLimited).text, 'Verifica appena eseguita. Attendi qualche secondo.');
+    expect(of(ErrorCode.rateLimited).error, isFalse);
+    expect(of(ErrorCode.notLocked).error, isFalse);
+    expect(of(ErrorCode.featureOff).text, 'Verifica della porta disattivata sull\'hub.');
+    expect(of(ErrorCode.featureOff).error, isFalse);
+    expect(of(ErrorCode.forbidden).error, isTrue);
+    expect(portRetryNotice(s, const HubUnreachable('x')).error, isTrue);
   });
 
   testWidgets('in English', (t) async {

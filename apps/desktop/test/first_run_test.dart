@@ -74,7 +74,7 @@ void main() {
     await t.enterText(find.byType(EditableText), '192.0.2.10:8084');
     await t.tap(msButton('Connetti'));
     await t.pump();
-    await expectAppGolden(t, 'first_run_error', s, dprs: [1.0]);
+    await expectAppGolden(t, 'first_run_error', s);
   });
 
   testWidgets('first run, connected: golden', (t) async {

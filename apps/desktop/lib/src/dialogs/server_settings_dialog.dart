@@ -54,19 +54,16 @@ class _ServerSettingsDialogState extends State<ServerSettingsDialog> {
     final app = AppStateScope.of(context);
     return MsDialog(
       title: s.settingsTitle(app.space(widget.state.id)?.name ?? widget.state.id),
-      icon: const MsIcon(MsIcons.gear),
+      icon: MsIcons.gear,
       onDismiss: () => Navigator.of(context).pop(),
-      body: MsField(
+      body: MsTextInput(
         label: s.folderLabel,
         help: s.folderHint,
         error: _error,
-        child: MsTextInput(
-          controller: _folder,
-          mono: true,
-          autofocus: true,
-          error: _error != null,
-          onSubmitted: (_) => _save(),
-        ),
+        controller: _folder,
+        mono: true,
+        autofocus: true,
+        onSubmitted: (_) => _save(),
       ),
       actions: [
         MsButton(label: context.s.actions.cancel, onPressed: () => Navigator.of(context).pop()),

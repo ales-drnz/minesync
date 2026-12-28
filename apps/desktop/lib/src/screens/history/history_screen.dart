@@ -125,7 +125,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               // the two columns take the whole window height and scroll
               // inside: they open already at their own size
               return Padding(
-                padding: EdgeInsets.fromLTRB(g.d(24), g.d(24), g.d(24), g.d(24)),
+                padding: EdgeInsets.all(pagePadding(context)),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -178,100 +178,104 @@ class _HistoryScreenState extends State<HistoryScreen> {
         );
       },
       builder: (context, rows, {required all}) =>
-          MsList(fill: scroll, semanticLabel: strings.versions.listLabel(sp.name), children: rows),
+          MsList(semanticLabel: strings.versions.listLabel(sp.name), children: rows),
     );
-    return MsPanel(
-      fillBody: scroll,
-      title: s.versions,
-      actions: [MsText.small(strings.versions.count(sp.headN), tone: MsTextTone.secondary)],
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: PixelScope.of(context).d(12),
-        children: [
-          // search and filter of equal height; in a narrow column the search
-          // goes below instead of shrinking to a few letters
-          LayoutBuilder(
-            builder: (context, box) {
-              final g = PixelScope.of(context);
-              // as wide as the column only when alone on a row; next to the
-              // search it takes its own width (in a Row it has no limit)
-              MsSegmented<_Filter> filter({required bool expand}) => MsSegmented<_Filter>(
-                expand: expand,
-                semanticLabel: s.filterLabel,
-                value: _filter,
-                segments: [
-                  MsSegment(value: _Filter.all, label: strings.versions.filterAll),
-                  MsSegment(value: _Filter.saves, label: strings.versions.filterSaves),
-                  MsSegment(value: _Filter.restores, label: strings.versions.filterRestores),
-                ],
-                onChanged: (f) => setState(() => _filter = f),
-              );
-              final search = MsTextInput(
-                controller: _query,
-                dense: true,
-                placeholder: strings.versions.searchHint,
-                semanticLabel: strings.versions.searchLabel,
-              );
-              if (box.maxWidth < g.d(560)) {
-                return MsStack(
-                  gap: 8,
-                  children: [
-                    search,
-                    Align(alignment: Alignment.centerLeft, child: filter(expand: true)),
-                  ],
-                );
-              }
-              return Row(
-                spacing: g.d(8),
-                children: [
-                  filter(expand: false),
-                  Expanded(child: search),
-                ],
-              );
-            },
-          ),
-          if (ss.historyError != null && ss.history.isEmpty)
-            MsAlert(
-              tone: MsAlertTone.err,
-              title: s.loadError,
-              actions: [
-                MsButton(
-                  label: strings.actions.retry,
-                  size: MsButtonSize.sm,
-                  onPressed: ss.loadHistory,
-                ),
+    final body = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: PixelScope.of(context).d(12),
+      children: [
+        // search and filter of equal height; in a narrow column the search
+        // goes below instead of shrinking to a few letters
+        LayoutBuilder(
+          builder: (context, box) {
+            final g = PixelScope.of(context);
+            // as wide as the column only when alone on a row; next to the
+            // search it takes its own width (in a Row it has no limit)
+            MsSegmented<_Filter> filter({required bool expand}) => MsSegmented<_Filter>(
+              expand: expand,
+              semanticLabel: s.filterLabel,
+              value: _filter,
+              segments: [
+                MsSegment(value: _Filter.all, label: strings.versions.filterAll),
+                MsSegment(value: _Filter.saves, label: strings.versions.filterSaves),
+                MsSegment(value: _Filter.restores, label: strings.versions.filterRestores),
               ],
-            )
-          else if (list.isEmpty)
-            Padding(
-              padding: EdgeInsets.symmetric(vertical: PixelScope.of(context).d(8)),
-              child: ss.historyLoading
-                  ? MsText.small(s.loading, tone: MsTextTone.secondary)
-                  : MsText.small(
-                      ss.history.isEmpty ? s.empty : s.noMatch,
-                      tone: MsTextTone.secondary,
-                    ),
-            )
-          else if (scroll)
-            // down to the bottom of the panel, with the rows scrolling inside
-            Expanded(child: rows)
-          else
-            rows,
-          // the actions sit on the right, as in the panel footers
-          if (!ss.historyEnd && ss.history.isNotEmpty)
-            Align(
-              alignment: Alignment.centerRight,
-              child: MsButton(
-                label: s.showOlder,
-                variant: MsButtonVariant.ghost,
-                size: MsButtonSize.sm,
-                loading: ss.historyLoading,
-                onPressed: () => ss.loadHistory(more: true),
-              ),
+              onChanged: (f) => setState(() => _filter = f),
+            );
+            final search = MsTextInput(
+              controller: _query,
+              placeholder: strings.versions.searchHint,
+              semanticLabel: strings.versions.searchLabel,
+            );
+            if (box.maxWidth < g.d(560)) {
+              return MsStack(
+                gap: 8,
+                children: [
+                  search,
+                  Align(alignment: Alignment.centerLeft, child: filter(expand: true)),
+                ],
+              );
+            }
+            return Row(
+              spacing: g.d(8),
+              children: [
+                filter(expand: false),
+                Expanded(child: search),
+              ],
+            );
+          },
+        ),
+        if (ss.historyError != null && ss.history.isEmpty)
+          MsAlert(
+            tone: MsTone.error,
+            title: s.loadError,
+            actions: [MsButton(label: strings.actions.retry, onPressed: ss.loadHistory)],
+          )
+        else if (list.isEmpty)
+          Padding(
+            padding: EdgeInsets.symmetric(vertical: PixelScope.of(context).d(8)),
+            child: ss.historyLoading
+                ? MsText(s.loading, role: MsTextRole.bodyS, tone: MsTextTone.secondary)
+                : MsText(
+                    ss.history.isEmpty ? s.empty : s.noMatch,
+                    role: MsTextRole.bodyS,
+                    tone: MsTextTone.secondary,
+                  ),
+          )
+        else if (scroll)
+          // down to the bottom of the panel, with the rows scrolling inside
+          Expanded(child: SingleChildScrollView(child: rows))
+        else
+          rows,
+        // the actions sit on the right, as in the panel footers
+        if (!ss.historyEnd && ss.history.isNotEmpty)
+          Align(
+            alignment: Alignment.centerRight,
+            child: MsButton(
+              label: s.showOlder,
+              variant: MsButtonVariant.text,
+              size: MsButtonSize.small,
+              loading: ss.historyLoading,
+              onPressed: () => ss.loadHistory(more: true),
             ),
-        ],
-      ),
+          ),
+      ],
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        MsSectionHead(
+          s.versions,
+          trailing: MsText(
+            strings.versions.count(sp.headN),
+            role: MsTextRole.bodyS,
+            tone: MsTextTone.secondary,
+          ),
+        ),
+        if (scroll) Expanded(child: body) else body,
+      ],
     );
   }
 }

@@ -8,7 +8,6 @@ import 'package:ms_ui/ms_ui.dart';
 import '../l10n/l10n.dart';
 import '../screens/errors.dart';
 import '../state/app_state.dart';
-import 'dialog_text.dart';
 
 /// What to do after a startup error.
 enum StartErrorAction { retry, settings, close }
@@ -42,34 +41,35 @@ class StartErrorDialog extends StatelessWidget {
     return MsDialog(
       title: java != null ? t.javaTitle(java) : t.startErrorTitle(server),
       tone: MsDialogTone.normal,
-      icon: MsIcon(java != null ? MsIcons.java : (disk ? MsIcons.disk : MsIcons.warn)),
+      icon: java != null ? MsIcons.java : (disk ? MsIcons.disk : MsIcons.warn),
       onDismiss: () => onAction(StartErrorAction.close),
       body: MsStack(
         gap: 12,
         children: [
-          dialogText(text),
+          MsText(text),
           MsAlert(
-            tone: MsAlertTone.ok,
-            icon: const MsIcon(MsIcons.check),
+            tone: MsTone.free,
+            icon: MsIcons.check,
             title: t.nothingTouched,
             text: t.nothingTouchedText,
           ),
-          if (java != null) dialogText(t.javaHint(java), tone: MsTextTone.secondary, small: true),
+          if (java != null)
+            MsText(t.javaHint(java), tone: MsTextTone.secondary, role: MsTextRole.bodyS),
         ],
       ),
       actions: [
         if (java != null)
           MsButton(
             label: t.openSettings,
-            variant: MsButtonVariant.ghost,
-            icon: const MsIcon(MsIcons.gear),
+            variant: MsButtonVariant.text,
+            icon: MsIcons.gear,
             onPressed: () => onAction(StartErrorAction.settings),
           ),
         MsButton(label: context.s.actions.close, onPressed: () => onAction(StartErrorAction.close)),
         MsButton(
           label: context.s.actions.retry,
           variant: MsButtonVariant.primary,
-          icon: const MsIcon(MsIcons.refresh),
+          icon: MsIcons.refresh,
           autofocus: true,
           onPressed: () => onAction(StartErrorAction.retry),
         ),

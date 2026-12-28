@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:ms_core/ms_core.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
+import 'package:ms_views/ms_views.dart' show LockIcon, LockView;
 
 import '../l10n/l10n.dart';
 import '../state/app_state.dart';
@@ -181,16 +182,19 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
     return MsStack(
       gap: 16,
       children: [
-        MsPanel(
-          raised: true,
-          semanticLabel: s.panelLabel,
-          padding: MsPanelPadding.none,
+        Semantics(
+          container: true,
+          label: s.panelLabel,
           child: Padding(
             padding: EdgeInsets.all(g.d(24)),
             child: MsStack(
               gap: 24,
               children: [
-                _Steps(current: idx, error: _step == _Step.error, done: _step == _Step.connected),
+                MsSteps(
+                  semanticLabel: s.stepsLabel,
+                  current: idx,
+                  steps: [for (final step in s.steps) MsStep(step)],
+                ),
                 switch (_step) {
                   _Step.welcome => _welcome(context),
                   _Step.connecting => _connecting(context),
@@ -203,27 +207,28 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
         ),
         // only once: the final step already has enough to read
         if (_step != _Step.connected)
-          MsText.small(s.footer, tone: MsTextTone.secondary, align: TextAlign.center),
+          MsText(
+            s.footer,
+            role: MsTextRole.bodyS,
+            tone: MsTextTone.secondary,
+            align: TextAlign.center,
+          ),
       ],
     );
   }
 
   Widget _addressField(BuildContext context, {bool enabled = true}) {
     final s = context.s.firstRun;
-    return MsField(
+    return MsTextInput(
       label: s.addressLabel,
-      // without a prefilled address the example in the field is enough
       help: _prefilled ? s.addressHintPrefilled : null,
       error: _invalid,
-      child: MsTextInput(
-        controller: _address,
-        mono: true,
-        enabled: enabled,
-        autofocus: enabled,
-        error: _invalid != null,
-        placeholder: 'http://192.0.2.10:8084',
-        onSubmitted: (_) => _connect(),
-      ),
+      controller: _address,
+      mono: true,
+      enabled: enabled,
+      autofocus: enabled,
+      placeholder: 'http://192.0.2.10:8084',
+      onSubmitted: (_) => _connect(),
     );
   }
 
@@ -235,29 +240,30 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
         MsStack(
           gap: 4,
           children: [
-            MsText.h2(s.welcomeTitle),
+            MsText(s.welcomeTitle, role: MsTextRole.titleM),
             MsText(s.welcomeText, tone: MsTextTone.secondary),
           ],
         ),
         _addressField(context),
-        MsRow(
+        MsWrap(
+          gap: 12,
           children: [
             MsButton(
               label: s.connect,
               variant: MsButtonVariant.primary,
-              size: MsButtonSize.lg,
+              size: MsButtonSize.large,
               onPressed: _connect,
             ),
             MsButton(
               label: s.whatIsZt,
-              variant: MsButtonVariant.ghost,
-              size: MsButtonSize.sm,
-              icon: const MsIcon(MsIcons.info),
+              variant: MsButtonVariant.text,
+              size: MsButtonSize.small,
+              icon: MsIcons.info,
               onPressed: () => setState(() => _showZt = !_showZt),
             ),
           ],
         ),
-        if (_showZt) MsText.small(s.ztExplain, tone: MsTextTone.secondary),
+        if (_showZt) MsText(s.ztExplain, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
       ],
     );
   }
@@ -276,7 +282,7 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
             height: g.d(16),
             child: Center(child: mark),
           ),
-          MsText(text, tone: dim ? MsTextTone.tertiary : MsTextTone.primary),
+          MsText(text, tone: dim ? MsTextTone.secondary : MsTextTone.primary),
         ],
       ),
     );
@@ -286,43 +292,33 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
         MsStack(
           gap: 4,
           children: [
-            MsText.h2(s.connectingTitle),
+            MsText(s.connectingTitle, role: MsTextRole.titleM),
             MsText(s.connectingText, tone: MsTextTone.secondary),
           ],
         ),
         _addressField(context, enabled: false),
-        MsProgress.indeterminate(semanticLabel: s.progressLabel),
+        MsLoading(label: s.progressLabel, child: const MsSkeleton(height: 12)),
         MsStack(
           gap: 4,
           children: [
-            line(MsIcon(MsIcons.check, color: c.ok), s.checkAddress),
-            line(const MsSpinner(), s.checkReach),
-            line(
-              SizedBox.square(
-                dimension: g.d(16),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    border: Border.all(color: c.text3, width: g.d(2)),
-                  ),
-                ),
-              ),
-              s.checkWho,
-              dim: true,
-            ),
+            line(MsIcon(MsIcons.check, color: c.primary), s.checkAddress),
+            line(MsIcon(MsIcons.wait, color: c.primary), s.checkReach),
+            line(MsIcon(MsIcons.free, color: c.onSurfaceVariant), s.checkWho, dim: true),
           ],
         ),
-        MsRow(
+        MsWrap(
+          gap: 12,
           children: [
             MsButton(
               label: s.connectingButton,
               variant: MsButtonVariant.primary,
-              size: MsButtonSize.lg,
+              size: MsButtonSize.large,
               loading: true,
               onPressed: null,
             ),
             MsButton(
               label: context.s.actions.cancel,
-              variant: MsButtonVariant.ghost,
+              variant: MsButtonVariant.text,
               onPressed: _cancel,
             ),
           ],
@@ -348,58 +344,64 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: g.d(16),
           children: [
-            const MsArt(MsArts.crackedBlock, size: 64),
+            MsIcon(MsIcons.warn, size: 48, color: MsTheme.colorsOf(context).error),
             Expanded(
               child: MsStack(
                 gap: 4,
                 children: [
-                  MsText.h2(title, tone: MsTextTone.err),
+                  MsText(title, role: MsTextRole.titleM, tone: MsTextTone.error),
                   MsText(text),
                 ],
               ),
             ),
           ],
         ),
-        MsSlot(
-          padding: EdgeInsets.all(g.d(16)),
+        MsPane(
+          padding: 16,
           child: MsStack(
             gap: 12,
             children: [
-              MsText.label(s.whatToDo),
+              MsText(s.whatToDo, role: MsTextRole.label),
               for (var i = 0; i < s.todo.length; i++)
-                RichLine([('${i + 1}. ', false), ...s.todo[i]], kind: MsTextKind.small),
+                RichLine([('${i + 1}. ', false), ...s.todo[i]], role: MsTextRole.bodyS),
             ],
           ),
         ),
-        MsText.small(s.untouched, tone: MsTextTone.secondary),
-        MsRow(
+        MsText(s.untouched, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
+        MsWrap(
+          gap: 12,
           children: [
             MsButton(
               label: strings.actions.retry,
               variant: MsButtonVariant.primary,
-              size: MsButtonSize.lg,
-              icon: const MsIcon(MsIcons.refresh),
+              size: MsButtonSize.large,
+              icon: MsIcons.refresh,
               onPressed: _connect,
             ),
             MsButton(
               label: s.changeAddress,
-              variant: MsButtonVariant.ghost,
+              variant: MsButtonVariant.text,
               onPressed: () => setState(() => _step = _Step.welcome),
             ),
             MsButton(
               label: s.copyDetails,
-              variant: MsButtonVariant.ghost,
-              icon: const MsIcon(MsIcons.copy),
-              onPressed: () => copyText(context, _details, s.copied),
+              variant: MsButtonVariant.text,
+              icon: MsIcons.copy,
+              onPressed: () => copyText(context, _details, done: s.copied),
             ),
           ],
         ),
         MsStack(
           gap: 4,
           children: [
-            MsText.small(s.otherReasons, tone: MsTextTone.secondary, weight: 600),
+            MsText(
+              s.otherReasons,
+              role: MsTextRole.bodyS,
+              tone: MsTextTone.secondary,
+              strong: true,
+            ),
             for (final r in s.reasons)
-              RichLine(r, kind: MsTextKind.small, tone: MsTextTone.secondary),
+              RichLine(r, tone: MsTextTone.secondary, role: MsTextRole.bodyS),
           ],
         ),
       ],
@@ -419,14 +421,14 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
         Row(
           spacing: g.d(16),
           children: [
-            MsAvatar(info.me.name, size: MsAvatarSize.large),
+            MsAvatar(info.me.name, cell: 6, decorative: true),
             Expanded(
               child: MsStack(
                 gap: 4,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  MsPill(s.connected, tone: MsStatusTone.ok),
-                  MsText.h2(s.hello(info.me.name)),
+                  MsStateMark(icon: MsIcons.check, label: s.connected, tone: MsTone.free),
+                  MsText(s.hello(info.me.name), role: MsTextRole.titleM),
                   RichLine(s.youAre(info.name, info.me.admin), tone: MsTextTone.secondary),
                 ],
               ),
@@ -436,107 +438,52 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
         MsStack(
           gap: 8,
           children: [
-            MsText.label(s.waiting(_spaces.length), tone: MsTextTone.secondary),
+            MsText(s.waiting(_spaces.length), role: MsTextRole.label, tone: MsTextTone.secondary),
             if (_spaces.isNotEmpty)
               MsList(
                 children: [
                   for (final sp in _spaces)
                     MsListRow(
-                      lead: const MsIcon(MsIcons.server),
+                      leading: MsTile(id: sp.id, cell: 4),
                       title: sp.name,
-                      trail: lockBadge(context, sp),
+                      meta: [LockView.of(sp).line(context.s, sp)],
+                      trailing: LockIcon(LockView.of(sp)),
                     ),
                 ],
               ),
           ],
         ),
-        MsField(
+        MsTextInput(
           label: s.worldsLabel,
           help: s.worldsHint(free),
-          child: MsTextInput(controller: _worlds, mono: true),
+          controller: _worlds,
+          mono: true,
         ),
-        MsSwitch(
-          value: _autostart,
-          label: s.autostart,
-          description: s.autostartText,
-          onChanged: (v) => setState(() => _autostart = v),
+        MsList(
+          children: [
+            MsSettingRow(
+              title: s.autostart,
+              description: s.autostartText,
+              control: MsSwitch(
+                value: _autostart,
+                semanticLabel: s.autostart,
+                onChanged: (v) => setState(() => _autostart = v),
+              ),
+            ),
+          ],
         ),
         Align(
           alignment: Alignment.centerLeft,
           child: MsButton(
             label: s.start,
             variant: MsButtonVariant.primary,
-            size: MsButtonSize.lg,
-            trailing: const MsIcon(MsIcons.chev),
+            size: MsButtonSize.large,
             loading: _starting,
             onPressed: _starting ? null : _start,
+            trailingIcon: MsIcons.chev,
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Indicator of the three steps: the current one on an accent background (or
-/// error) with a 4 px bar below.
-class _Steps extends StatelessWidget {
-  const _Steps({required this.current, required this.error, required this.done});
-  final int current;
-  final bool error;
-  final bool done;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = context.s.firstRun;
-    final c = MsTheme.colorsOf(context);
-    final g = PixelScope.of(context);
-    return Semantics(
-      label: s.stepsLabel,
-      child: Row(
-        spacing: g.d(4),
-        children: [
-          for (var i = 0; i < s.steps.length; i++)
-            Expanded(
-              child: () {
-                final now = i == current;
-                final isDone = i < current;
-                final bg = now ? (error ? c.errBg : c.accentBg) : c.inset;
-                final fg = now
-                    ? (error ? c.err : c.text)
-                    : isDone
-                    ? c.text2
-                    : c.text3;
-                return Semantics(
-                  selected: now,
-                  child: ColoredBox(
-                    color: bg,
-                    child: Column(
-                      children: [
-                        Padding(
-                          padding: EdgeInsets.fromLTRB(g.d(12), g.d(8), g.d(12), g.d(4)),
-                          child: Row(
-                            spacing: g.d(8),
-                            children: [
-                              MsText.label('${i + 1}', color: fg),
-                              Flexible(child: MsText(s.steps[i], color: fg, maxLines: 1)),
-                            ],
-                          ),
-                        ),
-                        SizedBox(
-                          height: g.d(4),
-                          child: ColoredBox(
-                            color: now ? (error ? c.err : c.accent) : bg,
-                            child: const SizedBox.expand(),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }(),
-            ),
-        ],
-      ),
     );
   }
 }
@@ -555,9 +502,9 @@ class _Intro extends StatelessWidget {
       children: [
         SizedBox.square(
           dimension: g.d(44),
-          child: Center(child: MsIcon(icon, size: 24, color: c.accentInk)),
+          child: Center(child: MsIcon(icon, size: 24, color: c.primary)),
         ),
-        Expanded(child: MsText(title, weight: 700)),
+        Expanded(child: MsText(title, strong: true)),
       ],
     );
     return Padding(
@@ -567,7 +514,7 @@ class _Intro extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const MsLogo(size: 64),
-          MsText.display(context.s.shell.appName),
+          MsText(context.s.shell.appName, role: MsTextRole.display),
           ConstrainedBox(
             constraints: BoxConstraints(maxWidth: g.d(460)),
             child: MsStack(

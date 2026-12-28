@@ -3,37 +3,11 @@
 import 'package:flutter/widgets.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
+import 'package:ms_views/ms_views.dart' show LockIcon, LockView;
 
 import '../l10n/l10n.dart';
 import '../screens/common.dart';
 import '../state/app_state.dart';
-
-/// Icon of a server in the sidebar: its `server-icon.png` if there is one,
-/// otherwise the generic server icon.
-class ServerNavIcon extends StatelessWidget {
-  const ServerNavIcon({super.key, required this.url});
-  final Uri? url;
-
-  @override
-  Widget build(BuildContext context) {
-    const fallback = MsIcon(MsIcons.server);
-    final u = url;
-    if (u == null) return fallback;
-    // fills the space of the entry icon (24 px in the sidebar)
-    final side = IconTheme.of(context).size ?? PixelScope.of(context).d(16);
-    return Image.network(
-      u.toString(),
-      width: side,
-      height: side,
-      fit: BoxFit.cover,
-      filterQuality: FilterQuality.none,
-      isAntiAlias: false,
-      gaplessPlayback: true,
-      excludeFromSemantics: true,
-      errorBuilder: (_, _, _) => fallback,
-    );
-  }
-}
 
 /// Sidebar: Home, the hub's servers with the lock state, the settings.
 class AppSidebar extends StatelessWidget {
@@ -45,75 +19,85 @@ class AppSidebar extends StatelessWidget {
     final s = context.s.shell;
     final route = app.route;
     final g = PixelScope.of(context);
-    return MsSidebar(
-      children: [
-        MsNavItem(
-          label: s.home,
-          icon: const MsIcon(MsIcons.home),
-          current: route is HomeRoute,
-          onPressed: () => app.go(const HomeRoute()),
+    // room for the focus shapes in the part that scrolls
+    final side = EdgeInsets.symmetric(horizontal: g.d(4));
+    return SizedBox(
+      width: g.d(MsTheme.stackOf(context) ? MsWidths.sidebarNarrow : MsWidths.sidebar),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(g.d(4), 0, g.d(4), g.d(8)),
+        child: MsNavColumn(
+          semanticLabel: s.navigation,
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.all(g.d(4)),
+                child: MsStack(
+                  gap: 4,
+                  children: [
+                    MsNavItem(
+                      label: s.home,
+                      icon: MsIcons.home,
+                      current: route is HomeRoute,
+                      onPressed: () => app.go(const HomeRoute()),
+                    ),
+                    MsNavHeading(s.servers),
+                    for (final sp in app.spaces) _server(context, app, sp),
+                    if (app.spaces.isEmpty && app.connection == Connection.online)
+                      Padding(
+                        padding: EdgeInsets.symmetric(horizontal: g.d(12), vertical: g.d(4)),
+                        child: MsText(
+                          context.s.home.noServers,
+                          role: MsTextRole.bodyS,
+                          tone: MsTextTone.secondary,
+                        ),
+                      ),
+                    if (app.me?.admin ?? false)
+                      MsNavItem(
+                        label: s.newServer,
+                        icon: MsIcons.plus,
+                        current: route is NewServerRoute,
+                        onPressed: () => app.go(const NewServerRoute()),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            if (app.prefetching case final id?) _Prefetch(space: id),
+            Padding(
+              padding: side,
+              child: MsNavItem(
+                label: s.settings,
+                icon: MsIcons.gear,
+                current: route is SettingsRoute,
+                onPressed: () => app.go(const SettingsRoute()),
+              ),
+            ),
+          ],
         ),
-        MsSidebarSection(s.servers),
-        for (final sp in app.spaces)
-          MsNavItem(
-            label: sp.name,
-            icon: ServerNavIcon(url: serverIconUrl(app, sp.id, sp.head?.n)),
-            iconSize: 24,
-            current: switch (route) {
-              ServerRoute(:final space) ||
-              SessionRoute(:final space) ||
-              HistoryRoute(:final space) ||
-              ModpackRoute(:final space) => space == sp.id,
-              _ => false,
-            },
-            trailing: MsNavTrail(dot: _dot(sp.lock)),
-            // the state not only by the dot's color
-            semanticLabel:
-                '${sp.name}, ${switch (lockViewOf(sp, app.me)) {
-                  LockView.free => context.s.lock.free,
-                  LockView.stale => context.s.lock.stale,
-                  LockView.saving => context.s.lock.saving,
-                  LockView.play || LockView.mine => context.s.lock.playing,
-                }}',
-            onPressed: () => app.go(ServerRoute(sp.id)),
-          ),
-        if (app.spaces.isEmpty && app.connection == Connection.online)
-          Padding(
-            padding: EdgeInsets.fromLTRB(g.d(8), g.d(4), g.d(8), g.d(8)),
-            child: MsText.small(context.s.home.noServers, tone: MsTextTone.secondary),
-          ),
-        // dashed slot aligned with the items (same column as the icon);
-        // Ctrl+N works but is not shown
-        if (app.me?.admin ?? false)
-          MsNavItem(
-            label: s.newServer,
-            icon: const MsIcon(MsIcons.plus),
-            dashed: true,
-            current: route is NewServerRoute,
-            semanticLabel: s.newServer,
-            onPressed: () => app.go(const NewServerRoute()),
-          ),
-        const Spacer(),
-        if (app.prefetching case final id?) _Prefetch(space: id),
-      ],
-      // Settings at the bottom, under a thin line: a utility item, not a place
-      // like the servers
-      footer: [
-        MsNavItem(
-          label: s.settings,
-          icon: const MsIcon(MsIcons.gear),
-          current: route is SettingsRoute,
-          onPressed: () => app.go(const SettingsRoute()),
-        ),
-      ],
+      ),
     );
   }
 
-  static MsNavDotKind _dot(LockHolder? l) => l == null
-      ? MsNavDotKind.free
-      : l.stale
-      ? MsNavDotKind.stale
-      : MsNavDotKind.play;
+  Widget _server(BuildContext context, AppState app, SpaceSummary sp) {
+    final view = LockView.of(sp, me: app.me);
+    final state = view.label(context.s);
+    final current = switch (app.route) {
+      ServerRoute(:final space) ||
+      SessionRoute(:final space) ||
+      HistoryRoute(:final space) ||
+      ModpackRoute(:final space) => space == sp.id,
+      _ => false,
+    };
+    return MsNavItem(
+      label: sp.name,
+      subtitle: state,
+      leading: MsTile(id: sp.id, cell: 4, image: serverIcon(app, sp)),
+      trailing: LockIcon(view, current: current),
+      current: current,
+      semanticLabel: '${sp.name}, $state',
+      onPressed: () => app.go(ServerRoute(sp.id)),
+    );
+  }
 }
 
 /// Background prefetch at the bottom of the sidebar.
@@ -140,25 +124,21 @@ class _Prefetch extends StatelessWidget {
         }
         final frac = t.fraction ?? 0;
         final name = app.space(space)?.name ?? space;
-        return MsSlot(
-          padding: const EdgeInsets.all(12),
+        return Padding(
+          padding: EdgeInsets.all(PixelScope.of(context).d(12)),
           child: MsStack(
             gap: 8,
             children: [
-              MsText.label(strings.shell.background, tone: MsTextTone.secondary),
-              MsProgressMeta(
-                start: MsText.rich([
-                  MsSpan('${s.prefetchWord} '),
-                  MsSpan(name, strong: true),
-                ], kind: MsTextKind.small),
-                end: MsText.small(strings.fmt.percent(frac), weight: 700, tabular: true),
-              ),
               MsProgress(
                 value: frac,
-                thin: true,
+                label: strings.shell.background,
                 semanticLabel: strings.shell.prefetching(name, (frac * 100).floor()),
               ),
-              MsText.small(s.prefetchHint, tone: MsTextTone.secondary),
+              MsText.rich([
+                MsSpan('${s.prefetchWord} '),
+                MsSpan(name, strong: true),
+              ], role: MsTextRole.bodyS),
+              MsText(s.prefetchHint, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
             ],
           ),
         );

@@ -63,9 +63,6 @@ abstract final class SettingsStrings {
   String get abisso;
   String get size;
   String get sizeHint;
-  String get sizeNormal;
-  String get sizeLarge;
-  String get sizeLarger;
   String get motion;
   String get motionHint;
   String get autostart;
@@ -231,12 +228,6 @@ final class _It implements SettingsStrings {
   String get size => 'Dimensione dell\'interfaccia';
   @override
   String get sizeHint => 'Ingrandisce l\'interfaccia a passi interi, per mantenere la nitidezza.';
-  @override
-  String get sizeNormal => 'Normale';
-  @override
-  String get sizeLarge => 'Grande';
-  @override
-  String get sizeLarger => 'Più grande';
   @override
   String get motion => 'Meno animazioni';
   @override
@@ -457,12 +448,6 @@ final class _En implements SettingsStrings {
   String get size => 'Interface size';
   @override
   String get sizeHint => 'Scales the interface in whole steps to keep it sharp.';
-  @override
-  String get sizeNormal => 'Normal';
-  @override
-  String get sizeLarge => 'Large';
-  @override
-  String get sizeLarger => 'Larger';
   @override
   String get motion => 'Less motion';
   @override

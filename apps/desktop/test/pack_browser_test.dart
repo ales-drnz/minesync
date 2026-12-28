@@ -231,10 +231,6 @@ AppState packApp(PackModrinth m, {void Function(AppState)? setup}) {
   );
 }
 
-/// Text drawn in pixels (segment labels).
-Finder pixelText(String t) =>
-    find.byWidgetPredicate((w) => w is PixelText && w.text == t, description: 'pixel "$t"');
-
 Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 10));
 
 // --- data for the goldens (no network) ------------------------------------------------------
@@ -430,7 +426,7 @@ void main() {
       s.newServer.go(NsStep.modpack);
       await pumpApp(t, s);
       await t.pump();
-      expect(pixelText('Sfoglia Modrinth'), findsOneWidget);
+      expect(msText('Sfoglia Modrinth'), findsOneWidget);
       expect(msText('45 modpack'), findsOneWidget);
       expect(find.byType(PackRow), findsWidgets);
       expect(msTextContaining('Pixel Quest'), findsWidgets);
@@ -512,7 +508,7 @@ void main() {
       s.newServer.go(NsStep.modpack);
       await pumpApp(t, s);
       await t.pump();
-      await t.tap(pixelText('Da un file .mrpack'), warnIfMissed: false);
+      await t.tap(msText('Da un file .mrpack'), warnIfMissed: false);
       await t.pump();
       expect(s.newServer.packSource, NsPackSource.file);
       expect(find.byType(PackRow), findsNothing);

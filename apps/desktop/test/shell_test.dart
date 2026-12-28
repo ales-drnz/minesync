@@ -4,7 +4,7 @@ import 'package:minesync_desktop/src/screens/first_run.dart';
 import 'package:minesync_desktop/src/screens/server/server_screen.dart';
 import 'package:minesync_desktop/src/screens/settings.dart';
 import 'package:minesync_desktop/src/state/app_route.dart';
-import 'package:ms_ui/ms_ui.dart';
+import 'package:minesync_desktop/src/shell/sidebar.dart';
 
 import 'support/app_harness.dart';
 
@@ -28,7 +28,7 @@ void main() {
     final s = testState(setup: (s) => s.debugSet(route: const FirstRunRoute()));
     await pumpApp(t, s);
     expect(find.byType(FirstRunScreen), findsOneWidget);
-    expect(find.byType(MsSidebar), findsNothing);
+    expect(find.byType(AppSidebar), findsNothing);
   });
 
   testWidgets('English language from the preferences', (t) async {

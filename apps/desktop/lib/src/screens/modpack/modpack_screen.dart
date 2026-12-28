@@ -72,6 +72,7 @@ class _ModpackScreenState extends State<ModpackScreen> {
       listenable: Listenable.merge([mp, app.spaceState(sp.id)]),
       builder: (context, _) {
         final g = PixelScope.of(context);
+        final pad = pagePadding(context);
         final bar =
             !widget.client &&
             mp.phase == PackPhase.ready &&
@@ -99,7 +100,7 @@ class _ModpackScreenState extends State<ModpackScreen> {
             // the changes bar always stays at the bottom, outside the scrolling
             if (bar)
               Padding(
-                padding: EdgeInsets.fromLTRB(g.d(24), g.d(8), g.d(24), g.d(16)),
+                padding: EdgeInsets.fromLTRB(pad, g.d(8), pad, g.d(16)),
                 child: PendingBar(space: sp, mp: mp),
               ),
           ],
@@ -114,23 +115,19 @@ class _ModpackScreenState extends State<ModpackScreen> {
       case PackPhase.noFolder:
         return [NoFolderAlert(space: sp, mp: mp)];
       case PackPhase.idle || PackPhase.loading:
-        return [
-          MsPanel(child: MsRow(children: [const MsSpinner(), MsText(s.loading)])),
-        ];
+        return [LoadingNote(s.loading)];
       case PackPhase.recognizing:
         return [
-          MsPanel(
-            child: MsStack(
-              gap: 8,
-              children: [
-                MsRow(children: [const MsSpinner(), MsText(s.recognizing)]),
-                MsText.small(s.recognizingText, tone: MsTextTone.secondary),
-              ],
-            ),
+          MsStack(
+            gap: 8,
+            children: [
+              LoadingNote(s.recognizing),
+              MsText(s.recognizingText, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
+            ],
           ),
         ];
       case PackPhase.noVersion:
-        return [MsAlert(title: s.noVersion, text: s.noVersionText, tone: MsAlertTone.warn)];
+        return [MsAlert(title: s.noVersion, text: s.noVersionText, tone: MsTone.stale)];
       case PackPhase.error:
         return [
           if (mp.modrinthDown)
@@ -139,7 +136,7 @@ class _ModpackScreenState extends State<ModpackScreen> {
             MsAlert(
               title: s.loadError,
               text: '${mp.loadError ?? ''}',
-              tone: MsAlertTone.err,
+              tone: MsTone.error,
               actions: [
                 MsButton(label: context.s.actions.retry, onPressed: () => mp.load(force: true)),
               ],
@@ -154,13 +151,12 @@ class _ModpackScreenState extends State<ModpackScreen> {
       if (mp.locked && !mp.applying) LockedAlert(space: sp, mp: mp),
       if (mp.modrinthDown) ModrinthDownAlert(mp: mp),
       if (mp.watchReady && mp.watch != null)
-        MsAlert(title: s.watchReady(mp.watch!.split('|').first), tone: MsAlertTone.ok),
+        MsAlert(title: s.watchReady(mp.watch!.split('|').first), tone: MsTone.free),
       if (_retarget)
         RetargetPanel(mp: mp, space: sp, onClose: () => setState(() => _retarget = false))
       else
-        Columns(
+        MsColumns(
           minWidth: 300,
-          equal: false,
           children: [
             (
               3,
@@ -168,7 +164,7 @@ class _ModpackScreenState extends State<ModpackScreen> {
                 gap: 24,
                 children: [
                   if (mp.draft?.loader == Loader.vanilla && (mp.draft?.mods.isEmpty ?? true))
-                    MsAlert(title: s.vanillaTitle, text: s.vanillaText, tone: MsAlertTone.info)
+                    MsAlert(title: s.vanillaTitle, text: s.vanillaText, tone: MsTone.play)
                   else ...[
                     UpdatesPanel(mp: mp),
                     InstalledPanel(mp: mp),
@@ -217,8 +213,8 @@ class _Header extends StatelessWidget {
       semanticLabel: s.viewLabel,
       value: client,
       segments: [
-        MsSegment(value: false, label: s.viewServer, icon: const MsIcon(MsIcons.server)),
-        MsSegment(value: true, label: s.viewClient, icon: const MsIcon(MsIcons.players)),
+        MsSegment(value: false, label: s.viewServer, icon: MsIcons.server),
+        MsSegment(value: true, label: s.viewClient, icon: MsIcons.players),
       ],
       onChanged: (v) => app.go(ModpackRoute(space.id, client: v)),
     );
@@ -233,12 +229,14 @@ class _Header extends StatelessWidget {
             if (client)
               s.forPlayersCount(p?.mods.where((m) => !m.disabled && m.side.onClient).length ?? 0),
           ];
-    final info = parts.isEmpty ? null : MsMeta(parts);
+    final info = parts.isEmpty
+        ? null
+        : MsText(parts.join(', '), role: MsTextRole.bodyS, tone: MsTextTone.secondary);
     final change = !client && ready
         ? MsButton(
             label: s.retarget,
-            size: MsButtonSize.sm,
-            icon: const MsIcon(MsIcons.refresh),
+            size: MsButtonSize.small,
+            icon: MsIcons.refresh,
             onPressed: onRetarget,
           )
         : null;

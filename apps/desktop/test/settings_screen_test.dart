@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minesync_desktop/src/platform/platform.dart';
+import 'package:minesync_desktop/src/screens/settings.dart';
 import 'package:minesync_desktop/src/state/app_state.dart';
 import 'package:ms_l10n/ms_l10n.dart';
 import 'package:ms_ui/ms_ui.dart';
@@ -68,7 +69,6 @@ void main() {
       'settings_light_abisso',
       _state(prefs: {'theme': 'light', 'palette': 'abisso'}),
       size: const Size(1280, 1100),
-      dprs: const [1.0],
     );
   });
 
@@ -77,8 +77,12 @@ void main() {
     await pumpApp(t, s, size: const Size(1280, 1100));
     expect(msText('Hub'), findsWidgets);
     expect(msText('L\'hub a cui è collegato questo PC.'), findsOneWidget);
-    expect(msText('Impostazioni'), findsNothing, reason: 'no fixed title');
-    expect(find.byWidgetPredicate((w) => w is MsPanel && w.title != null), findsNothing);
+    expect(
+      find.descendant(of: find.byType(SettingsScreen), matching: msText('Impostazioni')),
+      findsNothing,
+      reason: 'no fixed title',
+    );
+    expect(find.byType(MsSectionHead), findsNothing);
     await _tap(t, find.bySemanticsLabel('Rete').first);
     expect(
       msText('Quanta connessione usano i salvataggi e i download in anticipo.'),
@@ -113,8 +117,8 @@ void main() {
     await pumpApp(t, s, size: const Size(1280, 1100));
     await t.tap(find.bySemanticsLabel('Aspetto').first);
     await t.pump();
-    final panel = t.getRect(find.byType(MsPanel).first);
-    final g = PixelScope.of(t.element(find.byType(MsPanel).first));
+    final panel = t.getRect(find.byType(MsList).first);
+    final g = PixelScope.of(t.element(find.byType(MsList).first));
     final controls = find.byWidgetPredicate((w) => w is MsSegmented || w is MsSwitch);
     expect(controls, findsWidgets);
     for (final e in controls.evaluate()) {
@@ -131,7 +135,6 @@ void main() {
       'settings_network',
       _state(),
       size: const Size(1280, 860),
-      dprs: const [1.0],
       prepare: (t) async {
         await t.tap(find.bySemanticsLabel('Rete').first);
         await t.pump();
@@ -148,7 +151,7 @@ void main() {
     expect(s.theme.brightness, Brightness.light);
     expect(s.config.prefs['theme'], 'light');
     await _tap(t, find.bySemanticsLabel('Abisso').first);
-    await _tap(t, find.bySemanticsLabel('Grande').first);
+    await _tap(t, find.bySemanticsLabel('125%').first);
     await t.pump();
     expect(s.theme.palette, MsPalette.abisso);
     expect(s.theme.sizeStep, 1);

@@ -6,7 +6,6 @@ import 'package:flutter/widgets.dart';
 import 'package:ms_modpack/ms_modpack.dart';
 import 'package:ms_ui/ms_ui.dart';
 
-import '../../dialogs/dialog_text.dart';
 import '../../l10n/l10n.dart';
 import 'mod_labels.dart';
 
@@ -70,22 +69,22 @@ class _LockedApplyDialogState extends State<LockedApplyDialog> {
     final s = context.s.modpack;
     return MsDialog(
       title: s.lockedTitle2(widget.holder, widget.server, saving: widget.saving),
-      icon: const MsIcon(MsIcons.lock),
+      icon: MsIcons.lock,
       tone: MsDialogTone.warn,
       onDismiss: () => Navigator.of(context).pop(false),
       body: MsStack(
         gap: 12,
         children: [
-          dialogText(s.lockedText2(saving: widget.saving)),
+          MsText(s.lockedText2(saving: widget.saving)),
           MsFacts([
             MsFact(s.yourChanges, s.yourChangesValue(widget.changes)),
             MsFact(
-              widget.saving ? context.s.lock.saving : s.inGame,
+              widget.saving ? context.s.lock.uploading : s.inGame,
               s.inGameValue(widget.holder, widget.since, widget.online),
             ),
             MsFact(s.whenFree(saving: widget.saving), s.whenFreeValue(widget.next)),
           ]),
-          MsSwitch(
+          MsCheckbox(
             value: _queue,
             label: s.queueSwitch,
             description: s.queueSwitchHint,
@@ -151,12 +150,12 @@ class ApplyConfirmDialog extends StatelessWidget {
     final lines = changeLines(context, diff, packIsNew: packIsNew);
     return MsDialog(
       title: s.confirmTitle,
-      icon: const MsIcon(MsIcons.upload),
+      icon: MsIcons.upload,
       onDismiss: () => Navigator.of(context).pop(false),
       body: MsStack(
         gap: 12,
         children: [
-          dialogText(s.confirmText(next, server)),
+          MsText(s.confirmText(next, server)),
           MsList(
             children: [
               for (final l in lines.take(8)) MsListRow(title: l),
@@ -183,7 +182,7 @@ class ApplyConfirmDialog extends StatelessWidget {
         MsButton(
           label: s.confirmApply,
           variant: MsButtonVariant.primary,
-          icon: const MsIcon(MsIcons.upload),
+          icon: MsIcons.upload,
           autofocus: true,
           onPressed: () => Navigator.of(context).pop(true),
         ),

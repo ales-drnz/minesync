@@ -97,9 +97,8 @@ class _ModDetailDialogState extends State<_ModDetailDialog> {
       body: MsStack(
         gap: 16,
         children: [
-          MsRow(
-            gap: 12,
-            wrap: false,
+          Row(
+            spacing: PixelScope.of(context).d(12),
             children: [
               PackIcon(url: mp.iconUrlOf(mod.projectId), seed: mod.projectId ?? mod.key, size: 48),
               Expanded(
@@ -107,14 +106,14 @@ class _ModDetailDialogState extends State<_ModDetailDialog> {
                   gap: 4,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (mod.versionNumber != null) MsText(mod.versionNumber!, weight: 700),
-                    MsMeta(line),
+                    if (mod.versionNumber != null) MsText(mod.versionNumber!, strong: true),
+                    MsText(line.join(', '), role: MsTextRole.bodyS, tone: MsTextTone.secondary),
                   ],
                 ),
               ),
             ],
           ),
-          if (manual) MsText.small(s.manualText, tone: MsTextTone.secondary),
+          if (manual) MsText(s.manualText, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
           MsFacts([
             MsFact(s.file, mod.file),
             MsFact('SHA-1', '${mod.sha1.substring(0, 4)}…${mod.sha1.substring(36)}'),
@@ -125,26 +124,24 @@ class _ModDetailDialogState extends State<_ModDetailDialog> {
             }),
             if (manual) MsFact(s.manualUpdate, s.manualUpdateValue),
           ]),
-          MsField(
+          MsFieldNotes(
             label: s.whereLabel,
             help: s.whereHint,
-            child: MsScrollX(
-              child: MsSegmented<PackSide>(
-                semanticLabel: s.whereLabel,
-                value: mod.side,
-                segments: sideSegments(s),
-                onChanged: locked ? null : (v) => mp.setSide(mod.key, v),
-              ),
+            child: MsSegmented<PackSide>(
+              semanticLabel: s.whereLabel,
+              value: mod.side,
+              segments: sideSegments(s),
+              onChanged: locked ? null : (v) => mp.setSide(mod.key, v),
             ),
           ),
           if (mod.side.onClient)
-            MsSwitch(
+            MsCheckbox(
               value: mod.optional,
               label: s.optionalForPlayers,
               onChanged: (v) => mp.setOptional(mod.key, v),
             ),
           if (modrinth)
-            MsSwitch(
+            MsCheckbox(
               value: mod.pinned,
               label: s.pinLabel,
               onChanged: (v) => mp.setPinned(mod.key, v),
@@ -154,22 +151,21 @@ class _ModDetailDialogState extends State<_ModDetailDialog> {
               alignment: Alignment.centerLeft,
               child: MsButton(
                 label: s.openModrinth,
-                size: MsButtonSize.sm,
-                variant: MsButtonVariant.ghost,
-                icon: const MsIcon(MsIcons.globe),
+                size: MsButtonSize.small,
+                variant: MsButtonVariant.text,
+                icon: MsIcons.globe,
                 onPressed: () => mp.openUrl('https://modrinth.com/project/${mod.projectId}'),
               ),
             ),
-          MsText.small(s.detailNote, tone: MsTextTone.secondary),
+          MsText(s.detailNote, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
         ],
       ),
       // on the left, away from «Close»: removing is the action not to get wrong
       leadingActions: [
         MsButton(
           label: s.remove,
-          variant: MsButtonVariant.ghost,
-          // red only on the icon: the button stays discreet
-          icon: MsIcon(MsIcons.trash, color: locked ? null : MsTheme.colorsOf(context).err),
+          variant: MsButtonVariant.text,
+          icon: MsIcons.trash,
           onPressed: locked ? null : _remove,
         ),
       ],

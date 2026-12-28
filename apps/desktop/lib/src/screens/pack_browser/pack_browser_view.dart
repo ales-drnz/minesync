@@ -13,6 +13,7 @@ import 'package:ms_ui/ms_ui.dart';
 
 import '../../l10n/l10n.dart';
 import '../../state/app_state.dart';
+import '../common.dart';
 import '../modpack/mod_labels.dart';
 import 'pack_details.dart';
 import 'pack_row.dart';
@@ -110,53 +111,41 @@ class _PackBrowserViewState extends State<PackBrowserView> {
 
   Widget _toolbar(BuildContext context, double width) {
     final s = context.s.packBrowser;
-    final search = MsField(
+    final search = MsTextInput(
       label: s.search,
-      child: MsTextInput(
-        controller: _q,
-        autofocus: true,
-        placeholder: s.searchPlaceholder,
-        semanticLabel: s.search,
-        onChanged: b.setQuery,
-        onSubmitted: b.searchNow,
-      ),
+      controller: _q,
+      autofocus: true,
+      placeholder: s.searchPlaceholder,
+      onChanged: b.setQuery,
+      onSubmitted: b.searchNow,
     );
-    final sort = MsField(
+    final sort = MsSelect<PackSort>(
       label: s.sort,
-      child: MsSelect<PackSort>(
-        semanticLabel: s.sort,
-        value: b.sort,
-        options: [
-          for (final o in PackSort.values) MsSelectOption(value: o, label: s.sortName(o.name)),
-        ],
-        onChanged: b.setSort,
-      ),
+      value: b.sort,
+      options: [
+        for (final o in PackSort.values) MsSelectOption(value: o, label: s.sortName(o.name)),
+      ],
+      onChanged: b.setSort,
     );
-    final loader = MsField(
+    final loader = MsSelect<Loader?>(
       label: s.loader,
-      child: MsSelect<Loader?>(
-        semanticLabel: s.loader,
-        value: b.loader,
-        options: [
-          MsSelectOption<Loader?>(value: null, label: s.anyLoader),
-          for (final l in packLoaders)
-            MsSelectOption<Loader?>(value: l, label: loaderLabel(context, l)),
-        ],
-        onChanged: b.setLoader,
-      ),
+      value: b.loader,
+      options: [
+        MsSelectOption<Loader?>(value: null, label: s.anyLoader),
+        for (final l in packLoaders)
+          MsSelectOption<Loader?>(value: l, label: loaderLabel(context, l)),
+      ],
+      onChanged: b.setLoader,
     );
-    final mc = MsField(
+    final mc = MsSelect<String?>(
       label: 'Minecraft',
-      child: MsSelect<String?>(
-        semanticLabel: 'Minecraft',
-        value: b.mcVersion,
-        options: [
-          MsSelectOption<String?>(value: null, label: s.anyMc),
-          for (final v in (b.mcVersions ?? const <String>[]).take(80))
-            MsSelectOption<String?>(value: v, label: v),
-        ],
-        onChanged: b.setMcVersion,
-      ),
+      value: b.mcVersion,
+      options: [
+        MsSelectOption<String?>(value: null, label: s.anyMc),
+        for (final v in (b.mcVersions ?? const <String>[]).take(80))
+          MsSelectOption<String?>(value: v, label: v),
+      ],
+      onChanged: b.setMcVersion,
     );
     final g = PixelScope.of(context);
     if (width >= packSplitWidth) {
@@ -193,17 +182,15 @@ class _PackBrowserViewState extends State<PackBrowserView> {
     if (b.error != null) {
       return Center(
         child: MsEmptyState(
-          error: true,
-          art: const MsArt(MsArts.crackedBlock),
+          icon: MsIcons.warn,
           title: s.errorTitle,
           text: s.errorText,
-          action: MsRow(
-            gap: 8,
+          action: MsWrap(
             children: [
               MsButton(
                 label: context.s.actions.retry,
                 variant: MsButtonVariant.primary,
-                icon: const MsIcon(MsIcons.refresh),
+                icon: MsIcons.refresh,
                 onPressed: b.reload,
               ),
               MsButton(
@@ -219,7 +206,7 @@ class _PackBrowserViewState extends State<PackBrowserView> {
       final filtered = b.query.isNotEmpty || b.loader != null || b.mcVersion != null;
       return Center(
         child: MsEmptyState(
-          art: const MsArt(MsArts.emptyIsland),
+          icon: MsIcons.search,
           title: s.emptyTitle,
           text: s.emptyText,
           action: filtered ? MsButton(label: s.clearFilters, onPressed: _clearFilters) : null,
@@ -233,32 +220,27 @@ class _PackBrowserViewState extends State<PackBrowserView> {
       children: [
         Padding(
           padding: EdgeInsets.only(bottom: g.d(8)),
-          child: MsText.small(
+          child: MsText(
             b.loading ? ' ' : s.results(b.total),
+            role: MsTextRole.bodyS,
             tone: MsTextTone.secondary,
-            tabular: true,
           ),
         ),
         Expanded(
           child: Semantics(
             label: s.listLabel,
             container: true,
-            child: ListView.builder(
+            child: MsList.builder(
               controller: _scroll,
-              // room for the extruded side and the focus outline of the cards
-              padding: EdgeInsets.fromLTRB(g.d(4), g.d(4), g.d(8), g.d(8)),
               itemCount: n,
               itemBuilder: (context, i) {
                 if (b.loading) return const PackRowSkeleton();
                 if (i == b.hits.length) return _footer(context);
                 final h = b.hits[i];
-                return Padding(
-                  padding: EdgeInsets.only(bottom: g.d(12)),
-                  child: PackRow(
-                    hit: h,
-                    selected: b.selected?.projectId == h.projectId,
-                    onTap: () => unawaited(b.select(h)),
-                  ),
+                return PackRow(
+                  hit: h,
+                  selected: b.selected?.projectId == h.projectId,
+                  onTap: () => unawaited(b.select(h)),
                 );
               },
             ),
@@ -271,16 +253,14 @@ class _PackBrowserViewState extends State<PackBrowserView> {
   Widget _footer(BuildContext context) {
     final s = context.s.packBrowser;
     if (b.loadingMore) {
-      return const Padding(
-        padding: EdgeInsets.all(12),
-        child: Center(child: MsSpinner()),
-      );
+      return LoadingNote(context.s.actions.loading);
     }
     if (b.moreError != null) {
-      return MsRow(
+      return MsWrap(
+        gap: 12,
         children: [
-          MsText.small(s.moreError, tone: MsTextTone.err),
-          MsButton(label: context.s.actions.retry, size: MsButtonSize.sm, onPressed: b.loadMore),
+          MsText(s.moreError, role: MsTextRole.bodyS, tone: MsTextTone.error),
+          MsButton(label: context.s.actions.retry, size: MsButtonSize.small, onPressed: b.loadMore),
         ],
       );
     }

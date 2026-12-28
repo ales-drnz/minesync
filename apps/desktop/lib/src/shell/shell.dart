@@ -41,7 +41,8 @@ class Shell extends StatelessWidget {
     final c = MsTheme.colorsOf(context);
     final route = app.route;
     // minimum window size in proportion to the interface size
-    final scale = PixelScope.of(context).scale;
+    final g = PixelScope.of(context);
+    final scale = g.scale;
     if (scale != _minScale) {
       _minScale = scale;
       WidgetsBinding.instance.addPostFrameCallback(
@@ -50,7 +51,7 @@ class Shell extends StatelessWidget {
     }
     final firstRun = route is FirstRunRoute;
     return ColoredBox(
-      color: c.bg,
+      color: c.surfaceContainer,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -58,7 +59,6 @@ class Shell extends StatelessWidget {
             os: os ?? hostTitlebarOs,
             title: s.appName,
             version: minesyncVersion,
-            logo: const MsLogo(size: 16),
             minimizeLabel: s.minimize,
             maximizeLabel: s.maximize,
             closeLabel: context.s.actions.close,
@@ -91,7 +91,13 @@ class Shell extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         const AppSidebar(),
-                        Expanded(child: screenFor(route)),
+                        // the page is one step above the window around it
+                        Expanded(
+                          child: Padding(
+                            padding: EdgeInsets.only(right: g.d(8), bottom: g.d(8)),
+                            child: MsPane(page: true, child: screenFor(route)),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -129,10 +135,13 @@ class _ConnectionChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.s.shell;
-    return switch (app.connection) {
-      Connection.online => MsLive(s.connected(app.hub?.name ?? '', app.latencyMs ?? 0)),
-      Connection.offline => MsLive(s.offline, online: false),
-      Connection.connecting || Connection.none => MsLive(s.connecting, online: false),
-    };
+    return MsConnection(
+      online: app.connection == Connection.online,
+      label: switch (app.connection) {
+        Connection.online => s.connected(app.hub?.name ?? '', app.latencyMs ?? 0),
+        Connection.offline => s.offline,
+        Connection.connecting || Connection.none => s.connecting,
+      },
+    );
   }
 }

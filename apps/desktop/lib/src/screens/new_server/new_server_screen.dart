@@ -27,7 +27,7 @@ class NewServerScreen extends StatelessWidget {
     final s = context.s.newServer;
     if (!(app.me?.admin ?? false)) {
       return ScreenBody(
-        children: [MsAlert(title: s.adminOnly, tone: MsAlertTone.warn)],
+        children: [MsAlert(title: s.adminOnly, tone: MsTone.stale)],
       );
     }
     final c = app.newServer;
@@ -35,7 +35,7 @@ class NewServerScreen extends StatelessWidget {
       listenable: c,
       builder: (context, _) => ScreenBody(
         children: [
-          MsText.h1(s.title),
+          MsText(s.title, role: MsTextRole.headline),
           _Steps(c: c),
           switch (c.step) {
             NsStep.origin => _Origin(c: c),
@@ -78,36 +78,24 @@ class _Origin extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.s.newServer;
-    Widget card(NsOrigin o, String title, String text, MsIconData icon) => MsCard(
-      selected: c.origin == o,
-      semanticLabel: title,
-      onTap: () => c.setOrigin(o),
-      // accent icon centered on title and explanation, like the other rows
-      child: MsIconRow(
-        icon: MsIcon(icon),
-        tone: MsTextTone.accent,
-        title: title,
-        description: text,
-      ),
-    );
-    return MsPanel(
-      title: s.originTitle,
-      foot: [WizardNav(c: c, next: c.next)],
-      child: MsStack(
-        children: [
-          MsText.small(s.originIntro, tone: MsTextTone.secondary),
-          // three choices at full width, of equal height
-          Columns(
-            minWidth: 220,
-            gap: 16,
-            children: [
-              (1, card(NsOrigin.scratch, s.scratch, s.scratchText, MsIcons.plus)),
-              (1, card(NsOrigin.modpack, s.modpack, s.modpackText, MsIcons.mods)),
-              (1, card(NsOrigin.folder, s.folder, s.folderText, MsIcons.folder)),
-            ],
-          ),
-        ],
-      ),
+    return MsStack(
+      children: [
+        MsSectionHead(s.originTitle, text: s.originIntro),
+        MsRadioGroup<NsOrigin>(
+          semanticLabel: s.originTitle,
+          value: c.origin,
+          onChanged: c.setOrigin,
+          options: [
+            MsRadioOption(value: NsOrigin.scratch, label: s.scratch, description: s.scratchText),
+            MsRadioOption(value: NsOrigin.modpack, label: s.modpack, description: s.modpackText),
+            MsRadioOption(value: NsOrigin.folder, label: s.folder, description: s.folderText),
+          ],
+        ),
+        MsWrap(
+          end: true,
+          children: [WizardNav(c: c, next: c.next)],
+        ),
+      ],
     );
   }
 }

@@ -4,7 +4,6 @@
 import 'package:flutter/foundation.dart';
 
 import '../l10n/l10n.dart';
-import '../screens/common.dart';
 import '../state/app_state.dart';
 import 'platform.dart';
 
@@ -36,7 +35,7 @@ import 'platform.dart';
               '${sp.name}: ${switch (sp.lock) {
                 null => lock.free.toLowerCase(),
                 final l when l.stale => lock.stale.toLowerCase(),
-                final l when isSaving(l) => '${l.name}, ${lock.saving.toLowerCase()}',
+                final l when l.info.action == 'push' => '${l.name}, ${lock.uploading.toLowerCase()}',
                 final l => l.name,
               }}',
               _none,

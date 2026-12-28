@@ -6,9 +6,13 @@ import 'package:ms_minecraft/ms_minecraft.dart';
 import 'package:ms_ui/ms_ui.dart';
 
 import '../l10n/l10n.dart';
+import '../screens/common.dart';
 import '../state/app_state.dart';
 import '../state/space_state.dart';
-import 'dialog_text.dart';
+
+/// «text (note, note)»: the notes in parentheses, if any.
+String _withNotes(String text, List<String> notes) =>
+    notes.isEmpty ? text : '$text (${notes.join(', ')})';
 
 /// Choice of the Java to use for a server.
 Future<void> showJavaDialog(BuildContext context, SpaceState ss) {
@@ -36,18 +40,18 @@ class JavaDialog extends StatelessWidget {
         final best = list == null ? null : pickJava(list, state.requiredJava);
         return MsDialog(
           title: s.javaTitle(app.space(state.id)?.name ?? state.id),
-          icon: const MsIcon(MsIcons.java),
+          icon: MsIcons.java,
           onDismiss: () => Navigator.of(context).pop(),
           body: MsStack(
             children: [
               MsText(s.javaNeeds(state.requiredJava)),
               if (list == null)
-                MsRow(children: [const MsSpinner(), MsText.small(s.javaSearching)])
+                LoadingNote(s.javaSearching)
               else if (list.isEmpty)
                 MsAlert(
                   title: s.javaNone,
                   text: state.requiredJava > 0 ? s.javaNoneText(state.requiredJava) : null,
-                  tone: MsAlertTone.warn,
+                  tone: MsTone.stale,
                 )
               else
                 MsRadioGroup<String>(
@@ -57,8 +61,8 @@ class JavaDialog extends StatelessWidget {
                     for (final j in list)
                       MsRadioOption(
                         value: j.path,
-                        title: s.javaOption(j.major),
-                        description: withNotes(app.displayPath(j.path), [
+                        label: s.javaOption(j.major),
+                        description: _withNotes(app.displayPath(j.path), [
                           if (j.insideServer) s.javaInPack,
                           if (identical(j, best)) s.javaRecommended,
                         ]),
@@ -74,8 +78,8 @@ class JavaDialog extends StatelessWidget {
           actions: [
             MsButton(
               label: s.javaRescan,
-              variant: MsButtonVariant.ghost,
-              icon: const MsIcon(MsIcons.refresh),
+              variant: MsButtonVariant.text,
+              icon: MsIcons.refresh,
               onPressed: state.javaLoading ? null : () => state.ensureJava(force: true),
             ),
             MsButton(

@@ -81,68 +81,98 @@ class _InstalledPanelState extends State<InstalledPanel> {
     // first time: warn only if some mod was not found on Modrinth
     final manualKept =
         mp.packIsNew && (mp.base?.mods.any((m) => m.source == PackSource.manual) ?? false);
-    return MsPanel(
-      title: s.installed,
-      actions: [
-        MsMeta([s.installedCount(d.mods.length), context.s.fmt.size(size)]),
-      ],
-      foot: [MsText.small(locked ? s.readOnlyHint : s.installedFoot, tone: MsTextTone.secondary)],
-      child: MsStack(
-        gap: 12,
-        children: [
-          MsTextInput(controller: _q, placeholder: s.findInstalled, semanticLabel: s.findInstalled),
-          MsScrollX(
-            child: MsSegmented<ModFilter>(
+    return MsStack(
+      gap: 8,
+      children: [
+        MsSectionHead(
+          s.installed,
+          trailing: MsText(
+            [s.installedCount(d.mods.length), context.s.fmt.size(size)].join(', '),
+            role: MsTextRole.bodyS,
+            tone: MsTextTone.secondary,
+          ),
+        ),
+        MsStack(
+          gap: 12,
+          children: [
+            MsTextInput(
+              controller: _q,
+              placeholder: s.findInstalled,
+              semanticLabel: s.findInstalled,
+            ),
+            MsSegmented<ModFilter>(
               semanticLabel: s.filterLabel,
               value: _filter,
               segments: [
-                MsSegment(value: ModFilter.all, label: '${s.filterAll} ${count(ModFilter.all)}'),
+                MsSegment(
+                  value: ModFilter.all,
+                  label: s.filterAll,
+                  count: '${count(ModFilter.all)}',
+                ),
                 MsSegment(
                   value: ModFilter.server,
-                  label: '${s.filterServer} ${count(ModFilter.server)}',
-                  icon: const MsIcon(MsIcons.server),
+                  label: s.filterServer,
+                  count: '${count(ModFilter.server)}',
+                  icon: MsIcons.server,
                 ),
                 MsSegment(
                   value: ModFilter.client,
-                  label: '${s.filterClient} ${count(ModFilter.client)}',
-                  icon: const MsIcon(MsIcons.user),
+                  label: s.filterClient,
+                  count: '${count(ModFilter.client)}',
+                  icon: MsIcons.user,
                 ),
                 MsSegment(
                   value: ModFilter.disabled,
-                  label: '${s.filterDisabled} ${count(ModFilter.disabled)}',
+                  label: s.filterDisabled,
+                  count: '${count(ModFilter.disabled)}',
                 ),
               ],
               onChanged: (f) => setState(() => _filter = f),
             ),
-          ),
-          if (manualKept) MsText.small(s.manualKept, tone: MsTextTone.secondary),
-          if (mods.isEmpty && removed.isEmpty)
-            MsText.small(d.mods.isEmpty ? s.noMods : s.noMatch, tone: MsTextTone.secondary)
-          else
-            LazyRows(
-              count: mods.length + removed.length,
-              row: (context, i) {
-                if (i >= mods.length) {
-                  final m = removed[i - mods.length];
-                  return MsListRow(
-                    title: modName(m),
-                    meta: s.lineRemoved(modName(m)),
-                    trail: MsChip(s.inChanges, tone: MsChipTone.accent),
+            if (manualKept)
+              MsText(s.manualKept, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
+            if (mods.isEmpty && removed.isEmpty)
+              MsText(
+                d.mods.isEmpty ? s.noMods : s.noMatch,
+                role: MsTextRole.bodyS,
+                tone: MsTextTone.secondary,
+              )
+            else
+              LazyRows(
+                count: mods.length + removed.length,
+                row: (context, i) {
+                  if (i >= mods.length) {
+                    final m = removed[i - mods.length];
+                    return MsListRow(
+                      title: modName(m),
+                      meta: [s.lineRemoved(modName(m))],
+                      trailing: MsChip(s.inChanges, tone: MsChipTone.good),
+                    );
+                  }
+                  final m = mods[i];
+                  return ModRow(
+                    mod: m,
+                    mp: mp,
+                    update: available[m.key],
+                    requiredBy: m.projectId == null ? 0 : (requiredBy[m.projectId!] ?? 0),
+                    locked: locked,
                   );
-                }
-                final m = mods[i];
-                return ModRow(
-                  mod: m,
-                  mp: mp,
-                  update: available[m.key],
-                  requiredBy: m.projectId == null ? 0 : (requiredBy[m.projectId!] ?? 0),
-                  locked: locked,
-                );
-              },
-              builder: (context, rows, {required all}) => MsList(children: rows),
+                },
+                builder: (context, rows, {required all}) => MsList(children: rows),
+              ),
+          ],
+        ),
+        MsWrap(
+          end: true,
+          children: [
+            MsText(
+              locked ? s.readOnlyHint : s.installedFoot,
+              role: MsTextRole.bodyS,
+              tone: MsTextTone.secondary,
             ),
-        ],
-      ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -191,20 +221,19 @@ class ModRow extends StatelessWidget {
         : null;
     void open() => unawaited(showModDetailDialog(context, mp, mod.key));
     return MsListRow(
-      lead: PackIcon(url: mp.iconUrlOf(mod.projectId), seed: mod.projectId ?? mod.key, size: 32),
+      leading: PackIcon(url: mp.iconUrlOf(mod.projectId), seed: mod.projectId ?? mod.key, size: 32),
       title: modName(mod),
-      metaChild: metaWithNote(status, note),
-      onTap: open,
-      trail: MsRow(
-        gap: 8,
-        wrap: false,
+      meta: [...status, ?note],
+      onPressed: open,
+      trailing: Row(
+        spacing: PixelScope.of(context).d(8),
         children: [
           sideMarker(context, mod.side),
           MsButton.icon(
-            icon: const MsIcon(MsIcons.info),
-            semanticLabel: '${s.detail}: ${modName(mod)}',
-            size: MsButtonSize.sm,
-            variant: MsButtonVariant.ghost,
+            icon: MsIcons.info,
+            label: '${s.detail}: ${modName(mod)}',
+            size: MsButtonSize.small,
+            variant: MsButtonVariant.text,
             onPressed: open,
           ),
           MsSwitch(
@@ -213,10 +242,10 @@ class ModRow extends StatelessWidget {
             onChanged: locked ? null : (_) => mp.toggle(mod.key),
           ),
           MsButton.icon(
-            icon: const MsIcon(MsIcons.trash),
-            semanticLabel: '${s.removeLabel}: ${modName(mod)}',
-            size: MsButtonSize.sm,
-            variant: MsButtonVariant.ghost,
+            icon: MsIcons.trash,
+            label: '${s.removeLabel}: ${modName(mod)}',
+            size: MsButtonSize.small,
+            variant: MsButtonVariant.text,
             onPressed: locked ? null : () => removeMod(context, mp, mod.key),
           ),
         ],

@@ -24,37 +24,39 @@ class ModpackStep extends StatelessWidget {
         ? s.needName
         : javaMissing(context, c);
     final next = why == null ? c.next : null;
-    return MsPanel(
-      title: s.modpackTitle,
-      foot: [WizardNav(c: c, next: next, why: why)],
-      child: MsStack(
-        children: [
-          if (imp == null) ...[
-            MsSegmented<NsPackSource>(
-              semanticLabel: pb.sourceLabel,
-              value: c.packSource,
-              segments: [
-                MsSegment(
-                  value: NsPackSource.browse,
-                  label: pb.sourceBrowse,
-                  icon: const MsIcon(MsIcons.globe),
-                ),
-                MsSegment(
-                  value: NsPackSource.file,
-                  label: pb.sourceFile,
-                  icon: const MsIcon(MsIcons.folder),
-                ),
-              ],
-              onChanged: c.setPackSource,
-            ),
-            if (c.packSource == NsPackSource.browse) PackBrowserView(c: c) else _MrpackFile(c: c),
-          ] else ...[
-            ServerNameField(c: c, onSubmitted: next),
-            PackSummary(c: c),
-            javaAlert(context, c),
+    return MsStack(
+      gap: 8,
+      children: [
+        MsSectionHead(s.modpackTitle),
+        MsStack(
+          children: [
+            if (imp == null) ...[
+              MsSegmented<NsPackSource>(
+                semanticLabel: pb.sourceLabel,
+                value: c.packSource,
+                segments: [
+                  MsSegment(
+                    value: NsPackSource.browse,
+                    label: pb.sourceBrowse,
+                    icon: MsIcons.globe,
+                  ),
+                  MsSegment(value: NsPackSource.file, label: pb.sourceFile, icon: MsIcons.folder),
+                ],
+                onChanged: c.setPackSource,
+              ),
+              if (c.packSource == NsPackSource.browse) PackBrowserView(c: c) else _MrpackFile(c: c),
+            ] else ...[
+              ServerNameField(c: c, onSubmitted: next),
+              PackSummary(c: c),
+              javaAlert(context, c),
+            ],
           ],
-        ],
-      ),
+        ),
+        MsWrap(
+          end: true,
+          children: [WizardNav(c: c, next: next, why: why)],
+        ),
+      ],
     );
   }
 }
@@ -83,30 +85,24 @@ class _MrpackFileState extends State<_MrpackFile> {
     final c = widget.c;
     return MsStack(
       children: [
-        MsText.small(context.s.packBrowser.fileIntro, tone: MsTextTone.secondary),
-        MsField(
+        MsText(context.s.packBrowser.fileIntro, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
+        MsTextInput(
           label: s.mrpackPath,
           help: s.mrpackHint,
           error: c.importError == null ? null : '${s.importError}: ${c.importError}',
-          child: Row(
-            children: [
-              Expanded(
-                child: MsTextInput(
-                  controller: _path,
-                  mono: true,
-                  autofocus: true,
-                  onChanged: (v) => c.mrpackPath = v,
-                  onSubmitted: (_) => c.openMrpack(),
-                ),
-              ),
-              SizedBox(width: PixelScope.of(context).d(8)),
-              MsButton(
-                label: s.open,
-                loading: c.importing,
-                onPressed: c.importing ? null : c.openMrpack,
-              ),
-            ],
-          ),
+
+          controller: _path,
+          mono: true,
+          autofocus: true,
+          onChanged: (v) => c.mrpackPath = v,
+          onSubmitted: (_) => c.openMrpack(),
+          actions: [
+            MsButton(
+              label: s.open,
+              loading: c.importing,
+              onPressed: c.importing ? null : c.openMrpack,
+            ),
+          ],
         ),
       ],
     );

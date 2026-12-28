@@ -10,7 +10,6 @@ import 'package:ms_modpack/io.dart';
 import 'package:ms_modpack/ms_modpack.dart';
 import 'package:ms_ui/ms_ui.dart';
 
-import '../../dialogs/dialog_text.dart';
 import '../../l10n/l10n.dart';
 import '../../state/app_state.dart';
 import 'mod_labels.dart';
@@ -23,7 +22,7 @@ class _ModLine extends StatelessWidget {
   final Widget? trail;
 
   @override
-  Widget build(BuildContext context) => MsListRow(title: title, meta: meta, trail: trail);
+  Widget build(BuildContext context) => MsListRow(title: title, meta: [meta], trailing: trail);
 }
 
 /// «Install …?»: the chosen mod, the dependencies to add and those that
@@ -62,13 +61,13 @@ class AddDialog extends StatelessWidget {
     if (!plan.ok || mod == null) {
       return MsDialog(
         title: s.addBlockedTitle(name),
-        icon: const MsIcon(MsIcons.warn),
+        icon: MsIcons.warn,
         tone: MsDialogTone.warn,
         onDismiss: () => Navigator.of(context).pop(false),
         body: MsStack(
           gap: 12,
           children: [
-            dialogText(s.addBlockedText),
+            MsText(s.addBlockedText),
             MsList(
               children: [
                 for (final b in plan.blockers)
@@ -90,12 +89,12 @@ class AddDialog extends StatelessWidget {
     final n = 1 + plan.dependencies.length;
     return MsDialog(
       title: s.addTitle(name),
-      icon: const MsIcon(MsIcons.mods),
+      icon: MsIcons.mods,
       onDismiss: () => Navigator.of(context).pop(false),
       body: MsStack(
         gap: 12,
         children: [
-          dialogText(s.addText(name, plan.dependencies.length, ln, mcVersion)),
+          MsText(s.addText(name, plan.dependencies.length, ln, mcVersion)),
           MsList(
             children: [
               _ModLine(
@@ -107,13 +106,13 @@ class AddDialog extends StatelessWidget {
                 _ModLine(
                   title: '${modName(d)} ${modVersion(d)}',
                   meta: s.requiredFor(name),
-                  trail: MsChip(s.willAdd, tone: MsChipTone.accent),
+                  trail: MsChip(s.willAdd, tone: MsChipTone.good),
                 ),
               for (final d in plan.satisfied)
                 _ModLine(title: modName(d), meta: s.alreadyThere(modVersion(d))),
             ],
           ),
-          dialogText(s.addFoot, tone: MsTextTone.secondary, small: true),
+          MsText(s.addFoot, tone: MsTextTone.secondary, role: MsTextRole.bodyS),
         ],
       ),
       actions: [
@@ -160,7 +159,7 @@ class BlockedUpdateDialog extends StatelessWidget {
     final versions = {for (final b in check.blockers) ...b.gameVersions}.toList();
     return MsDialog(
       title: s.updateBlockedTitle(modName(m), v),
-      icon: const MsIcon(MsIcons.warn),
+      icon: MsIcons.warn,
       tone: MsDialogTone.warn,
       onDismiss: () => Navigator.of(context).pop(BlockedUpdateChoice.stay),
       body: MsStack(
@@ -171,13 +170,13 @@ class BlockedUpdateDialog extends StatelessWidget {
             for (final b in check.blockers) MsFact(s.needs, blockerText(s, b, name)),
             if (versions.isNotEmpty) MsFact(s.toGetIt, 'Minecraft ${versions.join(', ')}'),
           ]),
-          dialogText(s.updateBlockedFoot, tone: MsTextTone.secondary, small: true),
+          MsText(s.updateBlockedFoot, tone: MsTextTone.secondary, role: MsTextRole.bodyS),
         ],
       ),
       actions: [
         MsButton(
           label: s.hideUpdate,
-          variant: MsButtonVariant.ghost,
+          variant: MsButtonVariant.text,
           onPressed: () => Navigator.of(context).pop(BlockedUpdateChoice.hide),
         ),
         MsButton(
@@ -226,14 +225,14 @@ class LoaderChangeDialog extends StatelessWidget {
     final names = gone.take(3).join(', ');
     return MsDialog(
       title: s.loaderTitle(server, to),
-      icon: const MsIcon(MsIcons.warn),
+      icon: MsIcons.warn,
       tone: MsDialogTone.danger,
       step: s.loaderEyebrow,
       onDismiss: () => Navigator.of(context).pop(false),
       body: MsStack(
         gap: 12,
         children: [
-          dialogText(s.loaderText(to, report.target.mcVersion)),
+          MsText(s.loaderText(to, report.target.mcVersion)),
           MsFacts([
             MsFact(
               s.ready(report.ready.length, report.target.mcVersion),
@@ -243,7 +242,7 @@ class LoaderChangeDialog extends StatelessWidget {
             if (gone.isNotEmpty) MsFact(s.notReady, s.worldLoss),
             MsFact(s.backTerm, s.backValue(head, from)),
           ]),
-          dialogText(s.loaderFoot, tone: MsTextTone.secondary, small: true),
+          MsText(s.loaderFoot, tone: MsTextTone.secondary, role: MsTextRole.bodyS),
         ],
       ),
       actions: [
@@ -335,20 +334,16 @@ class _CurseForgeDialogState extends State<CurseForgeDialog> {
     final page = widget.mod.curseforge?.pageUrl;
     return MsDialog(
       title: s.cfTitle(modName(widget.mod)),
-      icon: const MsIcon(MsIcons.download),
+      icon: MsIcons.download,
       onDismiss: () => Navigator.of(context).pop(false),
       body: MsStack(
         gap: 12,
         children: [
-          dialogText(s.cfText),
-          dialogText('1. ${s.cfStep1(loaderLabel(context, widget.loader), widget.mcVersion)}'),
-          dialogText('2. ${s.cfStep2}'),
-          MsField(
-            label: s.cfPath,
-            error: _error,
-            child: MsTextInput(controller: _path, mono: true, error: _error != null),
-          ),
-          dialogText(s.cfFoot, tone: MsTextTone.secondary, small: true),
+          MsText(s.cfText),
+          MsText('1. ${s.cfStep1(loaderLabel(context, widget.loader), widget.mcVersion)}'),
+          MsText('2. ${s.cfStep2}'),
+          MsTextInput(label: s.cfPath, error: _error, controller: _path, mono: true),
+          MsText(s.cfFoot, tone: MsTextTone.secondary, role: MsTextRole.bodyS),
         ],
       ),
       actions: [
@@ -361,7 +356,7 @@ class _CurseForgeDialogState extends State<CurseForgeDialog> {
           MsButton(
             label: s.cfOpen,
             variant: MsButtonVariant.primary,
-            icon: const MsIcon(MsIcons.globe),
+            icon: MsIcons.globe,
             onPressed: () => unawaited(app.modpackEnv.tools.openUrl(page)),
           ),
       ],
@@ -387,13 +382,13 @@ class RemoveDialog extends StatelessWidget {
     final others = plan.dependents.length + plan.orphans.length;
     return MsDialog(
       title: s.removeTitle(name),
-      icon: const MsIcon(MsIcons.trash),
+      icon: MsIcons.trash,
       tone: MsDialogTone.danger,
       onDismiss: () => Navigator.of(context).pop(false),
       body: MsStack(
         gap: 12,
         children: [
-          dialogText(s.removeText),
+          MsText(s.removeText),
           if (plan.dependents.isNotEmpty || plan.orphans.isNotEmpty)
             MsFacts([
               if (plan.dependents.isNotEmpty)
@@ -406,8 +401,8 @@ class RemoveDialog extends StatelessWidget {
                 for (final m in [...plan.dependents, ...plan.orphans])
                   MsListRow(
                     title: modName(m),
-                    meta: s.dependsOn(name),
-                    trail: MsChip(s.alsoRemoved),
+                    meta: [s.dependsOn(name)],
+                    trailing: MsChip(s.alsoRemoved),
                   ),
               ],
             ),
@@ -422,7 +417,7 @@ class RemoveDialog extends StatelessWidget {
         MsButton(
           label: s.removeButton(name, others),
           variant: MsButtonVariant.danger,
-          icon: const MsIcon(MsIcons.trash),
+          icon: MsIcons.trash,
           onPressed: () => Navigator.of(context).pop(true),
         ),
       ],

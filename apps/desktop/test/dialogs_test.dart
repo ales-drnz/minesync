@@ -99,7 +99,7 @@ void main() {
       expect(asked, [CleanupKeep.preset]);
       expect(find.textContaining('da 400 a 60'), findsOneWidget);
       expect(find.textContaining('18 GB'), findsWidgets);
-      expect(msText('regole proprie'), findsOneWidget);
+      expect(msTextContaining('regole proprie'), findsOneWidget);
       await t.tap(find.bySemanticsLabel('ultime 5').first);
       await settleDialog(t);
       expect(asked, [20, 5]);

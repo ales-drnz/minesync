@@ -3,6 +3,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
+import 'package:ms_views/ms_views.dart' show JoinMain, LockView, joinAddresses;
 
 import '../../l10n/l10n.dart';
 import '../../state/app_state.dart';
@@ -43,7 +44,7 @@ class _ServerCardState extends State<ServerCard> {
     final f = strings.fmt;
     final sp = widget.space;
     final now = app.now();
-    final view = lockViewOf(sp, app.me);
+    final view = LockView.of(sp, me: app.me);
     final l = sp.lock;
     final layout = ss.layout;
     // the copy on this PC if there is one, otherwise what the hub knows of HEAD
@@ -54,17 +55,17 @@ class _ServerCardState extends State<ServerCard> {
     // as tall as the button beside it («Play», «Copy address»…)
     final details = MsButton(
       label: sv.details,
-      variant: MsButtonVariant.ghost,
-      trailing: const MsIcon(MsIcons.chev),
+      variant: MsButtonVariant.text,
       onPressed: () => app.go(ServerRoute(sp.id)),
+      trailingIcon: MsIcons.chev,
     );
     // in play: players and duration as labels; otherwise a sentence
     final List<String> meta = switch (view) {
-      LockView.play || LockView.mine => [
+      LockView.playing || LockView.mine => [
         s.playingOnline(l!.info.players.length),
         s.playingSince(f.duration(now.difference(app.localTime(l.since)))),
       ],
-      LockView.saving => [s.playingSince(f.duration(now.difference(app.localTime(l!.since))))],
+      LockView.uploading => [s.playingSince(f.duration(now.difference(app.localTime(l!.since))))],
       LockView.stale => [
         if (l!.lastBeat > 0) s.staleMeta(f.duration(now.difference(app.localTime(l.lastBeat)))),
       ],
@@ -78,97 +79,79 @@ class _ServerCardState extends State<ServerCard> {
     };
     final t = ss.transfer;
     final here = app.session?.space == sp.id;
-    final address = l == null ? null : joinAddress(sp);
-    return MsCard(
-      kind: MsCardKind.static,
+    final address = l == null ? null : joinAddresses(sp).main;
+    return MsSlab(
+      // only the server being played has a coloured slab
+      colors: view.slab(MsTheme.colorsOf(context)),
       semanticLabel: sp.name,
-      // the buttons at the bottom: in a row of equal-height cards they align
+      // the buttons at the bottom: in a row of equal-height slabs they align
       child: MsFillColumn(
         gap: 12,
         fill: MsFill.pushLast,
         children: [
           Row(
+            spacing: PixelScope.of(context).d(16),
             children: [
-              // as tall as the name and labels beside it (28 + 4 + 20), 16 from
-              // the text
-              ServerTile(id: sp.id, size: 52, iconUrl: serverIconUrl(app, sp.id, sp.head?.n)),
-              SizedBox(width: PixelScope.of(context).d(16)),
+              MsTile(id: sp.id, cell: 8, image: serverIcon(app, sp)),
               Expanded(
                 child: MsStack(
                   gap: 4,
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    MsText.h3(sp.name),
-                    MsMeta([...kind, if (sp.head == null) s.stillEmpty]),
+                    MsText(sp.name, role: MsTextRole.titleM, fitWords: true),
+                    MsText(
+                      [...kind, if (sp.head == null) s.stillEmpty].join(', '),
+                      tone: MsTextTone.secondary,
+                    ),
                   ],
                 ),
               ),
             ],
           ),
-          MsRow(
-            gap: 8,
-            children: [
-              lockBadge(context, sp),
-              if (view == LockView.play || view == LockView.mine || view == LockView.saving)
-                MsMeta(meta)
-              else
-                for (final m in meta) MsText.small(m, tone: MsTextTone.secondary),
-            ],
+          MsStateMark(
+            icon: view.icon,
+            label: [
+              view.label(strings),
+              if (l != null) LockView.holderOf(sp, app.me) ?? strings.lock.you,
+            ].join(', '),
+            tone: view.tone,
           ),
-          if (view == LockView.play)
-            MsRow(
-              gap: 8,
+          if (meta.isNotEmpty) MsText(meta.join(', '), tone: MsTextTone.secondary),
+          if (view == LockView.playing)
+            MsWrap(
               children: [
-                if (l!.info.players.isNotEmpty) MsAvatarStack(names: l.info.players),
+                if (l!.info.players.isNotEmpty) MsAvatars(l.info.players),
                 // just the address: everyone knows how to join in Minecraft
                 if (address != null)
-                  MsCode(address)
+                  MsText(address, role: MsTextRole.address)
                 else
-                  MsText.small(s.addressPending, tone: MsTextTone.secondary),
+                  MsText(s.addressPending, role: MsTextRole.bodyS, tone: MsTextTone.secondary),
               ],
             ),
           if (view == LockView.mine)
-            MsText.small(here ? s.youHost : s.youHostElsewhere, tone: MsTextTone.secondary),
-          if (t != null && t.background)
-            MsStack(
-              gap: 4,
-              children: [
-                MsProgressMeta(
-                  start: MsText.small(s.prefetch),
-                  end: MsText.small(f.percent(t.fraction ?? 0), weight: 700, tabular: true),
-                ),
-                MsProgress(value: t.fraction ?? 0, thin: true, semanticLabel: s.prefetch),
-              ],
-            ),
-          MsRow(
-            gap: 8,
+            MsText(here ? s.youHost : s.youHostElsewhere, tone: MsTextTone.secondary),
+          if (t != null && t.background) MsProgress(value: t.fraction ?? 0, label: s.prefetch),
+          MsWrap(
             children: switch (view) {
               LockView.free => [
-                MsButton(
-                  label: strings.actions.play,
-                  variant: MsButtonVariant.primary,
-                  icon: const MsIcon(MsIcons.play),
-                  onPressed: () => startPlay(app, sp.id),
-                ),
+                MsKey(label: strings.actions.play, onPressed: () => startPlay(app, sp.id)),
                 details,
               ],
-              LockView.play => [
+              LockView.playing => [
                 if (address != null)
                   MsButton(
                     label: strings.actions.copyAddress,
-                    icon: const MsIcon(MsIcons.copy),
-                    onPressed: () => copyText(context, address, strings.actions.copied),
+                    icon: MsIcons.copy,
+                    onPressed: () => copyText(context, address, done: strings.actions.copied),
                   ),
                 details,
               ],
-              LockView.saving => [details],
+              LockView.uploading => [details],
               // one's own session left hanging: it is resumed from here, as on
               // the server page
               LockView.stale when l!.memberId == app.me?.id => [
-                MsButton(
+                MsKey(
                   label: sv.resume,
-                  variant: MsButtonVariant.warn,
-                  icon: const MsIcon(MsIcons.play),
+                  warm: true,
                   onPressed: app.connection == Connection.online
                       ? () => startPlay(app, sp.id, force: true, expect: l)
                       : null,
@@ -178,7 +161,7 @@ class _ServerCardState extends State<ServerCard> {
               LockView.stale => [
                 MsButton(
                   label: s.whatToDo,
-                  icon: const MsIcon(MsIcons.info),
+                  icon: MsIcons.info,
                   onPressed: () => app.go(ServerRoute(sp.id)),
                 ),
                 details,
@@ -189,7 +172,7 @@ class _ServerCardState extends State<ServerCard> {
                   MsButton(
                     label: s.openSession,
                     variant: MsButtonVariant.primary,
-                    icon: const MsIcon(MsIcons.terminal),
+                    icon: MsIcons.terminal,
                     onPressed: () => app.go(ServerRoute(sp.id)),
                   ),
                 details,
