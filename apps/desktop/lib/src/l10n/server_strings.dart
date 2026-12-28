@@ -25,6 +25,8 @@ abstract final class ServerStrings {
   String freeText(String name);
   String playingTitle(String who);
   String playingText(String since, int online);
+  String savingTitle(String who);
+  String savingText(String since);
   String copyAddressLabel(String address);
   String get notifyMe;
   String get notifyOn;
@@ -170,6 +172,10 @@ final class _It implements ServerStrings {
   String playingTitle(String who) => '$who sta giocando';
   @override
   String playingText(String since, int online) => 'Da $since, $online online.';
+  @override
+  String savingTitle(String who) => '$who sta salvando dall\'app';
+  @override
+  String savingText(String since) => 'Da $since. Nessuno sta giocando.';
   @override
   String copyAddressLabel(String address) => 'Copia indirizzo $address';
 
@@ -471,6 +477,10 @@ final class _En implements ServerStrings {
   String playingTitle(String who) => '$who is playing';
   @override
   String playingText(String since, int online) => 'For $since, $online online.';
+  @override
+  String savingTitle(String who) => '$who is saving from the app';
+  @override
+  String savingText(String since) => 'For $since. Nobody is playing.';
   @override
   String copyAddressLabel(String address) => 'Copy address $address';
 

@@ -1,223 +1,44 @@
-// Critical dialogs: conflict choices (with the second confirmation), forcing
-// in two steps, closing during a session, update never during play, EULA and
-// conflict opened from the session screen, golden of every dialog.
-import 'dart:async';
-
-import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
+// The other dialogs: update ready and hub cleanup.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:minesync_desktop/src/dialogs/app_dialogs.dart';
+import 'package:minesync_desktop/src/dialogs/gc_dialog.dart';
+import 'package:minesync_desktop/src/dialogs/update_dialog.dart';
 import 'package:minesync_desktop/src/l10n/l10n.dart';
-import 'package:minesync_desktop/src/screens/dialogs.dart' show GcDialog;
-import 'package:minesync_desktop/src/state/app_state.dart';
-import 'package:ms_core/ms_core.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
 
 import 'support/app_harness.dart';
+import 'support/dialog_fixtures.dart';
 import 'support/finders.dart';
 import 'support/session_fixtures.dart';
-
-const _facts = ConflictFacts(
-  server: 'Survival',
-  folder: '/home/alice/MineSync/survival',
-  changed: 12,
-  removed: 3,
-  base: 127,
-  head: 131,
-  lastAuthor: 'bob, 21:40',
-);
-
-const _conflict = SyncException(
-  SyncErrorKind.dirtyLocal,
-  diverged: true,
-  changed: ['world/level.dat'],
-  base: 127,
-  head: 131,
-);
-
-BuildContext _ctx(WidgetTester t) => t.element(find.byType(MsSidebar));
-
-AppState _app({SessionController? session, SessionRoute? route}) => testState(
-  setup: (a) {
-    a.debugSetSession(session);
-    if (route != null) a.debugSet(route: route);
-  },
-);
-
-Future<void> _settle(WidgetTester t) async {
-  await t.pump();
-  await t.pump(const Duration(milliseconds: 400));
-}
-
-/// Golden with a dialog opened by [open].
-Future<void> _golden(
-  WidgetTester t,
-  String name,
-  void Function(BuildContext) open, {
-  AppState? state,
-  Future<void> Function(WidgetTester)? then,
-}) async {
-  var opened = false;
-  await expectAppGolden(
-    t,
-    'dialog_$name',
-    state ?? _app(),
-    prepare: (t) async {
-      if (!opened) {
-        opened = true;
-        open(_ctx(t));
-        await _settle(t);
-        await then?.call(t);
-      }
-      await _settle(t);
-    },
-  );
-}
 
 void main() {
   setUpAll(loadFonts);
 
-  group('conflict', () {
-    testWidgets('the hub version is the focused choice; Esc cancels', (t) async {
-      await pumpApp(t, _app());
-      var r = showConflictDialog(_ctx(t), _facts);
-      await _settle(t);
-      await t.tap(find.bySemanticsLabel('Usa la versione dell\'hub').first);
-      await _settle(t);
-      expect(await r, ConflictChoice.useHub);
-
-      r = showConflictDialog(_ctx(t), _facts);
-      await _settle(t);
-      await t.sendKeyEvent(LogicalKeyboardKey.escape);
-      await _settle(t);
-      expect(await r, ConflictChoice.cancel);
-    });
-
-    testWidgets('mine: second confirmation, "go back" returns to the first', (t) async {
-      await pumpApp(t, _app());
-      final r = showConflictDialog(_ctx(t), _facts);
-      var done = false;
-      unawaited(r.then((_) => done = true));
-      await _settle(t);
-      await t.tap(find.bySemanticsLabel('Carica le modifiche locali come nuova versione…').first);
-      await _settle(t);
-      expect(find.text('Sostituire la versione dell\'hub per tutti?'), findsOneWidget);
-      await t.tap(find.bySemanticsLabel('Torna indietro').first);
-      await _settle(t);
-      expect(done, isFalse);
-      expect(find.text('Modifiche non salvate su questo PC'), findsOneWidget);
-      await t.tap(find.bySemanticsLabel('Carica le modifiche locali come nuova versione…').first);
-      await _settle(t);
-      await t.tap(find.bySemanticsLabel('Carica le modifiche locali').first);
-      await _settle(t);
-      expect(await r, ConflictChoice.keepMine);
-    });
-
-    testWidgets('opened by the session; Annulla cancels the session', (t) async {
-      final s = sampleSession(
-        phase: SessionPhase.conflict,
-        setup: (s) => s.debugSet(conflict: _conflict),
-      );
-      await pumpApp(t, _app(session: s, route: const SessionRoute('survival')));
-      await _settle(t);
-      expect(find.byType(ConflictDialog), findsOneWidget);
-      await t.tap(find.bySemanticsLabel('Annulla').last);
-      await _settle(t);
-      expect(s.phase, SessionPhase.cancelled);
-    });
-
-    testWidgets('golden', (t) async {
-      await _golden(t, 'conflict', (c) => showConflictDialog(c, _facts));
-    });
-
-    testWidgets('golden, second confirmation', (t) async {
-      await _golden(
-        t,
-        'conflict_confirm',
-        (c) => showConflictDialog(c, _facts),
-        then: (t) =>
-            t.tap(find.bySemanticsLabel('Carica le modifiche locali come nuova versione…').first),
-      );
-    });
-  });
-
-  group('closing during a session', () {
-    testWidgets('without a session it closes right away', (t) async {
-      await pumpApp(t, _app());
-      expect(await confirmQuit(_ctx(t)), isTrue);
-    });
-
-    testWidgets('with a session: clean stop; when time runs out it continues in the background', (
-      t,
-    ) async {
-      final s = sampleSession();
-      await pumpApp(t, _app(session: s));
-      final r = confirmQuit(_ctx(t), max: const Duration(seconds: 2));
-      await _settle(t);
-      expect(find.byType(QuitDialog), findsOneWidget);
-      expect(s.console.last.note, ConsoleNote.stopping);
-      await t.pump(const Duration(seconds: 3));
-      await _settle(t);
-      // the final upload is not finished: no exit halfway
-      expect(await r, isFalse);
-    });
-
-    testWidgets('continue in the background: the window hides, the app stays', (t) async {
-      final s = sampleSession();
-      await pumpApp(t, _app(session: s));
-      final r = confirmQuit(_ctx(t), max: const Duration(seconds: 2));
-      await _settle(t);
-      await t.tap(find.bySemanticsLabel('Continua in background').first);
-      await _settle(t);
-      expect(await r, isFalse);
-      await t.pump(const Duration(seconds: 3));
-    });
-
-    testWidgets('golden', (t) async {
-      final s = sampleSession(
-        phase: SessionPhase.finalPush,
-        setup: (s) => s.debugSet(
-          upload: const UploadInfo(done: 17 << 20, total: 38 << 20, bytesPerSecond: 2 << 20),
-        ),
-      );
-      await _golden(
-        t,
-        'quit',
-        (c) => showMsDialog<void>(
-          context: c,
-          builder: (_) =>
-              QuitDialog(session: s, autoStop: false, onDone: () {}, onBackground: () {}),
-        ),
-      );
-    });
-  });
-
   group('update ready', () {
     testWidgets('never during a session', (t) async {
       final s = sampleSession();
-      await pumpApp(t, _app(session: s));
-      expect(await showUpdateReady(_ctx(t), version: '0.1.1'), isFalse);
+      await pumpApp(t, dialogApp(session: s));
+      expect(await showUpdateReady(dialogContext(t), version: '0.1.1'), isFalse);
       await t.pump();
       expect(find.byType(UpdateReadyDialog), findsNothing);
     });
 
     testWidgets('restart now / not now', (t) async {
-      await pumpApp(t, _app());
-      var r = showUpdateReady(_ctx(t), version: '0.1.1');
-      await _settle(t);
+      await pumpApp(t, dialogApp());
+      var r = showUpdateReady(dialogContext(t), version: '0.1.1');
+      await settleDialog(t);
       await t.tap(find.bySemanticsLabel('Riavvia ora').first);
-      await _settle(t);
+      await settleDialog(t);
       expect(await r, isTrue);
-      r = showUpdateReady(_ctx(t), version: '0.1.1');
-      await _settle(t);
+      r = showUpdateReady(dialogContext(t), version: '0.1.1');
+      await settleDialog(t);
       await t.tap(find.bySemanticsLabel('Non ora').first);
-      await _settle(t);
+      await settleDialog(t);
       expect(await r, isFalse);
     });
 
     testWidgets('golden', (t) async {
-      await _golden(
+      await dialogGolden(
         t,
         'update',
         (c) => showUpdateReady(
@@ -227,81 +48,6 @@ void main() {
         ),
       );
     });
-  });
-
-  group('EULA', () {
-    testWidgets('asked by the session: Accetto answers yes', (t) async {
-      final s = sampleSession(
-        phase: SessionPhase.starting,
-        setup: (s) => s.debugSet(prompt: SessionPrompt.eula),
-      );
-      await pumpApp(t, _app(session: s, route: const SessionRoute('survival')));
-      await _settle(t);
-      expect(find.byType(EulaDialog), findsOneWidget);
-      await t.tap(find.bySemanticsLabel('Accetto e avvio').first);
-      await _settle(t);
-      expect(s.prompt, isNull);
-      expect(find.byType(EulaDialog), findsNothing);
-    });
-
-    testWidgets('golden', (t) async {
-      await _golden(t, 'eula', (c) => showEulaDialog(c, server: 'Survival'));
-    });
-  });
-
-  testWidgets('Java missing: golden', (t) async {
-    await _golden(
-      t,
-      'java_missing',
-      (c) => showStartError(c, server: 'Survival', error: const JavaMissing(21)),
-    );
-  });
-
-  testWidgets('crash with restart: golden', (t) async {
-    final crash = CrashInfo(
-      at: at(18, 51, 2),
-      exitCode: 1,
-      restarting: true,
-      attempt: 1,
-      maxAttempts: 2,
-      lastErrors: const [
-        'Exception in server tick loop',
-        'java.lang.OutOfMemoryError: Java heap space',
-      ],
-      savedN: 132,
-    );
-    await _golden(t, 'crash', (c) => showCrashDialog(c, server: 'Survival', crash: crash));
-  });
-
-  testWidgets('repeated crashes: a single dialog, showing the last one', (t) async {
-    CrashInfo crash(int attempt, {bool restarting = true}) => CrashInfo(
-      at: at(18, 50 + attempt),
-      exitCode: 1,
-      restarting: restarting,
-      attempt: attempt,
-      maxAttempts: 2,
-      lastErrors: const ['Incompatible mods found!'],
-    );
-    final latest = ValueNotifier<CrashInfo?>(crash(1));
-    addTearDown(latest.dispose);
-    await pumpApp(t, _app());
-    final r = showCrashDialog(_ctx(t), server: 'Survival', crash: crash(1), latest: latest);
-    await t.pump(const Duration(milliseconds: 400));
-    expect(msTextContaining('alle 18:51'), findsOneWidget);
-    latest.value = crash(3, restarting: false);
-    await t.pump();
-    expect(find.byType(CrashDialog), findsOneWidget);
-    expect(msTextContaining('alle 18:51'), findsNothing);
-    expect(msTextContaining('alle 18:53'), findsOneWidget);
-    await t.tap(msButton('Chiudi'));
-    await _settle(t);
-    expect(await r, CrashAction.close);
-    expect(find.byType(CrashDialog), findsNothing);
-  });
-
-  testWidgets('session ended: golden', (t) async {
-    final s = sampleSession(phase: SessionPhase.ended);
-    await _golden(t, 'ended', (c) => showSessionEnded(c, s), state: _app(session: s));
   });
 
   group('hub cleanup (admin)', () {
@@ -331,9 +77,9 @@ void main() {
       List<int>? asked,
       Future<GcReport> Function(int keep)? run,
     }) async {
-      await pumpApp(t, _app());
+      await pumpApp(t, dialogApp());
       final r = showMsDialog<GcReport>(
-        context: _ctx(t),
+        context: dialogContext(t),
         builder: (_) => GcDialog(
           preview: (k) async {
             asked?.add(k);
@@ -342,24 +88,24 @@ void main() {
           run: run ?? (k) async => GcReport(generations: 400 - k * 3, blobs: 900, bytes: 18 << 30),
         ),
       );
-      await _settle(t);
+      await settleDialog(t);
       return (result: r);
     }
 
     testWidgets('preview with the last 20, change to 5, cleanup', (t) async {
       final asked = <int>[];
       final r = (await open(t, asked: asked)).result;
-      await _settle(t);
+      await settleDialog(t);
       expect(asked, [CleanupKeep.preset]);
       expect(find.textContaining('da 400 a 60'), findsOneWidget);
       expect(find.textContaining('18 GB'), findsWidgets);
       expect(msText('regole proprie'), findsOneWidget);
       await t.tap(find.bySemanticsLabel('ultime 5').first);
-      await _settle(t);
+      await settleDialog(t);
       expect(asked, [20, 5]);
       expect(find.textContaining('da 400 a 15'), findsOneWidget);
       await t.tap(find.bySemanticsLabel('Pulisci ora').first);
-      await _settle(t);
+      await settleDialog(t);
       final rep = await r;
       expect(rep!.generations, 385);
       expect(find.byType(GcDialog), findsNothing);
@@ -367,9 +113,9 @@ void main() {
 
     testWidgets('nothing to remove: Pulisci ora disabled', (t) async {
       await open(t);
-      await _settle(t);
+      await settleDialog(t);
       await t.tap(find.bySemanticsLabel('ultime 50').first);
-      await _settle(t);
+      await settleDialog(t);
       expect(find.text('Nessuna versione da eliminare con questa scelta.'), findsOneWidget);
       final run = t.widget<MsButton>(
         find.byWidgetPredicate((w) => w is MsButton && w.label == 'Pulisci ora'),
@@ -379,15 +125,15 @@ void main() {
 
     testWidgets('cleanup error: the dialog stays open and says so', (t) async {
       await open(t, run: (_) async => throw const ApiError(ErrorCode.forbidden, 'no'));
-      await _settle(t);
+      await settleDialog(t);
       await t.tap(find.bySemanticsLabel('Pulisci ora').first);
-      await _settle(t);
+      await settleDialog(t);
       expect(find.byType(GcDialog), findsOneWidget);
       expect(find.text('Pulizia non riuscita'), findsOneWidget);
     });
 
     testWidgets('golden', (t) async {
-      await _golden(
+      await dialogGolden(
         t,
         'gc',
         (c) => showMsDialog<GcReport>(

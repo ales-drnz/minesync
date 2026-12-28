@@ -29,8 +29,10 @@ abstract final class ModpackStrings {
   String get noVersion;
   String get noVersionText;
   String get loadError;
-  String lockedTitle(String who);
-  String get lockedText;
+
+  /// [saving]: [who] is only uploading from the app, nobody is playing.
+  String lockedTitle(String who, {bool saving = false});
+  String lockedText({bool saving = false});
   String get notifyFree;
   String get notifyFreeOn;
   String get modrinthDown;
@@ -129,10 +131,10 @@ abstract final class ModpackStrings {
   String changes(int n);
   String get changesLabel;
   String get appliesNext;
-  String lockedBar(String who, String name);
+  String lockedBar(String who, String name, {bool saving = false});
   String get apply;
-  String applyWhen(String who);
-  String queuedText(String who);
+  String applyWhen(String who, {bool saving = false});
+  String queuedText(String who, {bool saving = false});
   String get unqueue;
   String get discard;
   String get waitingModrinth;
@@ -228,13 +230,13 @@ abstract final class ModpackStrings {
   String get cfHaveFile;
   String get cfPath;
   String get cfWrong;
-  String lockedTitle2(String who, String name);
-  String get lockedText2;
+  String lockedTitle2(String who, String name, {bool saving = false});
+  String lockedText2({bool saving = false});
   String get yourChanges;
   String yourChangesValue(int n);
   String get inGame;
   String inGameValue(String who, String since, int online);
-  String get whenFree;
+  String whenFree({bool saving = false});
   String whenFreeValue(int next);
   String get queueSwitch;
   String get queueSwitchHint;
@@ -363,10 +365,13 @@ final class _It extends ModpackStrings {
   @override
   String get loadError => 'Impossibile leggere le mod';
   @override
-  String lockedTitle(String who) => '$who sta giocando: le mod sono in sola lettura';
+  String lockedTitle(String who, {bool saving = false}) => saving
+      ? '$who sta salvando: le mod sono in sola lettura'
+      : '$who sta giocando: le mod sono in sola lettura';
   @override
-  String get lockedText =>
-      'Cambiarle a server acceso interromperebbe la partita in corso. Puoi consultarle e preparare le modifiche, da applicare quando il server è libero.';
+  String lockedText({bool saving = false}) => saving
+      ? 'Puoi consultarle e preparare le modifiche, da applicare quando il server è libero.'
+      : 'Cambiarle a server acceso interromperebbe la partita in corso. Puoi consultarle e preparare le modifiche, da applicare quando il server è libero.';
   @override
   String get notifyFree => 'Avvisa quando è libero';
   @override
@@ -565,15 +570,18 @@ final class _It extends ModpackStrings {
   String get appliesNext =>
       'Valgono per tutti dal prossimo Gioca. Si può tornare indietro dalla Storia.';
   @override
-  String lockedBar(String who, String name) =>
-      '$who sta giocando su $name: le modifiche restano pronte su questo PC e il server acceso non viene toccato.';
+  String lockedBar(String who, String name, {bool saving = false}) => saving
+      ? '$who sta salvando $name: le modifiche restano pronte su questo PC.'
+      : '$who sta giocando su $name: le modifiche restano pronte su questo PC e il server acceso non viene toccato.';
   @override
   String get apply => 'Applica e carica sull\'hub';
   @override
-  String applyWhen(String who) => 'Applica quando $who chiude';
+  String applyWhen(String who, {bool saving = false}) =>
+      saving ? 'Applica quando $who ha finito' : 'Applica quando $who chiude';
   @override
-  String queuedText(String who) =>
-      'Applicazione e caricamento appena $who chiude, preceduti da un avviso.';
+  String queuedText(String who, {bool saving = false}) => saving
+      ? 'Applicazione e caricamento appena $who ha finito, preceduti da un avviso.'
+      : 'Applicazione e caricamento appena $who chiude, preceduti da un avviso.';
   @override
   String get unqueue => 'Togli dalla coda';
   @override
@@ -812,10 +820,12 @@ final class _It extends ModpackStrings {
   @override
   String get cfWrong => 'File non corretto: l\'impronta non corrisponde.';
   @override
-  String lockedTitle2(String who, String name) => '$who sta giocando su $name';
+  String lockedTitle2(String who, String name, {bool saving = false}) =>
+      saving ? '$who sta salvando $name' : '$who sta giocando su $name';
   @override
-  String get lockedText2 =>
-      'Impossibile applicare adesso. Cambiare le mod a server acceso farebbe uscire chi è dentro e potrebbe danneggiare il mondo.';
+  String lockedText2({bool saving = false}) => saving
+      ? 'Impossibile applicare adesso: prima deve finire il salvataggio.'
+      : 'Impossibile applicare adesso. Cambiare le mod a server acceso farebbe uscire chi è dentro e potrebbe danneggiare il mondo.';
   @override
   String get yourChanges => 'Le tue modifiche';
   @override
@@ -826,7 +836,7 @@ final class _It extends ModpackStrings {
   String inGameValue(String who, String since, int online) =>
       '$who da $since${online > 0 ? ' ($online online)' : ''}';
   @override
-  String get whenFree => 'Quando chiude';
+  String whenFree({bool saving = false}) => saving ? 'Quando finisce' : 'Quando chiude';
   @override
   String whenFreeValue(int next) => 'applicazione e caricamento della #$next, se attivato';
   @override
@@ -1058,10 +1068,12 @@ final class _En extends ModpackStrings {
   @override
   String get loadError => 'Unable to read the mods';
   @override
-  String lockedTitle(String who) => '$who is playing: mods are read-only';
+  String lockedTitle(String who, {bool saving = false}) =>
+      saving ? '$who is saving: mods are read-only' : '$who is playing: mods are read-only';
   @override
-  String get lockedText =>
-      'Changing them while the server runs would interrupt the current game. You can browse them and prepare changes to apply when the server is free.';
+  String lockedText({bool saving = false}) => saving
+      ? 'You can browse them and prepare changes to apply when the server is free.'
+      : 'Changing them while the server runs would interrupt the current game. You can browse them and prepare changes to apply when the server is free.';
   @override
   String get notifyFree => 'Notify when free';
   @override
@@ -1258,15 +1270,18 @@ final class _En extends ModpackStrings {
   String get appliesNext =>
       'Applies to everyone from the next Play. It can be undone from History.';
   @override
-  String lockedBar(String who, String name) =>
-      '$who is playing on $name: the changes stay ready on this PC and the running server is not touched.';
+  String lockedBar(String who, String name, {bool saving = false}) => saving
+      ? '$who is saving $name: the changes stay ready on this PC.'
+      : '$who is playing on $name: the changes stay ready on this PC and the running server is not touched.';
   @override
   String get apply => 'Apply and upload to the hub';
   @override
-  String applyWhen(String who) => 'Apply when $who quits';
+  String applyWhen(String who, {bool saving = false}) =>
+      saving ? 'Apply when $who has finished' : 'Apply when $who quits';
   @override
-  String queuedText(String who) =>
-      'Applied and uploaded as soon as $who quits, with a notice first.';
+  String queuedText(String who, {bool saving = false}) => saving
+      ? 'Applied and uploaded as soon as $who has finished, with a notice first.'
+      : 'Applied and uploaded as soon as $who quits, with a notice first.';
   @override
   String get unqueue => 'Remove from queue';
   @override
@@ -1506,10 +1521,12 @@ final class _En extends ModpackStrings {
   @override
   String get cfWrong => 'Wrong file: the fingerprint does not match.';
   @override
-  String lockedTitle2(String who, String name) => '$who is playing on $name';
+  String lockedTitle2(String who, String name, {bool saving = false}) =>
+      saving ? '$who is saving $name' : '$who is playing on $name';
   @override
-  String get lockedText2 =>
-      'Unable to apply now. Changing mods while the server runs would disconnect the players and could damage the world.';
+  String lockedText2({bool saving = false}) => saving
+      ? 'Unable to apply now: the save has to finish first.'
+      : 'Unable to apply now. Changing mods while the server runs would disconnect the players and could damage the world.';
   @override
   String get yourChanges => 'Your changes';
   @override
@@ -1520,7 +1537,7 @@ final class _En extends ModpackStrings {
   String inGameValue(String who, String since, int online) =>
       '$who for $since${online > 0 ? ' ($online online)' : ''}';
   @override
-  String get whenFree => 'When they quit';
+  String whenFree({bool saving = false}) => saving ? 'When it is done' : 'When they quit';
   @override
   String whenFreeValue(int next) => '#$next is applied and uploaded, if enabled';
   @override

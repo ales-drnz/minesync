@@ -3,8 +3,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minesync_desktop/src/state/app_state.dart';
 import 'package:ms_core/ms_core.dart';
+import 'package:ms_protocol/ms_protocol.dart';
 
-import 'app_harness.dart' show readmeNames;
+import 'app_harness.dart';
 
 /// Fixed time of the previews.
 final sampleNow = DateTime(2026, 11, 22, 18, 42, 19);
@@ -127,9 +128,55 @@ SessionController sampleSession({
     addresses: const ['192.0.2.10', '192.0.2.24'],
     notices: [
       SessionNoticeEntry(at(18, 12), 'saveNotConfirmed'),
-      SessionNoticeEntry(at(17, 30), 'keptMine', n: 128),
+      SessionNoticeEntry(at(17, 30), 'keptMine'),
     ],
   );
   setup?.call(s);
   return s;
 }
+
+/// The app with [s] running on Survival, on its page.
+AppState sessionAppState(
+  SessionController? s, {
+  Map<String, Object?> prefs = const {},
+  PortCheck? port,
+}) => testState(
+  prefs: prefs,
+  setup: (a) {
+    a.debugSetSession(s);
+    a.debugSet(route: const SessionRoute('survival'));
+    if (port != null) a.debugSet(spaces: hostedSpaces(port));
+  },
+);
+
+/// Survival hosted by this PC (alice), with the hub's DNS name, the IP seen
+/// by the hub and the port check.
+List<SpaceSummary> hostedSpaces(PortCheck port) {
+  final spaces = sampleSpaces();
+  final sp = spaces.first;
+  spaces[0] = SpaceSummary(
+    id: sp.id,
+    name: sp.name,
+    profile: sp.profile,
+    createdAt: sp.createdAt,
+    head: sp.head,
+    dnsName: 'zerotier.survival.internal',
+    lock: LockHolder(
+      memberId: sampleMe.id,
+      name: sampleMe.name,
+      since: at(17, 30).millisecondsSinceEpoch,
+      lastBeat: at(18, 3).millisecondsSinceEpoch,
+      stale: false,
+      ip: '192.0.2.10',
+      portCheck: port,
+      info: const LockInfo(action: 'play', players: ['alice', 'bob', 'carol'], port: 25565),
+    ),
+  );
+  return spaces;
+}
+
+final reachablePort = PortCheck(
+  state: PortState.reachable,
+  port: 25565,
+  checkedAt: at(18, 3).millisecondsSinceEpoch,
+);

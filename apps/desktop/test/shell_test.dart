@@ -1,7 +1,9 @@
 // App frame: sidebar, navigation, connection status.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:minesync_desktop/src/screens/screens.dart';
-import 'package:minesync_desktop/src/state/app_state.dart';
+import 'package:minesync_desktop/src/screens/first_run.dart';
+import 'package:minesync_desktop/src/screens/server/server_screen.dart';
+import 'package:minesync_desktop/src/screens/settings.dart';
+import 'package:minesync_desktop/src/state/app_route.dart';
 import 'package:ms_ui/ms_ui.dart';
 
 import 'support/app_harness.dart';

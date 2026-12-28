@@ -13,7 +13,10 @@ import '../../../shell/feedback.dart';
 import '../../../state/hub_state.dart';
 import '../admin_data.dart';
 import '../admin_dialogs.dart';
-import '../admin_widgets.dart';
+import '../widgets/section_load.dart';
+import '../widgets/section_panel.dart';
+import '../widgets/setting_inputs.dart';
+import '../widgets/setting_row.dart';
 
 class MembersSection extends StatefulWidget {
   const MembersSection({super.key});
@@ -101,7 +104,6 @@ class _MembersSectionState extends State<MembersSection> {
     final g = PixelScope.of(context);
     return SectionPanel(
       title: s.members,
-      icon: MsIcons.players,
       lead: a.membersLead,
       actions: [
         if (z != null)
@@ -118,7 +120,7 @@ class _MembersSectionState extends State<MembersSection> {
         if (ml == null) ...[
           Padding(
             padding: EdgeInsets.only(bottom: g.d(12)),
-            child: LoadState(error: d.membersError, title: a.colMember, onRetry: d.reloadMembers),
+            child: SectionLoad(error: d.membersError, title: a.colMember, onRetry: d.reloadMembers),
           ),
           const MsDivider(),
         ] else ...[

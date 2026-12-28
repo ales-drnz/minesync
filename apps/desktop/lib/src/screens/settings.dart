@@ -8,16 +8,15 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:ms_log/ms_log.dart' show LogSystem, Logger, logDir;
 import 'package:ms_protocol/ms_protocol.dart' show minesyncVersion;
 import 'package:ms_ui/ms_ui.dart';
 
-import 'package:ms_log/ms_log.dart' show LogSystem, Logger, logDir;
-
 import '../app.dart';
-import '../platform/diagnostics.dart';
 import '../l10n/l10n.dart';
+import '../platform/diagnostics.dart';
 import '../state/app_state.dart';
-import 'common.dart' show AutoGrid;
+import 'common.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -98,15 +97,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final t = context.s.settings;
     final g = PixelScope.of(context);
     final q = _search.text.trim().toLowerCase();
-    // general entries split by topic: hub, look, startup, notifications
-    final gen = _general(context, app);
     // name, subtitle (at the top of the page), icon and rows
     final sections = [
-      (t.sectionHub, t.subHub, MsIcons.server, gen.sublist(0, 1)),
+      (t.sectionHub, t.subHub, MsIcons.server, _hub(context, app)),
       (t.sectionServers, t.subServers, MsIcons.folder, _servers(context, app)),
-      (t.sectionLook, t.subLook, MsIcons.sun, gen.sublist(1, 6)),
-      (t.sectionStartup, t.subStartup, MsIcons.window, gen.sublist(6, 8)),
-      (t.sectionNotifications, t.subNotifications, MsIcons.bell, gen.sublist(8)),
+      (t.sectionLook, t.subLook, MsIcons.sun, _look(context, app)),
+      (t.sectionStartup, t.subStartup, MsIcons.window, _startup(context, app)),
+      (t.sectionNotifications, t.subNotifications, MsIcons.bell, _notifications(context, app)),
       (t.network, t.subNetwork, MsIcons.signal, _network(context, app)),
       (t.info, t.subInfo, MsIcons.info, _info(context, app)),
     ];
@@ -321,22 +318,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ];
   }
 
-  // --- general ------------------------------------------------------------------------
+  // --- hub ---
 
-  List<_Item> _general(BuildContext context, AppState app) {
+  List<_Item> _hub(BuildContext context, AppState app) {
     final t = context.s.settings;
-    final p = app.config.prefs;
-    final theme = app.theme;
     final me = app.me;
     final hub = app.config.hub;
     final hubAddress = hub == null ? null : (Uri.tryParse(hub)?.authority ?? hub);
-    final notify = <(String, String, String)>[
-      ('friendOpens', t.notifyFriendOpens, t.notifyFriendOpensHint),
-      ('serverFree', t.notifyServerFree, t.notifyServerFreeHint),
-      ('sessionProblems', t.notifySessionProblems, t.notifySessionProblemsHint),
-      ('everySave', t.notifyEverySave, t.notifyEverySaveHint),
-      ('update', t.notifyUpdate, t.notifyUpdateHint),
-    ];
     return [
       _Item(
         t.hubConnection,
@@ -353,6 +341,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
           onPressed: app.hosting ? null : () => app.go(const FirstRunRoute()),
         ),
       ),
+    ];
+  }
+
+  // --- look ---
+
+  List<_Item> _look(BuildContext context, AppState app) {
+    final t = context.s.settings;
+    final p = app.config.prefs;
+    final theme = app.theme;
+    return [
       _Item(
         t.language,
         hint: t.languageHint,
@@ -421,6 +419,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
           onChanged: (v) => app.setPref('reducedMotion', v),
         ),
       ),
+    ];
+  }
+
+  // --- startup ---
+
+  List<_Item> _startup(BuildContext context, AppState app) {
+    final t = context.s.settings;
+    final p = app.config.prefs;
+    return [
       _Item(
         t.autostart,
         hint: t.autostartHint,
@@ -444,6 +451,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
           onChanged: (v) => app.setPref('tray', v),
         ),
       ),
+    ];
+  }
+
+  // --- notifications ---
+
+  List<_Item> _notifications(BuildContext context, AppState app) {
+    final t = context.s.settings;
+    final notify = <(String, String, String)>[
+      ('friendOpens', t.notifyFriendOpens, t.notifyFriendOpensHint),
+      ('serverFree', t.notifyServerFree, t.notifyServerFreeHint),
+      ('sessionProblems', t.notifySessionProblems, t.notifySessionProblemsHint),
+      ('everySave', t.notifyEverySave, t.notifyEverySaveHint),
+      ('update', t.notifyUpdate, t.notifyUpdateHint),
+    ];
+    return [
       _Item(
         t.quietInGame,
         hint: t.quietInGameHint,
@@ -593,10 +615,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     // app data in the header of «Copy diagnostic info» and of the package
     final extra = {
       'hub': '${app.config.hub ?? '-'} (${app.hub?.version ?? '?'})',
-      'connessione': app.connection.name,
-      'server': '${app.spaces.length}, collegati ${app.config.links.length}',
-      if (app.session != null)
-        'sessione di gioco': '${app.session!.space} ${app.session!.phase.name}',
+      'connection': app.connection.name,
+      'servers': '${app.spaces.length}, linked ${app.config.links.length}',
+      if (app.session != null) 'game session': '${app.session!.space} ${app.session!.phase.name}',
     };
     final toasts = ToastScope.of(context);
     return [
@@ -650,7 +671,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           size: MsButtonSize.sm,
           icon: const MsIcon(MsIcons.copy),
           onPressed: () {
-            final text = copyableDetails(env: env, extra: extra, title: 'Diagnostica');
+            final text = copyableDetails(env: env, extra: extra, title: 'Diagnostics');
             unawaited(Clipboard.setData(ClipboardData(text: text)));
             toasts.show(MsToastData(title: context.s.actions.copied, tone: MsToastTone.ok));
           },
@@ -680,7 +701,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   );
                   await openFolder(File(path).parent.path);
                 } on Object catch (e, st) {
-                  Logger('diagnostics').warning('esportazione non riuscita', e, st);
+                  Logger('diagnostics').warning('export failed', e, st);
                   toasts.show(MsToastData(title: t.exportFailed, tone: MsToastTone.err));
                 }
               },

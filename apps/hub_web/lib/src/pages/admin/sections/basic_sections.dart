@@ -10,7 +10,9 @@ import '../../../l10n/l10n.dart';
 import '../../../router.dart';
 import '../../../state/hub_state.dart';
 import '../admin_data.dart';
-import '../admin_widgets.dart';
+import '../widgets/section_panel.dart';
+import '../widgets/setting_inputs.dart';
+import '../widgets/setting_row.dart';
 
 class GeneralSection extends StatelessWidget {
   const GeneralSection({super.key});
@@ -22,7 +24,6 @@ class GeneralSection extends StatelessWidget {
     final name = (d.value('general', 'name') ?? '') as String;
     return SectionPanel(
       title: s.general,
-      icon: MsIcons.gear,
       children: [
         SettingRow(
           label: s.nameLabel,
@@ -113,7 +114,6 @@ class SessionsSection extends StatelessWidget {
     final defStop = d.defaultOf('sessions', 'autostopMinutes')! as int;
     return SectionPanel(
       title: s.sessions,
-      icon: MsIcons.play,
       lead: s.sessionsLead,
       children: [
         NumberSetting(
@@ -221,7 +221,6 @@ class ProtectionSection extends StatelessWidget {
     }
     return SectionPanel(
       title: s.protection,
-      icon: MsIcons.shield,
       lead: s.protectionLead,
       children: [
         SettingRow(
@@ -294,7 +293,6 @@ class StatsSection extends StatelessWidget {
     final s = context.s.admin;
     return SectionPanel(
       title: s.stats,
-      icon: MsIcons.chart,
       children: [
         NumberSetting(
           section: 'stats',

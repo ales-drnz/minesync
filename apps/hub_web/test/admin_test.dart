@@ -4,8 +4,8 @@
 // each section.
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
-import 'package:minesync_hub_web/src/pages/admin/sections/system_section.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:minesync_hub_web/src/pages/admin/sections/system_section.dart';
 import 'package:minesync_hub_web/src/pages/server/server_page.dart';
 import 'package:minesync_hub_web/src/state/hub_state.dart';
 import 'package:ms_protocol/ms_protocol.dart';

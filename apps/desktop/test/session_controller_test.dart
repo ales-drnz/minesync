@@ -335,7 +335,7 @@ void main() {
     final locks = (await client.events()).where((e) => e.type == EventType.lock).length;
     expect(locks, locksBefore, reason: 'no lock taken');
     expect(
-      AppStrings(Lang.en).dialogs.serverStillRunningText,
+      AppStrings(Lang.en).sessionDialogs.serverStillRunningText,
       contains('still running in this folder'),
     );
   }, testOn: 'linux');
@@ -452,7 +452,7 @@ void main() {
     expect(c.phase, SessionPhase.ended);
     expect(c.finalUploadFailed, isTrue);
     expect(
-      AppStrings(Lang.it).dialogs.endedNotUploaded('Survival'),
+      AppStrings(Lang.it).sessionDialogs.endedNotUploaded('Survival'),
       contains('resta su questo PC'),
     );
   });

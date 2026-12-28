@@ -15,7 +15,10 @@ import '../../../state/hub_state.dart';
 import '../../../widgets/page.dart';
 import '../admin_data.dart';
 import '../admin_dialogs.dart';
-import '../admin_widgets.dart';
+import '../widgets/section_load.dart';
+import '../widgets/section_panel.dart';
+import '../widgets/setting_inputs.dart';
+import '../widgets/setting_row.dart';
 
 const _tg = telegramSection;
 
@@ -151,14 +154,14 @@ class _TelegramSectionState extends State<TelegramSection> {
     if (t == null) {
       return SectionPanel(
         title: a.telegram,
-        icon: MsIcons.bell,
-        children: [LoadState(error: d.telegramError, title: a.telegram, onRetry: d.reloadTelegram)],
+        children: [
+          SectionLoad(error: d.telegramError, title: a.telegram, onRetry: d.reloadTelegram),
+        ],
       );
     }
     final g = PixelScope.of(context);
     return SectionPanel(
       title: a.telegram,
-      icon: MsIcons.bell,
       actions: [
         MsPill(
           switch (t.state) {

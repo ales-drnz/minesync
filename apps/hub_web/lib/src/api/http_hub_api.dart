@@ -87,11 +87,11 @@ final class HttpHubApi implements HubApi {
   };
 
   Map<String, Object?> _obj(Object? j) =>
-      j is Map<String, Object?> ? j : throw const FormatException('atteso un oggetto');
+      j is Map<String, Object?> ? j : throw const FormatException('expected an object');
 
   List<Object?> _list(Object? j, String key) {
     final v = _obj(j)[key];
-    return v is List<Object?> ? v : throw FormatException('$key: attesa una lista');
+    return v is List<Object?> ? v : throw FormatException('$key: expected a list');
   }
 
   // --- hub and spaces -------------------------------------------------------
@@ -181,7 +181,7 @@ final class HttpHubApi implements HubApi {
       GenerationSummary.fromJson(g),
   ];
 
-  @override
+  /// Generation [n] with its manifest, or the HEAD if null.
   Future<Generation> generation(String id, {int? n}) async =>
       Generation.fromJson(await _json('GET', 'spaces/${_seg(id)}/generations/${n ?? 'head'}'));
 
@@ -201,7 +201,7 @@ final class HttpHubApi implements HubApi {
   @override
   Future<int> freed(String id, int n) async {
     final b = _obj(await _json('GET', 'spaces/${_seg(id)}/generations/$n/freed'))['bytes'];
-    return b is int ? b : throw const FormatException('bytes: atteso un intero');
+    return b is int ? b : throw const FormatException('bytes: expected an integer');
   }
 
   @override

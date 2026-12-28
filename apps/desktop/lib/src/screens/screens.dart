@@ -3,24 +3,13 @@ import 'package:flutter/widgets.dart';
 
 import '../state/app_state.dart';
 import 'first_run.dart';
-import 'history.dart';
-import 'home.dart';
-import 'modpack.dart';
-import 'new_server.dart';
-import 'server.dart';
-import 'session.dart';
+import 'history/history_screen.dart';
+import 'home/home_screen.dart';
+import 'modpack/modpack_screen.dart';
+import 'new_server/new_server_screen.dart';
+import 'server/server_screen.dart';
+import 'session/session_screen.dart';
 import 'settings.dart';
-
-export 'dialogs.dart';
-export 'first_run.dart';
-export 'history.dart';
-export 'home.dart';
-export 'modpack.dart';
-export 'modpack_dialogs.dart';
-export 'new_server.dart';
-export 'server.dart';
-export 'session.dart';
-export 'settings.dart';
 
 /// The content screen for [r] (first run takes up the whole window).
 Widget screenFor(AppRoute r) => switch (r) {

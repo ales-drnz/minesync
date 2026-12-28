@@ -11,8 +11,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:ms_minecraft/ms_minecraft.dart' show pickJava, requiredJava;
 import 'package:ms_core/ms_core.dart' show CancelToken, HubUnreachable, LockKeeper;
+import 'package:ms_minecraft/ms_minecraft.dart' show pickJava, requiredJava;
 import 'package:ms_modpack/io.dart';
 import 'package:ms_modpack/ms_modpack.dart';
 import 'package:ms_modpack/ms_modpack.dart' as mp show checkUpdates;
@@ -24,116 +24,7 @@ import 'app_state.dart';
 import 'launcher_profile.dart';
 import 'space_state.dart';
 
-/// Where the pack reading stands.
-enum PackPhase {
-  /// Not read yet.
-  idle,
-  loading,
-
-  /// The server has no folder on this PC.
-  noFolder,
-
-  /// No pack and Minecraft version or loader not recognizable.
-  noVersion,
-
-  /// Recognizing the jars on Modrinth in progress.
-  recognizing,
-  ready,
-
-  /// Reading failed ([ModpackController.loadError]).
-  error,
-}
-
-/// A Modrinth search result.
-@immutable
-final class SearchHitView {
-  const SearchHitView(
-    this.hit, {
-    required this.fits,
-    this.loaders = const [],
-    this.installed = false,
-  });
-
-  final MrSearchHit hit;
-
-  /// Runs on the server's Minecraft version and loader.
-  final bool fits;
-
-  /// Loaders it exists for (to explain why it does not fit).
-  final List<String> loaders;
-  final bool installed;
-}
-
-/// Outcome of applying the changes.
-sealed class ApplyState {
-  const ApplyState();
-}
-
-final class ApplyIdle extends ApplyState {
-  const ApplyIdle();
-}
-
-/// Waiting for the server to become free.
-final class ApplyQueued extends ApplyState {
-  const ApplyQueued(this.holder);
-  final String holder;
-}
-
-final class Applying extends ApplyState {
-  const Applying(this.step, {this.done = 0, this.total = 0, this.current});
-
-  /// `pull`, `install`, `download`, `push`.
-  final String step;
-  final int done;
-  final int total;
-
-  /// Mods being downloaded.
-  final String? current;
-}
-
-final class ApplyDone extends ApplyState {
-  const ApplyDone(this.n, this.changes);
-
-  /// Generation created (null if there was nothing to upload).
-  final int? n;
-  final int changes;
-}
-
-final class ApplyFailed extends ApplyState {
-  const ApplyFailed(this.reason, [this.error, this.mods = const []]);
-
-  /// `locked`, `lock` (the hub lock could not be taken), `pull`, `java`,
-  /// `install`, `unavailable`, `download`, `modrinth`, `push`.
-  final String reason;
-  final Object? error;
-
-  /// Mods that cannot be installed (`unavailable`).
-  final List<PackMod> mods;
-}
-
-/// Where the players' package is ready on this PC.
-@immutable
-final class ClientInstall {
-  const ClientInstall({required this.target, required this.n, this.path});
-
-  /// `prism`, `launcher` or `file`.
-  final String target;
-
-  /// Generation it was prepared from.
-  final int n;
-
-  /// Exported file or game folder.
-  final String? path;
-
-  Map<String, Object?> toJson() => {'target': target, 'n': n, 'path': ?path};
-
-  static ClientInstall? fromJson(Object? j) {
-    if (j is! Map<String, Object?>) return null;
-    final t = j['target'], n = j['n'];
-    if (t is! String || n is! int) return null;
-    return ClientInstall(target: t, n: n, path: j['path'] as String?);
-  }
-}
+export 'modpack_types.dart';
 
 final class ModpackController extends ChangeNotifier {
   ModpackController(this.app, this.id) {
@@ -378,7 +269,7 @@ final class ModpackController extends ChangeNotifier {
       }
       _draft = Pack.fromJson(j['draft']);
       _queued = j['queued'] == true && dirty;
-      if (_queued) _apply = ApplyQueued(holder ?? '');
+      if (_queued) _apply = const ApplyQueued();
     } on Object {
       // corrupted file: start over from the base
       try {
@@ -469,12 +360,11 @@ final class ModpackController extends ChangeNotifier {
 
   // --- updates ---------------------------------------------------------------
 
+  /// Checks of the Modrinth mods (empty until checked).
   List<UpdateCheck> _updates = const [];
   DateTime? _updatesAt;
   bool _updatesLoading = false;
 
-  /// Checks of the Modrinth mods (empty until checked).
-  List<UpdateCheck> get updates => _updates;
   DateTime? get updatesAt => _updatesAt;
   bool get updatesLoading => _updatesLoading;
 
@@ -534,7 +424,6 @@ final class ModpackController extends ChangeNotifier {
   MrSearchIndex _sort = MrSearchIndex.relevance;
   List<SearchHitView> _results = const [];
   bool _searching = false;
-  Object? _searchError;
   int _searchSeq = 0;
 
   String get query => _query;
@@ -542,7 +431,6 @@ final class ModpackController extends ChangeNotifier {
   MrSearchIndex get sort => _sort;
   List<SearchHitView> get results => _results;
   bool get searching => _searching;
-  Object? get searchError => _searchError;
 
   set onlyCompatible(bool v) {
     _onlyCompatible = v;
@@ -568,7 +456,6 @@ final class ModpackController extends ChangeNotifier {
     }
     final seq = ++_searchSeq;
     _searching = true;
-    _searchError = null;
     _notify();
     try {
       final r = await env.modrinth.search(
@@ -594,14 +481,12 @@ final class ModpackController extends ChangeNotifier {
           ),
       ];
       _modrinthOk();
-    } on ModrinthUnavailable catch (e) {
+    } on ModrinthUnavailable {
       if (seq != _searchSeq) return;
-      _searchError = e;
       _results = const [];
       _modrinthFailed();
-    } on Object catch (e) {
+    } on Object {
       if (seq != _searchSeq) return;
-      _searchError = e;
       _results = const [];
     } finally {
       if (seq == _searchSeq) {
@@ -624,18 +509,6 @@ final class ModpackController extends ChangeNotifier {
       _modrinthFailed();
       rethrow;
     }
-  }
-
-  /// The versions of [projectId] that run on the server (for "Choose another
-  /// version..."), newest first.
-  Future<List<MrVersion>> versionsFor(String projectId) async {
-    final d = _draft!;
-    final all = await env.modrinth.versions(
-      projectId,
-      gameVersions: [d.mcVersion],
-      loaders: d.loader == Loader.vanilla ? null : compatibleLoaders(d.loader),
-    );
-    return all..sort(newestFirst);
   }
 
   /// Puts the mod and its dependencies in the changes.
@@ -756,7 +629,7 @@ final class ModpackController extends ChangeNotifier {
   /// The changes are waiting for the server to become free.
   bool get queued => _queued;
 
-  /// Who holds the server, if someone is playing (live lock, mine too).
+  /// Who holds the server, to play or to upload (live lock, mine too).
   String? get holder {
     final l = summary?.lock;
     return l == null || l.stale ? null : l.name;
@@ -771,7 +644,7 @@ final class ModpackController extends ChangeNotifier {
   /// Applies when the server becomes free (warning first).
   void queueApply(bool on) {
     _queued = on && dirty;
-    _apply = _queued ? ApplyQueued(holder ?? '') : const ApplyIdle();
+    _apply = _queued ? const ApplyQueued() : const ApplyIdle();
     _saveDraft();
     _notify();
     if (_queued && !locked) unawaited(apply());
@@ -948,7 +821,7 @@ final class ModpackController extends ChangeNotifier {
         if (d.byKey(u.mod.key)?.versionId == u.mod.versionId) u,
     ];
     _saveDraft();
-    return _done(ApplyDone(pushed.generation?.n, count));
+    return _done(ApplyDone(pushed.generation?.n));
   }
 
   Object? _outcomeError() => switch (space.outcome) {
@@ -1014,7 +887,6 @@ final class ModpackController extends ChangeNotifier {
 
   /// Prism Launcher on this PC (null until searched).
   bool? get prismFound => _prismChecked;
-  String? get prismPath => _prism;
 
   /// Folder of the official launcher, if present.
   String? get launcherDir => env.tools.officialLauncher();
@@ -1143,7 +1015,6 @@ final class ModpackController extends ChangeNotifier {
     String? query,
     List<SearchHitView>? results,
     bool? onlyCompatible,
-    Object? searchError,
     ApplyState? applyState,
     bool? queued,
     bool? prismFound,
@@ -1161,7 +1032,6 @@ final class ModpackController extends ChangeNotifier {
     if (query != null) _query = query;
     if (results != null) _results = results;
     if (onlyCompatible != null) _onlyCompatible = onlyCompatible;
-    if (searchError != null) _searchError = searchError;
     if (applyState != null) _apply = applyState;
     if (queued != null) _queued = queued;
     if (prismFound != null) {

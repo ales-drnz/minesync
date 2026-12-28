@@ -34,9 +34,9 @@ final class EventPage {
   final bool more;
 
   factory EventPage.fromJson(Object? j) {
-    if (j is! Map<String, Object?>) throw const FormatException('events: atteso un oggetto');
+    if (j is! Map<String, Object?>) throw const FormatException('events: expected an object');
     final list = j['events'];
-    if (list is! List<Object?>) throw const FormatException('events: attesa una lista');
+    if (list is! List<Object?>) throw const FormatException('events: expected a list');
     return EventPage(
       events: [for (final e in list) HubEvent.fromJson(e)],
       last: j['last'] is int ? j['last']! as int : 0,
@@ -128,9 +128,6 @@ abstract interface class HubApi {
 
   /// Newest first; [before] for the following pages.
   Future<List<GenerationSummary>> generations(String id, {int? before, int? limit});
-
-  /// Generation [n] with its manifest, or the HEAD if null.
-  Future<Generation> generation(String id, {int? n});
 
   Future<GenerationChanges> diff(String id, int n, {int? limit});
 

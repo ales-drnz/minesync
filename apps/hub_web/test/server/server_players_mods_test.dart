@@ -3,8 +3,9 @@
 // opened in a new tab, "nessun metadato"), empty states, golden.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:minesync_hub_web/src/pages/server/mods_tab.dart';
-import 'package:minesync_hub_web/src/pages/server/players_tab.dart';
+import 'package:minesync_hub_web/src/pages/server/mods/mod_detail.dart';
+import 'package:minesync_hub_web/src/pages/server/mods/safe_homepage.dart';
+import 'package:minesync_hub_web/src/pages/server/players/players_tab.dart';
 import 'package:ms_ui/ms_ui.dart';
 
 import '../support/harness.dart';

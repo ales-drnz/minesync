@@ -5,15 +5,16 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show RichText;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minesync_desktop/src/l10n/l10n.dart';
-import 'package:minesync_desktop/src/screens/common.dart' show errorText;
+import 'package:minesync_desktop/src/screens/errors.dart';
 import 'package:minesync_desktop/src/state/app_state.dart';
-import 'package:minesync_desktop/src/state/space_state.dart';
+import 'package:minesync_desktop/src/state/space_types.dart';
 import 'package:ms_core/ms_core.dart';
 import 'package:ms_minecraft/ms_minecraft.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
 
 import 'home_test.dart' show homeSpaces;
+import 'home_test.dart' show savingSpaces;
 import 'support/app_harness.dart';
 import 'support/finders.dart';
 import 'support/space_fakes.dart';
@@ -72,14 +73,9 @@ AppState serverState({
         .spaceState('creativo')
         .debugSet(
           baseN: 55,
-          scan: const LocalScan(
-            exists: true,
-            layout: _layout,
-            mods: 42,
-            disk: DiskSpace(212 << 30, 0),
-          ),
+          scan: const LocalScan(exists: true, layout: _layout, mods: 42),
           javas: sampleJavas,
-          pending: const PendingDownload(from: 55, to: 57, files: 2, bytes: 22 << 20),
+          pending: const PendingDownload(files: 2),
           history: _history(),
           transfer: transfer,
           outcome: outcome,
@@ -420,5 +416,25 @@ void main() {
     await t.tap(msButton('Continua…'));
     await t.pump(const Duration(seconds: 1));
     await expectAppGolden(t, 'force_confirm', s, dprs: [1.0]);
+  });
+
+  testWidgets('server page: who is saving, and a notice when it is free', (t) async {
+    final s = serverState(route: 'survival')..debugSet(spaces: savingSpaces());
+    await pumpApp(t, s);
+    expect(msText('${homeSpaces().first.lock!.name} sta salvando dall\'app'), findsOneWidget);
+    expect(msTextContaining('sta giocando su'), findsNothing);
+    expect(msText('${homeSpaces().first.lock!.name} sta giocando'), findsNothing);
+    expect(msButton('Copia'), findsNothing);
+    expect(msButton('Gioca'), findsNothing);
+    await t.tap(msButton('Avvisa quando è libero'));
+    await t.pump();
+    expect(s.notifyWhenFree('survival'), isTrue);
+  });
+
+  testWidgets('own upload: not «started under your name»', (t) async {
+    final s = serverState(route: 'survival')..debugSet(spaces: savingSpaces(who: sampleMe));
+    await pumpApp(t, s);
+    expect(msTextContaining('Avviato a tuo nome'), findsNothing);
+    expect(msText('${sampleMe.name} sta salvando dall\'app'), findsOneWidget);
   });
 }

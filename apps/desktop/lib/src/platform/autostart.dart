@@ -7,6 +7,8 @@
 // started this way gets --autostart and stays in the system tray.
 import 'dart:io';
 
+import 'package:ms_minecraft/ms_minecraft.dart' show HostOs;
+
 import 'platform.dart';
 
 /// Argument the system uses to start the app at login.
@@ -16,14 +18,6 @@ const autostartArg = '--autostart';
 typedef CommandRunner = Future<ProcessResult> Function(String exe, List<String> args);
 
 Future<ProcessResult> _run(String exe, List<String> args) => Process.run(exe, args);
-
-enum HostOs { linux, macos, windows }
-
-HostOs get hostOs => Platform.isWindows
-    ? HostOs.windows
-    : Platform.isMacOS
-    ? HostOs.macos
-    : HostOs.linux;
 
 /// Command to register: the launcher if there is one (the AppImage itself
 /// when running from it), otherwise the running executable.
@@ -38,7 +32,7 @@ String launchCommand(
   bool Function(String path) exists = _exists,
 }) {
   final cmd = env['MINESYNC_LAUNCHER'] ?? env['APPIMAGE'] ?? Platform.resolvedExecutable;
-  if ((os ?? hostOs) != HostOs.macos || !isTransientMacPath(cmd)) return cmd;
+  if ((os ?? HostOs.current) != HostOs.macos || !isTransientMacPath(cmd)) return cmd;
   const inBundle = 'MineSync.app/Contents/MacOS/MineSync';
   final home = env['HOME'];
   for (final c in ['/Applications/$inBundle', if (home != null) '$home/Applications/$inBundle']) {
@@ -60,7 +54,7 @@ final class SystemAutostart implements AutostartService {
     HostOs? os,
     this.run = _run,
     this.label = 'io.github.alesdrnz.minesync',
-  }) : os = os ?? hostOs;
+  }) : os = os ?? HostOs.current;
 
   final String command;
   final Map<String, String> env;

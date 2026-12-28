@@ -33,20 +33,11 @@ const survivalPack = ClientPack(
 );
 
 const _packFile = PackFile(
-  mcVersion: '1.21.1',
-  loader: 'fabric',
-  loaderVersion: '0.16.14',
   mods: [
-    PackEntry(path: 'mods/biomi-lontani-1.9.0.jar', name: 'Biomi Lontani', source: 'modrinth'),
-    PackEntry(path: 'mods/forziere-plus-2.0.4.jar', name: 'Forziere Plus', source: 'modrinth'),
+    PackEntry(path: 'mods/biomi-lontani-1.9.0.jar'),
+    PackEntry(path: 'mods/forziere-plus-2.0.4.jar'),
     PackEntry(path: 'mods/server-tweak-local.jar', side: 'server'),
-    PackEntry(
-      path: 'mods/turbo-render-0.6.0.jar',
-      name: 'Turbo Render',
-      side: 'client',
-      optional: true,
-      source: 'modrinth',
-    ),
+    PackEntry(path: 'mods/turbo-render-0.6.0.jar', side: 'client', optional: true),
   ],
 );
 

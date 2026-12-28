@@ -8,87 +8,27 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:ms_core/ms_core.dart';
-import 'package:ms_minecraft/ms_minecraft.dart' show JavaRuntime;
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
 
 import '../l10n/l10n.dart';
 import '../platform/platform.dart';
+import 'app_route.dart';
 import 'modpack_env.dart';
 import 'modpack_state.dart';
 import 'new_server_state.dart';
-import 'space_state.dart';
 import 'session_state.dart';
+import 'space_state.dart';
 
+export 'app_route.dart';
 export 'modpack_env.dart';
-export 'pack_browser.dart';
 export 'modpack_state.dart';
 export 'new_server_state.dart';
+export 'pack_browser.dart';
 export 'session_state.dart';
 
 /// State of the hub connection.
 enum Connection { none, connecting, online, offline }
-
-/// App screens.
-sealed class AppRoute {
-  const AppRoute();
-}
-
-final class FirstRunRoute extends AppRoute {
-  const FirstRunRoute();
-}
-
-final class HomeRoute extends AppRoute {
-  const HomeRoute();
-}
-
-final class ServerRoute extends AppRoute {
-  const ServerRoute(this.space);
-  final String space;
-  @override
-  bool operator ==(Object other) => other is ServerRoute && other.space == space;
-  @override
-  int get hashCode => space.hashCode;
-}
-
-final class SessionRoute extends AppRoute {
-  const SessionRoute(this.space);
-  final String space;
-  @override
-  bool operator ==(Object other) => other is SessionRoute && other.space == space;
-  @override
-  int get hashCode => space.hashCode;
-}
-
-final class HistoryRoute extends AppRoute {
-  const HistoryRoute(this.space);
-  final String space;
-  @override
-  bool operator ==(Object other) => other is HistoryRoute && other.space == space;
-  @override
-  int get hashCode => space.hashCode;
-}
-
-/// A server's Mod tab: [client] opens the players' pack.
-final class ModpackRoute extends AppRoute {
-  const ModpackRoute(this.space, {this.client = false});
-  final String space;
-  final bool client;
-  @override
-  bool operator ==(Object other) =>
-      other is ModpackRoute && other.space == space && other.client == client;
-  @override
-  int get hashCode => Object.hash(space, client);
-}
-
-/// The «New server» flow (admin).
-final class NewServerRoute extends AppRoute {
-  const NewServerRoute();
-}
-
-final class SettingsRoute extends AppRoute {
-  const SettingsRoute();
-}
 
 /// App dependencies, replaceable in tests.
 final class AppDeps {
@@ -142,13 +82,6 @@ final class AppState extends ChangeNotifier {
 
   int? _latencyMs;
   int? get latencyMs => _latencyMs;
-
-  DateTime? _offlineSince;
-  DateTime? get offlineSince => _offlineSince;
-
-  /// Last connection error (for messages).
-  Object? _lastError;
-  Object? get lastError => _lastError;
 
   List<SpaceSummary> _spaces = const [];
   List<SpaceSummary> get spaces => _spaces;
@@ -233,15 +166,6 @@ final class AppState extends ChangeNotifier {
   );
 
   Lang get lang => parseLang(config.lang) ?? langFromEnv(deps.env, fallback: Lang.it);
-
-  Future<void> setTheme(MsThemeData t) async {
-    config.prefs
-      ..['palette'] = t.palette.name
-      ..['theme'] = t.brightness == Brightness.light ? 'light' : 'dark'
-      ..['reducedMotion'] = t.reducedMotion
-      ..['sizeStep'] = t.sizeStep;
-    await _save();
-  }
 
   /// App language; null = same as the system.
   Future<void> setLang(Lang? l) async {
@@ -402,14 +326,10 @@ final class AppState extends ChangeNotifier {
 
   void _setOnline() {
     _connection = Connection.online;
-    _offlineSince = null;
-    _lastError = null;
   }
 
   void _setOffline(Object e) {
-    if (_connection != Connection.offline) _offlineSince = DateTime.now();
     _connection = Connection.offline;
-    _lastError = e;
     _sse?.cancel();
     _sse = null;
     _poll?.cancel();
@@ -498,11 +418,6 @@ final class AppState extends ChangeNotifier {
     await _save();
   }
 
-  Future<void> unlink(String space) async {
-    config.links.remove(space);
-    await _save();
-  }
-
   // === servers on this PC, first run, admin actions ==========================
   // Section for the Home, Server, History and First run screens: local state
   // of the servers, background prefetch, "notify me when it frees up".
@@ -577,26 +492,20 @@ final class AppState extends ChangeNotifier {
     return h.length > 1 && path.startsWith(h) ? '~${path.substring(h.length)}' : path;
   }
 
-  List<JavaRuntime>? _javas;
   DiskSpace? _worldsDisk;
   bool _pcProbed = false;
-
-  /// Java runtimes found on the PC (null until the search is done).
-  List<JavaRuntime>? get javas => _javas;
 
   /// Space of the worlds disk.
   DiskSpace? get worldsDisk => _worldsDisk;
 
-  /// Reads Java and free space of the PC, once (or again with [force]).
+  /// Reads the free space of the PC, once (or again with [force]).
   Future<void> probePc({bool force = false}) async {
     if (_pcProbed && !force) return;
     _pcProbed = true;
     try {
       _worldsDisk = await localProbe.disk(worldsDir);
-      _notify();
-      _javas = await localProbe.java();
     } on Object {
-      _javas ??= const [];
+      // unknown: the page simply does not show it
     }
     _notify();
   }
@@ -636,17 +545,6 @@ final class AppState extends ChangeNotifier {
     return s;
   }
 
-  /// Frees server [id] by taking the lock from its holder: anyone if it is
-  /// stale, only an admin if it is alive. The server stays free for whoever
-  /// presses «Play».
-  Future<void> forceUnlock(String id, {LockHolder? expect}) async {
-    try {
-      await _client!.forceReleaseLock(id, expect: expect);
-    } finally {
-      await refreshSpaces();
-    }
-  }
-
   /// Brings server [id] back to version [n] by creating a new version
   /// (admin only).
   Future<GenerationSummary> restore(String id, int n) async {
@@ -660,10 +558,6 @@ final class AppState extends ChangeNotifier {
 
   final _details = <String, SpaceDetails>{};
   final _detailsLoading = <String>{};
-
-  /// Detail of server [id] read from the hub (effective session settings and
-  /// protections), if already loaded with [loadDetails].
-  SpaceDetails? details(String id) => _details[id];
 
   /// Session settings the hub wants for [id] (the factory defaults until
   /// they are known).
@@ -835,6 +729,18 @@ final class AppState extends ChangeNotifier {
   /// the outcome, until it is closed with [closeSession].
   SessionController? get session => _session;
 
+  (SessionPhase, int?)? _sessionSeen;
+
+  /// The session's page listens to the session; everyone else only needs its
+  /// phase and the measured upload speed.
+  void _onSession() {
+    final s = _session;
+    final seen = s == null ? null : (s.phase, s.measuredUploadBps);
+    if (seen == _sessionSeen) return;
+    _sessionSeen = seen;
+    _notify();
+  }
+
   /// True if a server is running (or starting) on this PC.
   bool get hosting => _session?.active ?? false;
 
@@ -861,7 +767,8 @@ final class AppState extends ChangeNotifier {
       me: me?.name,
     );
     _session = s;
-    s.addListener(_notify);
+    _sessionSeen = null;
+    s.addListener(_onSession);
     _sessionSignals = s.signals.listen(_onSessionSignal);
     _route = ServerRoute(space);
     _notify();
@@ -879,7 +786,7 @@ final class AppState extends ChangeNotifier {
     if (s == null || s.active) return;
     _sessionSignals?.cancel();
     _sessionSignals = null;
-    s.removeListener(_notify);
+    s.removeListener(_onSession);
     s.dispose();
     _session = null;
     _notify();
@@ -953,13 +860,11 @@ final class AppState extends ChangeNotifier {
     bool? olderEnd,
     Map<String, SpaceDetails>? details,
     AppRoute? route,
-    DateTime? offlineSince,
   }) {
     if (connection != null) _connection = connection;
     if (hub != null) _hub = hub;
     if (latencyMs != null) _latencyMs = latencyMs;
     if (spaces != null) _spaces = spaces;
-    if (offlineSince != null) _offlineSince = offlineSince;
     if (events != null) {
       _events.clear();
       _older.clear();
@@ -980,16 +885,12 @@ final class AppState extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
-  /// For tests: a client towards a fake hub, with no connection or live
-  /// events.
-  @visibleForTesting
-  void debugSetClient(HubClient? c) => _client = c;
-
   /// For screen tests: a hand-prepared session.
   @visibleForTesting
   void debugSetSession(SessionController? s) {
     _session = s;
-    s?.addListener(_notify);
+    _sessionSeen = null;
+    s?.addListener(_onSession);
     _notify();
   }
 
@@ -998,7 +899,7 @@ final class AppState extends ChangeNotifier {
     _disposed = true;
     deps.platform.updates.removeListener(_onUpdateReady);
     _sessionSignals?.cancel();
-    _session?.removeListener(_notify);
+    _session?.removeListener(_onSession);
     _session?.dispose();
     _poll?.cancel();
     _retry?.cancel();

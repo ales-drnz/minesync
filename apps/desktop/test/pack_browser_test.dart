@@ -9,7 +9,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:minesync_desktop/src/screens/pack_browser.dart';
+import 'package:minesync_desktop/src/screens/pack_browser/pack_row.dart';
 import 'package:minesync_desktop/src/state/app_state.dart';
 import 'package:ms_modpack/ms_modpack.dart';
 import 'package:ms_ui/ms_ui.dart';

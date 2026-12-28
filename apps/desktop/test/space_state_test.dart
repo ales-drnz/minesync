@@ -110,8 +110,6 @@ void main() {
       await app.refreshSpaces();
       await ss.refresh();
       expect(ss.pending, isNotNull);
-      expect(ss.pending!.from, 1);
-      expect(ss.pending!.to, 2);
       expect(ss.pending!.files, 2);
       expect(ss.upToDate, isFalse);
 
@@ -216,16 +214,6 @@ void main() {
     expect(ss.history, isEmpty, reason: 'the history is re-read after a restore');
     await ss.loadHistory();
     expect(ss.history.first.n, 3);
-  });
-
-  test('forced unlock of a lock held by another', () async {
-    final other = HubClient(Uri.parse('http://$hubAddr/'));
-    addTearDown(other.close);
-    await other.acquireLock(spaceId, const LockInfo(action: 'play'));
-    await app.refreshSpaces();
-    expect(app.space(spaceId)!.lock, isNotNull);
-    await app.forceUnlock(spaceId);
-    expect(app.space(spaceId)!.lock, isNull);
   });
 
   test('prefetch: the news of a linked server arrive by themselves', () async {

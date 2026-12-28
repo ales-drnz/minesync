@@ -6,7 +6,8 @@ import 'package:flutter/widgets.dart';
 import 'package:ms_log/ms_log.dart' show LogSystem, UncleanExit, logDir;
 import 'package:ms_ui/ms_ui.dart';
 
-import 'dialogs/app_dialogs.dart';
+import 'dialogs/error_dialog.dart';
+import 'dialogs/quit_dialog.dart';
 import 'l10n/l10n.dart';
 import 'platform/diagnostics.dart';
 import 'platform/platform.dart';
@@ -45,9 +46,21 @@ class _MinesyncAppState extends State<MinesyncApp> {
   StreamSubscription<ReportedError>? _errors;
   bool _errorOpen = false;
 
+  // the only parts of the state the root needs: everything else reaches the
+  // widgets that use it through AppStateScope
+  late var _look = _readLook();
+
+  (MsThemeData, Lang) _readLook() => (widget.state.theme, widget.state.lang);
+
+  void _onState() {
+    final now = _readLook();
+    if (now != _look) setState(() => _look = now);
+  }
+
   @override
   void initState() {
     super.initState();
+    widget.state.addListener(_onState);
     // unexpected errors: a dialog with the reference and «Copy details»
     _errors = AppErrors.instance.stream.listen((e) => unawaited(_showError(error: e)));
     final unclean = widget.uncleanExit;
@@ -76,9 +89,9 @@ class _MinesyncAppState extends State<MinesyncApp> {
     final s = widget.state;
     final extra = {
       'hub': s.config.hub ?? '-',
-      'connessione': s.connection.name,
-      if (s.session != null) 'sessione di gioco': '${s.session!.space} ${s.session!.phase.name}',
-      if (unclean != null) 'chiusura non pulita': '$unclean',
+      'connection': s.connection.name,
+      if (s.session != null) 'game session': '${s.session!.space} ${s.session!.phase.name}',
+      if (unclean != null) 'unclean shutdown': '$unclean',
     };
     try {
       await showMsDialog<void>(
@@ -90,7 +103,7 @@ class _MinesyncAppState extends State<MinesyncApp> {
           details: () => copyableDetails(
             env: widget.env,
             extra: extra,
-            title: unclean != null ? 'Chiusura non pulita' : 'Errore imprevisto',
+            title: unclean != null ? 'Unclean shutdown' : 'Unexpected error',
             error: error,
           ),
           onOpenLogs: () => unawaited(openFolder(LogSystem.current?.dir ?? logDir(widget.env))),
@@ -103,7 +116,17 @@ class _MinesyncAppState extends State<MinesyncApp> {
   }
 
   @override
+  void didUpdateWidget(MinesyncApp old) {
+    super.didUpdateWidget(old);
+    if (old.state == widget.state) return;
+    old.state.removeListener(_onState);
+    widget.state.addListener(_onState);
+    _look = _readLook();
+  }
+
+  @override
   void dispose() {
+    widget.state.removeListener(_onState);
     unawaited(_errors?.cancel());
     widget.platform.window.onCloseRequested = null;
     toasts.dispose();
@@ -111,42 +134,39 @@ class _MinesyncAppState extends State<MinesyncApp> {
   }
 
   @override
-  Widget build(BuildContext context) => AppStateScope(
-    state: widget.state,
-    child: ListenableBuilder(
-      listenable: widget.state,
-      builder: (context, _) {
-        final theme = widget.state.theme;
-        final strings = AppStrings(widget.state.lang);
-        return WidgetsApp(
-          navigatorKey: _navigator,
-          title: 'MineSync',
-          color: theme.colors.accent,
-          debugShowCheckedModeBanner: false,
-          pageRouteBuilder: <T>(settings, builder) => PageRouteBuilder<T>(
-            settings: settings,
-            transitionDuration: Duration.zero,
-            pageBuilder: (context, _, _) => builder(context),
-          ),
-          builder: (context, child) => AppStringsScope(
-            strings: strings,
-            child: MsTheme(
-              data: theme,
-              child: ToastScope(
+  Widget build(BuildContext context) {
+    final (theme, lang) = _look;
+    final strings = AppStrings(lang);
+    return AppStateScope(
+      state: widget.state,
+      child: WidgetsApp(
+        navigatorKey: _navigator,
+        title: 'MineSync',
+        color: theme.colors.accent,
+        debugShowCheckedModeBanner: false,
+        pageRouteBuilder: <T>(settings, builder) => PageRouteBuilder<T>(
+          settings: settings,
+          transitionDuration: Duration.zero,
+          pageBuilder: (context, _, _) => builder(context),
+        ),
+        builder: (context, child) => AppStringsScope(
+          strings: strings,
+          child: MsTheme(
+            data: theme,
+            child: ToastScope(
+              controller: toasts,
+              child: MsToastHost(
                 controller: toasts,
-                child: MsToastHost(
-                  controller: toasts,
-                  closeLabel: strings.actions.close,
-                  child: child!,
-                ),
+                closeLabel: strings.actions.close,
+                child: child!,
               ),
             ),
           ),
-          home: Shell(platform: widget.platform, os: widget.os),
-        );
-      },
-    ),
-  );
+        ),
+        home: Shell(platform: widget.platform, os: widget.os),
+      ),
+    );
+  }
 }
 
 /// Access to the toast notifications controller.

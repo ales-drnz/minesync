@@ -70,14 +70,12 @@ void main() {
       final s = fresh(api)..start();
       async.flushMicrotasks();
       expect(s.connection, HubConnection.offline);
-      expect(s.offlineSince, testNow);
       api.calls.clear();
       async.elapse(const Duration(seconds: 5));
       expect(api.calls, ['hub']);
       api.failWith = null;
       async.elapse(const Duration(seconds: 5));
       expect(s.connection, HubConnection.online);
-      expect(s.offlineSince, isNull);
       s.dispose();
     });
   });

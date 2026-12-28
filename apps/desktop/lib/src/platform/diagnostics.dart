@@ -102,13 +102,13 @@ Map<String, String> diagnosticsHeader({
   final up = sys == null ? null : DateTime.now().difference(sys.startedAt);
   return {
     'MineSync':
-        '$minesyncVersion${env['MINESYNC_VERSION'] == null ? '' : ' (installata ${env['MINESYNC_VERSION']})'}',
-    'sistema': '${Platform.operatingSystem} ${Platform.operatingSystemVersion}',
+        '$minesyncVersion${env['MINESYNC_VERSION'] == null ? '' : ' (installed ${env['MINESYNC_VERSION']})'}',
+    'system': '${Platform.operatingSystem} ${Platform.operatingSystemVersion}',
     'dart': Platform.version.split(' ').first,
-    'lingua': Platform.localeName,
-    'fuso': DateTime.now().timeZoneName,
-    if (up != null) 'attiva da': '${up.inMinutes} min',
-    if (sys != null) 'sessione': sys.session,
+    'language': Platform.localeName,
+    'time zone': DateTime.now().timeZoneName,
+    if (up != null) 'running for': '${up.inMinutes} min',
+    if (sys != null) 'session': sys.session,
     ...extra,
   };
 }

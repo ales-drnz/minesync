@@ -4,7 +4,6 @@
 // this object and call its methods: no IO and no hub directly from widgets.
 import 'dart:async';
 import 'dart:io';
-import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 import 'package:ms_core/ms_core.dart';
@@ -12,212 +11,12 @@ import 'package:ms_minecraft/ms_minecraft.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 
 import 'app_state.dart';
+import 'space_types.dart';
+
+export 'space_types.dart';
 
 /// The app, in the information of the locks it takes to upload.
 const desktopClient = 'minesync-desktop/$minesyncVersion';
-
-// --- probes on the PC --------------------------------------------------------
-
-/// What is in a local folder.
-final class LocalScan {
-  const LocalScan({this.exists = false, this.layout, this.mods = 0, this.disk});
-
-  /// The folder exists.
-  final bool exists;
-
-  /// Minecraft server found (null if the folder does not exist).
-  final ServerLayout? layout;
-
-  /// Number of mods (jars in `mods/`).
-  final int mods;
-
-  /// Space of the disk that holds the folder (or its first existing
-  /// ancestor).
-  final DiskSpace? disk;
-}
-
-/// Reads from the PC (file system, Java, file manager), off the UI thread.
-/// Replaceable in tests.
-class LocalProbe {
-  const LocalProbe();
-
-  /// Snapshots the folder [folder] in an isolate.
-  Future<LocalScan> scan(String folder) => Isolate.run(() => scanFolder(folder));
-
-  /// Space of the disk that will host [path].
-  Future<DiskSpace?> disk(String path) => Isolate.run(() => diskOf(path));
-
-  /// Installed Java runtimes (and those inside [serverRoot]).
-  Future<List<JavaRuntime>> java({String? serverRoot}) =>
-      Isolate.run(() => findJavaRuntimes(serverRoot: serverRoot));
-
-  /// Opens [folder] in the system file manager.
-  Future<void> openFolder(String folder) async {
-    final (cmd, args) = Platform.isWindows
-        ? ('explorer', [folder])
-        : Platform.isMacOS
-        ? ('open', [folder])
-        : ('xdg-open', [folder]);
-    await Process.start(cmd, args, mode: ProcessStartMode.detached);
-  }
-
-  /// Synchronous read of [folder] (runs inside the isolate).
-  static LocalScan scanFolder(String folder) {
-    final exists = Directory(folder).existsSync();
-    if (!exists) return LocalScan(disk: diskOf(folder));
-    final layout = detectServer(folder);
-    var mods = 0;
-    final modsDir = Directory('${layout.workDir}${Platform.pathSeparator}mods');
-    if (modsDir.existsSync()) {
-      for (final e in modsDir.listSync(followLinks: false)) {
-        if (e is File && e.path.toLowerCase().endsWith('.jar')) mods++;
-      }
-    }
-    return LocalScan(exists: true, layout: layout, mods: mods, disk: diskOf(folder));
-  }
-
-  /// Space of the volume of [path], climbing to the first existing folder.
-  static DiskSpace? diskOf(String path) {
-    var d = Directory(path).absolute;
-    for (var i = 0; i < 64 && !d.existsSync(); i++) {
-      final up = d.parent;
-      if (up.path == d.path) break;
-      d = up;
-    }
-    try {
-      return diskSpace(d.path);
-    } on Object {
-      return null;
-    }
-  }
-}
-
-// --- progress and results ----------------------------------------------------
-
-/// Operation on a local copy.
-enum SpaceOp { pull, push, verify }
-
-/// Progress of an operation in progress.
-@immutable
-final class Transfer {
-  const Transfer({
-    required this.op,
-    required this.phase,
-    this.done = 0,
-    this.total = 0,
-    this.files = 0,
-    this.totalFiles = 0,
-    this.bytesPerSecond,
-    this.background = false,
-    this.target,
-  });
-
-  final SpaceOp op;
-
-  /// `start`, `scan`, `download`, `upload`, `commit`, `verify`.
-  final String phase;
-  final int done;
-  final int total;
-  final int files;
-  final int totalFiles;
-
-  /// Recent average speed, null until known.
-  final double? bytesPerSecond;
-
-  /// Automatic prefetch (nobody is waiting for it).
-  final bool background;
-
-  /// Version being downloaded, if known.
-  final int? target;
-
-  /// Completed fraction (0..1), null if indeterminate.
-  double? get fraction => total > 0 ? (done / total).clamp(0.0, 1.0) : null;
-
-  /// Remaining time, if it can be estimated.
-  Duration? get eta {
-    final v = bytesPerSecond;
-    if (v == null || v <= 0 || total <= 0) return null;
-    return Duration(milliseconds: ((total - done).clamp(0, total) / v * 1000).round());
-  }
-}
-
-/// Outcome of the last operation, shown until the user dismisses it.
-sealed class SpaceOutcome {
-  const SpaceOutcome();
-}
-
-final class PullDone extends SpaceOutcome {
-  const PullDone(this.result, {this.background = false});
-  final PullResult result;
-  final bool background;
-}
-
-final class PushDone extends SpaceOutcome {
-  const PushDone(this.result);
-  final PushResult result;
-}
-
-final class VerifyDone extends SpaceOutcome {
-  const VerifyDone(this.files, this.diff);
-
-  /// Files checked.
-  final int files;
-
-  /// Differences from the last sync (empty if all is fine).
-  final ManifestDiff diff;
-}
-
-final class OpFailed extends SpaceOutcome {
-  const OpFailed(this.op, this.error, {this.background = false});
-  final SpaceOp op;
-
-  /// [SyncException], [HubUnreachable], [ApiError] or other.
-  final Object error;
-  final bool background;
-}
-
-/// What the local copy lacks to reach the hub head.
-@immutable
-final class PendingDownload {
-  const PendingDownload({
-    required this.from,
-    required this.to,
-    required this.files,
-    required this.bytes,
-  });
-
-  /// Local version (0 = never synced).
-  final int from;
-  final int to;
-  final int files;
-  final int bytes;
-}
-
-/// Differences of a version compared to the one it starts from.
-@immutable
-final class GenerationDiff {
-  const GenerationDiff({
-    required this.n,
-    required this.parent,
-    required this.files,
-    required this.size,
-    required this.added,
-    required this.changed,
-    required this.removed,
-  });
-
-  final int n;
-  final int parent;
-  final int files;
-  final int size;
-
-  /// Path -> size (for removed files, the size they had).
-  final List<(String, int)> added;
-  final List<(String, int)> changed;
-  final List<(String, int)> removed;
-}
-
-// --- state of a server -------------------------------------------------------
 
 final class SpaceState extends ChangeNotifier {
   SpaceState(this.app, this.id);
@@ -362,16 +161,7 @@ final class SpaceState extends ChangeNotifier {
     final base = LocalState(folder!).loadBase(id);
     final g = await c.generation(id, n: head.n);
     final diff = ManifestDiff(base?.manifest ?? Manifest.empty, g.manifest);
-    var bytes = 0;
-    for (final p in [...diff.added, ...diff.changed]) {
-      bytes += g.manifest[p]!.size;
-    }
-    _pending = PendingDownload(
-      from: base?.n ?? 0,
-      to: head.n,
-      files: diff.added.length + diff.changed.length,
-      bytes: bytes,
-    );
+    _pending = PendingDownload(files: diff.added.length + diff.changed.length);
   }
 
   /// Links the server to [path] (created if missing) and rereads the state.
@@ -626,10 +416,7 @@ final class SpaceState extends ChangeNotifier {
       for (final p in paths) (p, m[p]?.size ?? 0),
     ];
     return GenerationDiff(
-      n: n,
       parent: parentN,
-      files: g.manifest.length,
-      size: g.summary.stats.size,
       added: sized(d.added, g.manifest),
       changed: sized(d.changed, g.manifest),
       removed: sized(d.removed, from),

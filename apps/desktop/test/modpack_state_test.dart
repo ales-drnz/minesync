@@ -11,7 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:minesync_desktop/src/platform/platform.dart';
 import 'package:minesync_desktop/src/state/app_state.dart';
 import 'package:minesync_desktop/src/state/launcher_profile.dart';
-import 'package:minesync_desktop/src/state/space_state.dart';
+import 'package:minesync_desktop/src/state/space_types.dart';
 import 'package:minesync_hub/minesync_hub.dart';
 import 'package:ms_core/ms_core.dart';
 import 'package:ms_minecraft/ms_minecraft.dart';

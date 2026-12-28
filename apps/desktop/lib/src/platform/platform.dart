@@ -13,7 +13,6 @@ const minWindowDesignSize = Size(1024, 700);
 abstract interface class WindowService {
   Future<void> minimize();
   Future<void> toggleMaximize();
-  Future<bool> get isMaximized;
 
   /// Hides the window (the system tray icon stays).
   Future<void> hide();
@@ -115,8 +114,6 @@ final class _InertWindow implements WindowService {
   Future<void> minimize() async {}
   @override
   Future<void> toggleMaximize() async => _max = !_max;
-  @override
-  Future<bool> get isMaximized async => _max;
   @override
   Future<void> hide() async {}
   @override

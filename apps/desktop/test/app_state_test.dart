@@ -86,7 +86,6 @@ void main() {
     await app.connectTo('127.0.0.1:$port');
     await hub.close();
     await until(() => app.connection == Connection.offline);
-    expect(app.offlineSince, isNotNull);
     // same port: the listening socket may take a moment to be released
     for (var i = 0; ; i++) {
       try {
@@ -102,7 +101,8 @@ void main() {
   });
 
   test('theme and language preferences saved', () async {
-    await app.setTheme(app.theme.copyWith(reducedMotion: true, sizeStep: 1));
+    await app.setPref('reducedMotion', true);
+    await app.setPref('sizeStep', 1);
     final again = AppState(
       AppDeps(configDir: '${tmp.path}/config', platform: PlatformServices.inert()),
     );
@@ -156,9 +156,7 @@ void main() {
     expect(r.generations, 0);
     await until(() => app.events.any((e) => e.type == EventType.gc));
     // effective server settings (factory defaults)
-    expect(app.details(sp.id), isNull);
     await app.loadDetails(sp.id);
     expect(app.sessionSettings(sp.id).autosaveMinutes, 5);
-    expect(app.details(sp.id)!.settings, isNotNull);
   });
 }

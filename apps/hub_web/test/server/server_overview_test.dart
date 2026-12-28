@@ -4,7 +4,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minesync_hub_web/src/l10n/l10n.dart';
-import 'package:minesync_hub_web/src/pages/server/overview_tab.dart' show RankRow;
+import 'package:minesync_hub_web/src/pages/server/widgets/rank_row.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
 

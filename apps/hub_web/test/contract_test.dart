@@ -404,10 +404,8 @@ void main() {
     expect(zip.headers['content-type'], contains('application/zip'));
 
     final f = await member.packFile(id);
-    expect(f!.loader, 'fabric');
-    expect(f.byFile['create-6.0.8.jar']!.side, 'both');
+    expect(f!.byFile['create-6.0.8.jar']!.side, 'both');
     expect(f.byFile['tweaks.jar']!.side, 'server');
-    expect(f.byFile['tweaks.jar']!.source, 'manual');
   });
 
   test('events: pages before and after, live stream', () async {

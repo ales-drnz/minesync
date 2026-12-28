@@ -179,9 +179,6 @@ final class DesktopWindow with WindowListener implements WindowService {
   }
 
   @override
-  Future<bool> get isMaximized => windowManager.isMaximized();
-
-  @override
   Future<void> hide() async {
     if (trayAvailable()) {
       await windowManager.hide();

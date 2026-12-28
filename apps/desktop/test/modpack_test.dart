@@ -3,25 +3,33 @@
 // change with the check, player pack (old, Prism missing, vanilla), dialogs
 // and goldens.
 import 'dart:async';
+import 'dart:io';
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minesync_desktop/src/l10n/l10n.dart';
-import 'package:minesync_desktop/src/screens/modpack.dart';
-import 'package:minesync_desktop/src/screens/modpack_dialogs.dart';
+import 'package:minesync_desktop/src/screens/lazy_rows.dart';
+import 'package:minesync_desktop/src/screens/modpack/apply_dialogs.dart';
+import 'package:minesync_desktop/src/screens/modpack/installed_list.dart';
+import 'package:minesync_desktop/src/screens/modpack/mod_detail.dart';
+import 'package:minesync_desktop/src/screens/modpack/mod_dialogs.dart';
+import 'package:minesync_desktop/src/screens/modpack/mod_labels.dart';
+import 'package:minesync_desktop/src/screens/modpack/retarget_panel.dart';
 import 'package:minesync_desktop/src/state/app_state.dart';
-import 'package:minesync_desktop/src/state/space_state.dart';
+import 'package:minesync_desktop/src/state/space_types.dart';
 import 'package:ms_minecraft/ms_minecraft.dart' show ServerLayout;
 import 'package:ms_modpack/io.dart' show ModIncompat, ModsIncompatible;
 import 'package:ms_modpack/ms_modpack.dart';
 import 'package:ms_ui/ms_ui.dart';
 
 import 'home_test.dart' show homeSpaces;
+import 'home_test.dart' show savingSpaces;
 import 'support/app_harness.dart';
 import 'support/finders.dart';
 import 'support/modpack_fakes.dart';
+import 'support/rebuilds.dart';
 
 PackMod mod(
   String name, {
@@ -555,6 +563,213 @@ void main() {
     );
   });
 
+  testWidgets('search: install, already there, not for this loader', (t) async {
+    await pumpApp(t, modState(), size: _big);
+    Finder row(String title) =>
+        find.byWidgetPredicate((w) => w is MsListRow && w.title == title, description: title);
+    Finder inRow(String title, Finder f) => find.descendant(of: row(title), matching: f);
+    expect(inRow('Waystones', msButton('Installa')), findsOneWidget);
+    expect(inRow('Balm', msButton('Installa')), findsNothing);
+    expect(inRow('Mekanism', msButton('Installa')), findsNothing);
+  });
+
+  testWidgets('Modrinth unreachable: said once, the installed mods stay', (t) async {
+    await pumpApp(t, modState(modrinthDown: true), size: _big);
+    expect(
+      find.byWidgetPredicate((w) => w is MsAlert && w.title == 'Modrinth non risponde'),
+      findsWidgets,
+    );
+    expect(find.byWidgetPredicate((w) => w is MsListRow && w.title == 'Create'), findsWidgets);
+  });
+
+  testWidgets('apply in progress: which mod and how far, no second apply', (t) async {
+    await pumpApp(
+      t,
+      modState(
+        search: false,
+        apply: const Applying(
+          'download',
+          done: 3 << 20,
+          total: 4 << 20,
+          current: 'Farmers Delight',
+        ),
+      ),
+      size: _big,
+    );
+    expect(msTextContaining('Farmers Delight'), findsWidgets);
+    expect(t.widgetList<MsProgress>(find.byType(MsProgress)).map((p) => p.value), contains(.75));
+    for (final b in t.widgetList<MsButton>(msButton('Applica e carica sull\'hub'))) {
+      expect(b.onPressed, isNull);
+    }
+  });
+
+  testWidgets('change version or loader: ready, blocking and by hand; «Cambia…» asks', (t) async {
+    final s = modState(dirty: false, search: false);
+    RetargetPanel.debugReport = _report(s.modpack('creativo').base!);
+    await pumpApp(t, s, size: _big);
+    await t.tap(msButton('Cambia versione o loader…'));
+    await t.pump(const Duration(milliseconds: 400));
+    expect(msTextContaining('6 pronte per 1.21.1'), findsWidgets);
+    expect(msTextContaining('2 bloccano'), findsWidgets);
+    expect(msTextContaining('1 da controllare manualmente'), findsWidgets);
+    expect(msButton('Avvisami quando sono pronte'), findsOneWidget);
+    await t.tap(msButton('Cambia e rimuovi 2 mod…'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.byType(LoaderChangeDialog), findsOneWidget);
+    await t.tap(msButton('Resta su Fabric'));
+    await t.pump(const Duration(milliseconds: 400));
+    expect(s.modpack('creativo').dirty, isFalse);
+  });
+
+  testWidgets('player pack without Prism: download it, look again, or export', (t) async {
+    final s = modState(client: true, dirty: false, prism: false);
+    await pumpApp(t, s, size: _big);
+    expect(msButton('Apri in Prism'), findsNothing);
+    expect(msButton('Esporta il file .mrpack…'), findsOneWidget);
+    expect(msButton('Cerca di nuovo'), findsOneWidget);
+    await t.tap(msButton('Scarica Prism Launcher'));
+    await t.pump();
+    expect((s.modpackEnv.tools as FakeTools).opened.single, contains('prismlauncher.org'));
+  });
+
+  testWidgets('player pack of a vanilla server: only the address to copy', (t) async {
+    await pumpApp(
+      t,
+      modState(
+        client: true,
+        dirty: false,
+        pack: Pack(name: 'Creativo', mcVersion: '1.21.4', loader: Loader.vanilla),
+      ),
+      size: _big,
+    );
+    expect(
+      find.textContaining('è vanilla: niente da installare', findRichText: true),
+      findsOneWidget,
+    );
+    expect(msButton('Copia indirizzo'), findsOneWidget);
+    expect(msButton('Apri in Prism'), findsNothing);
+  });
+
+  group('dialogs: what they say and answer', () {
+    final b = basePack();
+    Future<(T, Set<String>)> ask<T>(
+      WidgetTester t,
+      Future<T> Function(BuildContext) open,
+      String press, {
+      Future<void> Function()? before,
+    }) async {
+      await pumpApp(t, modState(dirty: false, search: false));
+      final r = open(t.element(find.byType(MsSidebar)));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+      final rows = {
+        for (final w in t.widgetList<MsListRow>(
+          find.descendant(of: find.byType(MsDialog), matching: find.byType(MsListRow)),
+        ))
+          '${w.title}: ${w.meta}',
+      };
+      await before?.call();
+      await t.tap(msButton(press));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+      return (await r, rows);
+    }
+
+    testWidgets('dependencies: listed, added together', (t) async {
+      final waystones = mod('Waystones', version: '21.1.25', requires: ['BALMBALM']);
+      final balm = mod('Balm', project: 'BALMBALM', version: '21.0.46', auto: true);
+      Future<bool> open(BuildContext c) => showAddDialog(
+        c,
+        AddPlan(
+          projectId: waystones.projectId!,
+          mod: waystones,
+          dependencies: [balm],
+          satisfied: [fabricApi],
+        ),
+        name: 'Waystones',
+        loader: Loader.fabric,
+        mcVersion: '1.21.1',
+      );
+      final (yes, rows) = await ask(t, open, 'Aggiungi le 2 mod');
+      expect(yes, isTrue);
+      expect(rows, contains('Balm 21.0.46: obbligatoria per Waystones'));
+      expect(rows, contains('Fabric API: obbligatoria, già presente: la 0.116.6 è compatibile'));
+      expect((await ask(t, open, 'Annulla')).$1, isFalse);
+    });
+
+    testWidgets('update that cannot be installed: stay or hide it', (t) async {
+      Future<BlockedUpdateChoice> open(BuildContext c) =>
+          showBlockedUpdateDialog(c, sampleUpdates(b)[2], name: (_) => 'Sodium');
+      expect((await ask(t, open, 'Resta su 1.8.8')).$1, BlockedUpdateChoice.stay);
+      expect((await ask(t, open, 'Nascondi questo aggiornamento')).$1, BlockedUpdateChoice.hide);
+    });
+
+    testWidgets('someone plays: queued unless the switch is turned off', (t) async {
+      Future<bool> open(BuildContext c) => showLockedApplyDialog(
+        c,
+        holder: 'bob',
+        server: 'Survival',
+        changes: 3,
+        next: 129,
+        since: '48 min',
+        online: 2,
+      );
+      expect((await ask(t, open, 'Attendi')).$1, isTrue);
+      final (queued, _) = await ask(
+        t,
+        open,
+        'Attendi',
+        before: () async {
+          await t.tap(find.descendant(of: find.byType(MsDialog), matching: find.byType(MsSwitch)));
+          await t.pump();
+        },
+      );
+      expect(queued, isFalse);
+    });
+
+    testWidgets('CurseForge: opens the page; a wrong file is refused', (t) async {
+      final dir = Directory.systemTemp.createTempSync('ms_cf');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final wrong = File('${dir.path}/other.jar')..writeAsStringSync('not that one');
+      final cf = tweaks.copyWith(
+        name: 'Torri Antiche',
+        source: PackSource.curseforge,
+        curseforge: const CurseForgeRef(pageUrl: 'https://www.curseforge.com/x'),
+      );
+      final s = modState(dirty: false, search: false);
+      await pumpApp(t, s);
+      unawaited(
+        showCurseForgeDialog(
+          t.element(find.byType(MsSidebar)),
+          cf,
+          root: dir.path,
+          loader: Loader.fabric,
+          mcVersion: '1.21.1',
+        ),
+      );
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+      await t.tap(msButton('Apri la pagina su CurseForge'));
+      expect((s.modpackEnv.tools as FakeTools).opened.single, 'https://www.curseforge.com/x');
+      await t.enterText(
+        find.descendant(of: find.byType(MsDialog), matching: find.byType(EditableText)),
+        wrong.path,
+      );
+      await t.runAsync(() async {
+        await t.tap(msButton('Usa il file'));
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await t.pump();
+      expect(
+        find.textContaining('l\'impronta non corrisponde', findRichText: true),
+        findsOneWidget,
+      );
+      expect(find.byType(CurseForgeDialog), findsOneWidget);
+      expect(dir.listSync(), hasLength(1), reason: 'nothing copied');
+    });
+  });
+
   group('golden', () {
     testWidgets('Mods tab with changes and search', (t) async {
       await expectAppGolden(t, 'modpack_mods', modState(), size: _big);
@@ -767,6 +982,42 @@ void main() {
         (c) => showModDetailDialog(c, AppStateScope.read(c).modpack('creativo'), tweaks.key),
       );
     });
+  });
+
+  testWidgets('mods: read-only because someone is saving', (t) async {
+    final s = modState(space: 'survival')..debugSet(spaces: savingSpaces());
+    await pumpApp(t, s, size: const Size(1280, 2400));
+    expect(find.textContaining('sta giocando', findRichText: true), findsNothing);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is MsAlert && w.title.startsWith('${homeSpaces().first.lock!.name} sta salvando'),
+      ),
+      findsOneWidget,
+    );
+    expect(msButton('Applica quando ${homeSpaces().first.lock!.name} ha finito'), findsOneWidget);
+  });
+
+  testWidgets('400 installed mods', (t) async {
+    final b = basePack();
+    final m = b.mods.first;
+    final many = b.copyWith(
+      mods: [
+        for (var i = 0; i < 400; i++)
+          m.copyWith(name: 'Mod ${1000 + i}', path: 'mods/m$i.jar', projectId: 'P$i'),
+      ],
+    );
+    await pumpApp(t, modState(pack: many, dirty: false, search: false));
+    await t.pump();
+    final rows = find.byType(ModRow, skipOffstage: false);
+    expect(rows, findsNWidgets(LazyRows.step));
+    // search and filters still look at all of them
+    await t.enterText(find.byType(EditableText).first, 'mod 1399');
+    await t.pump();
+    expect(rows, findsOneWidget);
+    await t.enterText(find.byType(EditableText).first, '');
+    await t.pump();
+    await scrollToEnd(t, rows);
+    expect(rows, findsNWidgets(400));
   });
 }
 

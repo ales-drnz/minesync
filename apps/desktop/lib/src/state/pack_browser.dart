@@ -25,15 +25,7 @@ enum PackSort {
 /// Loaders that can be filtered (those of MineSync servers).
 const packLoaders = [Loader.fabric, Loader.quilt, Loader.neoforge, Loader.forge];
 
-/// The loader of a result, from its categories.
-Loader? hitLoader(MrSearchHit h) {
-  for (final l in packLoaders) {
-    if (h.categories.contains(mrLoader(l))) return l;
-  }
-  return null;
-}
-
-/// All the loaders of a result.
+/// The loaders of a result, from its categories.
 List<Loader> hitLoaders(MrSearchHit h) => [
   for (final l in packLoaders)
     if (h.categories.contains(mrLoader(l))) l,

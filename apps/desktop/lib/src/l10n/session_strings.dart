@@ -363,7 +363,6 @@ final class _It implements SessionStrings {
     'crashed' =>
       '[MineSync] Il server si è chiuso in modo imprevisto (codice ${a.firstOrNull ?? '?'})',
     'stopping' => '[MineSync] Arresto: salvataggio, caricamento sull\'hub e rilascio del server',
-    'recovered' => '[MineSync] Modifiche locali in sospeso caricate',
     _ => '[MineSync]',
   };
   @override
@@ -652,7 +651,6 @@ final class _En implements SessionStrings {
     'uploaded' => '[MineSync] Saved to the hub',
     'crashed' => '[MineSync] The server closed unexpectedly (code ${a.firstOrNull ?? '?'})',
     'stopping' => '[MineSync] Stopping: saving, uploading to the hub and freeing the server',
-    'recovered' => '[MineSync] Pending local changes uploaded',
     _ => '[MineSync]',
   };
   @override

@@ -159,10 +159,6 @@ class FakeHubApi implements HubApi {
       });
 
   @override
-  Future<Generation> generation(String id, {int? n}) =>
-      _r('generation $id $n', () => _missing('generation'));
-
-  @override
   Future<GenerationChanges> diff(String id, int n, {int? limit}) =>
       _r('diff $id $n', () => diffs[(id, n)] ?? _missing('diff'));
 

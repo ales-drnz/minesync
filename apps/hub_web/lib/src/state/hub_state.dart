@@ -94,9 +94,6 @@ final class HubState extends ChangeNotifier {
   int? _latencyMs;
   int? get latencyMs => _latencyMs;
 
-  DateTime? _offlineSince;
-  DateTime? get offlineSince => _offlineSince;
-
   /// Last error (for messages and the access denied page).
   Object? _lastError;
   Object? get lastError => _lastError;
@@ -210,7 +207,6 @@ final class HubState extends ChangeNotifier {
       _hub = info;
       final wasOnline = online;
       _connection = HubConnection.online;
-      _offlineSince = null;
       _lastError = null;
       if (!wasOnline) {
         await Future.wait([refreshSpaces(), _loadRecentEvents()]);
@@ -239,7 +235,6 @@ final class HubState extends ChangeNotifier {
   }
 
   void _setOffline(Object e) {
-    if (_connection != HubConnection.offline) _offlineSince = deps.clock();
     _connection = HubConnection.offline;
     _lastError = e;
     _stopLive();
@@ -379,7 +374,6 @@ final class HubState extends ChangeNotifier {
     List<HubEvent>? events,
     bool? eventsMore,
     Object? lastError,
-    DateTime? offlineSince,
   }) {
     if (connection != null) _connection = connection;
     if (hub != null) _hub = hub;
@@ -395,7 +389,6 @@ final class HubState extends ChangeNotifier {
     }
     if (eventsMore != null) _eventsMore = eventsMore;
     if (lastError != null) _lastError = lastError;
-    if (offlineSince != null) _offlineSince = offlineSince;
     _notify();
   }
 

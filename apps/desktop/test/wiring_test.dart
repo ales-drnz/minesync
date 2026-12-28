@@ -2,10 +2,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show Size;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:minesync_desktop/src/dialogs/app_dialogs.dart' show UpdateReadyDialog, UpdateStage;
+import 'package:minesync_desktop/src/dialogs/update_dialog.dart';
 import 'package:minesync_desktop/src/platform/platform.dart';
+import 'package:minesync_desktop/src/platform/tray_status.dart';
 import 'package:ms_ui/ms_ui.dart';
 
+import 'home_test.dart' show homeSpaces, homeState, savingSpaces;
 import 'support/app_harness.dart';
 
 final class _Updates extends ChangeNotifier implements UpdateService {
@@ -32,8 +34,6 @@ final class _Window implements WindowService {
   Future<void> minimize() async {}
   @override
   Future<void> toggleMaximize() async {}
-  @override
-  Future<bool> get isMaximized async => false;
   @override
   Future<void> hide() async {}
   @override
@@ -169,5 +169,15 @@ void main() {
     expect(w.handler, isNotNull);
     // without a session it closes right away
     expect(await w.handler!(), isTrue);
+  });
+
+  test('tray: someone who is only saving is not playing', () {
+    final s = homeState()..debugSet(spaces: savingSpaces());
+    s.config.hub = 'https://hub.example';
+    final (_, menu) = trayContent(s, onOpen: () {}, onQuit: () {});
+    expect(
+      menu.map((a) => a.label),
+      contains('Survival: ${homeSpaces().first.lock!.name}, salvataggio'),
+    );
   });
 }

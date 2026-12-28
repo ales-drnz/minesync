@@ -14,7 +14,10 @@ import '../../../state/hub_state.dart';
 import '../../../widgets/page.dart';
 import '../admin_data.dart';
 import '../admin_dialogs.dart';
-import '../admin_widgets.dart';
+import '../widgets/disk_level.dart';
+import '../widgets/section_panel.dart';
+import '../widgets/setting_inputs.dart';
+import '../widgets/setting_row.dart';
 
 class HistorySection extends StatefulWidget {
   const HistorySection({super.key, this.previewDelay = const Duration(milliseconds: 400)});
@@ -152,7 +155,6 @@ class _HistorySectionState extends State<HistorySection> {
     String gens(Object? v) => '$v';
     return SectionPanel(
       title: s.historyTitle,
-      icon: MsIcons.history,
       lead: s.historyLead,
       children: [
         const _DiskRow(),

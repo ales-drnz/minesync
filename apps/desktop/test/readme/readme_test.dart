@@ -10,7 +10,6 @@ import '../history_test.dart' show historyState;
 import '../home_test.dart' show homeState;
 import '../modpack_test.dart' show modState;
 import '../server_test.dart' show serverState;
-import '../session_screen_test.dart' show reachablePort, sessionAppState;
 import '../support/app_harness.dart';
 import '../support/session_fixtures.dart';
 

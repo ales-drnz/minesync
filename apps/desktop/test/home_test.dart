@@ -3,17 +3,17 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:minesync_desktop/src/screens/common.dart' show eventBadgeKind;
-import 'package:minesync_desktop/src/screens/screens.dart';
+import 'package:minesync_desktop/src/dialogs/gc_dialog.dart';
+import 'package:minesync_desktop/src/screens/common.dart';
+import 'package:minesync_desktop/src/screens/new_server/new_server_screen.dart';
 import 'package:minesync_desktop/src/state/app_state.dart';
-import 'package:minesync_desktop/src/state/space_state.dart';
+import 'package:minesync_desktop/src/state/space_types.dart';
 import 'package:ms_minecraft/ms_minecraft.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
 
 import 'support/app_harness.dart';
 import 'support/finders.dart';
-import 'support/space_fakes.dart';
 
 /// Sample activity (the oldest first).
 List<HubEvent> sampleEvents() {
@@ -128,6 +128,21 @@ List<SpaceSummary> homeSpaces() {
     ),
   ];
 }
+
+/// Survival held by [who] (alice unless said) only to upload.
+List<SpaceSummary> savingSpaces({Me? who}) => [
+  for (final sp in homeSpaces())
+    sp.id == 'survival'
+        ? SpaceSummary.fromJson({
+            ...sp.toJson(),
+            'lock': {
+              ...sp.lock!.toJson(),
+              if (who != null) ...{'memberId': who.id, 'name': who.name},
+              'info': const LockInfo(action: 'push').toJson(),
+            },
+          })
+        : sp,
+];
 
 AppState homeState({bool admin = true, bool fullDisk = true}) => testState(
   setup: (s) {
@@ -252,10 +267,7 @@ void main() {
     final s = homeState();
     await pumpApp(t, s);
     expect(msTextContaining('Disco dell\'hub quasi pieno'), findsOneWidget);
-    s.debugSet(
-      connection: Connection.offline,
-      offlineSince: sampleNow.subtract(const Duration(seconds: 40)),
-    );
+    s.debugSet(connection: Connection.offline);
     await t.pump();
     expect(msText('Offline: hub non raggiungibile'), findsOneWidget);
   });
@@ -459,10 +471,22 @@ void main() {
   testWidgets('offline home, light theme: golden', (t) async {
     final s = homeState(fullDisk: false);
     s.config.prefs['theme'] = 'light';
-    s.debugSet(
-      connection: Connection.offline,
-      offlineSince: sampleNow.subtract(const Duration(seconds: 40)),
-    );
+    s.debugSet(connection: Connection.offline);
     await expectAppGolden(t, 'home_offline_light', s, size: const Size(1280, 1400), dprs: [1.0]);
+  });
+
+  testWidgets('home and sidebar: saving, nothing to join', (t) async {
+    Finder lock(String label) => find.byWidgetPredicate((w) => w is MsLock && w.label == label);
+    final s = homeState();
+    await pumpApp(t, s);
+    expect(lock('In gioco'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^Survival.*, In gioco')), findsOneWidget);
+    s.debugSet(spaces: savingSpaces());
+    await t.pump();
+    expect(lock('In gioco'), findsNothing);
+    expect(lock('Salvataggio'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^Survival.*, Salvataggio')), findsOneWidget);
+    expect(msButton('Copia indirizzo'), findsNothing);
+    expect(msTextContaining('online'), findsNothing);
   });
 }

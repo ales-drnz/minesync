@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minesync_desktop/src/platform/autostart.dart';
+import 'package:ms_minecraft/ms_minecraft.dart' show HostOs;
 
 void main() {
   late Directory home;

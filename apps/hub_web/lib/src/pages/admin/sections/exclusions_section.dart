@@ -10,7 +10,8 @@ import '../../../shell/feedback.dart';
 import '../../../state/hub_state.dart';
 import '../../../widgets/page.dart';
 import '../admin_data.dart';
-import '../admin_widgets.dart';
+import '../widgets/section_panel.dart';
+import '../widgets/setting_row.dart';
 
 class ExclusionsSection extends StatefulWidget {
   const ExclusionsSection({super.key});
@@ -239,7 +240,6 @@ class _ExclusionsSectionState extends State<ExclusionsSection> {
     );
     return SectionPanel(
       title: b.exTitle,
-      icon: MsIcons.filter,
       children: [
         MsText(b.exLead, tone: MsTextTone.secondary),
         Padding(

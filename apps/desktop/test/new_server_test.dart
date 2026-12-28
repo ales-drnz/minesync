@@ -156,6 +156,51 @@ void main() {
     expect(msButton('Riprova'), findsOneWidget);
   });
 
+  testWidgets('creation: what is being done, no way to press anything twice', (t) async {
+    await pumpApp(
+      t,
+      nsState(
+        step: NsStep.create,
+        tasks: {
+          NsTask.server: NsTaskState.done,
+          NsTask.mods: NsTaskState.running,
+          NsTask.hub: NsTaskState.pending,
+          NsTask.push: NsTaskState.pending,
+        },
+      ),
+    );
+    expect(msText('Creazione di Avventura…'), findsOneWidget);
+    for (final task in [
+      'Installazione del server',
+      'Mod da Modrinth',
+      'Server sull\'hub',
+      'Primo caricamento sull\'hub',
+    ]) {
+      expect(find.byWidgetPredicate((w) => w is MsListRow && w.title == task), findsOneWidget);
+    }
+    expect(t.widget<MsProgress>(find.byType(MsProgress)).value, .58);
+    expect(msText('Chunky'), findsOneWidget);
+    expect(msButton('Riprova'), findsNothing);
+  });
+
+  testWidgets('done: from here to the server or to its mods', (t) async {
+    for (final (label, route) in <(String, AppRoute)>[
+      ('Vai al server', const ServerRoute('avventura')),
+      ('Aggiungi mod', const ModpackRoute('avventura')),
+    ]) {
+      final s = nsState(
+        step: NsStep.create,
+        tasks: {for (final k in NsTask.values) k: NsTaskState.done},
+        done: true,
+      );
+      await pumpApp(t, s);
+      expect(msText('Avventura è pronto'), findsOneWidget);
+      await t.tap(msButton(label));
+      await t.pump();
+      expect(s.route, route);
+    }
+  });
+
   group('golden', () {
     testWidgets('origin', (t) async {
       await expectAppGolden(t, 'new_server_origin', nsState());

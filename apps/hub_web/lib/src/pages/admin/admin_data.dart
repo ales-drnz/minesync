@@ -79,27 +79,19 @@ final class AdminData extends ChangeNotifier {
   /// Details of the servers (own values), loaded with [loadDetails].
   Map<String, SpaceDetails>? details;
 
-  bool _loading = false;
-  bool get loading => _loading;
   bool _disposed = false;
   int _lastSeq = 0;
 
   // --- loading --------------------------------------------------------------
 
   /// Loads everything in parallel; a piece that fails does not stop the others.
-  Future<void> load() async {
-    _loading = true;
-    _notify();
-    await Future.wait([
-      reloadSettings(),
-      reloadMembers(),
-      reloadTelegram(),
-      reloadUsage(),
-      reloadSystem(),
-    ]);
-    _loading = false;
-    _notify();
-  }
+  Future<void> load() => Future.wait([
+    reloadSettings(),
+    reloadMembers(),
+    reloadTelegram(),
+    reloadUsage(),
+    reloadSystem(),
+  ]);
 
   Future<void> _get<T>(
     Future<T> Function() f,
@@ -227,12 +219,6 @@ final class AdminData extends ChangeNotifier {
   /// Fields waiting to be saved.
   int get pending => _draft.values.fold(0, (n, m) => n + m.length);
 
-  /// Fields waiting, as `section.field` keys.
-  List<String> get pendingKeys => [
-    for (final s in _draft.entries)
-      for (final f in s.value.keys) '${s.key}.$f',
-  ];
-
   Map<String, Object?> _savedSection(String section) {
     if (section == telegramSection) {
       final t = telegram?.settings ?? const TelegramSettings();
@@ -286,8 +272,6 @@ final class AdminData extends ChangeNotifier {
     if (d != null && d.containsKey(field)) return d[field];
     return saved(section, field);
   }
-
-  T valueOf<T>(String section, String field) => value(section, field) as T;
 
   bool isDraft(String section, String field) => _draft[section]?.containsKey(field) ?? false;
 

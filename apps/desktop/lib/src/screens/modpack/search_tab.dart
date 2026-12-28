@@ -1,0 +1,240 @@
+// Mods to add: the Modrinth search and the file from this PC.
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+import 'package:ms_modpack/ms_modpack.dart';
+import 'package:ms_protocol/ms_protocol.dart';
+import 'package:ms_ui/ms_ui.dart';
+
+import '../../l10n/l10n.dart';
+import '../../state/app_state.dart';
+import '../common.dart';
+import 'mod_dialogs.dart';
+import 'mod_labels.dart';
+
+/// «From file…»: file path (like the server folder in the settings),
+/// side defaulting to server only.
+Future<void> showAddJarDialog(BuildContext context, ModpackController mp) => showMsDialog<void>(
+  context: context,
+  builder: (_) => _AddJarDialog(mp: mp),
+);
+
+class _AddJarDialog extends StatefulWidget {
+  const _AddJarDialog({required this.mp});
+  final ModpackController mp;
+
+  @override
+  State<_AddJarDialog> createState() => _AddJarDialogState();
+}
+
+class _AddJarDialogState extends State<_AddJarDialog> {
+  final _path = TextEditingController();
+  var _side = PackSide.server;
+  String? _error;
+
+  @override
+  void dispose() {
+    _path.dispose();
+    super.dispose();
+  }
+
+  Future<void> _add() async {
+    final path = _path.text.trim();
+    if (path.isEmpty) return;
+    try {
+      await widget.mp.addJar(path, side: _side);
+      if (mounted) Navigator.of(context).pop();
+    } on Object catch (e) {
+      setState(() => _error = '$e');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.s.modpack;
+    return MsDialog(
+      title: s.addJar.replaceAll('…', ''),
+      icon: const MsIcon(MsIcons.plus),
+      onDismiss: () => Navigator.of(context).pop(),
+      body: MsStack(
+        gap: 12,
+        children: [
+          MsField(
+            label: s.cfPath,
+            error: _error,
+            child: MsTextInput(
+              controller: _path,
+              mono: true,
+              autofocus: true,
+              error: _error != null,
+            ),
+          ),
+          MsField(
+            label: s.whereLabel,
+            help: s.whereHint,
+            child: MsSegmented<PackSide>(
+              semanticLabel: s.whereLabel,
+              value: _side,
+              segments: sideSegments(s),
+              onChanged: (v) => setState(() => _side = v),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        MsButton(label: context.s.actions.cancel, onPressed: () => Navigator.of(context).pop()),
+        MsButton(label: s.addButton(1), variant: MsButtonVariant.primary, onPressed: _add),
+      ],
+    );
+  }
+}
+
+class SearchPanel extends StatefulWidget {
+  const SearchPanel({super.key, required this.mp, required this.space});
+  final ModpackController mp;
+  final SpaceSummary space;
+
+  @override
+  State<SearchPanel> createState() => _SearchPanelState();
+}
+
+class _SearchPanelState extends State<SearchPanel> {
+  late final _q = TextEditingController(text: widget.mp.query);
+  Timer? _debounce;
+  String? _busy;
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _q.dispose();
+    super.dispose();
+  }
+
+  void _changed(String v) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 350), () => unawaited(widget.mp.search(v)));
+  }
+
+  Future<void> _install(SearchHitView h) async {
+    final mp = widget.mp;
+    final d = mp.draft!;
+    setState(() => _busy = h.hit.projectId);
+    try {
+      final plan = await mp.planAddition(h.hit.projectId);
+      if (!mounted) return;
+      setState(() => _busy = null);
+      if (plan.ok && plan.dependencies.isEmpty && plan.satisfied.isEmpty) {
+        mp.add(plan);
+        return;
+      }
+      final ok = await showAddDialog(
+        context,
+        plan,
+        name: h.hit.title,
+        loader: d.loader,
+        mcVersion: d.mcVersion,
+      );
+      if (ok) mp.add(plan);
+    } on Object catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = null);
+      toast(context, context.s.modpack.searchDown, text: '$e', tone: MsToastTone.err);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.s.modpack;
+    final mp = widget.mp;
+    final d = mp.draft!;
+    final ln = loaderLabel(context, d.loader);
+    return MsPanel(
+      title: s.searchTitle(ln, d.mcVersion),
+      // the only place mods are added from: Modrinth, or a separately
+      // downloaded file
+      actions: [
+        MsButton(
+          label: s.addJar,
+          size: MsButtonSize.sm,
+          variant: MsButtonVariant.ghost,
+          icon: const MsIcon(MsIcons.plus),
+          onPressed: () => showAddJarDialog(context, mp),
+        ),
+      ],
+      child: MsStack(
+        gap: 12,
+        children: [
+          MsTextInput(
+            controller: _q,
+            placeholder: s.searchPlaceholder,
+            semanticLabel: s.searchLabel,
+            onChanged: _changed,
+            onSubmitted: (v) => unawaited(mp.search(v)),
+          ),
+          MsRow(
+            gap: 8,
+            children: [
+              MsSelect<MrSearchIndex>(
+                semanticLabel: s.sortLabel,
+                value: mp.sort,
+                options: [
+                  MsSelectOption(value: MrSearchIndex.relevance, label: s.sortRelevance),
+                  MsSelectOption(value: MrSearchIndex.downloads, label: s.sortDownloads),
+                  MsSelectOption(value: MrSearchIndex.updated, label: s.sortUpdated),
+                ],
+                onChanged: (v) => mp.sort = v,
+              ),
+            ],
+          ),
+          MsSwitch(
+            value: mp.onlyCompatible,
+            label: s.onlyCompatible(widget.space.name),
+            description: s.onlyCompatibleHint([ln, ?d.loaderVersion].join(' '), d.mcVersion),
+            onChanged: (v) => mp.onlyCompatible = v,
+          ),
+          if (mp.modrinthDown && mp.results.isEmpty)
+            MsEmptyState(
+              title: s.searchDown,
+              text: s.searchDownText,
+              art: const MsArt(MsArts.crackedBlock),
+              error: true,
+              action: MsButton(label: context.s.actions.retry, onPressed: mp.retryModrinth),
+            )
+          else if (mp.searching && mp.results.isEmpty)
+            const MsRow(children: [MsSpinner()])
+          else if (mp.query.isEmpty)
+            MsText.small(s.searchEmpty, tone: MsTextTone.secondary)
+          else if (mp.results.isEmpty)
+            MsText.small(s.searchNone, tone: MsTextTone.secondary)
+          else
+            MsList(
+              children: [
+                for (final h in mp.results)
+                  MsListRow(
+                    title: h.hit.title,
+                    meta: s.hitMeta(h.hit.author, s.downloads(h.hit.downloads), h.hit.description),
+                    // states, not attributes: pills as in the rest of the app
+                    trail: h.installed
+                        ? MsPill(s.chipInstalled, tone: MsStatusTone.ok)
+                        : !h.fits
+                        ? MsPill(
+                            h.loaders.isNotEmpty &&
+                                    !h.loaders.any(compatibleLoaders(d.loader).contains)
+                                ? s.notFor(ln)
+                                : s.notFor(d.mcVersion),
+                          )
+                        : MsButton(
+                            label: _busy == h.hit.projectId ? s.installing : s.install,
+                            size: MsButtonSize.sm,
+                            loading: _busy == h.hit.projectId,
+                            onPressed: _busy != null ? null : () => _install(h),
+                          ),
+                  ),
+              ],
+            ),
+          if (!mp.onlyCompatible) MsText.small(s.searchHint, tone: MsTextTone.secondary),
+        ],
+      ),
+    );
+  }
+}

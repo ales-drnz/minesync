@@ -15,11 +15,11 @@ import '../../state/hub_state.dart';
 import '../../widgets/lock_view.dart';
 import '../../widgets/page.dart';
 import '../not_found_page.dart';
-import 'history_tab.dart';
-import 'mods_tab.dart';
-import 'overview_tab.dart';
-import 'players_tab.dart';
-import 'server_admin_tab.dart';
+import 'admin/server_admin_tab.dart';
+import 'history/history_tab.dart';
+import 'mods/mods_tab.dart';
+import 'overview/overview_tab.dart';
+import 'players/players_tab.dart';
 import 'server_data.dart';
 
 class ServerPage extends StatelessWidget {

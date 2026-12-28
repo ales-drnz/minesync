@@ -2,7 +2,6 @@
 // bold parts, copy to clipboard, error texts.
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:ms_core/ms_core.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
 
@@ -149,56 +148,20 @@ class RichLine extends StatelessWidget {
   );
 }
 
-/// Server tabs: Overview, Session, Mods, History.
-enum ServerTab { overview, mods, history }
-
-class ServerTabs extends StatelessWidget {
-  const ServerTabs({super.key, required this.space, required this.current});
-
-  final String space;
-  final ServerTab current;
-
-  @override
-  Widget build(BuildContext context) {
-    final app = AppStateScope.of(context);
-    final s = context.s.server;
-    final sp = app.space(space);
-    final head = sp?.head?.n;
-    return MsTabs<ServerTab>(
-      semanticLabel: s.tabsLabel,
-      value: current,
-      tabs: [
-        MsTab(value: ServerTab.overview, label: s.tabOverview, icon: const MsIcon(MsIcons.server)),
-        if (sp?.profile != Profile.generic)
-          MsTab(
-            value: ServerTab.mods,
-            label: context.s.modpack.tab,
-            icon: const MsIcon(MsIcons.mods),
-            count: (sp?.world?.mods ?? 0) > 0 ? '${sp!.world!.mods}' : null,
-          ),
-        MsTab(
-          value: ServerTab.history,
-          label: s.tabHistory,
-          icon: const MsIcon(MsIcons.history),
-          count: head?.toString(),
-        ),
-      ],
-      onChanged: (t) => app.go(switch (t) {
-        ServerTab.overview => ServerRoute(space),
-        ServerTab.mods => ModpackRoute(space),
-        ServerTab.history => HistoryRoute(space),
-      }),
-    );
-  }
-}
-
 /// How a server's lock looks to whoever is looking.
-enum LockView { free, play, stale, mine }
+///
+/// [saving] is a lock held only to upload from the app, whoever holds it:
+/// nobody is playing.
+enum LockView { free, play, saving, stale, mine }
+
+/// [l] is held only to upload from the app.
+bool isSaving(LockHolder l) => l.info.action == 'push';
 
 LockView lockViewOf(SpaceSummary sp, Me? me) {
   final l = sp.lock;
   if (l == null) return LockView.free;
   if (l.stale) return LockView.stale;
+  if (isSaving(l)) return LockView.saving;
   if (me != null && l.memberId == me.id) return LockView.mine;
   return LockView.play;
 }
@@ -220,6 +183,13 @@ Widget lockBadge(BuildContext context, SpaceSummary sp, {bool big = false}) {
     LockView.free => MsLock(label: s.free, big: big),
     LockView.play => MsLock(label: s.playing, state: MsLockState.play, meta: l!.name, big: big),
     LockView.mine => MsLock(label: s.playing, state: MsLockState.play, meta: s.you, big: big),
+    // occupied, but not in play
+    LockView.saving => MsLock(
+      label: s.saving,
+      state: MsLockState.play,
+      meta: l!.memberId == app.me?.id ? s.you : l.name,
+      big: big,
+    ),
     LockView.stale => MsLock(
       label: s.stale,
       state: MsLockState.stale,
@@ -285,33 +255,6 @@ class ServerTile extends StatelessWidget {
   }
 }
 
-/// Icon of a server in the sidebar: its `server-icon.png` if there is one,
-/// otherwise the generic server icon.
-class ServerNavIcon extends StatelessWidget {
-  const ServerNavIcon({super.key, required this.url});
-  final Uri? url;
-
-  @override
-  Widget build(BuildContext context) {
-    const fallback = MsIcon(MsIcons.server);
-    final u = url;
-    if (u == null) return fallback;
-    // fills the space of the entry icon (24 px in the sidebar)
-    final side = IconTheme.of(context).size ?? PixelScope.of(context).d(16);
-    return Image.network(
-      u.toString(),
-      width: side,
-      height: side,
-      fit: BoxFit.cover,
-      filterQuality: FilterQuality.none,
-      isAntiAlias: false,
-      gaplessPlayback: true,
-      excludeFromSemantics: true,
-      errorBuilder: (_, _, _) => fallback,
-    );
-  }
-}
-
 /// URL of the icon of server [id] on the hub, tied to version [n] so the
 /// image cache changes when the icon changes.
 Uri? serverIconUrl(AppState app, String id, int? n) =>
@@ -372,97 +315,3 @@ Future<void> copyText(BuildContext context, String text, String done) async {
 /// Shows a pop-up notification.
 void toast(BuildContext context, String title, {String? text, MsToastTone tone = MsToastTone.ok}) =>
     ToastScope.of(context).show(MsToastData(title: title, text: text, tone: tone));
-
-/// User-facing text of a sync or hub error.
-String errorText(AppStrings s, Object e) {
-  final c = s.sync;
-  String cap(String t) => t.isEmpty ? t : t[0].toUpperCase() + t.substring(1);
-  if (e is SyncException) {
-    return cap(switch (e.kind) {
-      SyncErrorKind.dirtyLocal => s.server.dirtyText(
-        diverged: e.diverged,
-        changed: e.changed.length,
-        removed: e.removed.length,
-      ),
-      SyncErrorKind.staleBase => c.errStaleBase,
-      SyncErrorKind.massDelete => c.errMassDelete(e.removed.length),
-      SyncErrorKind.emptyRemote => c.errEmptyRemote,
-      SyncErrorKind.lockLost => c.errLockLost,
-      SyncErrorKind.spaceGone => c.errSpaceGone,
-      SyncErrorKind.badManifest => c.errBadManifest,
-      SyncErrorKind.corruptDownload => c.errCorruptDownload,
-      SyncErrorKind.blobRejected => c.errBlobRejected,
-      SyncErrorKind.localDiskFull => c.errLocalDiskFull,
-      SyncErrorKind.hubDiskFull => c.errHubDiskFull,
-      SyncErrorKind.dirSymlink => c.errDirSymlink(e.path ?? ''),
-      SyncErrorKind.outboxNoSpace => c.errOutboxNoSpace,
-      SyncErrorKind.snapshotStale => c.errSnapshotStale,
-      SyncErrorKind.cancelled => c.errCancelled,
-    });
-  }
-  if (e is HubUnreachable) return s.errors.offline;
-  if (e is TransferStalled) return cap(c.errStalled);
-  if (e is ApiError) return s.errors.api(e.code, e.details);
-  return '$e';
-}
-
-/// Keyboard shortcuts of a screen. A shortcut without a callback is off;
-/// none fires while typing in a text field, so the letters reach the field.
-class KeyShortcuts extends StatelessWidget {
-  const KeyShortcuts({super.key, required this.bindings, required this.child});
-
-  final Map<ShortcutActivator, VoidCallback?> bindings;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final entries = bindings.entries.toList();
-    return Shortcuts(
-      shortcuts: {for (var i = 0; i < entries.length; i++) entries[i].key: _KeyIntent(i)},
-      child: Actions(
-        actions: {
-          _KeyIntent: _KeyAction([for (final e in entries) e.value]),
-        },
-        child: Focus(autofocus: true, child: child),
-      ),
-    );
-  }
-}
-
-class _KeyIntent extends Intent {
-  const _KeyIntent(this.index);
-  final int index;
-}
-
-class _KeyAction extends Action<_KeyIntent> {
-  _KeyAction(this.callbacks);
-  final List<VoidCallback?> callbacks;
-
-  @override
-  bool isEnabled(_KeyIntent intent) =>
-      callbacks[intent.index] != null &&
-      FocusManager.instance.primaryFocus?.context?.widget is! EditableText;
-
-  @override
-  Object? invoke(_KeyIntent intent) {
-    callbacks[intent.index]!();
-    return null;
-  }
-}
-
-/// Play on [id]: links the proposed folder if needed, stops the
-/// prefetch and starts the session (with [force] it takes the lock from its
-/// holder: [expect] is the owner shown in the confirmation, and if the lock
-/// has meanwhile passed to someone else it is not taken away). If the
-/// session cannot start from here (e.g. one is already running) we still go
-/// to its screen, which explains what is happening.
-Future<void> startPlay(AppState app, String id, {bool force = false, LockHolder? expect}) async {
-  final ss = app.spaceState(id);
-  if (!ss.linked) await ss.linkTo(ss.suggestedFolder);
-  await ss.settle();
-  try {
-    await app.play(id, force: force, expect: expect);
-  } on StateError {
-    app.go(ServerRoute(id));
-  }
-}

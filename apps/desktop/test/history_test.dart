@@ -3,21 +3,20 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:minesync_desktop/src/screens/server.dart' show GenerationRow;
+import 'package:minesync_desktop/src/screens/history/generation_row.dart';
+import 'package:minesync_desktop/src/screens/lazy_rows.dart';
 import 'package:minesync_desktop/src/state/app_state.dart';
-import 'package:minesync_desktop/src/state/space_state.dart';
+import 'package:minesync_desktop/src/state/space_types.dart';
 import 'package:ms_protocol/ms_protocol.dart' show GenerationKind;
 import 'package:ms_ui/ms_ui.dart';
 
 import 'home_test.dart' show homeSpaces;
 import 'support/app_harness.dart';
 import 'support/finders.dart';
+import 'support/rebuilds.dart';
 
 const _diff56 = GenerationDiff(
-  n: 56,
   parent: 55,
-  files: 1204,
-  size: 900 << 20,
   added: [('world/region/r.1.0.mca', 9800 << 10), ('world/data/map_3.dat', 4 << 10)],
   changed: [
     ('world/region/r.0.0.mca', 7 << 20),
@@ -53,10 +52,7 @@ AppState historyState({bool admin = true}) => testState(
           diffs: {
             56: _diff56,
             57: const GenerationDiff(
-              n: 57,
               parent: 56,
-              files: 1205,
-              size: 900 << 20,
               added: [],
               changed: [('world/level.dat', 4 << 10)],
               removed: [],
@@ -189,5 +185,36 @@ void main() {
     await t.tap(msButton('Ripristina #56…'));
     await t.pump(const Duration(seconds: 1));
     await expectAppGolden(t, 'history_restore', s, size: const Size(1280, 1180), dprs: [1.0]);
+  });
+
+  testWidgets('history of 500 versions, with 300 files in one', (t) async {
+    final s = historyState();
+    s
+        .spaceState('creativo')
+        .debugSet(
+          history: [for (var n = 500; n > 0; n--) sampleGen(n)],
+          historyEnd: true,
+          diffs: {
+            500: GenerationDiff(
+              parent: 499,
+              added: const [],
+              changed: [for (var i = 0; i < 400; i++) ('world/f$i.dat', 1 << 10)],
+              removed: const [],
+            ),
+          },
+        );
+    await pumpApp(t, s);
+    await t.pump();
+    final rows = find.byType(GenerationRow, skipOffstage: false);
+    expect(rows, findsNWidgets(LazyRows.step));
+    Finder file(int i) => msText('world/f$i.dat');
+    expect(file(0), findsOneWidget);
+    expect(file(LazyRows.step), findsNothing);
+
+    await scrollToEnd(t, rows);
+    expect(rows, findsNWidgets(500));
+    await scrollToEnd(t, file(0));
+    expect(file(299), findsOneWidget);
+    expect(msTextContaining('e altri 100'), findsOneWidget);
   });
 }

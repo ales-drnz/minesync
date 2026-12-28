@@ -12,6 +12,7 @@ import 'modpack_strings.dart';
 import 'new_server_strings.dart';
 import 'pack_browser_strings.dart';
 import 'server_strings.dart';
+import 'session_dialogs_strings.dart';
 import 'session_strings.dart';
 import 'settings_strings.dart';
 import 'shell_strings.dart';
@@ -25,6 +26,7 @@ export 'modpack_strings.dart';
 export 'new_server_strings.dart';
 export 'pack_browser_strings.dart';
 export 'server_strings.dart';
+export 'session_dialogs_strings.dart';
 export 'session_strings.dart';
 export 'settings_strings.dart';
 export 'shell_strings.dart';
@@ -40,6 +42,7 @@ final class AppStrings extends UiStrings {
       history = HistoryStrings.of(lang),
       session = SessionStrings.of(lang),
       settings = SettingsStrings.of(lang),
+      sessionDialogs = SessionDialogsStrings.of(lang),
       dialogs = DialogsStrings.of(lang),
       modpack = ModpackStrings.of(lang),
       newServer = NewServerStrings.of(lang),
@@ -55,6 +58,9 @@ final class AppStrings extends UiStrings {
 
   final SessionStrings session;
   final SettingsStrings settings;
+
+  /// Dialogs of a session, from the start to the end.
+  final SessionDialogsStrings sessionDialogs;
   final DialogsStrings dialogs;
 
   /// Mods tab, modpack dialogs and the players' package.

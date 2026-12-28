@@ -6,8 +6,8 @@ import 'dart:convert';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:minesync_hub_web/src/api/hub_api.dart';
 import 'package:minesync_hub_web/src/api/http_hub_api.dart';
+import 'package:minesync_hub_web/src/api/hub_api.dart';
 import 'package:minesync_hub_web/src/api/transport.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 

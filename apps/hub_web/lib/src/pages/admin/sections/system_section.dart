@@ -9,7 +9,10 @@ import 'package:ms_ui/ms_ui.dart';
 import '../../../l10n/l10n.dart';
 import '../../../shell/feedback.dart';
 import '../admin_data.dart';
-import '../admin_widgets.dart';
+import '../widgets/disk_level.dart';
+import '../widgets/section_load.dart';
+import '../widgets/section_panel.dart';
+import '../widgets/setting_row.dart';
 
 /// Signature state of the published updates.
 enum SigningState { none, all, some, unsigned }
@@ -36,10 +39,11 @@ class SystemSection extends StatelessWidget {
     if (sys == null) {
       return SectionPanel(
         title: s.admin.system,
-        icon: MsIcons.terminal,
         hot: false,
         actions: const [ReadOnlyChip()],
-        children: [LoadState(error: d.systemError, title: a.systemError, onRetry: d.reloadSystem)],
+        children: [
+          SectionLoad(error: d.systemError, title: a.systemError, onRetry: d.reloadSystem),
+        ],
       );
     }
     Widget mono(String t) => MsText(t, kind: MsTextKind.mono);
@@ -58,7 +62,6 @@ class SystemSection extends StatelessWidget {
     final signing = signingOf(sys.updates);
     return SectionPanel(
       title: s.admin.system,
-      icon: MsIcons.terminal,
       hot: false,
       // small «Copy diagnostics» in the foot: in the head the button, with its
       // elevation, does not align with the «Read only» chip

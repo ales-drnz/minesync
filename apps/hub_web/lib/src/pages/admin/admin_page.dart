@@ -8,7 +8,6 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
-import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
 
 import '../../l10n/l10n.dart';
@@ -17,13 +16,17 @@ import '../../shell/feedback.dart';
 import '../../state/hub_state.dart';
 import '../../widgets/page.dart';
 import 'admin_data.dart';
-import 'admin_widgets.dart';
+import 'menu.dart';
+import 'save_bar.dart';
+import 'search.dart';
 import 'sections/basic_sections.dart';
 import 'sections/exclusions_section.dart';
 import 'sections/history_section.dart';
 import 'sections/members_section.dart';
 import 'sections/system_section.dart';
 import 'sections/telegram_section.dart';
+import 'status_strip.dart';
+import 'widgets/section_load.dart';
 
 class AdminPage extends StatelessWidget {
   const AdminPage({super.key, this.section});
@@ -131,13 +134,13 @@ class _AdminAreaState extends State<_AdminArea> {
           // the section like an app settings page: when searching, the results
           // take its place
           final content = searching
-              ? _SearchResults(query: _q.text, onPick: _q.clear)
+              ? SearchResults(query: _q.text, onPick: _q.clear)
               : MsStack(
                   gap: 16,
                   children: [
                     _sectionBody(d),
                     // the four status boxes in General, below its rows
-                    if (_current == AdminSection.general) const _StatusStrip(),
+                    if (_current == AdminSection.general) const StatusStrip(),
                   ],
                 );
           // room for the changes bar
@@ -157,7 +160,7 @@ class _AdminAreaState extends State<_AdminArea> {
                     MsText.h2(a.title),
                     const _LastChange(),
                     search,
-                    _Menu(current: _current, raised: false),
+                    AdminMenu(current: _current, raised: false),
                     content,
                     ...bottom,
                   ],
@@ -179,7 +182,7 @@ class _AdminAreaState extends State<_AdminArea> {
                         const PixelGap(0, 4),
                         Expanded(
                           child: SingleChildScrollView(
-                            child: _Menu(current: searching ? null : _current),
+                            child: AdminMenu(current: searching ? null : _current),
                           ),
                         ),
                       ],
@@ -198,7 +201,7 @@ class _AdminAreaState extends State<_AdminArea> {
                       left: g.d(16),
                       right: g.d(16),
                       bottom: g.d(16),
-                      child: const Align(alignment: Alignment.bottomCenter, child: _SaveBar()),
+                      child: const Align(alignment: Alignment.bottomCenter, child: SaveBar()),
                     ),
                 ],
               );
@@ -215,7 +218,7 @@ class _AdminAreaState extends State<_AdminArea> {
         _current != AdminSection.system &&
         _current != AdminSection.telegram) {
       return MsPanel(
-        child: LoadState(error: d.settingsError, title: s.loadError, onRetry: d.reloadSettings),
+        child: SectionLoad(error: d.settingsError, title: s.loadError, onRetry: d.reloadSettings),
       );
     }
     return switch (_current) {
@@ -255,355 +258,6 @@ class _LastChange extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: g.d(8)),
       child: t,
-    );
-  }
-}
-
-/// Searchable entries: section and the texts of its settings, plus a few
-/// keywords that do not appear in the texts (e.g. «autosave»).
-List<(AdminSection, String, String)> searchIndex(AdminStrings a) => [
-  for (final (sec, t) in _labels(a))
-    (
-      sec,
-      t,
-      switch (t) {
-        _ when t == a.autosave => 'autosave',
-        _ when t == a.manual => 'gc',
-        _ when t == a.minFree => 'disk disco',
-        _ when t == a.access.trust => 'ztnet',
-        _ => '',
-      },
-    ),
-];
-
-List<(AdminSection, String)> _labels(AdminStrings a) {
-  final x = a.access;
-  final b = a.bot;
-  return [
-    for (final t in [a.nameLabel, a.langLabel]) (AdminSection.general, t),
-    for (final t in [x.trust, x.refresh, x.ztUrl, x.ztToken, x.ztNetwork, x.checkNow])
-      (AdminSection.members, t),
-    for (final t in [a.keepLast, a.keepHours, a.keepDays, a.minFree, a.manual, a.perServer])
-      (AdminSection.history, t),
-    for (final t in [a.autosave, a.autostop, a.crash, a.portTest]) (AdminSection.sessions, t),
-    for (final t in [a.ratio, a.minFiles]) (AdminSection.protection, t),
-    for (final t in [b.exTitle, b.testTitle, b.newPattern]) (AdminSection.exclusions, t),
-    for (final t in [
-      b.enabled,
-      b.token,
-      b.chat,
-      b.language,
-      b.announce,
-      b.coalesce,
-      b.pushWarn,
-      b.topics,
-      b.sendTest,
-    ])
-      (AdminSection.telegram, t),
-    (AdminSection.stats, a.statsKept),
-    for (final t in [
-      x.version,
-      x.uptime,
-      x.http,
-      x.dns,
-      x.hosts,
-      x.dataDir,
-      x.admins,
-      x.signing,
-      x.tz,
-      x.web,
-    ])
-      (AdminSection.system, t),
-  ];
-}
-
-class _SearchResults extends StatelessWidget {
-  const _SearchResults({required this.query, required this.onPick});
-
-  final String query;
-  final VoidCallback onPick;
-
-  @override
-  Widget build(BuildContext context) {
-    final a = context.s.admin;
-    final q = query.trim().toLowerCase();
-    final hits = [
-      for (final (sec, t, keys) in searchIndex(a))
-        if (t.toLowerCase().contains(q) ||
-            keys.contains(q) ||
-            AdminPage.sectionLabel(a, sec).toLowerCase().contains(q))
-          (sec, t),
-    ];
-    return MsPanel(
-      title: a.searchLabel,
-      child: hits.isEmpty
-          ? MsText(a.searchNone, tone: MsTextTone.secondary)
-          : MsList(
-              children: [
-                for (final (sec, t) in hits.take(8))
-                  MsListRow(
-                    title: t,
-                    meta: AdminPage.sectionLabel(a, sec),
-                    lead: MsIcon(AdminPage.sectionIcon(sec)),
-                    onTap: () {
-                      onPick();
-                      context.go(HubRoutes.adminSection(sec));
-                    },
-                  ),
-              ],
-            ),
-    );
-  }
-}
-
-/// Menu of sections and servers.
-class _Menu extends StatelessWidget {
-  const _Menu({required this.current, this.raised = true});
-
-  /// null while searching: no full entry.
-  final AdminSection? current;
-
-  /// Inside the sidebar (true) or, when narrow, in a box.
-  final bool raised;
-
-  @override
-  Widget build(BuildContext context) {
-    final app = HubStateScope.of(context);
-    final d = AdminScope.of(context);
-    final s = context.s;
-    final a = s.admin;
-    final disk = d.usage?.disk ?? app.hub?.disk;
-    Widget? trail(AdminSection sec) {
-      switch (sec) {
-        case AdminSection.members:
-          final n = d.members?.members.where((m) => m.authorized).length;
-          return n == null ? null : MsNavTrail(text: '$n');
-        case AdminSection.history:
-          if (disk == null) return null;
-          final tone = diskTone(disk);
-          final pct = s.fmt.percentSpaced(diskUsed(disk));
-          // disk almost full: compact pill, as tall as the other entries
-          return tone == MsStatusTone.ok
-              ? MsNavTrail(text: pct)
-              : MsCompact(child: MsPill(pct, tone: tone));
-        case AdminSection.sessions || AdminSection.protection:
-          final n = d.overriding(sec.slug).length;
-          return n == 0 ? null : MsNavTrail(text: a.navOwn(n));
-        case AdminSection.telegram:
-          final t = d.telegram;
-          if (t == null) return null;
-          return MsNavTrail(
-            text: switch (t.state) {
-              TelegramState.active => a.navActive,
-              TelegramState.disabled => a.pillOff,
-              TelegramState.incomplete => a.tgIncomplete,
-              TelegramState.error => a.pillError,
-            },
-          );
-        default:
-          return null;
-      }
-    }
-
-    final g = PixelScope.of(context);
-    final items = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        MsSidebarSection(a.navHub),
-        MsNav(
-          children: [
-            for (final sec in AdminSection.values)
-              MsNavItem(
-                label: sec == AdminSection.sessions
-                    ? a.sessionsNav
-                    : AdminPage.sectionLabel(a, sec),
-                icon: MsIcon(AdminPage.sectionIcon(sec)),
-                current: sec == current,
-                trailing: trail(sec),
-                onPressed: () => context.go(HubRoutes.adminSection(sec)),
-              ),
-          ],
-        ),
-        if (app.spaces.isNotEmpty) ...[
-          const PixelGap(0, 8),
-          MsSidebarSection(a.navServers),
-          MsNav(
-            children: [
-              for (final sp in app.spaces)
-                MsNavItem(
-                  label: sp.name,
-                  icon: MsTexture(textureFor(sp.id), width: g.d(16), height: g.d(16)),
-                  trailing: MsNavTrail(
-                    dot: sp.lock == null
-                        ? MsNavDotKind.free
-                        : sp.lock!.stale
-                        ? MsNavDotKind.stale
-                        : MsNavDotKind.play,
-                  ),
-                  onPressed: () => context.go(HubRoutes.server(sp.id, ServerTab.admin)),
-                ),
-            ],
-          ),
-        ],
-      ],
-    );
-    // in the sidebar the landmark is given by MsSidebar
-    if (raised) return items;
-    return Semantics(
-      container: true,
-      label: a.navLabel,
-      child: MsPanel(
-        padding: MsPanelPadding.none,
-        child: Padding(padding: EdgeInsets.all(g.d(8)), child: items),
-      ),
-    );
-  }
-}
-
-/// Four boxes: ZTNET, disk, Telegram, updates.
-class _StatusStrip extends StatelessWidget {
-  const _StatusStrip();
-
-  @override
-  Widget build(BuildContext context) {
-    final app = HubStateScope.of(context);
-    final d = AdminScope.of(context);
-    final s = context.s;
-    final a = s.admin;
-    // icon centered on title and text, colored like the state; the pill next to
-    // the title; everything wraps, no ellipsis
-    Widget card(AdminSection sec, MsIconData icon, MsPill pill, String title, String text) =>
-        MsCard(
-          semanticLabel: '$title: $text',
-          onTap: () => context.go(HubRoutes.adminSection(sec)),
-          // in equal-height cards the content sits in the middle
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: MsIconRow(
-              icon: MsIcon(icon),
-              tone: switch (pill.tone) {
-                MsStatusTone.ok => MsTextTone.ok,
-                MsStatusTone.warn => MsTextTone.warn,
-                MsStatusTone.err => MsTextTone.err,
-                MsStatusTone.info => MsTextTone.info,
-                MsStatusTone.neutral => MsTextTone.secondary,
-              },
-              title: title,
-              titleTrail: [pill],
-              description: text,
-            ),
-          ),
-        );
-    final z = d.members?.ztnet;
-    final admins = d.members?.members.where((m) => m.role == MemberRole.admin && m.authorized);
-    final disk = d.usage?.disk ?? app.hub?.disk;
-    final t = d.telegram;
-    final sys = d.system;
-    final cards = <Widget>[
-      card(
-        AdminSection.members,
-        MsIcons.signal,
-        switch (z?.state) {
-          ZtnetState.ok => MsPill(a.pillOk, tone: MsStatusTone.ok),
-          ZtnetState.error => MsPill(a.pillError, tone: MsStatusTone.err),
-          _ => MsPill(a.pillOff),
-        },
-        a.statusZtnet,
-        z == null ? '—' : a.ztnetSummary(z.members, admins?.length ?? 0),
-      ),
-      if (disk != null)
-        card(
-          AdminSection.history,
-          MsIcons.disk,
-          MsPill(s.fmt.percentSpaced(diskUsed(disk)), tone: diskTone(disk)),
-          a.statusDisk,
-          a.diskFree(s.fmt.size(disk.free)),
-        ),
-      card(
-        AdminSection.telegram,
-        MsIcons.bell,
-        switch (t?.state) {
-          TelegramState.active => MsPill(a.pillOk, tone: MsStatusTone.ok),
-          TelegramState.error => MsPill(a.pillError, tone: MsStatusTone.err),
-          TelegramState.incomplete => MsPill(a.tgIncomplete, tone: MsStatusTone.warn),
-          _ => MsPill(a.pillOff),
-        },
-        a.statusTelegram,
-        switch (t) {
-          null => '—',
-          TelegramStatus(state: TelegramState.disabled) => a.pillOff,
-          TelegramStatus(lastSentAt: final at?) => a.tgLast(
-            s.fmt.eventTime(app.localTime(at), app.now()),
-          ),
-          _ => a.tgNever,
-        },
-      ),
-      card(
-        AdminSection.system,
-        MsIcons.download,
-        switch (sys == null ? null : signingOf(sys.updates)) {
-          SigningState.all => MsPill(a.pillOk, tone: MsStatusTone.ok),
-          SigningState.some ||
-          SigningState.unsigned => MsPill(a.pillError, tone: MsStatusTone.warn),
-          _ => MsPill(a.pillOff),
-        },
-        a.statusUpdates,
-        switch (sys == null ? null : signingOf(sys.updates)) {
-          SigningState.all => a.updatesSigned(sys!.updates.length),
-          SigningState.some || SigningState.unsigned => a.updatesUnsigned,
-          SigningState.none => a.updatesNone,
-          null => '—',
-        },
-      ),
-    ];
-    return Semantics(
-      container: true,
-      label: a.statusLabel,
-      child: AutoGrid(minWidth: 200, equal: true, children: cards),
-    );
-  }
-}
-
-/// Bottom bar with the pending changes: «Cancel», «Save and apply».
-class _SaveBar extends StatelessWidget {
-  const _SaveBar();
-
-  @override
-  Widget build(BuildContext context) {
-    final d = AdminScope.of(context);
-    final a = context.s.admin;
-    final g = PixelScope.of(context);
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: g.d(MsSize.maxWidth - 48)),
-      child: Semantics(
-        container: true,
-        label: a.unsavedRegion,
-        child: MsPanel(
-          raised: true,
-          child: MsRow(
-            gap: 16,
-            children: [
-              MsPill(d.pending == 0 ? a.saving : a.unsaved(d.pending), tone: MsStatusTone.warn),
-              ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: g.d(520)),
-                child: MsText.small(a.autosaveSoon, tone: MsTextTone.secondary),
-              ),
-              MsButton(
-                label: a.discard,
-                variant: MsButtonVariant.ghost,
-                onPressed: d.saving ? null : d.discard,
-              ),
-              MsButton(
-                label: a.saveNow,
-                variant: MsButtonVariant.primary,
-                icon: const MsIcon(MsIcons.save),
-                loading: d.saving,
-                onPressed: d.saving || d.pending == 0 ? null : d.flush,
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

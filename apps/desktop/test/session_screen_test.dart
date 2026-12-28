@@ -4,9 +4,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minesync_desktop/src/l10n/l10n.dart';
-import 'package:minesync_desktop/src/screens/common.dart' show ServerTabs;
-import 'package:minesync_desktop/src/screens/screens.dart';
-import 'package:minesync_desktop/src/state/app_state.dart';
+import 'package:minesync_desktop/src/screens/server/server_screen.dart';
+import 'package:minesync_desktop/src/screens/server/server_tabs.dart';
+import 'package:minesync_desktop/src/screens/session/session_panels.dart';
+import 'package:minesync_desktop/src/screens/session/session_screen.dart';
+import 'package:minesync_desktop/src/state/app_route.dart';
+import 'package:minesync_desktop/src/state/session_state.dart';
 import 'package:ms_core/ms_core.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_ui/ms_ui.dart';
@@ -14,51 +17,6 @@ import 'package:ms_ui/ms_ui.dart';
 import 'support/app_harness.dart';
 import 'support/finders.dart';
 import 'support/session_fixtures.dart';
-
-AppState sessionAppState(
-  SessionController? s, {
-  Map<String, Object?> prefs = const {},
-  PortCheck? port,
-}) => testState(
-  prefs: prefs,
-  setup: (a) {
-    a.debugSetSession(s);
-    a.debugSet(route: const SessionRoute('survival'));
-    if (port != null) a.debugSet(spaces: hostedSpaces(port));
-  },
-);
-
-/// Survival hosted by this PC (alice), with the hub's DNS name, the IP seen
-/// by the hub and the port check.
-List<SpaceSummary> hostedSpaces(PortCheck port) {
-  final spaces = sampleSpaces();
-  final sp = spaces.first;
-  spaces[0] = SpaceSummary(
-    id: sp.id,
-    name: sp.name,
-    profile: sp.profile,
-    createdAt: sp.createdAt,
-    head: sp.head,
-    dnsName: 'zerotier.survival.internal',
-    lock: LockHolder(
-      memberId: sampleMe.id,
-      name: sampleMe.name,
-      since: at(17, 30).millisecondsSinceEpoch,
-      lastBeat: at(18, 3).millisecondsSinceEpoch,
-      stale: false,
-      ip: '192.0.2.10',
-      portCheck: port,
-      info: const LockInfo(action: 'play', players: ['alice', 'bob', 'carol'], port: 25565),
-    ),
-  );
-  return spaces;
-}
-
-final reachablePort = PortCheck(
-  state: PortState.reachable,
-  port: 25565,
-  checkedAt: at(18, 3).millisecondsSinceEpoch,
-);
 
 Finder _pill(String label) =>
     find.byWidgetPredicate((w) => w is MsPill && w.label == label, description: 'pill "$label"');
@@ -196,6 +154,89 @@ void main() {
       setup: (s) => s.debugSet(hubUnreachable: true, alerts: {'hubDiskFull'}),
     );
     await expectAppGolden(t, 'session_stopping', sessionAppState(s), size: const Size(1280, 1500));
+  });
+
+  testWidgets('in game: who is online, last and next save, server data and notices', (t) async {
+    final s = sampleSession();
+    await pumpApp(t, sessionAppState(s, port: reachablePort), size: const Size(1280, 1500));
+    expect(msText('Survival in esecuzione su questo PC'), findsOneWidget);
+    for (final p in ['alice', 'bob', 'carol']) {
+      expect(find.byWidgetPredicate((w) => w is MsListRow && w.title == p), findsOneWidget);
+    }
+    expect(msText('3 / 10'), findsOneWidget);
+    expect(msText(RegExp(r'^tra \d+:\d\d$')), findsOneWidget);
+    final facts = t.widgetList<MsFacts>(find.byType(MsFacts)).expand((f) => f.facts);
+    expect({for (final f in facts) f.term: f.value}, containsPair('Java', '21.0.5'));
+    expect(msTextContaining('Le modifiche locali sono sull\'hub'), findsOneWidget);
+    expect(t.widget<MsButton>(msButton('Salva ora')).onPressed, isNotNull);
+    expect(t.widget<MsButton>(msButton('Arresta e salva')).onPressed, isNotNull);
+  });
+
+  testWidgets('upload to the hub: percentage and bytes, the game can still be stopped', (t) async {
+    final s = sampleSession(
+      setup: (s) => s.debugSet(
+        upload: const UploadInfo(done: 17 << 20, total: 38 << 20, bytesPerSecond: 2400 << 10),
+        lagMs: 2300,
+      ),
+    );
+    await pumpApp(t, sessionAppState(s), size: const Size(1280, 1500));
+    expect(_pill('Caricamento 45%'), findsOneWidget);
+    expect(msTextContaining('in caricamento… 45%'), findsOneWidget);
+    expect(find.textContaining('Server sovraccarico', findRichText: true), findsOneWidget);
+    expect(t.widget<MsButton>(msButton('Salva ora')).onPressed, isNull);
+    expect(t.widget<MsButton>(msButton('Arresta e salva')).onPressed, isNotNull);
+  });
+
+  testWidgets('lock lost: what is safe, details to copy, back to the server', (t) async {
+    final copied = <String>[];
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (c) async {
+      if (c.method == 'Clipboard.setData') copied.add((c.arguments as Map)['text'] as String);
+      return null;
+    });
+    addTearDown(
+      () =>
+          t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    final s = sampleSession(
+      phase: SessionPhase.ended,
+      setup: (s) => s.debugSet(alerts: {'lockLost'}, alertAt: at(18, 44)),
+    );
+    final a = sessionAppState(s);
+    await pumpApp(t, a, size: const Size(1280, 1500));
+    final alert = t.widget<MsAlert>(
+      find.byWidgetPredicate(
+        (w) => w is MsAlert && w.title == 'Controllo di Survival perso: server arrestato',
+      ),
+    );
+    expect(alert.text, contains('tutto fino al salvataggio delle 18:35'));
+    expect(alert.text, contains(s.folder));
+    await t.tap(msButton('Dettagli'));
+    await t.pump();
+    expect(copied.single, allOf(contains('Survival (survival)'), contains('#131')));
+    expect(msButton('Arresta e salva'), findsNothing);
+    await t.tap(msButton('Torna al server'));
+    await t.pump();
+    expect(a.route, const ServerRoute('survival'));
+    expect(a.session, isNull);
+    await t.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('stop in progress with the hub gone and full: nothing left to press', (t) async {
+    final s = sampleSession(
+      phase: SessionPhase.stopping,
+      setup: (s) => s.debugSet(hubUnreachable: true, alerts: {'hubDiskFull'}),
+    );
+    await pumpApp(t, sessionAppState(s), size: const Size(1280, 1500));
+    expect(msText('Chiusura di Survival…'), findsOneWidget);
+    expect(
+      [for (final w in t.widgetList<MsAlert>(find.byType(MsAlert))) w.title],
+      containsAll([
+        'Hub pieno: i salvataggi restano su questo PC',
+        'Hub non raggiungibile: il gioco continua',
+      ]),
+    );
+    expect(t.widget<MsButton>(msButton('Arresto…')).onPressed, isNull);
+    expect(t.widget<MsButton>(msButton('Salva ora')).onPressed, isNull);
   });
 
   testWidgets('no session on this server', (t) async {

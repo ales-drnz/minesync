@@ -2,7 +2,7 @@
 // system, no real Java, times in UTC.
 import 'package:flutter/foundation.dart';
 import 'package:minesync_desktop/src/state/app_state.dart';
-import 'package:minesync_desktop/src/state/space_state.dart';
+import 'package:minesync_desktop/src/state/space_types.dart';
 import 'package:ms_core/ms_core.dart';
 import 'package:ms_minecraft/ms_minecraft.dart';
 
@@ -25,8 +25,7 @@ class FakeLocalProbe extends LocalProbe {
   final Map<String, LocalScan> scans;
 
   @override
-  Future<LocalScan> scan(String folder) =>
-      SynchronousFuture(scans[folder] ?? LocalScan(disk: DiskSpace(free, 1000 << 30)));
+  Future<LocalScan> scan(String folder) => SynchronousFuture(scans[folder] ?? const LocalScan());
 
   @override
   Future<DiskSpace?> disk(String path) => SynchronousFuture(DiskSpace(free, 1000 << 30));

@@ -14,7 +14,17 @@ import 'package:ms_minecraft/ms_minecraft.dart';
 import 'package:ms_protocol/ms_protocol.dart';
 import 'package:ms_session/ms_session.dart';
 
+import 'console_lines.dart';
+import 'session_errors.dart';
+import 'session_prefs.dart';
+import 'session_types.dart';
+
 export 'package:ms_session/ms_session.dart' show SaveRequest, SessionConfig;
+
+export 'console_lines.dart';
+export 'session_errors.dart';
+export 'session_prefs.dart';
+export 'session_types.dart';
 
 /// Starts the server process for an already built command.
 typedef ProcessStarter = Future<ServerProcess> Function(LaunchCommand cmd);
@@ -53,332 +63,7 @@ List<String>? guardCommand(Map<String, String> env) {
   return sibling.existsSync() ? [sibling.path] : null;
 }
 
-// --- start errors ---------------------------------------------------------
-
-/// The session could not be started for an app reason (not a sync one).
-sealed class SessionStartError implements Exception {
-  const SessionStartError();
-}
-
-/// The required Java version is missing.
-final class JavaMissing extends SessionStartError {
-  const JavaMissing(this.required);
-  final int required;
-}
-
-/// No way to start the server was found (neither script nor jar).
-final class NoLaunchFound extends SessionStartError {
-  const NoLaunchFound();
-}
-
-/// The user did not accept the Minecraft EULA.
-final class EulaDeclined extends SessionStartError {
-  const EulaDeclined();
-}
-
-/// The guard is not installed next to the app.
-final class GuardMissing extends SessionStartError {
-  const GuardMissing();
-}
-
-/// A server started earlier in this folder is still running: another
-/// session (for example from the command line) is playing, or the guard of
-/// a session whose app died is still stopping it.
-final class ServerStillRunning extends SessionStartError {
-  const ServerStillRunning();
-}
-
-// --- preferences -------------------------------------------------------------
-
-/// Bandwidth limit mode for background saves.
-enum UploadLimitMode { auto, percent, fixed, none }
-
-/// Bandwidth limit from the preferences ('uploadLimit': {mode, percent,
-/// kib}).
-final class UploadLimit {
-  const UploadLimit({this.mode = UploadLimitMode.auto, this.percent = 50, this.kib = 2048});
-
-  factory UploadLimit.fromPrefs(Map<String, Object?> prefs) {
-    final m = prefs['uploadLimit'];
-    if (m is! Map) return const UploadLimit();
-    return UploadLimit(
-      mode: UploadLimitMode.values.asNameMap()[m['mode']] ?? UploadLimitMode.auto,
-      percent: (m['percent'] as num?)?.toInt().clamp(10, 100) ?? 50,
-      kib: (m['kib'] as num?)?.toInt().clamp(16, 1 << 20) ?? 2048,
-    );
-  }
-
-  final UploadLimitMode mode;
-  final int percent;
-  final int kib;
-
-  /// Share of the measured speed used in automatic mode.
-  static const autoShare = 70;
-
-  Map<String, Object?> toJson() => {'mode': mode.name, 'percent': percent, 'kib': kib};
-
-  UploadLimit copyWith({UploadLimitMode? mode, int? percent, int? kib}) =>
-      UploadLimit(mode: mode ?? this.mode, percent: percent ?? this.percent, kib: kib ?? this.kib);
-
-  /// Bytes per second for the engine; 0 = no limit (also when the speed has
-  /// not been measured yet).
-  int bytesPerSecond(int? measured) => switch (mode) {
-    UploadLimitMode.none => 0,
-    UploadLimitMode.fixed => kib * 1024,
-    UploadLimitMode.auto => measured == null ? 0 : measured * autoShare ~/ 100,
-    UploadLimitMode.percent => measured == null ? 0 : measured * percent ~/ 100,
-  };
-}
-
-/// Key of the measured upload speed (bytes/s).
-const String measuredUploadPref = 'measuredUploadBps';
-
-/// Local preferences of a server (`server.<id>.<key>`).
-final class ServerPrefs {
-  const ServerPrefs({this.xmxMiB, this.javaPath, this.autostop});
-
-  factory ServerPrefs.fromPrefs(Map<String, Object?> prefs, String space) => ServerPrefs(
-    xmxMiB: (prefs[key(space, 'xmx')] as num?)?.toInt(),
-    javaPath: prefs[key(space, 'java')] as String?,
-    autostop: prefs[key(space, 'autostop')] as bool?,
-  );
-
-  static String key(String space, String name) => 'server.$space.$name';
-
-  /// -Xmx in MiB; null = the script's one.
-  final int? xmxMiB;
-
-  /// Java chosen by hand; null = automatic.
-  final String? javaPath;
-
-  /// Automatic shutdown when the server stays empty, chosen on this PC;
-  /// null = as the hub says («Admin › Game sessions», or the server's rule).
-  final bool? autostop;
-}
-
-// --- exposed state -----------------------------------------------------------
-
-/// Session phase for the interface.
-enum SessionPhase {
-  /// Lock, pending changes, pull.
-  syncing,
-
-  /// Diverging local changes: a choice is needed
-  /// ([SessionController.conflict]).
-  conflict,
-  starting,
-  running,
-  saving,
-  stopping,
-
-  /// Final upload to the hub.
-  finalPush,
-  ended,
-  failed,
-
-  /// Cancelled before starting (conflict cancelled).
-  cancelled,
-}
-
-/// Console line kind, as the interface colours it.
-enum ConsoleKind { info, dim, warn, err, join, ok, cmd }
-
-/// MineSync messages in the console, translated by the screen.
-enum ConsoleNote { starting, ready, autosaved, uploaded, crashed, stopping, recovered }
-
-/// A console line: from the server ([text]) or from MineSync ([note]).
-@immutable
-final class ConsoleEntry {
-  const ConsoleEntry({
-    required this.at,
-    required this.kind,
-    required this.level,
-    this.text = '',
-    this.note,
-    this.args = const [],
-  });
-
-  final DateTime at;
-  final ConsoleKind kind;
-
-  /// Level column: INFO, WARN, ERR, JOIN, CMD, MS.
-  final String level;
-  final String text;
-  final ConsoleNote? note;
-  final List<Object?> args;
-
-  bool get isWarnOrErr => kind == ConsoleKind.warn || kind == ConsoleKind.err;
-}
-
-final _lineRe = RegExp(
-  r'^\[(?:\d\d:){2}\d\d\] \[[^\]]*/(INFO|WARN|WARNING|ERROR|FATAL|DEBUG)\](?: \[[^\]]*\])?: ?(.*)$',
-);
 final _lagRe = RegExp(r"Can't keep up!.*Running (\d+)ms");
-final _joinRe = RegExp(r'^\.?\w+ (joined|left) the game$');
-
-/// Server line → console line (level and colour from the log).
-ConsoleEntry classifyLine(ServerLine l) {
-  final m = _lineRe.firstMatch(l.text);
-  if (m == null) {
-    return ConsoleEntry(
-      at: l.at,
-      kind: l.stderr ? ConsoleKind.err : ConsoleKind.info,
-      level: l.stderr ? 'ERR' : '',
-      text: l.text,
-    );
-  }
-  final body = m[2]!;
-  final (kind, level) = switch (m[1]) {
-    'WARN' || 'WARNING' => (ConsoleKind.warn, 'WARN'),
-    'ERROR' || 'FATAL' => (ConsoleKind.err, 'ERR'),
-    'DEBUG' => (ConsoleKind.dim, 'DEBUG'),
-    _ when _joinRe.hasMatch(body) => (ConsoleKind.join, 'JOIN'),
-    _ => (ConsoleKind.info, 'INFO'),
-  };
-  return ConsoleEntry(at: l.at, kind: kind, level: level, text: body);
-}
-
-/// Save that reached the hub.
-@immutable
-final class SavedInfo {
-  const SavedInfo(this.n, this.at);
-  final int n;
-  final DateTime at;
-}
-
-/// Upload in progress (bytes).
-@immutable
-/// Progress of a transfer with the hub: the upload of saves or the download
-/// of updates before starting.
-final class UploadInfo {
-  const UploadInfo({
-    required this.done,
-    required this.total,
-    required this.bytesPerSecond,
-    this.files = 0,
-    this.totalFiles = 0,
-  });
-  final int done;
-  final int total;
-  final int bytesPerSecond;
-
-  /// Files completed and to be written (download only).
-  final int files;
-  final int totalFiles;
-  double get fraction => total == 0 ? 0 : (done / total).clamp(0, 1);
-
-  /// Seconds remaining, null if unknown.
-  int? get secondsLeft =>
-      bytesPerSecond <= 0 ? null : ((total - done) / bytesPerSecond).ceil().clamp(0, 1 << 30);
-}
-
-/// How the server was started («Server» panel).
-@immutable
-final class LaunchInfo {
-  const LaunchInfo({
-    required this.label,
-    this.javaVersion,
-    this.xmxMiB,
-    this.port,
-    this.maxPlayers,
-  });
-  final String label;
-  final String? javaVersion;
-  final int? xmxMiB;
-  final int? port;
-  final int? maxPlayers;
-}
-
-/// The server shut down by itself.
-@immutable
-final class CrashInfo {
-  const CrashInfo({
-    required this.at,
-    required this.exitCode,
-    required this.restarting,
-    required this.attempt,
-    required this.maxAttempts,
-    required this.lastErrors,
-    this.savedN,
-  });
-  final DateTime at;
-  final int? exitCode;
-  final bool restarting;
-
-  /// Restart attempt in progress (1-based).
-  final int attempt;
-  final int maxAttempts;
-
-  /// Last error lines of the console.
-  final List<String> lastErrors;
-
-  /// Version saved on the hub right after the crash, if known.
-  final int? savedN;
-
-  /// Looks like it ran out of memory.
-  bool get outOfMemory => lastErrors.any((l) => l.contains('OutOfMemoryError'));
-}
-
-/// Notice that does not stop the session (codes of [SessionWarning]).
-@immutable
-final class SessionNoticeEntry {
-  const SessionNoticeEntry(this.at, this.code, {this.paths = const [], this.n});
-  final DateTime at;
-  final String code;
-  final List<String> paths;
-  final int? n;
-}
-
-/// Question to the user during startup.
-enum SessionPrompt { eula }
-
-/// Choice when facing diverging local changes.
-enum ConflictChoice {
-  /// The hub's version, with a backup copy of the touched files.
-  useHub,
-
-  /// Mine as the new version for everyone (the hub keeps it in history).
-  keepMine,
-  cancel,
-}
-
-/// Event to report (desktop notifications, toasts, dialogs).
-sealed class SessionSignal {
-  const SessionSignal();
-}
-
-final class SignalSaved extends SessionSignal {
-  const SignalSaved(this.n);
-  final int n;
-}
-
-final class SignalCrashed extends SessionSignal {
-  const SignalCrashed(this.crash);
-  final CrashInfo crash;
-}
-
-/// Serious alert: `lockLost`, `spaceGone`, `hubDiskFull`.
-final class SignalAlert extends SessionSignal {
-  const SignalAlert(this.kind);
-  final String kind;
-}
-
-final class SignalHubLost extends SessionSignal {
-  const SignalHubLost();
-}
-
-/// The hub is back and received [n].
-final class SignalHubBack extends SessionSignal {
-  const SignalHubBack(this.n);
-  final int n;
-}
-
-final class SignalEnded extends SessionSignal {
-  const SignalEnded({required this.ok});
-  final bool ok;
-}
-
-// --- controller --------------------------------------------------------------
 
 /// Game session on a server, for the interface.
 final class SessionController extends ChangeNotifier {
@@ -477,6 +162,27 @@ final class SessionController extends ChangeNotifier {
 
   /// Console lines, oldest first (a growing list).
   List<ConsoleEntry> get console => _console;
+
+  /// Changes with every console line. The session itself does not notify for
+  /// them: a server writes many, and only the console shows them.
+  ValueListenable<int> get consoleRevision => _consoleRevision;
+  final _consoleRevision = ValueNotifier(0);
+
+  /// Changes when lines already in [console] are removed or replaced: whoever
+  /// keeps the lines read so far starts again. Otherwise the list only grows.
+  int get consoleEpoch => _consoleEpoch;
+  int _consoleEpoch = 0;
+
+  void _addLine(ConsoleEntry e) {
+    _console.add(e);
+    final max = config.consoleLines;
+    if (_console.length > max + 200) {
+      _console.removeRange(0, _console.length - max);
+      _consoleEpoch++;
+    }
+    if (!_disposed) _consoleRevision.value++;
+  }
+
   final _history = <String>[];
 
   /// Commands sent, oldest first.
@@ -484,10 +190,6 @@ final class SessionController extends ChangeNotifier {
 
   SavedInfo? _saved;
   SavedInfo? get lastSaved => _saved;
-  int _savedCount = 0;
-
-  /// Saves that reached the hub in this session.
-  int get savedCount => _savedCount;
 
   UploadInfo? _upload;
   UploadInfo? get upload => _upload;
@@ -511,10 +213,6 @@ final class SessionController extends ChangeNotifier {
   /// IPv4 addresses of this PC.
   List<String> get addresses => _addresses;
 
-  CrashInfo? _crash;
-
-  /// Last crash (stays until a restart succeeds).
-  CrashInfo? get crash => _crash;
   int _crashes = 0;
 
   final _alerts = <String>{};
@@ -572,8 +270,6 @@ final class SessionController extends ChangeNotifier {
     _session?.autostop = v;
     _notify();
   }
-
-  ServerPrefs get prefs => _prefs;
 
   /// Time of the next automatic save, if a game is running.
   DateTime? get nextSaveAt {
@@ -801,7 +497,7 @@ final class SessionController extends ChangeNotifier {
         message: 'local changes kept over #${head?.n ?? 0}',
         onTopOf: onTop,
       );
-      _notices.add(SessionNoticeEntry(_now(), 'keptMine', n: head?.n));
+      _notices.add(SessionNoticeEntry(_now(), 'keptMine'));
     } finally {
       try {
         await client.releaseLock(space, lock.token);
@@ -841,8 +537,7 @@ final class SessionController extends ChangeNotifier {
     if (c.isEmpty) return;
     if (_history.isEmpty || _history.last != c) _history.add(c);
     if (c != 'stop') {
-      _console.add(ConsoleEntry(at: _now(), kind: ConsoleKind.cmd, level: 'CMD', text: '> $c'));
-      _notify();
+      _addLine(ConsoleEntry(at: _now(), kind: ConsoleKind.cmd, level: 'CMD', text: '> $c'));
     }
     await _session?.send(c);
   }
@@ -868,19 +563,17 @@ final class SessionController extends ChangeNotifier {
       case StateChanged(:final state):
         _onState(state);
       case LineReceived(:final line):
-        final entry = classifyLine(line);
-        _console.add(entry);
+        _addLine(classifyLine(line));
         final lag = _lagRe.firstMatch(line.text);
         // in the first minutes a server with many mods loads the world and
         // falls behind: that is normal, not a problem to report
         final since = _runningSince;
         final settled =
             since != null && phase == SessionPhase.running && _now().difference(since) >= lagGrace;
-        if (lag != null && settled) {
-          _lagMs = int.parse(lag[1]!);
-          _lagAt = _now();
-        }
-        _trimConsole();
+        // a line only concerns the console, unless it says the server lags
+        if (lag == null || !settled) return;
+        _lagMs = int.parse(lag[1]!);
+        _lagAt = _now();
       case PlayersChanged(:final players):
         final now = _now();
         _players.removeWhere((k, _) => !players.contains(k));
@@ -891,14 +584,13 @@ final class SessionController extends ChangeNotifier {
         _session?.address ??= _addresses.firstOrNull;
       case SavedToHub(:final generation, :final at):
         _saved = SavedInfo(generation, at);
-        _savedCount++;
         _upload = null;
         _addNote(ConsoleNote.uploaded, [generation]);
         if (_hubLost) {
           _hubLost = false;
-          _signal(SignalHubBack(generation));
+          _signal(const SignalHubBack());
         }
-        _signal(SignalSaved(generation));
+        _signal(const SignalSaved());
       case SessionWarning(:final code, :final cause, :final paths):
         _notices.add(SessionNoticeEntry(_now(), code, paths: paths));
         while (_notices.length > 20) {
@@ -919,9 +611,8 @@ final class SessionController extends ChangeNotifier {
       case ServerCrashed(:final exitCode, :final restarting):
         _crashes++;
         final errs = crashLines(_console);
-        _crash = CrashInfo(
+        final crash = CrashInfo(
           at: _now(),
-          exitCode: exitCode,
           restarting: restarting,
           attempt: _crashes,
           maxAttempts: config.maxRestarts,
@@ -929,7 +620,7 @@ final class SessionController extends ChangeNotifier {
           savedN: _saved?.n,
         );
         _addNote(ConsoleNote.crashed, [exitCode]);
-        _signal(SignalCrashed(_crash!));
+        _signal(SignalCrashed(crash));
       case TransferProgress() || SettingsApplied():
         break;
     }
@@ -997,20 +688,13 @@ final class SessionController extends ChangeNotifier {
       ConsoleNote.crashed => ConsoleKind.err,
       _ => ConsoleKind.ok,
     };
-    _console.add(ConsoleEntry(at: _now(), kind: kind, level: 'MS', note: n, args: args));
-    _trimConsole();
+    _addLine(ConsoleEntry(at: _now(), kind: kind, level: 'MS', note: n, args: args));
     _notify();
-  }
-
-  void _trimConsole() {
-    final max = config.consoleLines;
-    if (_console.length > max + 200) _console.removeRange(0, _console.length - max);
   }
 
   void _setPhase(SessionPhase p) {
     if (_phase == p) return;
     _phase = p;
-    if (p == SessionPhase.running) _crash = null;
     // the update download only applies to the «Update» phase
     if (p != SessionPhase.syncing) {
       _download = null;
@@ -1051,7 +735,6 @@ final class SessionController extends ChangeNotifier {
     List<SessionNoticeEntry>? notices,
     Object? error,
     SyncException? conflict,
-    CrashInfo? crash,
     SessionPrompt? prompt,
   }) {
     if (phase != null) {
@@ -1070,6 +753,8 @@ final class SessionController extends ChangeNotifier {
       _console
         ..clear()
         ..addAll(console);
+      _consoleEpoch++;
+      _consoleRevision.value++;
     }
     if (saved != null) _saved = saved;
     _upload = upload ?? _upload;
@@ -1086,7 +771,6 @@ final class SessionController extends ChangeNotifier {
     if (notices != null) _notices.addAll(notices.reversed);
     if (error != null) _error = error;
     if (conflict != null) _conflict = conflict;
-    if (crash != null) _crash = crash;
     if (prompt != null) _prompt = prompt;
     _notify();
   }
@@ -1097,25 +781,9 @@ final class SessionController extends ChangeNotifier {
     _disposed = true;
     _sub?.cancel();
     _signals.close();
+    _consoleRevision.dispose();
     final c = _promptAnswer;
     if (c != null && !c.isCompleted) c.complete(false);
     super.dispose();
   }
-}
-
-/// The lines to show in the crash dialog: the last error lines without
-/// duplicates and Fabric's explanations about incompatible mods («- Mod 'X'
-/// requires …»), which the server does not write as errors; at most 5, in
-/// order.
-List<String> crashLines(Iterable<ConsoleEntry> console) {
-  final why = RegExp(r"^\s*- Mod '");
-  final out = <String>[];
-  for (final l in console.toList().reversed) {
-    if (l.kind != ConsoleKind.err && !why.hasMatch(l.text)) continue;
-    final t = l.text.trim();
-    if (out.contains(t)) continue;
-    out.add(t);
-    if (out.length == 5) break;
-  }
-  return out.reversed.toList();
 }

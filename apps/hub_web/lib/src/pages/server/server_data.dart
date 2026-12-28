@@ -1,15 +1,12 @@
 // Server data shared between the tabs: detail (settings, exclusions, space),
 // HEAD world and session statistics. They stay in memory when moving between
 // tabs and reread themselves when the HEAD (new save) or the lock (session
-// opened or closed) changes live. Parts shared by the tabs: +~− counts, copy,
-// numbers.
+// opened or closed) changes live.
 import 'package:flutter/widgets.dart';
 import 'package:ms_protocol/ms_protocol.dart';
-import 'package:ms_ui/ms_ui.dart';
 
 import '../../api/hub_api.dart';
 import '../../l10n/l10n.dart';
-import '../../shell/feedback.dart';
 import '../../state/hub_state.dart';
 
 /// State of a load: value, error or in progress.
@@ -19,8 +16,6 @@ final class Loaded<T> {
 
   final T? value;
   final Object? error;
-
-  bool get loading => value == null && error == null;
 }
 
 final class ServerData extends ChangeNotifier {
@@ -110,95 +105,3 @@ String hoursOf(FormatStrings f, int ms) {
   final d = Duration(milliseconds: ms);
   return d.inHours < 1 ? f.duration(d) : '${d.inHours} h';
 }
-
-/// Colored "+2 ~31 −0", with the sentence for screen readers.
-class ChangeCounts extends StatelessWidget {
-  const ChangeCounts({super.key, required this.stats});
-  final GenerationStats stats;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = context.s.server;
-    return Semantics(
-      label: s.changesLabel(stats.added, stats.changed, stats.removed),
-      excludeSemantics: true,
-      child: MsRow(
-        gap: 8,
-        wrap: false,
-        children: [
-          MsText.mono('+${stats.added}', tone: MsTextTone.ok),
-          MsText.mono('~${stats.changed}', tone: MsTextTone.warn),
-          MsText.mono('−${stats.removed}', tone: MsTextTone.err),
-        ],
-      ),
-    );
-  }
-}
-
-/// A value to copy: mono text and «Copy» button.
-class CopyValue extends StatelessWidget {
-  const CopyValue({super.key, required this.value, required this.copyLabel, this.strong = false});
-
-  final String value;
-
-  /// Label for screen readers («Copy fixed address»).
-  final String copyLabel;
-  final bool strong;
-
-  // as in the app («How to join»): the value in its dark box and «Copy»
-  // outside, on the right, square and equally tall (44)
-  @override
-  Widget build(BuildContext context) => MsRow(
-    gap: 8,
-    children: [
-      MsSlot(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-        child: MsText.mono(value, weight: strong ? 700 : null),
-      ),
-      MsTooltip(
-        message: context.s.actions.copy,
-        child: MsButton.icon(
-          icon: const MsIcon(MsIcons.copy),
-          semanticLabel: copyLabel,
-          onPressed: () => copyText(context, value),
-        ),
-      ),
-    ],
-  );
-}
-
-/// Loading or error box with «Retry».
-class LoadState extends StatelessWidget {
-  const LoadState({super.key, required this.error, required this.onRetry, this.title});
-
-  final Object? error;
-  final VoidCallback onRetry;
-  final String? title;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = context.s;
-    if (error == null) {
-      return const MsStack(
-        gap: 12,
-        children: [MsSkeleton.title(), MsSkeleton.text(), MsSkeleton.short()],
-      );
-    }
-    return MsAlert(
-      tone: MsAlertTone.err,
-      title: title ?? s.server.loadError,
-      text: errorText(s, error!),
-      actions: [
-        MsButton(
-          label: s.actions.retry,
-          size: MsButtonSize.sm,
-          icon: const MsIcon(MsIcons.refresh),
-          onPressed: onRetry,
-        ),
-      ],
-    );
-  }
-}
-
-/// The lock is live (someone is hosting or saving right now).
-bool liveLock(SpaceSummary? sp) => sp?.lock != null && !sp!.lock!.stale;

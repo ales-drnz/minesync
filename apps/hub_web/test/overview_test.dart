@@ -172,9 +172,7 @@ void main() {
   });
 
   testWidgets('golden: hub offline', (t) async {
-    final s = testState(
-      setup: (s) => s.debugSet(connection: HubConnection.offline, offlineSince: testNow),
-    );
+    final s = testState(setup: (s) => s.debugSet(connection: HubConnection.offline));
     await expectHubGolden(t, 'overview_offline', s, size: const Size(1280, 1100));
   });
 
