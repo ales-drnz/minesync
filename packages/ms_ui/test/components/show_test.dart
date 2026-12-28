@@ -171,6 +171,39 @@ void main() {
     );
   });
 
+  testWidgets('steps: every name, or only the current one, never cut', (t) async {
+    Future<void> steps(double textScale) => show(
+      t,
+      const SizedBox(
+        width: 520,
+        child: MsSteps(
+          steps: [MsStep('Update'), MsStep('Start'), MsStep('Playing'), MsStep('Stop')],
+          current: 2,
+          semanticLabel: 'Steps',
+        ),
+      ),
+      textScale: textScale,
+    );
+    await steps(1);
+    for (final name in ['Update', 'Start', 'Playing', 'Stop']) {
+      expect(find.text(name), findsOneWidget);
+    }
+    await steps(2);
+    expect(find.text('Playing'), findsOneWidget);
+    expect(find.text('Update'), findsNothing);
+    expect(find.text('Stop'), findsNothing);
+  });
+
+  testWidgets('facts: a long name goes above its value', (t) async {
+    Future<bool> beside(double width) async {
+      await show(t, SizedBox(width: width, child: const MsFacts([MsFact('Last save', '#129')])));
+      return t.getTopLeft(find.text('Last save')).dy == t.getTopLeft(find.text('#129')).dy;
+    }
+
+    expect(await beside(400), isTrue);
+    expect(await beside(260), isFalse);
+  });
+
   testWidgets('console: follows the end, stops when read, builds only what shows', (t) async {
     List<MsConsoleLine> lines(int n) => [for (var i = 0; i < n; i++) MsConsoleLine('line $i')];
     Widget console(int n) => SizedBox(

@@ -171,7 +171,8 @@ void main() {
   testWidgets('phone: the connection is an icon that says how it is', (t) async {
     final s = testState();
     await pumpHub(t, s, size: const Size(390, 844));
-    expect(find.byType(MsConnection), findsNothing);
+    expect(t.widget<MsConnection>(find.byType(MsConnection)).compact, isTrue);
+    expect(msText('18 ms'), findsNothing);
     expect(find.bySemanticsLabel('18 ms'), findsOneWidget);
     s.debugSet(connection: HubConnection.offline);
     await t.pump();

@@ -12,7 +12,7 @@ import '../shape/pixel_grid.dart';
 ///
 /// Each child is measured twice, free in height and then with the height of the
 /// tallest as its minimum: no intrinsic sizes, which a `LayoutBuilder` inside
-/// could not answer. An `MsStack(fillLast: true)` stretches its last element.
+/// could not answer.
 class MsEqualRow extends StatelessWidget {
   const MsEqualRow({super.key, required this.children, this.flex, this.gap = 8});
 

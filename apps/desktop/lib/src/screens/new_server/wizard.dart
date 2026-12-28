@@ -117,33 +117,35 @@ class WizardFooter extends StatelessWidget {
     );
     return ColoredBox(
       color: MsTheme.colorsOf(context).surfaceContainerLow,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(edge - g.d(16), g.d(12), edge, g.d(12)),
-        child: Align(
-          alignment: AlignmentDirectional.topStart,
-          heightFactor: 1,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: g.d(MsWidths.page + 16)),
-            child: MsButtonScope(
-              size: MsButtonSize.large,
-              child: MsStack(
-                gap: 4,
-                children: [
-                  if (narrow && said != null)
-                    Padding(
-                      padding: EdgeInsets.only(left: g.d(16)),
-                      child: said,
+      child: FocusTraversalGroup(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(edge - g.d(16), g.d(12), edge, g.d(12)),
+          child: Align(
+            alignment: AlignmentDirectional.topStart,
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: g.d(MsWidths.page + 16)),
+              child: MsButtonScope(
+                size: MsButtonSize.large,
+                child: MsStack(
+                  gap: 4,
+                  children: [
+                    if (narrow && said != null)
+                      Padding(
+                        padding: EdgeInsets.only(left: g.d(16)),
+                        child: said,
+                      ),
+                    MsSplitRow(
+                      minStart: 104,
+                      start: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        heightFactor: 1,
+                        child: cancel,
+                      ),
+                      end: MsWrap(end: true, children: [if (!narrow) ?said, ...children]),
                     ),
-                  MsSplitRow(
-                    minStart: 104,
-                    start: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      heightFactor: 1,
-                      child: cancel,
-                    ),
-                    end: MsWrap(end: true, children: [if (!narrow) ?said, ...children]),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

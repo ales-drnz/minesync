@@ -9,7 +9,13 @@ enum HubLink { connecting, online, offline }
 
 /// The connection to the hub, in the bar at the top: "Homelab, 42 ms".
 class HubConnection extends StatelessWidget {
-  const HubConnection({super.key, required this.link, this.hub, this.latencyMs});
+  const HubConnection({
+    super.key,
+    required this.link,
+    this.hub,
+    this.latencyMs,
+    this.compact = false,
+  });
 
   final HubLink link;
 
@@ -17,11 +23,15 @@ class HubConnection extends StatelessWidget {
   final String? hub;
   final int? latencyMs;
 
+  /// Only the icon, with the words for a screen reader and in the tooltip.
+  final bool compact;
+
   @override
   Widget build(BuildContext context) {
     final s = context.views.strings.link;
     return MsConnection(
       online: link == HubLink.online,
+      compact: compact,
       label: switch (link) {
         HubLink.connecting => s.connecting,
         HubLink.online => s.online(hub, latencyMs),

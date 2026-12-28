@@ -229,7 +229,8 @@ void main() {
       [for (final w in t.widgetList<MsAlert>(find.byType(MsAlert))) w.title],
       containsAll([
         'Hub pieno: i salvataggi restano su questo PC',
-        'Hub non raggiungibile: il gioco continua',
+        // the game does not go on
+        'Hub non raggiungibile',
       ]),
     );
     expect(t.widget<MsButton>(msButton('Arresto…')).onPressed, isNull);

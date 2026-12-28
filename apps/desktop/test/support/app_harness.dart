@@ -112,13 +112,14 @@ AppState testState({
   void Function(AppState)? setup,
   Map<String, Object?> prefs = const {},
   ModpackEnv? modpack,
+  PlatformServices? platform,
 }) {
   final dir = Directory.systemTemp.createTempSync('ms_app_test');
   addTearDown(() => dir.deleteSync(recursive: true));
   final s = AppState(
     AppDeps(
       configDir: dir.path,
-      platform: PlatformServices.inert(),
+      platform: platform ?? PlatformServices.inert(),
       modpack: modpack ?? fakeModpackEnv(),
     ),
   );

@@ -44,23 +44,24 @@ class _PackSummaryState extends State<PackSummary> {
       children: [
         MsPane(
           padding: 16,
-          child: Row(
-            children: [
-              PackIcon(url: h?.iconUrl, seed: h?.slug ?? imp.index.name, size: 64),
-              const PixelGap(16, 0),
-              Expanded(
-                child: MsStack(
-                  gap: 4,
-                  children: [
-                    MsText(s.chosenTitle, role: MsTextRole.label, tone: MsTextTone.secondary),
-                    MsText(h?.title ?? imp.index.name, role: MsTextRole.titleS, maxLines: 1),
-                    MsText(base.join(', '), role: MsTextRole.bodyS, tone: MsTextTone.secondary),
-                  ],
+          child: MsSplitRow(
+            start: Row(
+              children: [
+                PackIcon(url: h?.iconUrl, seed: h?.slug ?? imp.index.name, size: 64),
+                const PixelGap(16, 0),
+                Expanded(
+                  child: MsStack(
+                    gap: 4,
+                    children: [
+                      MsText(s.chosenTitle, role: MsTextRole.label, tone: MsTextTone.secondary),
+                      MsText(h?.title ?? imp.index.name, role: MsTextRole.titleS, maxLines: 1),
+                      MsText(base.join(', '), role: MsTextRole.bodyS, tone: MsTextTone.secondary),
+                    ],
+                  ),
                 ),
-              ),
-              const PixelGap(16, 0),
-              MsButton(label: s.change, icon: MsIcons.refresh, onPressed: c.changePack),
-            ],
+              ],
+            ),
+            end: MsButton(label: s.change, icon: MsIcons.refresh, onPressed: c.changePack),
           ),
         ),
         if (sp == null)

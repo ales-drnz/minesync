@@ -60,7 +60,8 @@ class LockedAlert extends StatelessWidget {
         MsButton(
           label: on ? s.notifyFreeOn : s.notifyFree,
           icon: MsIcons.bell,
-          variant: MsButtonVariant.primary,
+          // with changes ready the main button is the one that applies them
+          variant: mp.dirty ? MsButtonVariant.tonal : MsButtonVariant.primary,
           onPressed: on ? null : () => app.setNotifyWhenFree(space.id, true),
         ),
       ],

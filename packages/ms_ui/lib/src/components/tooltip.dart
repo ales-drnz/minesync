@@ -10,19 +10,13 @@ import '../shape/surface.dart';
 import '../theme.dart';
 
 /// Shows [message] near [child] after the pointer has been on it for
-/// [waitDuration], or at once when it takes the focus from the keyboard; Esc
+/// half a second, or at once when it takes the focus from the keyboard; Esc
 /// hides it. The message is also the semantic tooltip of [child].
 class MsTooltip extends StatefulWidget {
-  const MsTooltip({
-    super.key,
-    required this.message,
-    required this.child,
-    this.waitDuration = const Duration(milliseconds: 500),
-  });
+  const MsTooltip({super.key, required this.message, required this.child});
 
   final String message;
   final Widget child;
-  final Duration waitDuration;
 
   @override
   State<MsTooltip> createState() => _MsTooltipState();
@@ -53,7 +47,7 @@ class _MsTooltipState extends State<MsTooltip> {
     } else if (_focus) {
       _show();
     } else {
-      _timer = Timer(widget.waitDuration, () {
+      _timer = Timer(const Duration(milliseconds: 500), () {
         if (mounted && _hover) _show();
       });
     }

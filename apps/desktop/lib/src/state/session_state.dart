@@ -740,6 +740,7 @@ final class SessionController extends ChangeNotifier {
     if (phase != null) {
       _phase = phase;
       if (phase != SessionPhase.syncing) _download = null;
+      if (!active && !_done.isCompleted) _done.complete();
     }
     if (startedAt != null) _startedAt = startedAt;
     if (runningSince != null) _runningSince = runningSince;

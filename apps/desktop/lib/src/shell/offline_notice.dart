@@ -1,5 +1,6 @@
 // The hub is out of reach, above the content of a page.
 import 'package:flutter/widgets.dart';
+import 'package:ms_ui/ms_ui.dart';
 import 'package:ms_views/ms_views.dart' show OfflineNotice;
 
 import '../state/app_state.dart';
@@ -12,6 +13,9 @@ class HubOffline extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = AppStateScope.of(context);
-    return OfflineNotice(inApp: true, retryIn: app.deps.retryEvery.inSeconds, onRetry: app.retry);
+    return Ticking(
+      every: const Duration(seconds: 1),
+      builder: (_) => OfflineNotice(inApp: true, retryIn: app.retryIn, onRetry: app.retry),
+    );
   }
 }

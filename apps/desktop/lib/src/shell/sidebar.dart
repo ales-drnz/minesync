@@ -1,4 +1,5 @@
 // Sidebar: home, the servers with their state, settings.
+import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 import 'package:ms_protocol/ms_protocol.dart';
@@ -28,8 +29,12 @@ class AppSidebar extends StatelessWidget {
     final short = MsTheme.phoneOf(context);
     // room for the focus shapes in the part that scrolls
     final side = EdgeInsets.symmetric(horizontal: g.d(4));
+    final width = g.d(MsTheme.stackOf(context) ? MsWidths.sidebarNarrow : MsWidths.sidebar);
     return SizedBox(
-      width: g.d(MsTheme.stackOf(context) ? MsWidths.sidebarNarrow : MsWidths.sidebar),
+      // wider with large text, while the page keeps most of the window
+      width: MediaQuery.textScalerOf(
+        context,
+      ).scale(width).clamp(width, math.max(width, MediaQuery.sizeOf(context).width * .32)),
       child: Padding(
         padding: EdgeInsets.fromLTRB(g.d(4), 0, g.d(4), g.d(8)),
         child: MsNavColumn(
@@ -38,35 +43,37 @@ class AppSidebar extends StatelessWidget {
             Expanded(
               child: SingleChildScrollView(
                 padding: EdgeInsets.all(g.d(4)),
-                child: MsStack(
-                  gap: 4,
-                  children: [
-                    MsNavItem(
-                      label: s.home,
-                      icon: MsIcons.home,
-                      current: route is HomeRoute,
-                      onPressed: () => app.go(const HomeRoute()),
-                    ),
-                    MsNavHeading(s.servers),
-                    for (final sp in app.spaces) _server(context, app, sp),
-                    if (app.spaces.isEmpty && app.connection == Connection.online)
-                      Padding(
-                        padding: EdgeInsets.symmetric(horizontal: g.d(12), vertical: g.d(4)),
-                        child: MsText(
-                          context.s.home.noServers,
-                          role: MsTextRole.bodyS,
-                          tone: MsTextTone.secondary,
-                        ),
-                      ),
-                    if (app.me?.admin ?? false)
+                child: FocusTraversalGroup(
+                  child: MsStack(
+                    gap: 4,
+                    children: [
                       MsNavItem(
-                        label: s.newServer,
-                        icon: MsIcons.plus,
-                        current: route is NewServerRoute,
-                        onPressed: () => app.go(const NewServerRoute()),
+                        label: s.home,
+                        icon: MsIcons.home,
+                        current: route is HomeRoute,
+                        onPressed: () => app.go(const HomeRoute()),
                       ),
-                    if (short) ?prefetch,
-                  ],
+                      MsNavHeading(s.servers),
+                      for (final sp in app.spaces) _server(context, app, sp),
+                      if (app.spaces.isEmpty && app.connection == Connection.online)
+                        Padding(
+                          padding: EdgeInsets.symmetric(horizontal: g.d(12), vertical: g.d(4)),
+                          child: MsText(
+                            context.s.home.noServers,
+                            role: MsTextRole.bodyS,
+                            tone: MsTextTone.secondary,
+                          ),
+                        ),
+                      if (app.me?.admin ?? false)
+                        MsNavItem(
+                          label: s.newServer,
+                          icon: MsIcons.plus,
+                          current: route is NewServerRoute,
+                          onPressed: () => app.go(const NewServerRoute()),
+                        ),
+                      if (short) ?prefetch,
+                    ],
+                  ),
                 ),
               ),
             ),

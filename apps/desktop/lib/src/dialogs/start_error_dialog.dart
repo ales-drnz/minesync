@@ -10,7 +10,7 @@ import '../screens/errors.dart';
 import '../state/app_state.dart';
 
 /// What to do after a startup error.
-enum StartErrorAction { retry, settings, close }
+enum StartErrorAction { retry, server, close }
 
 /// Why [server] did not start, and what to do.
 String startErrorText(AppStrings s, String server, Object e) {
@@ -64,9 +64,9 @@ class StartErrorDialog extends StatelessWidget {
       leadingActions: [
         if (java != null)
           MsButton(
-            label: t.openSettings,
-            icon: MsIcons.gear,
-            onPressed: () => onAction(StartErrorAction.settings),
+            label: t.goToServer,
+            icon: MsIcons.server,
+            onPressed: () => onAction(StartErrorAction.server),
           ),
       ],
       actions: [

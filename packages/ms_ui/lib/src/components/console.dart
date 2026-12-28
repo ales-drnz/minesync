@@ -72,7 +72,7 @@ final class MsConsoleLine {
 /// as the End key does. The text can be selected and copied.
 ///
 /// Give it a height (`Expanded`, `SizedBox`); without one the output is
-/// [fallbackHeight] dp high.
+/// 400 dp high.
 class MsConsole extends StatefulWidget {
   const MsConsole({
     super.key,
@@ -86,7 +86,6 @@ class MsConsole extends StatefulWidget {
     this.wrap = true,
     this.announce = true,
     this.controller,
-    this.fallbackHeight = 400,
   });
 
   /// From the oldest. The same list can be passed again after adding to it.
@@ -114,7 +113,6 @@ class MsConsole extends StatefulWidget {
   /// Reads each new line.
   final bool announce;
   final ScrollController? controller;
-  final double fallbackHeight;
 
   /// The lines as text, to copy them all.
   static String plainText(Iterable<MsConsoleLine> lines) =>
@@ -286,7 +284,7 @@ class _MsConsoleState extends State<MsConsole> {
             if (box.hasBoundedHeight)
               Expanded(child: surface)
             else
-              SizedBox(height: g.d(widget.fallbackHeight), child: surface),
+              SizedBox(height: g.d(400), child: surface),
             ?widget.input,
             ?widget.footer,
           ],

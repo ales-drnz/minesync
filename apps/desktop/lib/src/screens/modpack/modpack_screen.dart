@@ -85,7 +85,7 @@ class _ModpackScreenState extends State<ModpackScreen> {
             !widget.client &&
             mp.phase == PackPhase.ready &&
             (mp.dirty || mp.applyState is! ApplyIdle);
-        return Column(
+        Widget body(double height) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
@@ -98,14 +98,21 @@ class _ModpackScreenState extends State<ModpackScreen> {
                     )
                   : LayoutBuilder(builder: (context, box) => _server(context, box, sp, mp, head)),
             ),
-            // the changes bar always stays at the bottom, outside the scrolling
+            // the changes bar always stays at the bottom, outside the scrolling;
+            // in a low window it takes at most half
             if (bar)
-              Padding(
-                padding: EdgeInsets.fromLTRB(pad, g.d(8), pad, g.d(16)),
-                child: PendingBar(space: sp, mp: mp),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: height / 2),
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(pad, g.d(8), pad, g.d(16)),
+                  child: FocusTraversalGroup(
+                    child: PendingBar(space: sp, mp: mp),
+                  ),
+                ),
               ),
           ],
         );
+        return LayoutBuilder(builder: (context, box) => body(box.maxHeight));
       },
     );
   }
@@ -147,6 +154,7 @@ class _ModpackScreenState extends State<ModpackScreen> {
         UpdatesPanel(mp: mp),
         InstalledPanel(
           mp: mp,
+          open: open?.key,
           onOpen: (key) => split
               ? setState(() => _open = key)
               : unawaited(showModDetailDialog(context, mp, key)),
@@ -157,56 +165,58 @@ class _ModpackScreenState extends State<ModpackScreen> {
     Widget part(Widget child) => SliverToBoxAdapter(
       child: Padding(
         padding: EdgeInsets.only(top: g.d(16)),
-        child: child,
+        child: FocusTraversalGroup(child: child),
       ),
     );
-    return CustomScrollView(
-      slivers: [
-        SliverPadding(
-          padding: EdgeInsets.fromLTRB(pad, pad, end, g.d(8)),
-          sliver: SliverToBoxAdapter(child: MsStack(gap: 24, children: [...head, ...notices])),
-        ),
-        if (notice == null)
+    return FocusTraversalGroup(
+      child: CustomScrollView(
+        slivers: [
           SliverPadding(
-            padding: EdgeInsets.fromLTRB(pad, 0, end, pad),
-            sliver: !split
-                ? part(MsStack(gap: 32, children: [lists(), search()]))
-                : SliverCrossAxisGroup(
-                    slivers: [
-                      SliverCrossAxisExpanded(flex: 3, sliver: part(lists())),
-                      SliverConstrainedCrossAxis(
-                        maxExtent: gap,
-                        sliver: const SliverToBoxAdapter(),
-                      ),
-                      SliverCrossAxisExpanded(
-                        flex: 2,
-                        sliver: open == null
-                            ? part(search())
-                            // it stays on the screen while the list scrolls
-                            : PinnedHeaderSliver(
-                                child: Padding(
-                                  padding: EdgeInsets.symmetric(vertical: g.d(16)),
-                                  child: ConstrainedBox(
-                                    constraints: BoxConstraints(
-                                      maxHeight: (box.maxHeight - g.d(32)).clamp(
-                                        0.0,
-                                        double.infinity,
+            padding: EdgeInsets.fromLTRB(pad, pad, end, g.d(8)),
+            sliver: SliverToBoxAdapter(child: MsStack(gap: 24, children: [...head, ...notices])),
+          ),
+          if (notice == null)
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(pad, 0, end, pad),
+              sliver: !split
+                  ? part(MsStack(gap: 32, children: [lists(), search()]))
+                  : SliverCrossAxisGroup(
+                      slivers: [
+                        SliverCrossAxisExpanded(flex: 3, sliver: part(lists())),
+                        SliverConstrainedCrossAxis(
+                          maxExtent: gap,
+                          sliver: const SliverToBoxAdapter(),
+                        ),
+                        SliverCrossAxisExpanded(
+                          flex: 2,
+                          sliver: open == null
+                              ? part(search())
+                              // it stays on the screen while the list scrolls
+                              : PinnedHeaderSliver(
+                                  child: Padding(
+                                    padding: EdgeInsets.symmetric(vertical: g.d(16)),
+                                    child: ConstrainedBox(
+                                      constraints: BoxConstraints(
+                                        maxHeight: (box.maxHeight - g.d(32)).clamp(
+                                          0.0,
+                                          double.infinity,
+                                        ),
                                       ),
-                                    ),
-                                    child: ModDetailPane(
-                                      key: ValueKey(open.key),
-                                      mp: mp,
-                                      mod: open,
-                                      onClose: () => setState(() => _open = null),
+                                      child: ModDetailPane(
+                                        key: ValueKey(open.key),
+                                        mp: mp,
+                                        mod: open,
+                                        onClose: () => setState(() => _open = null),
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                      ),
-                    ],
-                  ),
-          ),
-      ],
+                        ),
+                      ],
+                    ),
+            ),
+        ],
+      ),
     );
   }
 

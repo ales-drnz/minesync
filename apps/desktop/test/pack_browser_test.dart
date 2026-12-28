@@ -484,14 +484,14 @@ void main() {
       c.debugSet(javas: sampleJavas);
       await pumpApp(t, s, size: const Size(1280, 1200));
       expect(
-        msText('3 mod sul server, 2 solo per i giocatori (esclusi dal server)'),
+        msText('3 mod sul server, 2 solo per i giocatori (escluse dal server)'),
         findsOneWidget,
       );
       expect(msText('1 mod senza indicazioni: scelta manuale'), findsOneWidget);
       await t.tap(find.byType(MsCheckbox));
       await t.pump();
       expect(
-        msText('2 mod sul server, 3 solo per i giocatori (esclusi dal server)'),
+        msText('2 mod sul server, 3 solo per i giocatori (escluse dal server)'),
         findsOneWidget,
       );
       await t.tap(msButton('Vedi elenco'));

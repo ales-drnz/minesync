@@ -115,26 +115,15 @@ class _Connection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = HubStateScope.of(context);
-    final s = context.s.link;
     final link = switch (app.connection) {
       HubConnection.online => views.HubLink.online,
       HubConnection.offline => views.HubLink.offline,
       HubConnection.connecting || HubConnection.denied => views.HubLink.connecting,
     };
-    if (compact) {
-      final c = MsTheme.colorsOf(context);
-      final (icon, color, label) = switch (link) {
-        views.HubLink.online => (MsIcons.signal, c.free, s.online(null, app.latencyMs)),
-        views.HubLink.offline => (MsIcons.warn, c.stale, s.offline),
-        views.HubLink.connecting => (MsIcons.warn, c.stale, s.connecting),
-      };
-      return MsTooltip(
-        message: label,
-        child: MsIcon(icon, size: 16, color: color, semanticLabel: label),
-      );
-    }
-    final state = views.HubConnection(link: link, latencyMs: app.latencyMs);
-    return link == views.HubLink.online ? MsTooltip(message: s.onlineTip, child: state) : state;
+    final state = views.HubConnection(link: link, latencyMs: app.latencyMs, compact: compact);
+    return link == views.HubLink.online && !compact
+        ? MsTooltip(message: context.s.link.onlineTip, child: state)
+        : state;
   }
 }
 

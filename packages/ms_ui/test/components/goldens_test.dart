@@ -625,10 +625,6 @@ final _sheets = <String, Widget Function()>{
   'toast': () => _sheet([
     ('plain', const MsToast(MsToastData('Copied to the clipboard'))),
     (
-      'with Undo',
-      const MsToast(MsToastData('Pattern removed', actionLabel: 'Undo', onAction: _nothing)),
-    ),
-    (
       'error',
       const MsToast(
         MsToastData('Not saved', detail: 'The hub did not answer.', error: true),
@@ -774,7 +770,6 @@ final _sheets = <String, Widget Function()>{
             os: os,
             title: 'MineSync',
             version: '0.2.0',
-            crumbs: const ['Servers', 'Survival'],
             minimizeLabel: 'Minimise',
             maximizeLabel: 'Maximise',
             closeLabel: 'Close',

@@ -113,7 +113,7 @@ void main() {
   testWidgets('on this PC: copy behind, Java too old with the right one at hand', (t) async {
     final s = serverState();
     await pumpApp(t, s);
-    expect(msText('2 aggiornamenti da scaricare'), findsOneWidget);
+    expect(msText('Indietro di 2 versioni'), findsOneWidget);
     expect(msText('2 file da scaricare'), findsWidgets);
     expect(msText('Java 17 è troppo vecchio per questo modpack'), findsOneWidget);
     await t.ensureVisible(msButton('Usa Java 21'));
@@ -185,7 +185,7 @@ void main() {
 
   testWidgets('transfer: phase, file, bytes, speed and time remaining', (t) async {
     await pumpApp(t, serverState(transfer: _download));
-    expect(msText('Scaricamento degli aggiornamenti (41 di 58 file)'), findsOneWidget);
+    expect(msText('Download degli aggiornamenti (41 di 58 file)'), findsOneWidget);
     expect(msText('63%'), findsOneWidget);
     expect(msText('14 MB di 22 MB, 3,1 MB/s'), findsOneWidget);
     expect(msText('Mancano circa 2 s'), findsOneWidget);
@@ -281,7 +281,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(msText('tutto fino alle 17:30, salvato da bob'), findsOneWidget);
+    expect(msText('Tutto fino alle 17:30, salvato da bob'), findsOneWidget);
     // save and last signal from yesterday: the time alone would be ambiguous
     final yesterday = DateTime.utc(2026, 11, 21, 12).millisecondsSinceEpoch;
     s.debugSet(
@@ -304,8 +304,8 @@ void main() {
       msText('Nessun segnale dalle 12:01 di ieri. Possibile chiusura anomala o perdita di rete.'),
       findsOneWidget,
     );
-    expect(msText('tutto fino alle 12:00 di ieri, salvato da bob'), findsOneWidget);
-    expect(msText('gli ultimi minuti di gioco dopo le 12:00 di ieri'), findsOneWidget);
+    expect(msText('Tutto fino alle 12:00 di ieri, salvato da bob'), findsOneWidget);
+    expect(msText('Gli ultimi minuti di gioco dopo le 12:00 di ieri'), findsOneWidget);
     // also in the two confirmations to force
     await t.tap(msButton('Forza e gioca…'));
     await t.pump(const Duration(seconds: 1));

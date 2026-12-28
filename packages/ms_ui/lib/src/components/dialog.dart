@@ -29,8 +29,8 @@ enum MsDialogTone {
   warn,
 }
 
-/// A dialog, 560 dp wide at most. The head and the buttons stay, [body]
-/// scrolls.
+/// A dialog, 560 dp wide at most. The head and the buttons stay and [body]
+/// scrolls; in a low window, or with large text, all of it scrolls.
 ///
 /// The first of [actions] is the safe one: it takes the focus on opening,
 /// unless something in the [body] asks for it. The last one acts; on a phone
@@ -156,6 +156,12 @@ class _MsDialogState extends State<MsDialog> {
         runGap: 8,
       );
     }
+    final buttons = MsButtonScope(
+      size: MsButtonSize.large,
+      child: FocusTraversalGroup(child: foot),
+    );
+    final low =
+        MediaQuery.sizeOf(context).height < MediaQuery.textScalerOf(context).scale(g.d(480));
     return Semantics(
       role: widget.tone == MsDialogTone.normal ? SemanticsRole.dialog : SemanticsRole.alertDialog,
       label: widget.title,
@@ -176,32 +182,36 @@ class _MsDialogState extends State<MsDialog> {
                   ink: c.onSurface,
                   secondary: c.onSurfaceVariant,
                   raised: true,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Padding(padding: EdgeInsets.fromLTRB(pad, pad, pad, 0), child: head),
-                      if (widget.body != null)
-                        Flexible(
-                          child: Padding(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: pad - bleed,
-                              vertical: gap - bleed,
-                            ),
-                            child: SingleChildScrollView(
-                              padding: EdgeInsets.all(bleed),
-                              child: widget.body,
-                            ),
-                          ),
+                  child: low
+                      ? SingleChildScrollView(
+                          padding: EdgeInsets.all(pad),
+                          child: MsStack(gap: 20, children: [head, ?widget.body, buttons]),
                         )
-                      else
-                        SizedBox(height: gap),
-                      Padding(
-                        padding: EdgeInsets.fromLTRB(pad, 0, pad, pad),
-                        child: MsButtonScope(size: MsButtonSize.large, child: foot),
-                      ),
-                    ],
-                  ),
+                      : Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Padding(padding: EdgeInsets.fromLTRB(pad, pad, pad, 0), child: head),
+                            if (widget.body != null)
+                              Flexible(
+                                child: Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: pad - bleed,
+                                    vertical: gap - bleed,
+                                  ),
+                                  child: SingleChildScrollView(
+                                    padding: EdgeInsets.all(bleed),
+                                    // before the buttons, also where it is
+                                    // out of sight
+                                    child: FocusTraversalGroup(child: widget.body!),
+                                  ),
+                                ),
+                              )
+                            else
+                              SizedBox(height: gap),
+                            Padding(padding: EdgeInsets.fromLTRB(pad, 0, pad, pad), child: buttons),
+                          ],
+                        ),
                 ),
               ),
             ),
@@ -213,22 +223,15 @@ class _MsDialogState extends State<MsDialog> {
 }
 
 /// Opens a dialog over a dark page; it rises by 24 dp with the spatial spring.
-///
-/// A click on the page closes it only when [barrierDismissible], and then
-/// [barrierLabel] names it.
-Future<T?> showMsDialog<T>({
-  required BuildContext context,
-  required WidgetBuilder builder,
-  bool barrierDismissible = false,
-  String? barrierLabel,
-}) {
+/// It covers the whole window, also from a navigator inside a frame. A click on
+/// the page does not close it.
+Future<T?> showMsDialog<T>({required BuildContext context, required WidgetBuilder builder}) {
   final theme = MsTheme.of(context);
   final still = MsTheme.reducedMotionOf(context);
-  return Navigator.of(context).push<T>(
+  return Navigator.of(context, rootNavigator: true).push<T>(
     RawDialogRoute<T>(
       barrierColor: const Color(0x8f000000),
-      barrierDismissible: barrierDismissible,
-      barrierLabel: barrierLabel,
+      barrierDismissible: false,
       transitionDuration: still ? Duration.zero : const Duration(milliseconds: 150),
       pageBuilder: (context, _, _) => MsTheme(
         data: theme,
@@ -272,7 +275,6 @@ final class MsConfirmStep {
     required this.confirmLabel,
     this.step,
     this.icon,
-    this.confirmIcon,
     this.tone = MsDialogTone.danger,
     this.typed,
   });
@@ -285,7 +287,6 @@ final class MsConfirmStep {
   /// "Step 1 of 2".
   final String? step;
   final MsIconData? icon;
-  final MsIconData? confirmIcon;
 
   /// Normal has a primary button, the others a danger one.
   final MsDialogTone tone;
@@ -381,7 +382,6 @@ class _ConfirmState extends State<_Confirm> {
           listenable: _text,
           builder: (context, _) => MsButton(
             label: s.confirmLabel,
-            icon: s.confirmIcon,
             variant: s.tone == MsDialogTone.normal
                 ? MsButtonVariant.primary
                 : MsButtonVariant.danger,

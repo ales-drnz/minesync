@@ -151,7 +151,7 @@ Comandi:
   String cliProgress(String phase, int done, int total) {
     final what = switch (phase) {
       'scan' => 'scansione',
-      'download' => 'scaricamento',
+      'download' => 'download',
       'upload' => 'caricamento',
       'commit' => 'conferma',
       _ => phase,

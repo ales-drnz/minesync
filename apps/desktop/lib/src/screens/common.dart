@@ -26,7 +26,10 @@ class ScreenBody extends StatelessWidget {
       alignment: AlignmentDirectional.topStart,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: PixelScope.of(context).d(MsWidths.page)),
-        child: MsStack(gap: gap, children: children),
+        // before a bar at the foot, also what is out of sight
+        child: FocusTraversalGroup(
+          child: MsStack(gap: gap, children: children),
+        ),
       ),
     ),
   );

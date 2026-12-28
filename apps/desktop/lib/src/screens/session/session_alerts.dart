@@ -42,7 +42,15 @@ List<Widget> sessionAlerts(BuildContext context, SessionController s) {
     if (full && s.active)
       MsAlert(tone: MsTone.stale, icon: MsIcons.disk, title: t.hubFullTitle, text: t.hubFullText),
     if (s.hubUnreachable && s.active)
-      MsAlert(tone: MsTone.stale, icon: MsIcons.signal, title: t.hubLostTitle, text: t.hubLostText),
+      MsAlert(
+        tone: MsTone.stale,
+        icon: MsIcons.signal,
+        title: switch (s.phase) {
+          SessionPhase.running || SessionPhase.saving => t.hubLostTitle,
+          _ => context.s.link.offline,
+        },
+        text: t.hubLostText,
+      ),
   ];
 }
 

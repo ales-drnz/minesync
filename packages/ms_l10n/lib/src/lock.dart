@@ -126,11 +126,11 @@ final class _It implements LockStrings {
   @override
   String get safeOnHub => 'Al sicuro sull\'hub';
   @override
-  String safeUpTo(String who, String at) => 'tutto fino alle $at, salvato da $who';
+  String safeUpTo(String who, String at) => 'Tutto fino alle $at, salvato da $who';
   @override
   String maybeOnly(String who) => 'Forse solo sul PC di $who';
   @override
-  String maybeAfter(String at) => 'gli ultimi minuti di gioco dopo le $at';
+  String maybeAfter(String at) => 'Gli ultimi minuti di gioco dopo le $at';
   @override
   String waitAdvice(String who, {required bool force}) =>
       'Se aspetti, $who può tornare e salvarli. '
@@ -200,11 +200,11 @@ final class _En implements LockStrings {
   @override
   String get safeOnHub => 'Safe on the hub';
   @override
-  String safeUpTo(String who, String at) => 'everything up to $at, saved by $who';
+  String safeUpTo(String who, String at) => 'Everything up to $at, saved by $who';
   @override
   String maybeOnly(String who) => 'Maybe only on $who\'s PC';
   @override
-  String maybeAfter(String at) => 'the last minutes of play after $at';
+  String maybeAfter(String at) => 'The last minutes of play after $at';
   @override
   String waitAdvice(String who, {required bool force}) =>
       'If you wait, $who can come back and save them. '

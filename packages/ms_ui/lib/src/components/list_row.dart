@@ -47,7 +47,6 @@ class MsList extends StatelessWidget {
        itemBuilder = null,
        controller = null,
        padding = 0,
-       shrinkWrap = false,
        sliver = false;
 
   const MsList.builder({
@@ -58,7 +57,6 @@ class MsList extends StatelessWidget {
     this.dense = false,
     this.controller,
     this.padding = 4,
-    this.shrinkWrap = false,
     this.sliver = false,
   }) : children = null,
        columns = 1;
@@ -73,7 +71,6 @@ class MsList extends StatelessWidget {
 
   /// Space around the scrolling rows, in dp: the focus shape needs 4.
   final double padding;
-  final bool shrinkWrap;
 
   /// Returns a sliver for a [CustomScrollView].
   final bool sliver;
@@ -109,7 +106,6 @@ class MsList extends StatelessWidget {
         label: semanticLabel,
         child: ListView.separated(
           controller: controller,
-          shrinkWrap: shrinkWrap,
           padding: EdgeInsets.all(g.d(padding)),
           itemCount: itemCount,
           itemBuilder: item,

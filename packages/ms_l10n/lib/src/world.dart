@@ -19,10 +19,11 @@ abstract final class WorldStrings {
   String mods(int n);
 
   /// Where a mod is needed, by the name of its side: null when on both, which
-  /// goes without saying, or for one unknown to this version.
+  /// goes without saying, or for one unknown to this version. In the middle of a
+  /// line; [serverOnly] and [playersOnly] are for a chip.
   String? side(String? side) => switch (side) {
-    'server' => serverOnly,
-    'client' => playersOnly,
+    'server' => serverOnly.toLowerCase(),
+    'client' => playersOnly.toLowerCase(),
     _ => null,
   };
   String get serverOnly;

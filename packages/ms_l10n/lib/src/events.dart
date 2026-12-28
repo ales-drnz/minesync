@@ -14,10 +14,6 @@ abstract final class EventStrings {
     Lang.en => const _En(),
   };
 
-  /// Short label (`EventType`). The rows of `ms_views` have an icon instead: it
-  /// goes away with the last page that shows it.
-  String badge(String type, {bool upload = false, bool resume = false});
-
   /// The sentence. [space] is the name of the server, for the events that are
   /// about the server itself (created, changed, deleted); without it the id.
   Rich text(HubEvent e, String? space, FormatStrings f);
@@ -87,30 +83,6 @@ final class _It extends EventStrings {
   String get olderFailed => 'Impossibile leggere l\'attività più vecchia.';
   @override
   String get none => 'Nessuna attività per ora.';
-
-  @override
-  String badge(String type, {bool upload = false, bool resume = false}) => switch (type) {
-    EventType.lock when upload => 'Carica',
-    EventType.force when resume => 'Ripresa',
-    EventType.push => 'Salvato',
-    EventType.lock => 'In gioco',
-    EventType.unlock => 'Finito',
-    EventType.stale => 'Non risponde',
-    EventType.force => 'Forzato',
-    EventType.port => 'Porta',
-    EventType.restore || EventType.restoreFile => 'Ripristino',
-    EventType.generationDelete => 'Eliminata',
-    EventType.spaceCreate => 'Nuovo',
-    EventType.spaceDelete => 'Eliminato',
-    EventType.spaceUpdate => 'Modificato',
-    EventType.gc || EventType.gcError => 'Pulizia',
-    EventType.disk => 'Disco',
-    EventType.settings => 'Hub',
-    EventType.memberRole => 'Membri',
-    EventType.ztnet => 'Rete',
-    EventType.telegramError => 'Telegram',
-    _ => type,
-  };
 
   /// Name of a settings section (`settings.section`).
   String _section(String s) => switch (s) {
@@ -258,30 +230,6 @@ final class _En extends EventStrings {
   String get olderFailed => 'Unable to read older activity.';
   @override
   String get none => 'No activity yet.';
-
-  @override
-  String badge(String type, {bool upload = false, bool resume = false}) => switch (type) {
-    EventType.lock when upload => 'Upload',
-    EventType.force when resume => 'Resumed',
-    EventType.push => 'Saved',
-    EventType.lock => 'Playing',
-    EventType.unlock => 'Ended',
-    EventType.stale => 'Not responding',
-    EventType.force => 'Forced',
-    EventType.port => 'Port',
-    EventType.restore || EventType.restoreFile => 'Restore',
-    EventType.generationDelete => 'Deleted',
-    EventType.spaceCreate => 'New',
-    EventType.spaceDelete => 'Deleted',
-    EventType.spaceUpdate => 'Changed',
-    EventType.gc || EventType.gcError => 'Cleanup',
-    EventType.disk => 'Disk',
-    EventType.settings => 'Hub',
-    EventType.memberRole => 'Members',
-    EventType.ztnet => 'Network',
-    EventType.telegramError => 'Telegram',
-    _ => type,
-  };
 
   /// Name of a settings section (`settings.section`).
   String _section(String s) => switch (s) {

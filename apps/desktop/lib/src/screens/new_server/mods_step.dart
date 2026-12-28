@@ -49,9 +49,10 @@ class ModsStep extends StatelessWidget {
                 value: c.chosenMods.contains(m.slug),
                 label: m.name,
                 description: s.modHint(m.slug),
-                trailing: switch (world.side(m.side.name)) {
-                  final side? => MsChip(side),
-                  null => null,
+                trailing: switch (m.side) {
+                  PackSide.server => MsChip(world.serverOnly),
+                  PackSide.client => MsChip(world.playersOnly),
+                  PackSide.both => null,
                 },
                 onChanged: (v) => c.toggleMod(m.slug, v),
               ),

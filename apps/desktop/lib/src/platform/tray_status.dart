@@ -15,10 +15,11 @@ import 'platform.dart';
 }) {
   final s = ShellStrings.of(app.lang);
   final lock = LockStrings.of(app.lang);
+  final link = LinkStrings.of(app.lang);
   final hub = switch (app.connection) {
-    Connection.online => s.connected(app.hub?.name ?? '', app.latencyMs ?? 0),
-    Connection.offline => s.offline,
-    Connection.connecting || Connection.none => s.connecting,
+    Connection.online => link.online(app.hub?.name, app.latencyMs),
+    Connection.offline => link.offline,
+    Connection.connecting || Connection.none => link.connecting,
   };
   final tooltip = app.config.hub == null ? s.appName : '${s.appName}: $hub';
   final online = app.connection == Connection.online;

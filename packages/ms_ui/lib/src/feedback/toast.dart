@@ -19,18 +19,13 @@ import '../tokens.g.dart';
 /// go after 2.6 seconds.
 @immutable
 final class MsToastData {
-  const MsToastData(this.text, {this.detail, this.error = false, this.actionLabel, this.onAction})
-    : assert((actionLabel == null) == (onAction == null), 'an action has a name');
+  const MsToastData(this.text, {this.detail, this.error = false});
 
   final String text;
 
   /// Second line: the reason of an error.
   final String? detail;
   final bool error;
-
-  /// "Undo"; the message closes after it.
-  final String? actionLabel;
-  final VoidCallback? onAction;
 }
 
 /// The look of a message; `toast` shows one.
@@ -61,12 +56,7 @@ class MsToast extends StatelessWidget {
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: g.d(48)),
           child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              g.d(20),
-              g.d(4),
-              g.d(closes || data.actionLabel != null ? 8 : 16),
-              g.d(4),
-            ),
+            padding: EdgeInsets.fromLTRB(g.d(20), g.d(4), g.d(closes ? 8 : 16), g.d(4)),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               spacing: g.d(12),
@@ -85,15 +75,6 @@ class MsToast extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (data.actionLabel != null)
-                  MsButton(
-                    label: data.actionLabel!,
-                    variant: MsButtonVariant.text,
-                    onPressed: () {
-                      data.onAction!();
-                      onClose?.call();
-                    },
-                  ),
                 if (closes)
                   MsButton(label: closeLabel!, variant: MsButtonVariant.text, onPressed: onClose),
               ],
@@ -211,16 +192,8 @@ class ToastScopeState extends State<ToastScope> {
 }
 
 /// Shows a message at the bottom of the window. Needs a [ToastScope] above.
-void toast(
-  BuildContext context,
-  String text, {
-  String? detail,
-  bool error = false,
-  String? actionLabel,
-  VoidCallback? onAction,
-}) => ToastScope.of(context).show(
-  MsToastData(text, detail: detail, error: error, actionLabel: actionLabel, onAction: onAction),
-);
+void toast(BuildContext context, String text, {String? detail, bool error = false}) =>
+    ToastScope.of(context).show(MsToastData(text, detail: detail, error: error));
 
 /// Copies [text] and says [done]. [write] does the copy where the clipboard of
 /// Flutter is not enough (a page without HTTPS); [failed] is said when it

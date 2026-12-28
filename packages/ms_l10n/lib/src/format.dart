@@ -124,9 +124,6 @@ abstract final class FormatStrings {
   /// When, for lists: "oggi 18:37", "ieri 23:10", "lun 22:15", "3 nov 18:02".
   String when(DateTime t, DateTime now);
 
-  /// When, in a sentence: "oggi alle 18:37", "ieri alle 23:10".
-  String whenLong(DateTime t, DateTime now);
-
   /// Time for the activity log: the time if it is today, otherwise the day.
   String eventTime(DateTime t, DateTime now) {
     final days = _days(t, now);
@@ -195,14 +192,6 @@ final class _It extends FormatStrings {
   @override
   String when(DateTime t, DateTime now) =>
       FormatStrings._days(t, now) == 0 ? 'oggi ${clock(t)}' : '${_day(t, now)} ${clock(t)}';
-
-  @override
-  String whenLong(DateTime t, DateTime now) {
-    final d = FormatStrings._days(t, now);
-    if (d == 0) return 'oggi alle ${clock(t)}';
-    if (d == 1) return 'ieri alle ${clock(t)}';
-    return '${_day(t, now)} alle ${clock(t)}';
-  }
 }
 
 final class _En extends FormatStrings {
@@ -250,12 +239,4 @@ final class _En extends FormatStrings {
   @override
   String when(DateTime t, DateTime now) =>
       FormatStrings._days(t, now) == 0 ? 'today ${clock(t)}' : '${_day(t, now)} ${clock(t)}';
-
-  @override
-  String whenLong(DateTime t, DateTime now) {
-    final d = FormatStrings._days(t, now);
-    if (d == 0) return 'today at ${clock(t)}';
-    if (d == 1) return 'yesterday at ${clock(t)}';
-    return '${_day(t, now)} at ${clock(t)}';
-  }
 }

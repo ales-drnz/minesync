@@ -206,7 +206,11 @@ class _SearchPanelState extends State<SearchPanel> {
                     MsListRow(
                       title: h.hit.title,
                       meta: [
-                        s.hitMeta(h.hit.author, s.downloads(h.hit.downloads), h.hit.description),
+                        s.hitMeta(
+                          h.hit.author,
+                          context.s.packBrowser.downloads(h.hit.downloads),
+                          h.hit.description,
+                        ),
                       ],
                       trailing: h.installed
                           ? MsStateMark(

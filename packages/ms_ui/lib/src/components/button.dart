@@ -143,7 +143,7 @@ class MsButton extends StatelessWidget {
     final enabled = onPressed != null || loading;
 
     Widget content(BuildContext context) {
-      final dots = loading ? _Dots(ink) : null;
+      final dots = loading ? MsDots(ink) : null;
       if (_iconOnly) {
         return SizedBox.square(
           dimension: g.d(height),
@@ -219,9 +219,9 @@ class MsButton extends StatelessWidget {
   }
 }
 
-/// Three cells that pulse one after the other.
-class _Dots extends StatelessWidget {
-  const _Dots(this.color);
+/// Three cells that pulse one after the other: something is going on. 20 dp wide.
+class MsDots extends StatelessWidget {
+  const MsDots(this.color, {super.key});
 
   final Color color;
 

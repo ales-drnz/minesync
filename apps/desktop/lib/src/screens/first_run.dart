@@ -251,6 +251,7 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
 
   List<Widget> _connecting(BuildContext context) {
     final s = context.s.firstRun;
+    final g = PixelScope.of(context);
     return [
       _title(s.connectingTitle, [MsSpan(s.connectingText)]),
       MsLoading(label: s.connectingTitle, child: const MsSkeleton(height: 12)),
@@ -261,7 +262,13 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
             leading: MsIcon(MsIcons.check, color: MsTheme.colorsOf(context).free),
             title: s.checkAddress,
           ),
-          MsListRow(leading: const MsIcon(MsIcons.signal), title: s.checkReach),
+          MsListRow(
+            leading: SizedBox(
+              width: g.d(24),
+              child: Center(child: MsDots(MsTheme.colorsOf(context).onSurface)),
+            ),
+            title: s.checkReach,
+          ),
           MsListRow(leading: const MsIcon(MsIcons.clock), title: s.checkWho),
         ],
       ),
@@ -371,12 +378,7 @@ class _FirstRunScreenState extends State<FirstRunScreen> {
       Align(
         alignment: AlignmentDirectional.centerStart,
         heightFactor: 1,
-        child: MsKey(
-          label: s.start,
-          icon: MsIcons.chev,
-          autofocus: true,
-          onPressed: _starting ? null : _start,
-        ),
+        child: MsKey(label: s.start, autofocus: true, onPressed: _starting ? null : _start),
       ),
     ];
   }

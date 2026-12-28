@@ -140,7 +140,7 @@ class _SessionScreenState extends State<SessionScreen> {
       switch (a) {
         case StartErrorAction.retry:
           await _playAgain(app);
-        case StartErrorAction.settings:
+        case StartErrorAction.server:
           // the server's settings (Java, memory) are on its page
           app.closeSession();
           app.go(ServerRoute(widget.space));
@@ -288,10 +288,12 @@ class _SessionScreenState extends State<SessionScreen> {
                                 children: [
                                   SizedBox(
                                     width: g.d(360),
-                                    child: SingleChildScrollView(child: side),
+                                    child: FocusTraversalGroup(
+                                      child: SingleChildScrollView(child: side),
+                                    ),
                                   ),
                                   SizedBox(width: g.d(24)),
-                                  Expanded(child: console),
+                                  Expanded(child: FocusTraversalGroup(child: console)),
                                 ],
                               ),
                             ),

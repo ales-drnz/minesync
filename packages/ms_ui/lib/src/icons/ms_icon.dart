@@ -23,6 +23,13 @@ class MsIcon extends StatelessWidget {
   /// What it says to a screen reader; without it the icon is decorative.
   final String? semanticLabel;
 
+  /// Width on screen of an icon of [size] dp: its cells are whole pixels, so it
+  /// can be more than the size.
+  static double widthOf(BuildContext context, [double size = 24]) {
+    final g = PixelScope.of(context);
+    return g.phys(g.px(size / 8) * 8);
+  }
+
   @override
   Widget build(BuildContext context) {
     final box = _MonoCells(

@@ -123,7 +123,6 @@ class _ConflictDialogState extends State<ConflictDialog> {
       actions: [
         MsButton(
           label: context.s.actions.cancel,
-          variant: MsButtonVariant.text,
           onPressed: () => widget.onChoice(ConflictChoice.cancel),
         ),
       ],

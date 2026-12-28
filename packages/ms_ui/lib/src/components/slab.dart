@@ -84,21 +84,17 @@ class MsHero extends StatelessWidget {
     this.bottom,
     this.landscape,
     this.minHeight = 328,
-    this.phoneLandscape = false,
   });
 
   final MsSlabColors colors;
   final Widget top;
   final Widget? bottom;
 
-  /// Usually an [MsLandscape].
+  /// Usually an [MsLandscape]; not on a phone.
   final Widget? landscape;
 
   /// In dp; on a phone it is as high as its content.
   final double minHeight;
-
-  /// Shows [landscape] on a phone too: the first run.
-  final bool phoneLandscape;
 
   @override
   Widget build(BuildContext context) {
@@ -113,7 +109,7 @@ class MsHero extends StatelessWidget {
       clip: landscape != null,
       child: Stack(
         children: [
-          if (landscape != null && (!phone || phoneLandscape)) Positioned.fill(child: landscape!),
+          if (landscape != null && !phone) Positioned.fill(child: landscape!),
           ConstrainedBox(
             constraints: BoxConstraints(
               minHeight: phone ? 0 : g.d(minHeight),
@@ -164,7 +160,8 @@ class MsPane extends StatelessWidget {
       clip: page,
       child: Padding(
         padding: EdgeInsets.all(g.d(padding ?? (page ? 0 : (MsTheme.stackOf(context) ? 20 : 24)))),
-        child: child,
+        // Tab goes through it before what is beside it
+        child: FocusTraversalGroup(child: child),
       ),
     );
   }

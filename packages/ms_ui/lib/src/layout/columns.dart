@@ -46,7 +46,14 @@ class MsColumns extends StatelessWidget {
         return Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: g.d(gap),
-          children: [for (final e in children) Expanded(flex: e.$1, child: e.$2)],
+          // Tab goes down a column before the next one
+          children: [
+            for (final e in children)
+              Expanded(
+                flex: e.$1,
+                child: FocusTraversalGroup(child: e.$2),
+              ),
+          ],
         );
       },
     );
@@ -56,22 +63,13 @@ class MsColumns extends StatelessWidget {
 /// As many equal columns as fit with at least [minWidth] dp each; the things of
 /// a row are equally tall.
 class MsAutoGrid extends StatelessWidget {
-  const MsAutoGrid({
-    super.key,
-    required this.children,
-    this.minWidth = 300,
-    this.gap = 8,
-    this.maxColumns,
-  });
+  const MsAutoGrid({super.key, required this.children, this.minWidth = 300, this.gap = 8});
 
   final List<Widget> children;
   final double minWidth;
 
   /// In dp.
   final double gap;
-
-  /// Not more than this many; without it, as many as there are children.
-  final int? maxColumns;
 
   @override
   Widget build(BuildContext context) {
@@ -81,7 +79,7 @@ class MsAutoGrid extends StatelessWidget {
         final fit = !box.hasBoundedWidth
             ? children.length
             : (box.maxWidth + g.d(gap)) ~/ (g.d(minWidth) + g.d(gap));
-        final cols = math.min(math.max(1, fit), math.max(1, maxColumns ?? children.length));
+        final cols = math.min(math.max(1, fit), math.max(1, children.length));
         return MsStack(
           gap: gap,
           children: [
@@ -98,16 +96,4 @@ class MsAutoGrid extends StatelessWidget {
       },
     );
   }
-}
-
-/// Content that scrolls sideways where it does not fit: tables, long groups.
-class MsScrollX extends StatelessWidget {
-  const MsScrollX({super.key, required this.child, this.controller});
-
-  final Widget child;
-  final ScrollController? controller;
-
-  @override
-  Widget build(BuildContext context) =>
-      SingleChildScrollView(scrollDirection: Axis.horizontal, controller: controller, child: child);
 }

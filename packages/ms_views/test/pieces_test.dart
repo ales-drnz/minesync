@@ -161,7 +161,7 @@ void main() {
     expect(
       said(t),
       allOf(
-        contains('everything up to 17:58, saved by bob'),
+        contains('Everything up to 17:58, saved by bob'),
         contains("Maybe only on bob's PC"),
         contains('If you release the lock, it restarts from the last save.'),
       ),
@@ -378,7 +378,7 @@ void main() {
         onPressed: () => n++,
       ),
     );
-    expect(find.text('1.0, Players only, new, disabled'), findsOneWidget);
+    expect(find.text('1.0, players only, new, disabled'), findsOneWidget);
     await t.tap(find.text('our-tweaks'));
     expect(n, 1);
     // needed everywhere, or a side unknown to this version: nothing to say
@@ -418,6 +418,10 @@ void main() {
     for (final text in ['Homelab, 42 ms', '7 ms', 'Online', 'Connecting…', 'Hub not reachable']) {
       expect(find.text(text), findsOneWidget);
     }
+    // only the icon, which still says it
+    await show(t, const HubConnection(link: HubLink.offline, compact: true));
+    expect(find.text('Hub not reachable'), findsNothing);
+    expect(find.bySemanticsLabel('Hub not reachable'), findsOneWidget);
   });
 
   group('confirmations', () {
@@ -446,6 +450,13 @@ void main() {
       await t.tap(find.text("Don't force"));
       await t.pumpAndSettle();
       expect(got, [false]);
+      // an upload is not a game
+      await showAsk(t, (c) => confirmForcePlay(c, server(held: lock(upload: true))));
+      expect(said(t), contains('bob is uploading from the app.'));
+      expect(said(t), isNot(contains('play')));
+      await t.tap(find.text('Continue…'));
+      await t.pumpAndSettle();
+      expect(said(t), contains('the upload stops immediately'));
       // nothing to force
       expect(await showAsk(t, (c) => confirmForcePlay(c, server())), [false]);
     });

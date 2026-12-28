@@ -136,7 +136,6 @@ class _DiskAlert extends StatelessWidget {
           MsButton(
             label: s.home.cleanup,
             variant: MsButtonVariant.primary,
-            size: MsButtonSize.medium,
             onPressed: app.connection == Connection.online ? () => showGcDialog(context) : null,
           ),
       ],
@@ -162,7 +161,6 @@ class _UpdateAlert extends StatelessWidget {
         MsButton(
           label: s.restartNow,
           variant: MsButtonVariant.primary,
-          size: MsButtonSize.medium,
           // never while hosting a server: the button in the bar remains
           onPressed: app.hosting ? null : updates.restart,
         ),

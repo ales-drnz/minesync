@@ -116,7 +116,7 @@ final class _It extends VersionStrings {
   @override
   String get searchLabel => 'Cerca nella storia';
   @override
-  String get searchHint => 'Cerca per messaggio, autore, #N';
+  String get searchHint => 'Cerca per autore, messaggio o #';
   @override
   String get filterAll => 'Tutte';
   @override
@@ -204,7 +204,7 @@ final class _En extends VersionStrings {
   @override
   String get searchLabel => 'Search the history';
   @override
-  String get searchHint => 'Search by message, author, #N';
+  String get searchHint => 'Search by author, message or #';
   @override
   String get filterAll => 'All';
   @override

@@ -56,7 +56,7 @@ abstract final class SessionDialogsStrings {
   String get nothingTouched;
   String get nothingTouchedText;
   String javaHint(int major);
-  String get openSettings;
+  String get goToServer;
   String startErrorTitle(String server);
   String get noLaunchText;
   String get eulaDeclinedText;
@@ -126,10 +126,10 @@ final class _It implements SessionDialogsStrings {
   String replacedValue(String? lastAuthor) =>
       'la versione attuale dell\'hub${lastAuthor == null ? '' : ' ($lastAuthor)'}';
   @override
-  String get goBack => 'Annullamento';
+  String get goBack => 'Per tornare indietro';
   @override
   String get goBackValue =>
-      'la versione sostituita resta nella cronologia e un admin può ripristinarla';
+      'la versione sostituita resta nella Storia e un admin può ripristinarla';
   @override
   String get conflict2Hint =>
       'I progressi di chi ha giocato dopo di te restano esclusi finché un admin non li ripristina. '
@@ -190,9 +190,9 @@ final class _It implements SessionDialogsStrings {
   @override
   String javaHint(int major) =>
       'Installa Java $major (per esempio Temurin, da adoptium.net) e premi Riprova, oppure '
-      'sceglilo in Impostazioni, Server.';
+      'sceglilo nella pagina del server, sotto Sul tuo PC.';
   @override
-  String get openSettings => 'Impostazioni';
+  String get goToServer => 'Vai al server';
   @override
   String startErrorTitle(String server) => 'Impossibile avviare $server';
   @override
@@ -215,10 +215,10 @@ final class _It implements SessionDialogsStrings {
       '${restarting ? ', poi riavvia il server' : ''}.';
   @override
   String crashRestarting(int attempt, int max) =>
-      'Riavvio in corso, tentativo $attempt di $max. Gli amici possono rientrare a breve.';
+      'Riavvio in corso, tentativo $attempt di $max. I giocatori possono rientrare a breve.';
   @override
   String get crashOom =>
-      'Probabile memoria esaurita. Se ricapita, aumenta la memoria in Impostazioni, Server.';
+      'Probabile memoria esaurita. Se ricapita, aumenta la memoria nella pagina del server, sotto Sul tuo PC.';
   @override
   String crashConfig(String server) =>
       'Chiusure ripetute: probabile problema di configurazione di $server. Il riavvio automatico '
@@ -290,9 +290,9 @@ final class _En implements SessionDialogsStrings {
   String replacedValue(String? lastAuthor) =>
       'the current hub version${lastAuthor == null ? '' : ' ($lastAuthor)'}';
   @override
-  String get goBack => 'Undo';
+  String get goBack => 'To go back';
   @override
-  String get goBackValue => 'the replaced version stays in the history and an admin can restore it';
+  String get goBackValue => 'the replaced version stays in the History and an admin can restore it';
   @override
   String get conflict2Hint =>
       'Progress made by anyone who played after you stays out until an admin restores it. When in '
@@ -353,9 +353,9 @@ final class _En implements SessionDialogsStrings {
   @override
   String javaHint(int major) =>
       'Install Java $major (for example Temurin, from adoptium.net) and press Try again, or pick '
-      'it in Settings, Servers.';
+      'it on the page of the server, under On your PC.';
   @override
-  String get openSettings => 'Settings';
+  String get goToServer => 'Go to the server';
   @override
   String startErrorTitle(String server) => 'Unable to start $server';
   @override
@@ -377,10 +377,10 @@ final class _En implements SessionDialogsStrings {
       '${restarting ? ', then restarts the server' : ''}.';
   @override
   String crashRestarting(int attempt, int max) =>
-      'Restarting, attempt $attempt of $max. Friends can rejoin shortly.';
+      'Restarting, attempt $attempt of $max. Players can rejoin shortly.';
   @override
   String get crashOom =>
-      'Likely out of memory. If it happens again, raise the memory in Settings, Servers.';
+      'Likely out of memory. If it happens again, raise the memory on the page of the server, under On your PC.';
   @override
   String crashConfig(String server) =>
       'Repeated crashes: likely a configuration problem with $server. Automatic restart is '

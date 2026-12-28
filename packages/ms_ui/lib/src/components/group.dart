@@ -1,5 +1,6 @@
 // What a segmented group and tabs have in common: pieces 4 dp apart, one stop
 // for the keyboard, arrows, Home and End.
+import 'dart:math' as math;
 import 'dart:ui' show SemanticsRole;
 
 import 'package:flutter/services.dart';
@@ -60,8 +61,9 @@ class MsGroupBar extends StatefulWidget {
   /// The look of tabs: 48 high, padding 20, chosen corners of 3.
   final bool tabs;
 
-  /// As wide as the space: equal pieces, then in proportion, then in two
-  /// columns or one below the other.
+  /// As wide as the space, with equal pieces where they fit; without it as wide
+  /// as the pieces. In both cases pieces that do not fit in one row go on more
+  /// rows, as wide as the space: nothing is ever cut or out of sight.
   final bool expand;
   final Map<int, MsStates> forced;
 
@@ -106,11 +108,6 @@ class _MsGroupBarState extends State<MsGroupBar> {
       if (!widget.items[i].enabled) continue;
       widget.onSelect(i);
       _nodes[i].requestFocus();
-      final piece = _nodes[i].context;
-      if (!widget.expand && piece != null) {
-        // only the row of the group: the page stays where it is
-        Scrollable.maybeOf(piece)?.position.ensureVisible(piece.findRenderObject()!, alignment: .5);
-      }
       return;
     }
   }
@@ -118,83 +115,88 @@ class _MsGroupBarState extends State<MsGroupBar> {
   @override
   Widget build(BuildContext context) {
     _syncNodes();
-    final g = PixelScope.of(context);
     final n = widget.items.length;
-    final gap = g.d(4);
-    if (!widget.expand) {
-      return ClipRect(
-        clipper: _Bleed(gap),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          clipBehavior: Clip.none,
-          // inside the scroll view, whose node would come between the group and
-          // its pieces
-          child: _named(
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: gap,
-              children: [
-                for (var i = 0; i < n; i++)
-                  _piece(
-                    context,
-                    i,
-                    MsCorners.horizontal(start: i == 0 ? 2 : 0, end: i == n - 1 ? 2 : 0),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-    return _named(
-      LayoutBuilder(
+    final gap = PixelScope.of(context).d(4);
+    return Semantics(
+      role: widget.role,
+      label: widget.semanticLabel,
+      container: true,
+      explicitChildNodes: true,
+      child: LayoutBuilder(
         builder: (context, box) {
           final natural = [for (final i in widget.items) _width(context, i)];
-          final widest = natural.fold<double>(0, (a, w) => w > a ? w : a);
-          final gaps = gap * (n - 1);
-          final equal = widest * n + gaps <= box.maxWidth;
-          if (equal || natural.fold<double>(0, (a, w) => a + w) + gaps <= box.maxWidth) {
+          final widest = natural.fold<double>(0, math.max);
+          bool fits(int pieces) => widest * pieces + gap * (pieces - 1) <= box.maxWidth;
+          final equal = widget.expand && box.hasBoundedWidth && fits(n);
+          final oneRow = natural.fold<double>(gap * (n - 1), (a, w) => a + w) <= box.maxWidth;
+          if (equal || oneRow) {
+            final fill = widget.expand && box.hasBoundedWidth;
+            Widget piece(int i) => _piece(
+              context,
+              i,
+              MsCorners.horizontal(start: i == 0 ? 2 : 0, end: i == n - 1 ? 2 : 0),
+              fill: fill,
+            );
             return Row(
+              mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min,
               spacing: gap,
               children: [
                 for (var i = 0; i < n; i++)
-                  Expanded(
-                    flex: equal ? 1 : natural[i].ceil(),
-                    child: _piece(
-                      context,
-                      i,
-                      MsCorners.horizontal(start: i == 0 ? 2 : 0, end: i == n - 1 ? 2 : 0),
-                    ),
-                  ),
+                  fill ? Expanded(flex: equal ? 1 : natural[i].ceil(), child: piece(i)) : piece(i),
               ],
             );
           }
-          final columns = n >= 4 && n.isEven && widest * 2 + gap <= box.maxWidth ? 2 : 1;
-          final rows = n ~/ columns;
+          // the fewest rows where every piece has its width; three are one
+          // below the other, two and one look like a mistake
+          int inRow(int rows, int r) => n ~/ rows + (r < n % rows ? 1 : 0);
+          bool holds(int rows) {
+            var at = 0;
+            for (var r = 0; r < rows; r++) {
+              final row = natural.skip(at).take(inRow(rows, r));
+              if (row.fold<double>(gap * (row.length - 1), (a, w) => a + w) > box.maxWidth) {
+                return false;
+              }
+              at += row.length;
+            }
+            return true;
+          }
+
+          final rows = n < 4
+              ? n
+              : [for (var r = 2; r < n; r++) r].firstWhere(holds, orElse: () => n);
+          final even = fits((n / rows).ceil());
+          var next = 0;
           return Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: gap,
             children: [
               for (var r = 0; r < rows; r++)
-                Row(
-                  spacing: gap,
-                  children: [
-                    for (var k = 0; k < columns; k++)
-                      Expanded(
-                        child: _piece(
-                          context,
-                          r * columns + k,
-                          MsCorners(
-                            r == 0 && k == 0 ? 2 : 0,
-                            r == 0 && k == columns - 1 ? 2 : 0,
-                            r == rows - 1 && k == columns - 1 ? 2 : 0,
-                            r == rows - 1 && k == 0 ? 2 : 0,
+                () {
+                  final count = inRow(rows, r);
+                  final from = next;
+                  next += count;
+                  return Row(
+                    spacing: gap,
+                    children: [
+                      for (var k = 0; k < count; k++)
+                        Expanded(
+                          flex: even ? 1 : natural[from + k].ceil(),
+                          child: _piece(
+                            context,
+                            from + k,
+                            MsCorners(
+                              r == 0 && k == 0 ? 2 : 0,
+                              r == 0 && k == count - 1 ? 2 : 0,
+                              r == rows - 1 && k == count - 1 ? 2 : 0,
+                              r == rows - 1 && k == 0 ? 2 : 0,
+                            ),
+                            fill: true,
                           ),
                         ),
-                      ),
-                  ],
-                ),
+                    ],
+                  );
+                }(),
             ],
           );
         },
@@ -202,15 +204,10 @@ class _MsGroupBarState extends State<MsGroupBar> {
     );
   }
 
-  Widget _named(Widget child) => Semantics(
-    role: widget.role,
-    label: widget.semanticLabel,
-    container: true,
-    explicitChildNodes: true,
-    child: child,
-  );
-
   double get _pad => widget.tabs ? (MsTheme.phoneOf(context) ? 12 : 20) : 16;
+
+  /// A finger needs 48 dp also on a name of two letters.
+  double get _minWidth => MsTheme.touchOf(context) ? 48 : 0;
 
   bool get _counts => !widget.tabs || !MsTheme.phoneOf(context);
 
@@ -230,11 +227,12 @@ class _MsGroupBarState extends State<MsGroupBar> {
     )..layout();
     final w = p.width;
     p.dispose();
-    final gaps = (item.icon == null ? 0 : 32) + (item.count == null || !_counts ? 0 : 8);
-    return w.ceilToDouble() + g.d(_pad * 2 + gaps) + 1;
+    final icon = item.icon == null ? 0.0 : MsIcon.widthOf(context) + g.d(8);
+    final gap = item.count == null || !_counts ? 0 : 8;
+    return math.max(w.ceilToDouble() + icon + g.d(_pad * 2 + gap) + 1, g.d(_minWidth));
   }
 
-  Widget _piece(BuildContext context, int i, MsCorners rest) {
+  Widget _piece(BuildContext context, int i, MsCorners rest, {required bool fill}) {
     final item = widget.items[i];
     final chosen = i == widget.selected;
     final enabled = widget.enabled && item.enabled;
@@ -281,11 +279,11 @@ class _MsGroupBarState extends State<MsGroupBar> {
             overlay: s.overlay,
             focused: s.focused,
             child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: g.d(height)),
+              constraints: BoxConstraints(minHeight: g.d(height), minWidth: g.d(_minWidth)),
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: g.d(_pad), vertical: g.d(4)),
                 child: Row(
-                  mainAxisSize: widget.expand ? MainAxisSize.max : MainAxisSize.min,
+                  mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.center,
                   spacing: g.d(8),
                   children: [
@@ -312,17 +310,4 @@ class _MsGroupBarState extends State<MsGroupBar> {
     );
     return enabled ? piece : Opacity(opacity: .38, child: piece);
   }
-}
-
-/// Clips a scrolling group but leaves room for the focus shape.
-class _Bleed extends CustomClipper<Rect> {
-  const _Bleed(this.by);
-
-  final double by;
-
-  @override
-  Rect getClip(Size size) => (Offset.zero & size).inflate(by);
-
-  @override
-  bool shouldReclip(_Bleed old) => old.by != by;
 }

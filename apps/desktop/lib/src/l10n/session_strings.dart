@@ -169,7 +169,8 @@ final class _It implements SessionStrings {
   @override
   String headSyncing(String server) => 'Preparazione di $server…';
   @override
-  String get subSyncing => 'Acquisizione del server e download degli aggiornamenti dall\'hub.';
+  String get subSyncing =>
+      'MineSync riserva il server per te e scarica gli aggiornamenti dall\'hub.';
   @override
   String headStarting(String server) => 'Avvio di $server…';
   @override
@@ -231,7 +232,7 @@ final class _It implements SessionStrings {
   @override
   String get stepStop => 'Arresto';
   @override
-  String get stepUpload => 'Upload';
+  String get stepUpload => 'Caricamento';
   @override
   String get saveNow => 'Salva ora';
   @override
@@ -364,8 +365,7 @@ final class _It implements SessionStrings {
   @override
   String get hubFullTitle => 'Hub pieno: i salvataggi restano su questo PC';
   @override
-  String get hubFullText =>
-      'Il caricamento riprende quando un admin libera spazio sull\'hub.';
+  String get hubFullText => 'Il caricamento riprende quando un admin libera spazio sull\'hub.';
   @override
   String get safeOnHub => 'Al sicuro sull\'hub';
   @override
@@ -439,7 +439,8 @@ final class _En implements SessionStrings {
   @override
   String headSyncing(String server) => 'Preparing $server…';
   @override
-  String get subSyncing => 'Taking control of the server and downloading updates from the hub.';
+  String get subSyncing =>
+      'MineSync reserves the server for you and downloads the updates from the hub.';
   @override
   String headStarting(String server) => 'Starting $server…';
   @override
@@ -631,8 +632,7 @@ final class _En implements SessionStrings {
   @override
   String get hubFullTitle => 'Hub full: saves stay on this PC';
   @override
-  String get hubFullText =>
-      'Uploads resume when an admin frees space on the hub.';
+  String get hubFullText => 'Uploads resume when an admin frees space on the hub.';
   @override
   String get safeOnHub => 'Safe on the hub';
   @override

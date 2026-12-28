@@ -138,7 +138,6 @@ class OutcomeAlert extends StatelessWidget {
               MsButton(
                 label: s.uploadMine,
                 variant: MsButtonVariant.primary,
-                size: MsButtonSize.medium,
                 onPressed: state.push,
               ),
           ],

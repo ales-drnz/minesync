@@ -277,7 +277,7 @@ void main() {
     expect(filters.segments[1].count, '2');
     expect(filters.segments[2].count, '3');
     // «Server and players» is the normal case: only the exceptions say it
-    expect(msText('1.4.27, Solo server'), findsOneWidget);
+    expect(msText('1.4.27, solo server'), findsOneWidget);
     expect(_side(PackSide.server), findsNWidgets(2));
     expect(_side(PackSide.client), findsNWidgets(3));
     expect(msText('Farmers Delight Refabricated'), findsWidgets);
@@ -467,7 +467,7 @@ void main() {
     await t.tap(msButton('Motivo'));
     await t.pump(const Duration(milliseconds: 400));
     expect(msText('Iris Shaders 1.9.0 non si può installare'), findsOneWidget);
-    await t.tap(msButton('Nascondi questo aggiornamento'));
+    await t.tap(msButton('Nascondi l\'aggiornamento'));
     await t.pump(const Duration(milliseconds: 400));
     expect(s.modpack('creativo').draft!.byKey(iris.key)!.pinned, isTrue);
   });
@@ -732,7 +732,7 @@ void main() {
       Future<BlockedUpdateChoice> open(BuildContext c) =>
           showBlockedUpdateDialog(c, sampleUpdates(b)[2], name: (_) => 'Sodium');
       expect((await ask(t, open, 'Resta su 1.8.8')).$1, BlockedUpdateChoice.stay);
-      expect((await ask(t, open, 'Nascondi questo aggiornamento')).$1, BlockedUpdateChoice.hide);
+      expect((await ask(t, open, 'Nascondi l\'aggiornamento')).$1, BlockedUpdateChoice.hide);
     });
 
     testWidgets('someone plays: queued unless the switch is turned off', (t) async {

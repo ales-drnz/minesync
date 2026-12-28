@@ -108,7 +108,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   ...worldFacts(context.s, sp, loaderVersion: true).take(2),
                 ].join(', '),
               );
-              final wide = box.maxWidth >= g.d(720);
+              final wide = box.maxWidth >= MediaQuery.textScalerOf(context).scale(g.d(720));
               if (!wide || ss.history.isEmpty) {
                 return ScreenBody(
                   // the version opens from its top, the list is where it was
@@ -135,7 +135,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               final four = g.d(4);
               Widget column(Widget child) => SingleChildScrollView(
                 padding: EdgeInsets.fromLTRB(four, four, four, edge),
-                child: child,
+                child: FocusTraversalGroup(child: child),
               );
               final width = math.min(box.maxWidth, g.d(MsWidths.page) + 2 * edge);
               return Align(

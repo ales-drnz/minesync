@@ -36,8 +36,7 @@ final class MsMenuItem {
   final bool selected;
 }
 
-/// A button that opens a menu of actions: only an icon, or the [label] with an
-/// arrow when [showLabel].
+/// A button that opens a menu of actions: only an icon, named [label].
 ///
 /// Up, Down, Home and End move, a letter goes to the next action that starts
 /// with it, Enter and Space choose, Esc and Tab close.
@@ -47,48 +46,32 @@ class MsMenu extends StatelessWidget {
     required this.label,
     required this.items,
     this.icon = MsIcons.more,
-    this.showLabel = false,
     this.variant = MsButtonVariant.tonal,
     this.size,
-    this.alignEnd = true,
   });
 
   final String label;
   final List<MsMenuItem> items;
-  final MsIconData? icon;
-  final bool showLabel;
+  final MsIconData icon;
   final MsButtonVariant variant;
   final MsButtonSize? size;
-
-  /// Against the right edge of the button, not the left.
-  final bool alignEnd;
 
   @override
   Widget build(BuildContext context) => MsMenuAnchor(
     items: items,
-    alignEnd: alignEnd,
+    alignEnd: true,
     builder: (context, open, focus, toggle) {
       final press = items.any((i) => i.onSelected != null) ? toggle : null;
       return Semantics(
         expanded: open,
-        child: showLabel
-            ? MsButton(
-                label: label,
-                icon: icon,
-                trailingIcon: MsIcons.chevDown,
-                variant: variant,
-                size: size,
-                focusNode: focus,
-                onPressed: press,
-              )
-            : MsButton.icon(
-                label: label,
-                icon: icon ?? MsIcons.more,
-                variant: variant,
-                size: size,
-                focusNode: focus,
-                onPressed: press,
-              ),
+        child: MsButton.icon(
+          label: label,
+          icon: icon,
+          variant: variant,
+          size: size,
+          focusNode: focus,
+          onPressed: press,
+        ),
       );
     },
   );
@@ -107,6 +90,8 @@ class MsMenuAnchor extends StatefulWidget {
 
   final List<MsMenuItem> items;
   final FocusNode? focusNode;
+
+  /// Against the right edge of the control, not the left.
   final bool alignEnd;
   final String? semanticLabel;
 

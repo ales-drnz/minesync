@@ -113,36 +113,38 @@ class MsSectionedPage<T> extends StatelessWidget {
       children: [
         SizedBox(
           width: g.d(narrow ? 208 : 240),
-          child: MsStack(
-            gap: 8,
-            children: [
-              ?search,
-              MsNavColumn(
-                semanticLabel: semanticLabel,
-                children: [
-                  for (final s in sections) ...[
-                    if (s.heading != null) MsNavHeading(s.heading!),
-                    MsNavItem(
-                      label: s.label,
-                      icon: s.icon,
-                      current: s.value == value,
-                      semanticLabel: s.figure == null ? null : '${s.label}, ${s.figure}',
-                      trailing: s.figure == null
-                          ? null
-                          : MsText(s.figure!, role: MsTextRole.bodyS, maxLines: 1),
-                      onPressed: () => onChanged(s.value),
-                    ),
+          child: FocusTraversalGroup(
+            child: MsStack(
+              gap: 8,
+              children: [
+                ?search,
+                MsNavColumn(
+                  semanticLabel: semanticLabel,
+                  children: [
+                    for (final s in sections) ...[
+                      if (s.heading != null) MsNavHeading(s.heading!),
+                      MsNavItem(
+                        label: s.label,
+                        icon: s.icon,
+                        current: s.value == value,
+                        semanticLabel: s.figure == null ? null : '${s.label}, ${s.figure}',
+                        trailing: s.figure == null
+                            ? null
+                            : MsText(s.figure!, role: MsTextRole.bodyS, maxLines: 1),
+                        onPressed: () => onChanged(s.value),
+                      ),
+                    ],
+                    ...trailing,
                   ],
-                  ...trailing,
-                ],
-              ),
-            ],
+                ),
+              ],
+            ),
           ),
         ),
         Flexible(
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: g.d(MsWidths.form)),
-            child: body,
+            child: FocusTraversalGroup(child: body),
           ),
         ),
       ],

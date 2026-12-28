@@ -1,4 +1,6 @@
 // Where we are in a procedure.
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
 import '../icons/icons.dart';
@@ -21,7 +23,8 @@ final class MsStep {
 }
 
 /// The steps of a session or of a wizard; the [current] one is wider and solid,
-/// those before it have a check. On a phone the others are only numbers.
+/// those before it have a check. On a phone, and where a name does not fit, the
+/// others are only numbers.
 ///
 /// Read as one thing: [semanticLabel], then the position and the name of the
 /// current step. [current] equal to the number of steps means all done.
@@ -51,8 +54,6 @@ class MsSteps extends StatelessWidget {
     final n = steps.length;
     final at = current.clamp(0, n);
     final where = (positionLabel ?? (p, t) => '$p / $t')((at + 1).clamp(1, n), n);
-    final phone = MsTheme.phoneOf(context);
-    final wide = phone ? 4.0 : (MsTheme.stackOf(context) ? 1.4 : 1.8);
     final c =
         colors ??
         MsSurfaceScope.slabOf(context) ??
@@ -62,25 +63,69 @@ class MsSteps extends StatelessWidget {
       label: semanticLabel,
       value: at < n ? '$where, ${steps[at].label}' : where,
       child: ExcludeSemantics(
-        child: MsSprung(
-          value: at.toDouble(),
-          builder: (context, pos) => Row(
-            spacing: g.d(4),
-            children: [
-              for (var i = 0; i < n; i++)
-                Expanded(
-                  // the room of the current step follows the spring
-                  flex: (1000 * (1 + (wide - 1) * (1 - (pos - i).abs()).clamp(0.0, 1.0))).round(),
-                  child: _step(context, i, at, c, phone),
-                ),
-            ],
-          ),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final roomy = MsTheme.stackOf(context) ? 1.4 : 1.8;
+            final room = box.maxWidth - g.d(4) * (n - 1);
+            final names = [for (final s in steps) _width(context, s.label)];
+            // at rest, when the current one has its room
+            bool fits(int i, double wide) =>
+                names[i] <= room * (i == at ? wide : 1) / (n - 1 + (at < n ? wide : 1));
+            final all =
+                !MsTheme.phoneOf(context) &&
+                [for (var i = 0; i < n; i++) i].every((i) => fits(i, roomy));
+            final wide = all ? roomy : 4.0;
+            return MsSprung(
+              value: at.toDouble(),
+              builder: (context, pos) => Row(
+                spacing: g.d(4),
+                children: [
+                  for (var i = 0; i < n; i++)
+                    Expanded(
+                      // the room of the current step follows the spring
+                      flex: (1000 * (1 + (wide - 1) * (1 - (pos - i).abs()).clamp(0.0, 1.0)))
+                          .round(),
+                      child: _step(
+                        context,
+                        i,
+                        at,
+                        c,
+                        name: all || i == at,
+                        wrap: i == at && !fits(i, wide),
+                      ),
+                    ),
+                ],
+              ),
+            );
+          },
         ),
       ),
     );
   }
 
-  Widget _step(BuildContext context, int i, int at, MsSlabColors c, bool phone) {
+  /// Of a step with the name [label], in one line.
+  double _width(BuildContext context, String label) {
+    final p = TextPainter(
+      text: TextSpan(text: label, style: MsTheme.textOf(context, MsTextRole.label)),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final w = p.width.ceilToDouble();
+    p.dispose();
+    final g = PixelScope.of(context);
+    final number = MediaQuery.textScalerOf(context).scale(g.d(10));
+    // the padding, the check or the number, the space after it
+    return w + g.d(8 + 8) + math.max(MsIcon.widthOf(context, 16), number) + 1;
+  }
+
+  Widget _step(
+    BuildContext context,
+    int i,
+    int at,
+    MsSlabColors c, {
+    required bool name,
+    required bool wrap,
+  }) {
     final g = PixelScope.of(context);
     final step = steps[i];
     final now = i == at;
@@ -96,7 +141,8 @@ class MsSteps extends StatelessWidget {
       child: ConstrainedBox(
         constraints: BoxConstraints(minHeight: g.d(48)),
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: g.d(4)),
+          // alone, the check needs all of the narrowest step
+          padding: EdgeInsets.symmetric(horizontal: name ? g.d(4) : 0),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             spacing: g.d(8),
@@ -105,12 +151,13 @@ class MsSteps extends StatelessWidget {
                 const MsIcon(MsIcons.check, size: 16)
               else
                 Text(step.skipped ? '–' : '${i + 1}', style: style),
-              if (!phone || now)
+              if (name)
                 Flexible(
                   child: Text(
                     step.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    maxLines: wrap ? null : 1,
+                    // only while the room changes
+                    overflow: wrap ? null : TextOverflow.ellipsis,
                     style: style,
                   ),
                 ),

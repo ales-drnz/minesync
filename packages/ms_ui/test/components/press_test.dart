@@ -202,6 +202,44 @@ void main() {
     );
   });
 
+  testWidgets('segmented: what does not fit goes on rows of equal pieces', (t) async {
+    Future<List<Rect>> pieces(double width, int n, {double textScale = 1}) async {
+      await show(
+        t,
+        Align(
+          alignment: Alignment.topLeft,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: width),
+            child: MsSegmented<int>(
+              value: 0,
+              semanticLabel: 'Kind',
+              onChanged: (_) {},
+              segments: [for (var i = 0; i < n; i++) MsSegment(value: i, label: 'Restores $i')],
+            ),
+          ),
+        ),
+        textScale: textScale,
+      );
+      expect(find.byType(Scrollable), findsNothing);
+      return [for (var i = 0; i < n; i++) t.getRect(find.byType(MsPressable).at(i))];
+    }
+
+    List<int> rows(List<Rect> r) {
+      final tops = [for (final p in r) p.top];
+      return [
+        for (final top in {...tops}) tops.where((x) => x == top).length,
+      ];
+    }
+
+    expect(rows(await pieces(600, 4)), [4]);
+    final four = await pieces(300, 4);
+    expect(rows(four), [2, 2]);
+    expect({for (final p in four) p.width}, {148});
+    expect(rows(await pieces(400, 5)), [3, 2]);
+    expect(rows(await pieces(300, 3)), [1, 1, 1]);
+    expect(rows(await pieces(300, 4, textScale: 2)), [1, 1, 1, 1]);
+  });
+
   testWidgets('tabs: arrows move, the chosen one is selected', (t) async {
     var got = 0;
     await show(
@@ -324,7 +362,6 @@ void main() {
       t,
       MsMenu(
         label: 'More',
-        alignEnd: false,
         items: [
           MsMenuItem(label: 'Download', onSelected: () => got.add('d')),
           const MsMenuItem(label: 'Upload', onSelected: null),

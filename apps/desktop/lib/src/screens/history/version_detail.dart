@@ -146,7 +146,7 @@ class VersionDetail extends StatelessWidget {
                   label: s.restoreButton(v.n),
                   variant: MsButtonVariant.primary,
                   size: MsButtonSize.large,
-                  icon: MsIcons.restore,
+                  icon: MsIcons.history,
                   onPressed: blocker == null && app.connection == Connection.online
                       ? () => _restore(context, app)
                       : null,

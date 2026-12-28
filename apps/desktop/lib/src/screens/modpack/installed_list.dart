@@ -37,11 +37,14 @@ enum ModFilter {
 }
 
 class InstalledPanel extends StatefulWidget {
-  const InstalledPanel({super.key, required this.mp, required this.onOpen});
+  const InstalledPanel({super.key, required this.mp, required this.onOpen, this.open});
   final ModpackController mp;
 
   /// Shows the detail of the mod with this key.
   final ValueChanged<String> onOpen;
+
+  /// The mod whose detail is beside the list, if any.
+  final String? open;
 
   @override
   State<InstalledPanel> createState() => _InstalledPanelState();
@@ -183,6 +186,7 @@ class _InstalledPanelState extends State<InstalledPanel> {
         if (requiredBy > 0 && mod.auto) s.requiredBy(requiredBy),
       ],
       leading: _icon(mod),
+      selected: widget.open == null ? null : widget.open == mod.key,
       onPressed: () => widget.onOpen(mod.key),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,

@@ -19,9 +19,6 @@ abstract final class ShellStrings {
   String get newServer;
   String get settings;
   String get background;
-  String connected(String hub, int latencyMs);
-  String get offline;
-  String get connecting;
   String restartFor(String version);
   String updateReadyNotify(String version);
   String get trayOpen;
@@ -48,12 +45,6 @@ final class _It implements ShellStrings {
   String get settings => 'Impostazioni';
   @override
   String get background => 'In background';
-  @override
-  String connected(String hub, int latencyMs) => '$hub ($latencyMs ms)';
-  @override
-  String get offline => 'Hub offline';
-  @override
-  String get connecting => 'Connessione…';
   @override
   String restartFor(String version) => 'Riavvia per $version';
   @override
@@ -85,12 +76,6 @@ final class _En implements ShellStrings {
   String get settings => 'Settings';
   @override
   String get background => 'In the background';
-  @override
-  String connected(String hub, int latencyMs) => '$hub ($latencyMs ms)';
-  @override
-  String get offline => 'Hub offline';
-  @override
-  String get connecting => 'Connecting…';
   @override
   String restartFor(String version) => 'Restart for $version';
   @override

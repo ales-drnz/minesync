@@ -11,6 +11,7 @@ import 'package:minesync_desktop/src/dialogs/eula_dialog.dart';
 import 'package:minesync_desktop/src/dialogs/quit_dialog.dart';
 import 'package:minesync_desktop/src/dialogs/session_ended_dialog.dart';
 import 'package:minesync_desktop/src/dialogs/start_error_dialog.dart';
+import 'package:minesync_desktop/src/platform/platform.dart';
 import 'package:minesync_desktop/src/state/app_state.dart';
 import 'package:ms_core/ms_core.dart';
 import 'package:ms_ui/ms_ui.dart';
@@ -29,6 +30,17 @@ const _conflict = SyncException(
   base: 127,
   head: 131,
 );
+
+/// Remembers when it was shown and hidden.
+final class _Window implements WindowService {
+  final calls = <String>[];
+  @override
+  Future<void> show() async => calls.add('show');
+  @override
+  Future<void> hide() async => calls.add('hide');
+  @override
+  Object? noSuchMethod(Invocation i) => i.isSetter ? null : Future<void>.value();
+}
 
 void main() {
   setUpAll(loadFonts);
@@ -157,6 +169,44 @@ void main() {
       await t.pump(const Duration(seconds: 3));
     });
 
+    testWidgets('in the background the final upload fails: the window comes back to say it', (
+      t,
+    ) async {
+      final s = sampleSession();
+      final inert = PlatformServices.inert();
+      final window = _Window();
+      final app = testState(
+        platform: PlatformServices(
+          window: window,
+          tray: inert.tray,
+          notifications: inert.notifications,
+          autostart: inert.autostart,
+          updates: inert.updates,
+        ),
+        setup: (a) => a.debugSetSession(s),
+      );
+      var finished = false;
+      await pumpApp(t, app);
+      final r = confirmQuit(dialogContext(t), onFinishedInBackground: () => finished = true);
+      await settleDialog(t);
+      await t.tap(msButton('Continua in background'));
+      await settleDialog(t);
+      expect(await r, isFalse);
+      expect(window.calls, ['show', 'hide']);
+      s.debugSet(
+        phase: SessionPhase.ended,
+        notices: [SessionNoticeEntry(at(18, 41), 'finalPushFailed')],
+      );
+      await settleDialog(t);
+      expect(window.calls, ['show', 'hide', 'show']);
+      expect(msText('Ultimo salvataggio non caricato'), findsOneWidget);
+      expect(finished, isFalse);
+      await t.tap(msButton('Chiudi MineSync'));
+      await settleDialog(t);
+      expect(finished, isTrue);
+      await t.pump(const Duration(minutes: 2));
+    });
+
     testWidgets('golden', (t) async {
       final s = sampleSession(
         phase: SessionPhase.finalPush,
@@ -204,9 +254,9 @@ void main() {
     );
   });
 
-  testWidgets('Java missing: nothing was touched, retry or go to the settings', (t) async {
+  testWidgets('Java missing: nothing was touched, retry or go to the server', (t) async {
     for (final (label, action) in [
-      ('Impostazioni', StartErrorAction.settings),
+      ('Vai al server', StartErrorAction.server),
       ('Riprova', StartErrorAction.retry),
     ]) {
       await pumpApp(t, dialogApp());

@@ -32,8 +32,9 @@ final class MsSegment<T> {
 /// One of two to six values: filters and settings.
 ///
 /// The group is one stop for the keyboard; the arrows, Home and End choose.
-/// Disabled when [onChanged] is null. Where the pieces do not fit it scrolls,
-/// or with [expand] they fill the width, on more rows if needed.
+/// Disabled when [onChanged] is null. Where the pieces do not fit in one row
+/// they go on more rows, all of the same width; [expand] fills the width also
+/// where they fit.
 class MsSegmented<T> extends StatelessWidget {
   const MsSegmented({
     super.key,

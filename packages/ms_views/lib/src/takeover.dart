@@ -15,6 +15,7 @@ Future<bool> confirmForcePlay(BuildContext context, SpaceSummary space) async {
   final v = context.views;
   final s = v.strings.takeover;
   final others = l.info.players.where((p) => p != l.name).length;
+  final uploading = l.info.action == 'push';
   final head = space.head;
   final saved = head == null ? null : v.clock(head.ts);
   return showMsConfirm(
@@ -39,7 +40,7 @@ Future<bool> confirmForcePlay(BuildContext context, SpaceSummary space) async {
                       richSpans(
                         l.stale
                             ? s.forceStale(l.name, l.lastBeat <= 0 ? null : v.since(l.lastBeat))
-                            : s.forceLive(l.name, others),
+                            : s.forceLive(l.name, others, uploading: uploading),
                       ),
                     ),
                   ),
@@ -49,10 +50,10 @@ Future<bool> confirmForcePlay(BuildContext context, SpaceSummary space) async {
             MsFacts([
               if (saved != null)
                 MsFact(v.strings.lock.safeOnHub, s.safeUpTo(saved.at, ago: saved.ago)),
-              MsFact(s.risk, s.riskOf(l.name)),
+              MsFact(s.risk, s.riskOf(l.name, uploading: uploading)),
             ]),
             MsText(
-              l.stale ? s.waitFirst(l.name) : s.contactFirst,
+              l.stale ? s.waitFirst(l.name) : s.contactFirst(l.name),
               role: MsTextRole.bodyS,
               tone: MsTextTone.secondary,
             ),
@@ -69,8 +70,8 @@ Future<bool> confirmForcePlay(BuildContext context, SpaceSummary space) async {
           children: [
             MsText(s.cannotUndo),
             MsFacts([
-              MsFact(l.name, s.disconnected(others)),
-              MsFact(s.mayLose, s.mayLoseWhat),
+              MsFact(l.name, s.disconnected(others, uploading: uploading)),
+              MsFact(s.mayLose, s.mayLoseWhat(uploading: uploading)),
               if (saved != null) ...[
                 MsFact(s.lastOnHub, saved.ago == null ? saved.at : '${saved.at} (${saved.ago})'),
                 MsFact(s.then, s.restartsHere(space.name)),
@@ -100,7 +101,9 @@ Future<bool> confirmForceRelease(BuildContext context, SpaceSummary space) async
         title: s.forceReleaseTitle(space.name),
         cancelLabel: v.strings.actions.cancel,
         confirmLabel: s.next,
-        body: MsText(s.forceReleaseBody(l.name, l.info.players.length)),
+        body: MsText(
+          s.forceReleaseBody(l.name, l.info.players.length, uploading: l.info.action == 'push'),
+        ),
       ),
       MsConfirmStep(
         icon: MsIcons.unlock,

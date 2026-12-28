@@ -317,7 +317,7 @@ void main() {
     await until(() => mp.applyState is ApplyDone);
     expect(files(), ['minesync-pack.json', 'mods/create-6.0.6.jar.disabled']);
     final notes = app.deps.platform.notifications as InertNotifications;
-    expect(notes.shown.map((n) => n.$2), contains(contains('applicazione')));
+    expect(notes.shown.map((n) => n.$2), contains(contains('modifiche')));
   });
 
   test('applying while the prefetch runs: it waits for it instead of failing', () async {

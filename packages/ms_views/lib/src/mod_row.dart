@@ -19,6 +19,7 @@ class ModRow extends StatelessWidget {
     this.enabled = true,
     this.leading,
     this.trailing,
+    this.selected,
     this.onPressed,
   });
 
@@ -40,6 +41,9 @@ class ModRow extends StatelessWidget {
   /// Switch and buttons in the app, size on the hub.
   final Widget? trailing;
 
+  /// Its detail is open beside the list; null where it opens elsewhere.
+  final bool? selected;
+
   /// Opens the detail, also of a mod that is off.
   final VoidCallback? onPressed;
 
@@ -58,6 +62,7 @@ class ModRow extends StatelessWidget {
       enabled: enabled,
       leading: leading,
       trailing: trailing,
+      selected: selected,
       onPressed: onPressed,
     );
   }

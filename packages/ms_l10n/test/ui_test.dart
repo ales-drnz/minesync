@@ -105,18 +105,14 @@ void main() {
       String text(HubEvent e, [String? space = 'Survival']) =>
           s.events.text(e, space, s.fmt).map((p) => p.$1).join();
 
-      test('every event type has badge, sentence and line', () {
+      test('every event type has a sentence and line', () {
         for (final type in EventType.all) {
           final e = _event(type, const {'n': 3, 'restoredFrom': 2, 'bytes': 1024, 'kind': 'push'});
-          final badge = s.events.badge(type);
-          expect(badge, isNotEmpty, reason: type);
-          expect(badge.length, lessThanOrEqualTo(14), reason: '$type: badge too long');
           expect(text(e), isNot(type), reason: '$type without a sentence');
           expect(text(e), isNot(contains('null')), reason: type);
           expect(s.events.meta(e, 'Survival').first, 'Survival');
         }
         // unknown type: shown as it is, without errors
-        expect(s.events.badge('future.type'), 'future.type');
         expect(text(_event('future.type')), 'future.type');
       });
 
@@ -158,14 +154,9 @@ void main() {
         expect(resumed, isNot(open));
         // a lock to upload is not a game
         expect(lock(const {'action': 'push'}), isNot(open));
-        expect(s.events.badge(EventType.lock, upload: true), isNot(s.events.badge(EventType.lock)));
         // resuming one's own session is not a takeover
         final own = _event(EventType.force, const {'from': 'alice', 'released': true});
         expect(text(own), isNot(text(_event(EventType.force, const {'from': 'bob'}))));
-        expect(
-          s.events.badge(EventType.force, resume: true),
-          isNot(s.events.badge(EventType.force)),
-        );
       });
 
       test('every hub error code has its own text', () {
@@ -293,6 +284,11 @@ void main() {
         expect({live(0), live(1), live(3)}, hasLength(3));
         expect(live(0), isNot(contains('0')));
         expect(live(3), contains('3'));
+        // an upload is not a game, and has no players
+        String upload(int n) =>
+            s.takeover.forceLive('bob', n, uploading: true).map((p) => p.$1).join();
+        expect(upload(0), upload(3));
+        expect(upload(0), isNot(contains(isIt ? 'giocando' : 'playing')));
         expect(s.join.count(2, 10), '2 / 10');
         expect(s.join.count(2, null), '2');
         expect(s.versions.damaged(1), isNot(s.versions.damaged(1, regions: true)));

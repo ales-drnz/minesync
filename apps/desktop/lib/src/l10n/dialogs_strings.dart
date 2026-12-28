@@ -1,4 +1,4 @@
-// Texts of the other dialogs: lock override, update ready, unexpected errors.
+// Texts of the other dialogs: update ready, unexpected errors.
 import 'package:ms_l10n/ms_l10n.dart';
 
 abstract final class DialogsStrings {
@@ -6,13 +6,6 @@ abstract final class DialogsStrings {
     Lang.it => const _It(),
     Lang.en => const _En(),
   };
-
-  // lock override
-
-  /// [ago] null: the save is from another day, [time] already says so.
-  String lastSafeValue(String? ago, String time);
-  String get forceStep2;
-  String thenValue(String server);
 
   // update
   String updateTitle(String version);
@@ -38,13 +31,6 @@ abstract final class DialogsStrings {
 
 final class _It implements DialogsStrings {
   const _It();
-  @override
-  String lastSafeValue(String? ago, String time) =>
-      'tutto fino all\'ultimo salvataggio, delle $time${ago == null ? '' : ' ($ago)'}';
-  @override
-  String get forceStep2 => 'Conferma 2 di 2';
-  @override
-  String thenValue(String server) => '$server riparte sul tuo PC da quel salvataggio';
   @override
   String updateTitle(String version) => 'MineSync $version è pronto';
   @override
@@ -89,13 +75,6 @@ final class _It implements DialogsStrings {
 
 final class _En implements DialogsStrings {
   const _En();
-  @override
-  String lastSafeValue(String? ago, String time) =>
-      'everything up to the last save, at $time${ago == null ? '' : ' ($ago)'}';
-  @override
-  String get forceStep2 => 'Confirm 2 of 2';
-  @override
-  String thenValue(String server) => '$server restarts on your PC from that save';
   @override
   String updateTitle(String version) => 'MineSync $version is ready';
   @override

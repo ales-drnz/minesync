@@ -90,7 +90,6 @@ abstract final class ServerStrings {
   String get javaRecommended;
 
   // --- settings dialog ---
-  String settingsTitle(String name);
   String get folderLabel;
   String get folderHint;
 
@@ -156,8 +155,8 @@ final class _It implements ServerStrings {
     return base == 0
         ? 'Mai sincronizzata'
         : n == 1
-        ? '1 aggiornamento da scaricare'
-        : '$n aggiornamenti da scaricare';
+        ? 'Indietro di una versione'
+        : 'Indietro di $n versioni';
   }
 
   @override
@@ -181,10 +180,10 @@ final class _It implements ServerStrings {
   String transferTitle(String phase, SyncOpName op, int? target) => switch (phase) {
     'scan' => 'Controllo dei file…',
     'commit' => 'Completamento del caricamento…',
-    'download' => 'Scaricamento degli aggiornamenti',
+    'download' => 'Download degli aggiornamenti',
     'upload' => 'Caricamento sull\'hub',
     _ => switch (op) {
-      SyncOpName.pull => 'Preparazione dello scaricamento…',
+      SyncOpName.pull => 'Preparazione del download…',
       SyncOpName.push => 'Preparazione del caricamento…',
       SyncOpName.verify => 'Rilettura di tutti i file…',
     },
@@ -224,7 +223,7 @@ final class _It implements ServerStrings {
       'nuovi.';
   @override
   String failedTitle(SyncOpName op) => switch (op) {
-    SyncOpName.pull => 'Scaricamento non riuscito',
+    SyncOpName.pull => 'Download non riuscito',
     SyncOpName.push => 'Caricamento non riuscito',
     SyncOpName.verify => 'Verifica non riuscita',
   };
@@ -281,8 +280,6 @@ final class _It implements ServerStrings {
   @override
   String get javaRecommended => 'consigliato';
 
-  @override
-  String settingsTitle(String name) => 'Impostazioni di $name';
   @override
   String get folderLabel => 'Cartella su questo PC';
   @override
@@ -352,8 +349,8 @@ final class _En implements ServerStrings {
     return base == 0
         ? 'Never synced'
         : n == 1
-        ? '1 update to download'
-        : '$n updates to download';
+        ? '1 version behind'
+        : '$n versions behind';
   }
 
   @override
@@ -476,8 +473,6 @@ final class _En implements ServerStrings {
   @override
   String get javaRecommended => 'recommended';
 
-  @override
-  String settingsTitle(String name) => '$name settings';
   @override
   String get folderLabel => 'Folder on this PC';
   @override

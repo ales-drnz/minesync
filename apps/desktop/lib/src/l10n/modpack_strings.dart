@@ -112,7 +112,6 @@ abstract final class ModpackStrings {
   String onlyCompatible(String name);
   String onlyCompatibleHint(String loader, String mc);
   String hitMeta(String author, String downloads, String description);
-  String downloads(int n);
   String get install;
   String get installing;
   String get chipInstalled;
@@ -374,9 +373,10 @@ final class _It extends ModpackStrings {
   String get modrinthDown => 'Modrinth non risponde';
   @override
   String get modrinthDownText =>
-      'Le mod installate restano visibili e si possono disattivare come sempre. Ricerca e aggiornamenti tornano disponibili appena Modrinth risponde. Nuovo tentativo automatico ogni 30 s.';
+      'Le mod installate restano visibili e si possono disattivare come sempre. Ricerca e aggiornamenti tornano disponibili appena Modrinth risponde.';
   @override
-  String modrinthNext(String at, int seconds) => 'Ultimo tentativo: $at, prossimo tra $seconds s';
+  String modrinthNext(String at, int seconds) =>
+      'Ultimo tentativo alle $at, poi uno ogni $seconds s.';
   @override
   String watchReady(String mc) => 'Le mod sono pronte per Minecraft $mc';
   @override
@@ -516,12 +516,6 @@ final class _It extends ModpackStrings {
   String hitMeta(String author, String downloads, String description) =>
       description.isEmpty ? 'di $author, $downloads' : 'di $author, $downloads: $description';
   @override
-  String downloads(int n) => n >= 1000000
-      ? '${(n / 1000000).floor()} M download'
-      : n >= 1000
-      ? '${(n / 1000).floor()} mila download'
-      : '$n download';
-  @override
   String get install => 'Installa';
   @override
   String get installing => 'Controllo…';
@@ -555,15 +549,15 @@ final class _It extends ModpackStrings {
   String get apply => 'Applica e carica…';
   @override
   String queuedText(String who, {bool uploading = false}) => uploading
-      ? 'Applicazione e caricamento appena $who ha finito, preceduti da un avviso.'
-      : 'Applicazione e caricamento appena $who chiude, preceduti da un avviso.';
+      ? 'Vengono applicate e caricate appena $who ha finito, dopo un avviso.'
+      : 'Vengono applicate e caricate appena $who chiude, dopo un avviso.';
   @override
   String get unqueue => 'Togli dalla coda';
   @override
   String get discard => 'Scarta';
   @override
   String get waitingModrinthText =>
-      'Alcune mod vanno ancora scaricate da Modrinth: l\'applicazione parte appena torna la connessione.';
+      'Alcune mod vanno ancora scaricate da Modrinth: le modifiche si possono applicare quando torna la connessione.';
   @override
   String lineAdded(String name, String v) => '$name $v aggiunta';
   @override
@@ -622,7 +616,7 @@ final class _It extends ModpackStrings {
   @override
   String pushMessage(int n) => n == 1 ? 'Mod: 1 modifica' : 'Mod: $n modifiche';
   @override
-  String get queuedNotice => 'Server libero: applicazione e caricamento delle modifiche alle mod.';
+  String get queuedNotice => 'Server libero: le modifiche alle mod vengono applicate e caricate.';
 
   @override
   String get retargetTitle => 'Cambia versione o loader';
@@ -726,14 +720,14 @@ final class _It extends ModpackStrings {
   @override
   String addBlockedTitle(String name) => '$name non si può installare';
   @override
-  String get addBlockedText => 'Nessuna modifica effettuata. Motivo:';
+  String get addBlockedText => 'Non è cambiato niente. Motivo:';
   @override
   String updateBlockedTitle(String name, String v) => '$name $v non si può installare';
   @override
   String get updateBlockedFoot =>
-      'Nessuna modifica effettuata. L\'aggiornamento viene riproposto quando esce una versione compatibile o se cambi versione di Minecraft.';
+      'Non è cambiato niente. L\'aggiornamento viene riproposto quando esce una versione compatibile o se cambi versione di Minecraft.';
   @override
-  String get hideUpdate => 'Nascondi questo aggiornamento';
+  String get hideUpdate => 'Nascondi l\'aggiornamento';
   @override
   String stayOn(String v) => 'Resta su $v';
   @override
@@ -760,7 +754,7 @@ final class _It extends ModpackStrings {
   @override
   String get worldTerm => 'Mondo';
   @override
-  String get backTerm => 'Annullamento';
+  String get backTerm => 'Per tornare indietro';
   @override
   String backValue(int head, String loader) =>
       'la #$head, con $loader e il mondo di adesso, resta nella Storia';
@@ -811,11 +805,11 @@ final class _It extends ModpackStrings {
   @override
   String whenFree({bool uploading = false}) => uploading ? 'Quando finisce' : 'Quando chiude';
   @override
-  String whenFreeValue(int next) => 'applicazione e caricamento della #$next, se attivato';
+  String whenFreeValue(int next) => 'le modifiche diventano la #$next, se lo attivi qui sotto';
   @override
   String get queueSwitch => 'Applica quando il server si libera';
   @override
-  String get queueSwitchHint => 'con una notifica prima dell\'applicazione';
+  String get queueSwitchHint => 'Prima ricevi una notifica.';
   @override
   String get wait => 'Attendi';
   @override
@@ -1051,9 +1045,9 @@ final class _En extends ModpackStrings {
   String get modrinthDown => 'Modrinth not responding';
   @override
   String get modrinthDownText =>
-      'Installed mods stay visible and can be disabled as usual. Search and updates return as soon as Modrinth responds. Retrying automatically every 30 s.';
+      'Installed mods stay visible and can be disabled as usual. Search and updates return as soon as Modrinth responds.';
   @override
-  String modrinthNext(String at, int seconds) => 'Last attempt: $at, next in $seconds s';
+  String modrinthNext(String at, int seconds) => 'Last attempt at $at, then one every $seconds s.';
   @override
   String watchReady(String mc) => 'The mods are ready for Minecraft $mc';
   @override
@@ -1193,12 +1187,6 @@ final class _En extends ModpackStrings {
   String hitMeta(String author, String downloads, String description) =>
       description.isEmpty ? 'by $author, $downloads' : 'by $author, $downloads: $description';
   @override
-  String downloads(int n) => n >= 1000000
-      ? '${(n / 1000000).floor()} M downloads'
-      : n >= 1000
-      ? '${(n / 1000).floor()} k downloads'
-      : '$n downloads';
-  @override
   String get install => 'Install';
   @override
   String get installing => 'Checking…';
@@ -1239,7 +1227,7 @@ final class _En extends ModpackStrings {
   String get discard => 'Discard';
   @override
   String get waitingModrinthText =>
-      'Some mods still have to be downloaded from Modrinth: applying starts when the connection is back.';
+      'Some mods still have to be downloaded from Modrinth: the changes can be applied when the connection is back.';
   @override
   String lineAdded(String name, String v) => '$name $v added';
   @override
@@ -1297,7 +1285,7 @@ final class _En extends ModpackStrings {
   @override
   String pushMessage(int n) => n == 1 ? 'Mods: 1 change' : 'Mods: $n changes';
   @override
-  String get queuedNotice => 'Server free: applying and uploading the mod changes.';
+  String get queuedNotice => 'Server free: the mod changes are being applied and uploaded.';
 
   @override
   String get retargetTitle => 'Change version or loader';
@@ -1437,7 +1425,7 @@ final class _En extends ModpackStrings {
   @override
   String get worldTerm => 'World';
   @override
-  String get backTerm => 'Undo';
+  String get backTerm => 'To go back';
   @override
   String backValue(int head, String loader) =>
       '#$head, with $loader and today\'s world, stays in History';
@@ -1489,11 +1477,11 @@ final class _En extends ModpackStrings {
   @override
   String whenFree({bool uploading = false}) => uploading ? 'When it is done' : 'When they quit';
   @override
-  String whenFreeValue(int next) => '#$next is applied and uploaded, if enabled';
+  String whenFreeValue(int next) => 'the changes become #$next, if you turn it on below';
   @override
   String get queueSwitch => 'Apply when the server is free';
   @override
-  String get queueSwitchHint => 'with a notification first';
+  String get queueSwitchHint => 'You get a notification first.';
   @override
   String get wait => 'Wait';
   @override

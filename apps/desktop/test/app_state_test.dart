@@ -90,6 +90,9 @@ void main() {
     await app.connectTo('127.0.0.1:$port');
     await hub.close();
     await until(() => app.connection == Connection.offline);
+    // it says when it tries again, and nothing while it tries
+    await until(() => app.retryIn == 1);
+    await until(() => app.retryIn == null);
     // same port: the listening socket may take a moment to be released
     for (var i = 0; ; i++) {
       try {

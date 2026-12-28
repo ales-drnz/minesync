@@ -116,7 +116,7 @@ class MsDialogArea extends InheritedWidget {
 }
 
 /// The state of something, icon and word on its solid colour: never the colour
-/// alone.
+/// alone. Always in one line: smaller where there is no room at all.
 class MsStateMark extends StatelessWidget {
   const MsStateMark({super.key, required this.icon, required this.label, required this.tone});
 
@@ -141,7 +141,16 @@ class MsStateMark extends StatelessWidget {
             spacing: g.d(8),
             children: [
               MsIcon(icon, size: 16),
-              Flexible(child: Text(label, style: MsTheme.textOf(context, MsTextRole.label))),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    softWrap: false,
+                    style: MsTheme.textOf(context, MsTextRole.label),
+                  ),
+                ),
+              ),
             ],
           ),
         ),

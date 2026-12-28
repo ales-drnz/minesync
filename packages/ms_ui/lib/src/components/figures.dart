@@ -77,7 +77,9 @@ final class MsFact {
   final MsTextTone tone;
 }
 
-/// Names and values in two columns; the names take at most two fifths.
+/// Names and values in two columns, or each value under its name where the
+/// longest name would take more than half of the width, or less than 280 dp are
+/// there.
 class MsFacts extends StatelessWidget {
   const MsFacts(this.facts, {super.key});
 
@@ -87,36 +89,71 @@ class MsFacts extends StatelessWidget {
   Widget build(BuildContext context) {
     final g = PixelScope.of(context);
     return LayoutBuilder(
-      builder: (context, box) => Table(
-        columnWidths: {
-          0: box.hasBoundedWidth
-              ? MinColumnWidth(const IntrinsicColumnWidth(), FixedColumnWidth(box.maxWidth * .4))
-              : const IntrinsicColumnWidth(),
-          1: box.hasBoundedWidth ? const FlexColumnWidth() : const IntrinsicColumnWidth(),
-        },
-        defaultVerticalAlignment: TableCellVerticalAlignment.top,
-        children: [
-          for (final (i, f) in facts.indexed)
-            TableRow(
-              children: [
-                Padding(
-                  padding: EdgeInsets.only(top: i == 0 ? 0 : g.d(4), right: g.d(16)),
-                  child: MsText(f.term, tone: MsTextTone.secondary),
-                ),
-                Padding(
-                  padding: EdgeInsets.only(top: i == 0 ? 0 : g.d(4)),
-                  child:
-                      f.child ??
-                      MsText(
-                        f.value!,
-                        role: f.mono ? MsTextRole.mono : MsTextRole.label,
-                        tone: f.tone,
-                      ),
-                ),
-              ],
-            ),
-        ],
+      builder: (context, box) {
+        final names = _namesWidth(context) + g.d(16);
+        return box.maxWidth < g.d(280) || names > box.maxWidth / 2
+            ? _below(context)
+            : _beside(context, bounded: box.hasBoundedWidth);
+      },
+    );
+  }
+
+  /// The longest name in one line.
+  double _namesWidth(BuildContext context) {
+    final p = TextPainter(
+      text: TextSpan(
+        text: [for (final f in facts) f.term].join('\n'),
+        style: MsTheme.textOf(context, MsTextRole.body),
       ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final w = p.width.ceilToDouble();
+    p.dispose();
+    return w;
+  }
+
+  Widget _value(MsFact f) =>
+      f.child ?? MsText(f.value!, role: f.mono ? MsTextRole.mono : MsTextRole.label, tone: f.tone);
+
+  Widget _below(BuildContext context) => MsStack(
+    gap: 8,
+    children: [
+      for (final f in facts)
+        MsStack(
+          gap: 0,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            MsText(f.term, tone: MsTextTone.secondary),
+            _value(f),
+          ],
+        ),
+    ],
+  );
+
+  Widget _beside(BuildContext context, {required bool bounded}) {
+    final g = PixelScope.of(context);
+    return Table(
+      columnWidths: {
+        0: const IntrinsicColumnWidth(),
+        1: bounded ? const FlexColumnWidth() : const IntrinsicColumnWidth(),
+      },
+      defaultVerticalAlignment: TableCellVerticalAlignment.top,
+      children: [
+        for (final (i, f) in facts.indexed)
+          TableRow(
+            children: [
+              Padding(
+                padding: EdgeInsets.only(top: i == 0 ? 0 : g.d(4), right: g.d(16)),
+                child: MsText(f.term, tone: MsTextTone.secondary),
+              ),
+              Padding(
+                padding: EdgeInsets.only(top: i == 0 ? 0 : g.d(4)),
+                child: _value(f),
+              ),
+            ],
+          ),
+      ],
     );
   }
 }

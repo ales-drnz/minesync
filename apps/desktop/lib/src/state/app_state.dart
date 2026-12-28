@@ -143,6 +143,15 @@ final class AppState extends ChangeNotifier {
 
   Timer? _poll;
   Timer? _retry;
+  DateTime? _retryAt;
+
+  /// Seconds to the next try while the hub is out of reach, null while trying.
+  int? get retryIn {
+    final at = _retryAt;
+    if (at == null) return null;
+    final left = at.difference(now()).inMilliseconds;
+    return left <= 0 ? 0 : (left / 1000).ceil();
+  }
 
   // world summary still being computed on the hub (after a save or a
   // restore): the list is re-read shortly, at most [_worldTries] times
@@ -324,6 +333,8 @@ final class AppState extends ChangeNotifier {
   /// Retry right away («Try again» button).
   Future<void> retry() async {
     _retry?.cancel();
+    _retryAt = null;
+    _notify();
     await _refreshHub();
   }
 
@@ -357,7 +368,8 @@ final class AppState extends ChangeNotifier {
     _sse = null;
     _poll?.cancel();
     _retry?.cancel();
-    _retry = Timer(deps.retryEvery, _refreshHub);
+    _retry = Timer(deps.retryEvery, retry);
+    _retryAt = now().add(deps.retryEvery);
   }
 
   void _schedulePoll() {
@@ -884,7 +896,10 @@ final class AppState extends ChangeNotifier {
     Map<String, SpaceDetails>? details,
     AppRoute? route,
   }) {
-    if (connection != null) _connection = connection;
+    if (connection != null) {
+      _connection = connection;
+      _retryAt = connection == Connection.offline ? now().add(deps.retryEvery) : null;
+    }
     if (hub != null) _hub = hub;
     if (latencyMs != null) _latencyMs = latencyMs;
     if (spaces != null) _spaces = spaces;

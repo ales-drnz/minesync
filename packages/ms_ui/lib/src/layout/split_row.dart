@@ -7,7 +7,7 @@ import 'package:flutter/widgets.dart';
 import '../shape/pixel_grid.dart';
 
 /// [start] with [end] at the right edge, or below it when less than [minStart]
-/// dp would be left for [start].
+/// dp would be left for [start]: more with large text.
 class MsSplitRow extends StatelessWidget {
   const MsSplitRow({
     super.key,
@@ -16,6 +16,7 @@ class MsSplitRow extends StatelessWidget {
     this.minStart = 240,
     this.gap = 16,
     this.runGap = 12,
+    this.endAtBottom = false,
   });
 
   final Widget start;
@@ -28,26 +29,43 @@ class MsSplitRow extends StatelessWidget {
   /// Between the two one below the other, in dp.
   final double runGap;
 
+  /// Beside it [end] is level with the bottom of [start], not with its middle.
+  final bool endAtBottom;
+
   @override
   Widget build(BuildContext context) {
     final g = PixelScope.of(context);
-    return _Split(min: g.d(minStart), gap: g.d(gap), runGap: g.d(runGap), children: [start, end]);
+    return _Split(
+      min: MediaQuery.textScalerOf(context).scale(g.d(minStart)),
+      gap: g.d(gap),
+      runGap: g.d(runGap),
+      endAtBottom: endAtBottom,
+      children: [start, end],
+    );
   }
 }
 
 class _Split extends MultiChildRenderObjectWidget {
-  const _Split({required this.min, required this.gap, required this.runGap, super.children});
+  const _Split({
+    required this.min,
+    required this.gap,
+    required this.runGap,
+    required this.endAtBottom,
+    super.children,
+  });
 
   final double min;
   final double gap;
   final double runGap;
+  final bool endAtBottom;
 
   @override
-  _RenderSplit createRenderObject(BuildContext context) => _RenderSplit(min, gap, runGap);
+  _RenderSplit createRenderObject(BuildContext context) =>
+      _RenderSplit(min, gap, runGap, endAtBottom);
 
   @override
   void updateRenderObject(BuildContext context, _RenderSplit renderObject) =>
-      renderObject._update(min, gap, runGap);
+      renderObject._update(min, gap, runGap, endAtBottom);
 }
 
 class _SplitData extends ContainerBoxParentData<RenderBox> {}
@@ -56,17 +74,19 @@ class _RenderSplit extends RenderBox
     with
         ContainerRenderObjectMixin<RenderBox, _SplitData>,
         RenderBoxContainerDefaultsMixin<RenderBox, _SplitData> {
-  _RenderSplit(this._min, this._gap, this._runGap);
+  _RenderSplit(this._min, this._gap, this._runGap, this._endAtBottom);
 
   double _min;
   double _gap;
   double _runGap;
+  bool _endAtBottom;
 
-  void _update(double min, double gap, double runGap) {
-    if (min == _min && gap == _gap && runGap == _runGap) return;
+  void _update(double min, double gap, double runGap, bool endAtBottom) {
+    if (min == _min && gap == _gap && runGap == _runGap && endAtBottom == _endAtBottom) return;
     _min = min;
     _gap = gap;
     _runGap = runGap;
+    _endAtBottom = endAtBottom;
     markNeedsLayout();
   }
 
@@ -99,7 +119,7 @@ class _RenderSplit extends RenderBox
       final h = math.max(start.height, end.height);
       final size = c.constrain(Size(width.isFinite ? width : start.width + _gap + end.width, h));
       put(a, Offset(0, (size.height - start.height) / 2));
-      put(b, Offset(size.width - end.width, (size.height - end.height) / 2));
+      put(b, Offset(size.width - end.width, (size.height - end.height) / (_endAtBottom ? 1 : 2)));
       return size;
     }
     final start = lay(a, BoxConstraints.tightFor(width: width));

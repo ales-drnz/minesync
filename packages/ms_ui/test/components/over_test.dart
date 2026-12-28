@@ -137,7 +137,7 @@ void main() {
     expect(find.text('Copied'), findsNothing);
   });
 
-  testWidgets('toast: an error stays until closed, Undo acts', (t) async {
+  testWidgets('toast: an error stays until closed', (t) async {
     final context = await _page(t);
     toast(context, 'Not saved', error: true);
     await t.pump(const Duration(minutes: 1));
@@ -146,13 +146,6 @@ void main() {
     await t.tap(find.text('Close'));
     await t.pumpAndSettle();
     expect(find.text('Not saved'), findsNothing);
-    var undone = 0;
-    toast(context, 'Pattern removed', actionLabel: 'Undo', onAction: () => undone++);
-    await t.pumpAndSettle();
-    await t.tap(find.text('Undo'));
-    await t.pumpAndSettle();
-    expect(undone, 1);
-    expect(find.text('Pattern removed'), findsNothing);
   });
 
   testWidgets('toast: stays while it has the pointer', (t) async {

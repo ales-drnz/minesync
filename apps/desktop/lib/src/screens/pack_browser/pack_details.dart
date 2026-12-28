@@ -64,16 +64,7 @@ class PackDetails extends StatelessWidget {
     return MsStack(
       gap: 16,
       children: [
-        if (narrow)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: MsButton(
-              label: s.backToList,
-              variant: MsButtonVariant.text,
-              size: MsButtonSize.small,
-              onPressed: b.clearSelection,
-            ),
-          ),
+        if (narrow) MsBackButton(label: s.backToList, onPressed: b.clearSelection),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

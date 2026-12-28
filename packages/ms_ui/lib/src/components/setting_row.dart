@@ -85,19 +85,32 @@ class MsSettingRow extends StatelessWidget {
               ),
           ],
         );
+        // with little room the control goes below a value that fills the line
+        final tight = MsTheme.phoneOf(context) || MediaQuery.textScalerOf(context).scale(10) > 13;
         final end = value == null && control == null
             ? null
             : ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: wideControl ? double.infinity : g.d(280)),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: g.d(16),
-                  children: [
-                    if (value != null) Flexible(child: MsText(value!, tone: MsTextTone.secondary)),
-                    if (control != null)
-                      if (value == null) Flexible(child: control!) else control!,
-                  ],
-                ),
+                child: tight
+                    ? Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: g.d(16),
+                        runSpacing: g.d(8),
+                        children: [
+                          if (value != null) MsText(value!, tone: MsTextTone.secondary),
+                          ?control,
+                        ],
+                      )
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: g.d(16),
+                        children: [
+                          if (value != null)
+                            Flexible(child: MsText(value!, tone: MsTextTone.secondary)),
+                          if (control != null)
+                            if (value == null) Flexible(child: control!) else control!,
+                        ],
+                      ),
               );
         return Row(
           spacing: g.d(16),

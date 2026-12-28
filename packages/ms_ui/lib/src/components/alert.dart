@@ -10,10 +10,12 @@ import '../shape/pixel_grid.dart';
 import '../shape/stepped_border.dart';
 import '../shape/surface.dart';
 import '../theme.dart';
+import 'button.dart';
+import 'chip.dart';
 import 'text.dart';
 
-/// A notice: [icon], [title], [text] and at most two [actions]; on a phone the
-/// actions are below, as wide as it.
+/// A notice: [icon], [title], [text] and at most two [actions], of the medium
+/// size; on a phone the actions are below, as wide as it.
 ///
 /// Read as soon as it appears; an [MsTone.error] interrupts.
 class MsAlert extends StatelessWidget {
@@ -44,6 +46,7 @@ class MsAlert extends StatelessWidget {
     final g = PixelScope.of(context);
     final colors = MsSlabColors.of(MsTheme.colorsOf(context), tone);
     final phone = MsTheme.phoneOf(context);
+    final buttons = [for (final a in actions) MsButtonScope(size: MsButtonSize.medium, child: a)];
     final head = Row(
       spacing: g.d(16),
       children: [
@@ -78,7 +81,10 @@ class MsAlert extends StatelessWidget {
       container: true,
       child: MsSurface(
         corners: const MsCorners.all(3),
-        color: colors.slab,
+        // a dialog has the colour of a neutral slab
+        color: tone == MsTone.neutral && MsDialogArea.of(context)
+            ? MsTheme.colorsOf(context).surfaceContainerHighest
+            : colors.slab,
         ink: colors.ink,
         slab: colors,
         child: Padding(
@@ -89,12 +95,12 @@ class MsAlert extends StatelessWidget {
               ? MsStack(
                   children: [
                     head,
-                    MsStack(gap: 8, children: actions),
+                    MsStack(gap: 8, children: buttons),
                   ],
                 )
               : MsSplitRow(
                   start: head,
-                  end: MsWrap(end: true, children: actions),
+                  end: MsWrap(end: true, children: buttons),
                   minStart: 288,
                 ),
         ),

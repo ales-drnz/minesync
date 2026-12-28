@@ -137,21 +137,20 @@ class ServerHero extends StatelessWidget {
                   ...actions,
                 ],
               )
-            : SizedBox(
-                width: double.infinity,
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.end,
-                  spacing: g.d(24),
-                  runSpacing: g.d(24),
-                  children: [
-                    ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: g.d(560)),
-                      child: say,
-                    ),
-                    if (actions.isNotEmpty) MsWrap(end: true, children: actions),
-                  ],
+            : MsSplitRow(
+                minStart: 320,
+                gap: 24,
+                runGap: 24,
+                endAtBottom: true,
+                start: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  heightFactor: 1,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: g.d(560)),
+                    child: say,
+                  ),
                 ),
+                end: MsWrap(end: true, children: actions),
               ),
       ),
     );

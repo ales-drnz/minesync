@@ -160,11 +160,13 @@ class MsNavColumn extends StatelessWidget {
     label: semanticLabel,
     container: true,
     explicitChildNodes: true,
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: PixelScope.of(context).d(4),
-      children: children,
+    child: FocusTraversalGroup(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: PixelScope.of(context).d(4),
+        children: children,
+      ),
     ),
   );
 }

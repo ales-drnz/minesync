@@ -30,8 +30,8 @@ final class MsTab<T> {
 /// The sections of a server, or the main navigation of the hub.
 ///
 /// One stop for the keyboard; Left, Right, Home and End choose and skip the
-/// disabled ones. Where they do not fit they scroll. [value] can be none of
-/// them: the page is elsewhere.
+/// disabled ones. Where they do not fit they go on more rows. [value] can be
+/// none of them: the page is elsewhere.
 class MsTabs<T> extends StatelessWidget {
   const MsTabs({
     super.key,

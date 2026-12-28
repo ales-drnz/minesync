@@ -272,6 +272,7 @@ void main() {
     // the notice and the title bar
     expect(msText('Hub non raggiungibile'), findsNWidgets(2));
     expect(msButton('Riprova'), findsOneWidget);
+    expect(msTextContaining('Nuovo tentativo tra 5 s'), findsOneWidget);
   });
 
   testWidgets('live activity with the server names', (t) async {

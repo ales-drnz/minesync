@@ -11,13 +11,13 @@ import '../theme.dart';
 import '../tokens.g.dart';
 import 'pressable.dart';
 import 'text.dart';
+import 'tooltip.dart';
 
 /// Where the buttons of the window are.
 enum MsTitlebarOs { windows, linux, mac }
 
-/// The title bar of the app, 56 dp high: logo, [title], [version], where one is
-/// ([crumbs]), [end] and the buttons of the window. Only the look: [dragArea]
-/// fills the empty space.
+/// The title bar of the app, 56 dp high: logo, [title], [version], [end] and the
+/// buttons of the window. Only the look: [dragArea] fills the empty space.
 class MsTitlebar extends StatelessWidget {
   const MsTitlebar({
     super.key,
@@ -27,7 +27,6 @@ class MsTitlebar extends StatelessWidget {
     required this.maximizeLabel,
     required this.closeLabel,
     this.version,
-    this.crumbs = const [],
     this.end = const [],
     this.maximized = false,
     this.onMinimize,
@@ -41,8 +40,6 @@ class MsTitlebar extends StatelessWidget {
   final String title;
   final String? version;
 
-  /// The last one is the current place.
-  final List<String> crumbs;
   final List<Widget> end;
   final bool maximized;
   final VoidCallback? onMinimize;
@@ -69,74 +66,42 @@ class MsTitlebar extends StatelessWidget {
         for (final i in mac ? const [2, 0, 1] : const [0, 1, 2]) _button(context, i, c),
       ],
     );
-    return ColoredBox(
-      color: c.surfaceContainer,
-      child: SizedBox(
-        height: g.d(56),
-        child: Padding(
-          padding: EdgeInsets.only(left: g.d(mac ? 8 : 20), right: g.d(mac ? 20 : 8)),
-          child: Row(
-            spacing: g.d(12),
-            children: [
-              if (mac) buttons,
-              Semantics(
-                header: true,
-                label: [title, ?version].join(' '),
-                excludeSemantics: true,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: g.d(12),
-                  children: [
-                    const MsLogo(size: 32),
-                    MsText(title, role: MsTextRole.titleS, maxLines: 1),
-                    if (version != null && !phone)
-                      MsText(
-                        version!,
-                        role: MsTextRole.bodyS,
-                        color: c.onSurfaceVariant,
-                        maxLines: 1,
-                      ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    dragArea ?? const SizedBox.expand(),
-                    if (crumbs.isNotEmpty)
-                      IgnorePointer(
-                        child: Semantics(
-                          label: crumbs.join(', '),
-                          excludeSemantics: true,
-                          child: Row(
-                            spacing: g.d(4),
-                            children: [
-                              for (final (i, s) in crumbs.indexed) ...[
-                                if (i > 0)
-                                  MsIcon(MsIcons.chev, size: 16, color: c.onSurfaceVariant),
-                                Flexible(
-                                  child: MsText(
-                                    s,
-                                    role: MsTextRole.bodyS,
-                                    maxLines: 1,
-                                    strong: i == crumbs.length - 1,
-                                    color: i == crumbs.length - 1
-                                        ? c.onSurface
-                                        : c.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
+    return FocusTraversalGroup(
+      child: ColoredBox(
+        color: c.surfaceContainer,
+        child: SizedBox(
+          height: g.d(56),
+          child: Padding(
+            padding: EdgeInsets.only(left: g.d(mac ? 8 : 20), right: g.d(mac ? 20 : 8)),
+            child: Row(
+              spacing: g.d(12),
+              children: [
+                if (mac) buttons,
+                Semantics(
+                  header: true,
+                  label: [title, ?version].join(' '),
+                  excludeSemantics: true,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: g.d(12),
+                    children: [
+                      const MsLogo(size: 32),
+                      MsText(title, role: MsTextRole.titleS, maxLines: 1),
+                      if (version != null && !phone)
+                        MsText(
+                          version!,
+                          role: MsTextRole.bodyS,
+                          color: c.onSurfaceVariant,
+                          maxLines: 1,
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              ...end,
-              if (!mac) buttons,
-            ],
+                Expanded(child: dragArea ?? const SizedBox.shrink()),
+                ...end,
+                if (!mac) buttons,
+              ],
+            ),
           ),
         ),
       ),
@@ -192,7 +157,6 @@ class MsHeader extends StatelessWidget {
     this.nav,
     this.end = const [],
     this.onHome,
-    this.homeLabel,
   });
 
   final String name;
@@ -202,9 +166,6 @@ class MsHeader extends StatelessWidget {
 
   /// Pressing the logo and the name goes to the first page.
   final VoidCallback? onHome;
-
-  /// What a screen reader says for [onHome]; [name] without it.
-  final String? homeLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -242,7 +203,7 @@ class MsHeader extends StatelessWidget {
                     : MergeSemantics(
                         child: Semantics(
                           link: true,
-                          label: homeLabel ?? name,
+                          label: name,
                           child: MsPressable(
                             onPressed: onHome,
                             builder: (context, s) => ExcludeSemantics(
@@ -277,19 +238,29 @@ class MsHeader extends StatelessWidget {
 
 /// Whether the hub answers: an icon with "42 ms", or the warning.
 class MsConnection extends StatelessWidget {
-  const MsConnection({super.key, required this.label, required this.online});
+  const MsConnection({super.key, required this.label, required this.online, this.compact = false});
 
   final String label;
   final bool online;
 
+  /// Only the icon, with [label] for a screen reader and in the tooltip.
+  final bool compact;
+
   @override
   Widget build(BuildContext context) {
     final c = MsTheme.colorsOf(context);
+    final icon = MsIcon(
+      online ? MsIcons.signal : MsIcons.warn,
+      size: 16,
+      color: online ? c.free : c.stale,
+      semanticLabel: compact ? label : null,
+    );
+    if (compact) return MsTooltip(message: label, child: icon);
     return Row(
       mainAxisSize: MainAxisSize.min,
       spacing: PixelScope.of(context).d(8),
       children: [
-        MsIcon(online ? MsIcons.signal : MsIcons.warn, size: 16, color: online ? c.free : c.stale),
+        icon,
         Flexible(
           child: MsText(
             label,

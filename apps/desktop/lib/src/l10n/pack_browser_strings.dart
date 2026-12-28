@@ -77,7 +77,7 @@ abstract final class PackBrowserStrings {
 }
 
 /// 41,2 / 41.2 with one decimal digit below 100.
-String _short(double v, FormatStrings f) => v < 100 ? f.decimal(v) : v.toStringAsFixed(0);
+String _short(double v, FormatStrings f) => v < 10 ? f.decimal(v) : v.toStringAsFixed(0);
 
 final class _It extends PackBrowserStrings {
   const _It();
@@ -189,7 +189,7 @@ final class _It extends PackBrowserStrings {
   String get change => 'Scegli un altro modpack';
   @override
   String splitTitle(int server, int client) =>
-      '${server == 1 ? '1 mod' : '$server mod'} sul server, $client solo per i giocatori (esclusi dal server)';
+      '${server == 1 ? '1 mod' : '$server mod'} sul server, $client solo per i giocatori (escluse dal server)';
   @override
   String get splitWhyClientOnly =>
       'Questo modpack è pubblicato solo per chi gioca, senza un pacchetto per il server: le mod che funzionano solo sul PC dei giocatori vengono escluse dal server e restano nel loro pacchetto.';
@@ -206,9 +206,9 @@ final class _It extends PackBrowserStrings {
   String get clientOnly => 'Solo per i giocatori';
   @override
   String reason(String r) => switch (r) {
-    'packIndex' => 'indicato dal modpack',
-    'modrinth' => 'indicato da Modrinth',
-    'jar' => 'indicato dal file della mod',
+    'packIndex' => 'indicata dal modpack',
+    'modrinth' => 'indicata da Modrinth',
+    'jar' => 'indicata dal file della mod',
     'clientContent' => 'resource pack o shader',
     _ => 'nessuna indicazione',
   };

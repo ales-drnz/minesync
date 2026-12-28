@@ -14,11 +14,6 @@ abstract final class HomeStrings {
   String get cleanup;
 
   String get gcTitle;
-  String get gcText;
-  String gcKeepN(int n);
-  String get gcVersions;
-  String gcVersionsValue(int now, int after);
-  String get gcLoading;
   String updateTitle(String version);
   String get updateText;
   String get later;
@@ -57,18 +52,6 @@ final class _It implements HomeStrings {
 
   @override
   String get gcTitle => 'Pulizia delle versioni vecchie';
-  @override
-  String get gcText =>
-      'Le versioni più recenti di ogni server restano, quelle più vecchie vengono eliminate '
-      'dall\'hub. Lo stato attuale dei mondi non cambia.';
-  @override
-  String gcKeepN(int n) => 'ultime $n';
-  @override
-  String get gcVersions => 'Versioni sull\'hub';
-  @override
-  String gcVersionsValue(int now, int after) => 'da $now a $after';
-  @override
-  String get gcLoading => 'Calcolo delle versioni eliminabili…';
   @override
   String updateTitle(String version) => 'MineSync $version è pronto';
   @override
@@ -129,18 +112,6 @@ final class _En implements HomeStrings {
 
   @override
   String get gcTitle => 'Clean up old versions';
-  @override
-  String get gcText =>
-      'The most recent versions of every server are kept and older ones are deleted from the '
-      'hub. The current state of the worlds is not affected.';
-  @override
-  String gcKeepN(int n) => 'last $n';
-  @override
-  String get gcVersions => 'Versions on the hub';
-  @override
-  String gcVersionsValue(int now, int after) => 'from $now to $after';
-  @override
-  String get gcLoading => 'Calculating what can be removed…';
   @override
   String updateTitle(String version) => 'MineSync $version is ready';
   @override
