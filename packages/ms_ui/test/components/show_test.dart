@@ -97,7 +97,7 @@ void main() {
     expect(built, lessThan(40));
   });
 
-  testWidgets('list row: pressed, chosen, disabled', (t) async {
+  testWidgets('list row: pressed, chosen, off', (t) async {
     var n = 0;
     await show(
       t,
@@ -112,8 +112,9 @@ void main() {
       ),
     );
     await t.tap(find.text('Create'));
-    await t.tap(find.text('Jade'), warnIfMissed: false);
-    expect(n, 1);
+    // a mod that is off still opens its detail
+    await t.tap(find.text('Jade'));
+    expect(n, 2);
     expect(t.getSemantics(find.text('Create')), isSemantics(isButton: true, isSelected: true));
   });
 

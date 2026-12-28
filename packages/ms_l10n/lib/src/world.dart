@@ -1,4 +1,5 @@
-// What a server runs: Minecraft version, loader, mods. Always in this order.
+// What a server runs: Minecraft version, loader, mods, always in this order; and
+// the words for one mod.
 import 'package:ms_protocol/ms_protocol.dart';
 
 import 'lang.dart';
@@ -16,6 +17,19 @@ abstract final class WorldStrings {
   /// Kind of server.
   String profile(Profile p) => p == Profile.generic ? genericFolder : minecraft(null);
   String mods(int n);
+
+  /// Where a mod is needed, by the name of its side: null when on both, which
+  /// goes without saying, or for one unknown to this version.
+  String? side(String? side) => switch (side) {
+    'server' => serverOnly,
+    'client' => playersOnly,
+    _ => null,
+  };
+  String get serverOnly;
+  String get playersOnly;
+
+  /// In the middle of a line.
+  String get modOff;
 
   /// Minecraft 1.21.1, or just «Minecraft» while the version is unknown.
   String minecraft(String? version) => version == null ? 'Minecraft' : 'Minecraft $version';
@@ -36,12 +50,17 @@ abstract final class WorldStrings {
   ].join(' ');
 
   /// The facts of a server to show in a row: Minecraft, loader, mods.
-  List<String> facts({required Profile profile, String? minecraft, String? loader, int mods = 0}) =>
-      profile == Profile.generic
+  List<String> facts({
+    required Profile profile,
+    String? minecraft,
+    String? loader,
+    String? loaderVersion,
+    int mods = 0,
+  }) => profile == Profile.generic
       ? [genericFolder]
       : [
           this.minecraft(minecraft),
-          if (loader != null) this.loader(loader),
+          if (loader != null) this.loader(loader, loaderVersion),
           if (mods > 0) this.mods(mods),
         ];
 }
@@ -52,6 +71,12 @@ final class _It extends WorldStrings {
   String get genericFolder => 'Cartella generica';
   @override
   String mods(int n) => '$n mod';
+  @override
+  String get serverOnly => 'Solo server';
+  @override
+  String get playersOnly => 'Solo giocatori';
+  @override
+  String get modOff => 'disattivata';
 }
 
 final class _En extends WorldStrings {
@@ -60,4 +85,10 @@ final class _En extends WorldStrings {
   String get genericFolder => 'Generic folder';
   @override
   String mods(int n) => n == 1 ? '1 mod' : '$n mods';
+  @override
+  String get serverOnly => 'Server only';
+  @override
+  String get playersOnly => 'Players only';
+  @override
+  String get modOff => 'disabled';
 }

@@ -1,5 +1,5 @@
-// Cleanup of the old versions: words, confirmation and limits. The forms differ
-// (every server or one, from the app or from the web hub), these do not.
+// Cleanup of the old versions, of every server or of one: words, confirmation
+// and limits.
 import 'lang.dart';
 
 /// How many versions to keep: the limits the hub accepts.
@@ -26,15 +26,17 @@ abstract final class CleanupStrings {
   /// Label of the number of versions to keep.
   String get keepLabel;
 
-  /// Before and after the field of the number.
-  String get keepBefore;
-  String get keepAfter;
+  /// After the field of the number.
+  String get unit;
   String get keepInvalid;
 
   // --- preview ---
+  /// What the cleanup does, before the outcome.
+  String get about;
+  String get counting;
   String wouldFree(int versions, String size);
   String get nothing;
-  String get freed;
+  String fromTo(int now, int after);
 
   /// The server does not follow the rules of the hub.
   String get ownRules;
@@ -51,6 +53,9 @@ abstract final class CleanupStrings {
   String get forever;
   String get run;
 
+  /// The button that opens the confirmation; [server] null for every server.
+  String button(String? server);
+
   // --- result ---
   String done(int versions, String size);
   String get failed;
@@ -61,18 +66,20 @@ final class _It implements CleanupStrings {
   @override
   String get keepLabel => 'Versioni da mantenere';
   @override
-  String get keepBefore => 'Mantieni le ultime';
-  @override
-  String get keepAfter => 'versioni';
+  String get unit => 'ultime versioni';
   @override
   String get keepInvalid => 'Inserisci un numero da ${CleanupKeep.min} a ${CleanupKeep.max}';
   @override
+  String get about => 'Mantiene solo le ultime versioni, per questa volta senza le altre regole.';
+  @override
+  String get counting => 'Calcolo delle versioni eliminabili…';
+  @override
   String wouldFree(int versions, String size) =>
-      'eliminerebbe ${versions == 1 ? '1 versione' : '$versions versioni'} e libererebbe circa $size';
+      'Eliminerebbe ${versions == 1 ? '1 versione' : '$versions versioni'}, circa $size.';
   @override
   String get nothing => 'Nessuna versione da eliminare con questa scelta.';
   @override
-  String get freed => 'Spazio liberato';
+  String fromTo(int now, int after) => 'da $now a $after versioni';
   @override
   String get ownRules => 'regole proprie';
   @override
@@ -96,6 +103,8 @@ final class _It implements CleanupStrings {
   @override
   String get run => 'Pulisci ora';
   @override
+  String button(String? server) => 'Pulisci ${server ?? 'tutti i server'}…';
+  @override
   String done(int versions, String size) =>
       'Pulizia completata: ${versions == 1 ? '1 versione eliminata' : '$versions versioni eliminate'}, '
       '$size liberati';
@@ -108,18 +117,20 @@ final class _En implements CleanupStrings {
   @override
   String get keepLabel => 'Versions to keep';
   @override
-  String get keepBefore => 'Keep the last';
-  @override
-  String get keepAfter => 'versions';
+  String get unit => 'last versions';
   @override
   String get keepInvalid => 'Enter a number from ${CleanupKeep.min} to ${CleanupKeep.max}';
   @override
+  String get about => 'Keeps only the last versions, ignoring the other rules this once.';
+  @override
+  String get counting => 'Counting what can be removed…';
+  @override
   String wouldFree(int versions, String size) =>
-      'would delete ${versions == 1 ? '1 version' : '$versions versions'} and free about $size';
+      'Would delete ${versions == 1 ? '1 version' : '$versions versions'}, about $size.';
   @override
   String get nothing => 'No versions to delete with this choice.';
   @override
-  String get freed => 'Space freed';
+  String fromTo(int now, int after) => 'from $now to $after versions';
   @override
   String get ownRules => 'own rules';
   @override
@@ -141,6 +152,8 @@ final class _En implements CleanupStrings {
       'Deleted versions can no longer be restored. Cleanup can run while someone is playing.';
   @override
   String get run => 'Clean up now';
+  @override
+  String button(String? server) => 'Clean up ${server ?? 'every server'}…';
   @override
   String done(int versions, String size) =>
       'Cleanup complete: ${versions == 1 ? '1 version deleted' : '$versions versions deleted'}, '

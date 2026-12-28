@@ -141,7 +141,7 @@ class MsSectionedPage<T> extends StatelessWidget {
         ),
         Flexible(
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: g.d(MsWidths.sections)),
+            constraints: BoxConstraints(maxWidth: g.d(MsWidths.form)),
             child: body,
           ),
         ),

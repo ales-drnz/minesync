@@ -42,7 +42,7 @@ final class _It implements PortStrings {
     PortState.reachable ||
     PortState.blocked => 'porta $port verificata dall\'hub${ago == null ? '' : ' $ago'}',
     PortState.pending => 'connessione dall\'hub alla porta $port in corso',
-    PortState.off => 'disattivata sull\'hub, in Admin › Sessioni',
+    PortState.off => 'disattivata in Admin, Sessioni',
   };
   @override
   String blockedHint(int port, {required bool here}) => here
@@ -76,7 +76,7 @@ final class _En implements PortStrings {
     PortState.reachable ||
     PortState.blocked => 'port $port tested by the hub${ago == null ? '' : ' $ago'}',
     PortState.pending => 'the hub is trying to connect to port $port',
-    PortState.off => 'turned off on the hub, in Admin › Sessions',
+    PortState.off => 'turned off in Admin, Sessions',
   };
   @override
   String blockedHint(int port, {required bool here}) => here

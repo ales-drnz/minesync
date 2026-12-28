@@ -321,7 +321,7 @@ class MsListRow extends StatelessWidget {
   /// Chosen or not, for a row that opens something beside the list.
   final bool? selected;
 
-  /// False dims it: a mod that is off.
+  /// False dims it: a mod that is off, which can still be opened.
   final bool enabled;
 
   /// The title is a path or a file name.
@@ -337,7 +337,7 @@ class MsListRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final g = PixelScope.of(context);
     return MsRowBox(
-      onPressed: enabled ? onPressed : null,
+      onPressed: onPressed,
       selected: selected,
       semanticLabel: semanticLabel,
       controls: trailing != null,

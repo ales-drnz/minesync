@@ -44,12 +44,20 @@ abstract final class VersionStrings {
   /// Label of the version the world is at.
   String get current;
 
+  /// What a version is, under its title: size and files changed by it.
+  String filesChanged(int n);
+
+  /// [regions] when every one is a part of the map.
+  String damaged(int n, {bool regions = false});
+
   // --- list ---
   String get searchLabel;
   String get searchHint;
   String get filterAll;
   String get filterSaves;
   String get filterRestores;
+  String get filterProblems;
+  String get older;
   String listLabel(String server);
 
   // --- differences ---
@@ -69,9 +77,9 @@ abstract final class VersionStrings {
   String get nextPlayer;
   String startsFrom(int n);
 
-  /// Someone is playing, so nothing can be restored.
+  /// Someone is playing, or [uploading], so nothing can be restored.
   String get restoreBlockedTitle;
-  String restoreBlocked(String who, String server);
+  String restoreBlocked(String who, String server, {bool uploading = false});
   String restoreConfirm(int next);
   String restored(int from, int to);
 }
@@ -96,6 +104,16 @@ final class _It extends VersionStrings {
   @override
   String get current => 'Attuale';
   @override
+  String filesChanged(int n) => switch (n) {
+    0 => 'nessun cambiamento',
+    1 => '1 file cambiato',
+    _ => '${_fmt.number(n)} file cambiati',
+  };
+  @override
+  String damaged(int n, {bool regions = false}) => regions
+      ? (n == 1 ? '1 regione danneggiata' : '$n regioni danneggiate')
+      : (n == 1 ? '1 file danneggiato' : '$n file danneggiati');
+  @override
   String get searchLabel => 'Cerca nella storia';
   @override
   String get searchHint => 'Cerca per messaggio, autore, #N';
@@ -105,6 +123,10 @@ final class _It extends VersionStrings {
   String get filterSaves => 'Salvataggi';
   @override
   String get filterRestores => 'Ripristini';
+  @override
+  String get filterProblems => 'Con problemi';
+  @override
+  String get older => 'Mostra le precedenti';
   @override
   String listLabel(String server) => 'Versioni di $server';
   @override
@@ -142,8 +164,8 @@ final class _It extends VersionStrings {
   @override
   String get restoreBlockedTitle => 'Operazione non disponibile';
   @override
-  String restoreBlocked(String who, String server) =>
-      '$who sta giocando su $server. Il ripristino è possibile quando nessuno gioca.';
+  String restoreBlocked(String who, String server, {bool uploading = false}) =>
+      '$who sta ${uploading ? 'caricando $server' : 'giocando su $server'}. Il ripristino è possibile quando il server è libero.';
   @override
   String restoreConfirm(int next) => 'Ripristina come #$next';
   @override
@@ -170,6 +192,16 @@ final class _En extends VersionStrings {
   @override
   String get current => 'Current';
   @override
+  String filesChanged(int n) => switch (n) {
+    0 => 'no changes',
+    1 => '1 file changed',
+    _ => '${_fmt.number(n)} files changed',
+  };
+  @override
+  String damaged(int n, {bool regions = false}) => regions
+      ? (n == 1 ? '1 damaged region' : '$n damaged regions')
+      : (n == 1 ? '1 damaged file' : '$n damaged files');
+  @override
   String get searchLabel => 'Search the history';
   @override
   String get searchHint => 'Search by message, author, #N';
@@ -179,6 +211,10 @@ final class _En extends VersionStrings {
   String get filterSaves => 'Saves';
   @override
   String get filterRestores => 'Restores';
+  @override
+  String get filterProblems => 'With problems';
+  @override
+  String get older => 'Show older';
   @override
   String listLabel(String server) => '$server versions';
   @override
@@ -216,8 +252,8 @@ final class _En extends VersionStrings {
   @override
   String get restoreBlockedTitle => 'Not available now';
   @override
-  String restoreBlocked(String who, String server) =>
-      '$who is playing on $server. Restoring is possible when nobody is playing.';
+  String restoreBlocked(String who, String server, {bool uploading = false}) =>
+      '$who is ${uploading ? 'uploading $server' : 'playing on $server'}. Restoring is possible when the server is free.';
   @override
   String restoreConfirm(int next) => 'Restore as #$next';
   @override

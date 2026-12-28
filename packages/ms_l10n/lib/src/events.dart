@@ -1,6 +1,6 @@
-// Texts of the hub events, in the activity of the app and of the web hub: label
-// of the badge, sentence with the names in bold, line below. A type unknown to
-// this version is shown as it is.
+// Texts of the hub events, in the activity of the app and of the web hub:
+// sentence with the names in bold, line below, words of the list. A type unknown
+// to this version is shown as it is.
 import 'package:ms_protocol/ms_protocol.dart';
 
 import 'format.dart';
@@ -14,7 +14,8 @@ abstract final class EventStrings {
     Lang.en => const _En(),
   };
 
-  /// Short badge label (`EventType`).
+  /// Short label (`EventType`). The rows of `ms_views` have an icon instead: it
+  /// goes away with the last page that shows it.
   String badge(String type, {bool upload = false, bool resume = false});
 
   /// The sentence. [space] is the name of the server, for the events that are
@@ -23,7 +24,7 @@ abstract final class EventStrings {
 
   /// Line below the sentence: server and detail, or «Hub» or «Admin» for the
   /// events of no server. A list about one server alone passes [showServer]
-  /// false and gets only the detail.
+  /// false and gets only the detail: the kind of a save and its size.
   List<String> meta(HubEvent e, String? space, {bool showServer = true}) {
     final server = space ?? e.space;
     return [
@@ -34,12 +35,27 @@ abstract final class EventStrings {
         }
       else if (showServer)
         server,
-      if (server != null && e.type == EventType.push) _kind(e.data['kind']),
+      if (server != null && e.type == EventType.push) ...[
+        _kind(e.data['kind']),
+        if (e.data['stats'] case {'size': final int size}) _fmt.size(size),
+      ],
     ];
   }
 
+  // --- the list ---
+  String get title;
+  String get filterLabel;
+  String get filterAll;
+  String get filterSessions;
+  String get filterSaves;
+  String get filterAdmin;
+  String get older;
+  String get olderFailed;
+  String get none;
+
   /// Kind of the saved version (`push.kind`).
   String _kind(Object? kind);
+  FormatStrings get _fmt;
 }
 
 int _int(Object? v) => v is int ? v : 0;
@@ -50,6 +66,27 @@ String _str(Object? v, [String fallback = '?']) => v is String && v.isNotEmpty ?
 
 final class _It extends EventStrings {
   const _It();
+  @override
+  FormatStrings get _fmt => FormatStrings.of(Lang.it);
+
+  @override
+  String get title => 'Attività';
+  @override
+  String get filterLabel => 'Filtra attività';
+  @override
+  String get filterAll => 'Tutto';
+  @override
+  String get filterSessions => 'Sessioni';
+  @override
+  String get filterSaves => 'Salvataggi';
+  @override
+  String get filterAdmin => 'Admin';
+  @override
+  String get older => 'Mostra le precedenti';
+  @override
+  String get olderFailed => 'Impossibile leggere l\'attività più vecchia.';
+  @override
+  String get none => 'Nessuna attività per ora.';
 
   @override
   String badge(String type, {bool upload = false, bool resume = false}) => switch (type) {
@@ -101,16 +138,14 @@ final class _It extends EventStrings {
         final String was => [('$a ha aperto il server', true), (' (era di $was)', false)],
         _ =>
           d['action'] == 'push'
-              ? [(a, true), (' sta salvando dall\'app', false)]
+              ? [(a, true), (' sta caricando dall\'app', false)]
               : [('$a ha aperto il server', true)],
       },
       EventType.unlock =>
         d['durationMs'] is int
             ? [
-                (
-                  '$a ha chiuso il server dopo ${f.duration(Duration(milliseconds: _int(d['durationMs'])))}',
-                  true,
-                ),
+                ('$a ha chiuso il server', true),
+                (' dopo ${f.duration(Duration(milliseconds: _int(d['durationMs'])))}', false),
               ]
             : [('$a ha chiuso il server', true)],
       EventType.stale => [('Il PC di ', false), ('${_str(d['holder'], a)} non risponde', true)],
@@ -194,7 +229,7 @@ final class _It extends EventStrings {
 
   @override
   String _kind(Object? k) => switch (k) {
-    'autosave' => 'autosave',
+    'autosave' => 'salvataggio automatico',
     'restore' => 'ripristino',
     _ => 'salvataggio',
   };
@@ -202,6 +237,27 @@ final class _It extends EventStrings {
 
 final class _En extends EventStrings {
   const _En();
+  @override
+  FormatStrings get _fmt => FormatStrings.of(Lang.en);
+
+  @override
+  String get title => 'Activity';
+  @override
+  String get filterLabel => 'Filter activity';
+  @override
+  String get filterAll => 'All';
+  @override
+  String get filterSessions => 'Sessions';
+  @override
+  String get filterSaves => 'Saves';
+  @override
+  String get filterAdmin => 'Admin';
+  @override
+  String get older => 'Show older';
+  @override
+  String get olderFailed => 'Unable to read older activity.';
+  @override
+  String get none => 'No activity yet.';
 
   @override
   String badge(String type, {bool upload = false, bool resume = false}) => switch (type) {
@@ -253,16 +309,14 @@ final class _En extends EventStrings {
         final String was => [('$a opened the server', true), (" (was $was's)", false)],
         _ =>
           d['action'] == 'push'
-              ? [(a, true), (' is saving from the app', false)]
+              ? [(a, true), (' is uploading from the app', false)]
               : [('$a opened the server', true)],
       },
       EventType.unlock =>
         d['durationMs'] is int
             ? [
-                (
-                  '$a closed the server after ${f.duration(Duration(milliseconds: _int(d['durationMs'])))}',
-                  true,
-                ),
+                ('$a closed the server', true),
+                (' after ${f.duration(Duration(milliseconds: _int(d['durationMs'])))}', false),
               ]
             : [('$a closed the server', true)],
       EventType.stale => [("${_str(d['holder'], a)}'s PC", true), (' is not responding', false)],

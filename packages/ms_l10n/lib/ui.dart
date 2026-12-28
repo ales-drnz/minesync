@@ -8,8 +8,11 @@ import 'src/actions.dart';
 import 'src/cleanup.dart';
 import 'src/errors.dart';
 import 'src/events.dart';
+import 'src/join.dart';
+import 'src/link.dart';
 import 'src/lock.dart';
 import 'src/port.dart';
+import 'src/takeover.dart';
 import 'src/versions.dart';
 import 'src/world.dart';
 
@@ -18,8 +21,11 @@ export 'src/actions.dart';
 export 'src/cleanup.dart';
 export 'src/errors.dart';
 export 'src/events.dart';
+export 'src/join.dart';
+export 'src/link.dart';
 export 'src/lock.dart';
 export 'src/port.dart';
+export 'src/takeover.dart';
 export 'src/versions.dart';
 export 'src/world.dart';
 
@@ -31,7 +37,10 @@ base class UiStrings {
       actions = ActionStrings.of(lang),
       errors = ErrorStrings.of(lang),
       lock = LockStrings.of(lang),
+      takeover = TakeoverStrings.of(lang),
+      join = JoinStrings.of(lang),
       port = PortStrings.of(lang),
+      link = LinkStrings.of(lang),
       world = WorldStrings.of(lang),
       events = EventStrings.of(lang),
       versions = VersionStrings.of(lang),
@@ -52,8 +61,17 @@ base class UiStrings {
   /// State of a server.
   final LockStrings lock;
 
+  /// Forcing and releasing a server.
+  final TakeoverStrings takeover;
+
+  /// Addresses and players of an open server.
+  final JoinStrings join;
+
   /// Port test.
   final PortStrings port;
+
+  /// Connection to the hub.
+  final LinkStrings link;
 
   /// Minecraft version, loader, mods.
   final WorldStrings world;

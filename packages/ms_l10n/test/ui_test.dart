@@ -125,6 +125,16 @@ void main() {
         expect(s.events.meta(push, 'Survival'), hasLength(2));
         expect(s.events.meta(push, 'Survival', showServer: false), hasLength(1));
         expect(s.events.meta(_event(EventType.unlock), 'Survival', showServer: false), isEmpty);
+        // the size of what was saved, if the hub says it
+        final sized = _event(EventType.push, const {
+          'kind': 'autosave',
+          'stats': {'size': 38 << 20},
+        });
+        expect(s.events.meta(sized, 'Survival'), [
+          'Survival',
+          isIt ? 'salvataggio automatico' : 'autosave',
+          '38 MB',
+        ]);
         // a deleted server keeps its id
         expect(s.events.meta(_event(EventType.unlock), null), ['survival']);
         expect(s.events.meta(_event(EventType.settings, const {}, null), null), ['Admin']);
@@ -233,6 +243,60 @@ void main() {
             .join();
         expect(body(4), allOf(contains('#5'), contains('#4')));
         expect(body(9), allOf(contains('#10'), contains('#4'), contains('#9')));
+      });
+
+      test('one word for an upload, never that of a save', () {
+        final word = isIt ? 'caricando' : 'uploading';
+        final other = RegExp(isIt ? 'salvand' : 'saving', caseSensitive: false);
+        final texts = [
+          text(_event(EventType.lock, const {'action': 'push'})),
+          s.lock.uploadingTitle('bob'),
+          s.lock.uploadingTitle(null),
+          s.versions.restoreBlocked('bob', 'Survival', uploading: true),
+        ];
+        for (final t in texts) {
+          expect(t, contains(word));
+          expect(t, isNot(contains(other)));
+        }
+        expect(s.lock.uploading, isIt ? 'Caricamento' : 'Uploading');
+      });
+
+      test('no separators drawn with signs', () {
+        final signs = RegExp('[·›»«→]');
+        for (final t in [
+          for (final p in PortState.values) s.port.detail(p, 25565, ago: 'X'),
+          for (final app in [true, false]) s.link.offlineText(inApp: app, retryIn: 12),
+          s.link.online('Homelab', 42),
+          s.lock.playingText('X', 2, saved: 'Y'),
+          s.cleanup.about,
+        ]) {
+          expect(t, isNot(contains(signs)));
+        }
+      });
+
+      test('where nothing is known, nothing is made up', () {
+        String rich(Rich r) => r.map((p) => p.$1).join();
+        for (final t in [
+          s.lock.staleText(null),
+          rich(s.lock.staleLine('bob', null)),
+          rich(s.takeover.forceStale('bob', null)),
+          s.lock.freeLine(null, null),
+          s.link.online(null, null),
+          s.link.offlineText(inApp: true),
+        ]) {
+          expect(t, allOf(isNotEmpty, isNot(contains('null'))));
+        }
+      });
+
+      test('players: none, one, many', () {
+        String live(int n) => s.takeover.forceLive('bob', n).map((p) => p.$1).join();
+        expect({live(0), live(1), live(3)}, hasLength(3));
+        expect(live(0), isNot(contains('0')));
+        expect(live(3), contains('3'));
+        expect(s.join.count(2, 10), '2 / 10');
+        expect(s.join.count(2, null), '2');
+        expect(s.versions.damaged(1), isNot(s.versions.damaged(1, regions: true)));
+        expect(s.versions.filesChanged(1), contains('1 file '));
       });
 
       test('cleanup: singular and plural', () {
