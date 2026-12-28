@@ -1,3 +1,42 @@
+## [0.2.0] - 28-12-2026
+
+**Added**
+- Crimson, a red style from the Nether, beside Prato and Abisso.
+- The interface size goes from 100% to 200% in steps of 25%.
+- A server says "Uploading" when someone is only uploading, in the app and on the hub.
+- While the hub cannot be reached, a notice counts down to the next try and has a button to try at once.
+- The app says when the disk of the hub is nearly full or full.
+- The activity has filters in the app too.
+- The history shows the damaged files of a version in the app.
+- The hub has a button that copies the address in the list of servers.
+- The mods on the hub have filters for server only, players only and disabled.
+- The hub asks before you leave Admin with a value to correct.
+- When the files of the hub replace yours at the start, the session says where the copies are.
+- What happens to a server after the app is gone is in `guard.log`, beside the other logs.
+
+**Changed**
+- A new look on every page of the app and the hub, with the same shapes, words and colours in both.
+- A new icon.
+- The list of servers in the app says who is playing.
+- A session shows its five steps, with the speed, the time left and the files of a transfer.
+- On the hub, retention rules and space are in the history of the server.
+- On a phone, the places of the hub are in a bar at the bottom.
+- A cleanup says how many versions and how much space, server by server, before it asks.
+- The dialogs that force a server or solve a conflict say what each choice puts at risk.
+- Sizes are in MB and GB everywhere.
+- The details you copy from an error and the exported logs are in English.
+
+**Fixed**
+- Closing a server during a save no longer uploads a half-written world.
+- After a crash, a world that could not be uploaded is tried again before the server is free for the others.
+- A crash during a save uploads one version, before the server restarts.
+- Changing only the version of Minecraft no longer asks about a change of loader.
+- The pack for the players says when it cannot be read, where it kept loading.
+- A value changed back in Admin while it is being saved is no longer lost.
+- An open page of the hub reads its data again when the connection comes back.
+- `minesync play` waits until the server is free before it exits when the hub does not answer.
+- Uploads from the app show its real version.
+
 ## [0.1.8] - 15-12-2026
 
 **Changed**
